@@ -17,6 +17,10 @@ import type {
 import type { AeroClass } from "./aeroClasses";
 import type { TunnelSection } from "./airfoils";
 import type { AircraftType } from "./aircraftTypes";
+import type {
+  AviationOptimizerRequest,
+  AviationOptimizerResult,
+} from "./aviationOptimizer";
 import type { CostAnalysisRequest, CostAnalysisResult } from "./costAnalysis";
 import type { RudderReferenceCatalog } from "./controlReferences";
 import type { MtowSizingRequest } from "./mtowSizing";
@@ -55,6 +59,10 @@ export interface CalculationClient {
   ): Promise<ReturnType<BladeElements>>;
   /** Constraint analysis for the wing area and power loading. */
   srefSizing(request: SrefSizingRequest): Promise<SrefSizingResult>;
+  /** Searches wing loading, planform, power and airfoil for better designs. */
+  optimizeAviationDesign(
+    request: AviationOptimizerRequest
+  ): Promise<AviationOptimizerResult>;
   /** The engine reference table. Static, so it is cached rather than recomputed. */
   srefEngines(): Promise<SrefEngineSpec[]>;
   /** Acquisition and operating cost build-up. */

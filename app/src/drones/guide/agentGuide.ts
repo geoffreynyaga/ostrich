@@ -83,7 +83,7 @@ import { counts } from "../model/powerSystem";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "../model/rangeFields";
 import { commercialWing } from "../model/referenceAirframes";
 import { exportStudy } from "../model/revisions";
-import { METHOD, REACH, SEED } from "../model/searchFields";
+import { METHOD, REACH, SEARCH_GROUPS, SEED } from "../model/searchFields";
 import {
   BSFC_G_KWH,
   CONTROLLER_EFFICIENCY,
@@ -228,6 +228,7 @@ const OPTIONAL = new Set([
   METHOD.id,
   REACH.id,
   SEED.id,
+  ...SEARCH_GROUPS.map(({ id }) => id),
   ...CONTROLS_FIELDS.map(({ id }) => id),
   ...DRAG_FIELDS.map(({ id }) => id),
   ...CONSTRAINT_FIELDS.map(({ id }) => id),
@@ -521,7 +522,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
           `0 to ${WEIGHT_MAX}`
         )
       ),
-      ...[METHOD, REACH, SEED].map(entryOf),
+      ...[METHOD, REACH, SEED, ...SEARCH_GROUPS].map(entryOf),
     ],
   },
 ];

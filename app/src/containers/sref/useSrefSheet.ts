@@ -27,25 +27,16 @@ import {
   wingLoadingAtom,
   wingLoadingOverrideAtom,
 } from "../../domain/atoms";
+import {
+  PERFORMANCE_TARGET_DEFAULTS,
+  PERFORMANCE_TARGETS_KEY,
+  type PerformanceTargets,
+} from "../../domain/performanceTargets";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { FormField, FormValues } from "./srefFields";
 
-export type PrivateField =
-  | "serviceCeiling"
-  | "takeoffRun"
-  | "rateOfClimb"
-  | "ceilingRoc"
-  | "takeoffSpeed";
+export type PrivateField = keyof PerformanceTargets;
 
-const PRIVATE_DEFAULTS: Record<PrivateField, number> = {
-  serviceCeiling: 18000,
-  takeoffRun: 1500,
-  rateOfClimb: 1600,
-  ceilingRoc: 100,
-  takeoffSpeed: 67.11577841941003,
-};
-
-const PRIVATE_KEY = "kenya-one:sref:private:v1";
 const SHADOW_KEY = "kenya-one:sref:shadows:v1";
 
 export interface SrefSheet {
@@ -92,7 +83,7 @@ export function useSrefSheet(): SrefSheet {
 
   const [privates, setPrivates, resetPrivates] = usePersistentState<
     Record<PrivateField, number>
-  >(PRIVATE_KEY, PRIVATE_DEFAULTS);
+  >(PERFORMANCE_TARGETS_KEY, PERFORMANCE_TARGET_DEFAULTS);
 
   // Sensitivity overrides never mutate the owning stage.
   const [shadows, setShadows, resetShadows] = usePersistentState<
@@ -185,7 +176,7 @@ export function useSrefSheet(): SrefSheet {
       const value = Number(raw);
       if (raw.trim() === "" || !Number.isFinite(value)) return;
 
-      if (field in PRIVATE_DEFAULTS) {
+      if (field in PERFORMANCE_TARGET_DEFAULTS) {
         setPrivates((current) => ({ ...current, [field]: value }));
         return;
       }

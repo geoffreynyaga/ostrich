@@ -321,7 +321,7 @@ const MTOW_CASE_OMITS_OIL_WEIGHT = true;
  */
 const RAYMER_TAIL_USES_WING_THICKNESS_AND_TAPER = true;
 
-import { getAircraftCategoryMeta } from "../../data/aircraftTypes";
+import { isTransportOrBomber, raymerWingWeightLb } from "../../domain/wingWeight";
 
 /**
  * A fourth workbook defect, reproduced for GA parity.
@@ -332,11 +332,6 @@ import { getAircraftCategoryMeta } from "../../data/aircraftTypes";
  */
 const RAYMER_FUSELAGE_ARM_IS_METRES = true;
 
-function isTransportOrBomber(aircraftType?: string): boolean {
-  if (!aircraftType) return false;
-  return getAircraftCategoryMeta(aircraftType).weightFamily === "transport_bomber";
-}
-
 /** Component weight by each method that the workbook fills in for that row. */
 export type MethodWeights = Partial<Record<MethodKey, number>>;
 
@@ -344,33 +339,22 @@ function wingWeights(i: WeightsInputs, workbook: boolean): MethodWeights {
   const { carried: c, seeded: s } = i;
   const sw = c.wingAreaM2 * FT2_PER_M2;
   const nzW = c.ultimateLoadFactor * c.mtowLb;
-  if (isTransportOrBomber(c.aircraftType)) {
-    // Raymer 6th ed., §15.3.2 Cargo/Transport Weights, Eq. (15.25), p. 574.
-    const scsw = 0.25 * sw;
-    const raymer =
-      0.0051 *
-      nzW ** 0.557 *
-      sw ** 0.649 *
-      c.aspectRatio ** 0.5 *
-      c.thicknessToChord ** -0.4 *
-      (1 + c.taperRatio) ** 0.1 *
-      cosDeg(c.sweepQuarterDeg) ** -1.0 *
-      scsw ** 0.1;
-    return { raymer };
-  }
-
-  const lambdaTerm =
-    workbook && RAYMER_WING_LAMBDA_IS_SPAN ? c.wingSpanM : c.taperRatio;
-
-  const raymer =
-    0.036 *
-    sw ** 0.758 *
-    c.fuelWeightLb ** 0.0035 *
-    (c.aspectRatio / cosDeg(c.sweepQuarterDeg) ** 2) ** 0.6 *
-    s.cruiseDynamicPressure ** 0.006 *
-    lambdaTerm ** 0.04 *
-    ((100 * c.thicknessToChord) / cosDeg(c.sweepQuarterDeg)) ** -0.3 *
-    nzW ** 0.49;
+  const raymer = raymerWingWeightLb({
+    aircraftType: c.aircraftType,
+    mtowLb: c.mtowLb,
+    wingAreaFt2: sw,
+    fuelWeightLb: c.fuelWeightLb,
+    aspectRatio: c.aspectRatio,
+    taperRatio:
+      workbook && RAYMER_WING_LAMBDA_IS_SPAN && !isTransportOrBomber(c.aircraftType)
+        ? c.wingSpanM
+        : c.taperRatio,
+    thicknessToChord: c.thicknessToChord,
+    sweepQuarterDeg: c.sweepQuarterDeg,
+    ultimateLoadFactor: c.ultimateLoadFactor,
+    dynamicPressure: s.cruiseDynamicPressure,
+  });
+  if (isTransportOrBomber(c.aircraftType)) return { raymer };
 
   const bFt = c.wingSpanM * FT_PER_M;
   const torenbeek =
