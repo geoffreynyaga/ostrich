@@ -10,6 +10,10 @@
  */
 
 import type { SectionAnalysis, SectionPoint } from "./neuralfoil";
+import type {
+  AerodynamicsLabRequest,
+  AerodynamicsLabResult,
+} from "./aerodynamicsLab";
 import type { AeroClass } from "./aeroClasses";
 import type { TunnelSection } from "./airfoils";
 import type { AircraftType } from "./aircraftTypes";
@@ -33,6 +37,10 @@ type BladeElements = typeof import("../compute/propulsion").bladeElements;
 export interface CalculationClient {
   /** NeuralFoil predictions for an isolated section, separate from measured data. */
   sectionAnalysis(input: SectionAnalysis): Promise<SectionPoint[]>;
+  /** Extended 3D vortex-lattice aerodynamic analysis and wing comparison. */
+  aerodynamicsLab(
+    request: AerodynamicsLabRequest
+  ): Promise<AerodynamicsLabResult>;
   /** Symmetric wing lift distribution and induced drag. */
   liftingLine(
     ...args: Parameters<LiftingLine>
