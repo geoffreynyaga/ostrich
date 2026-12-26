@@ -143,7 +143,7 @@ it("warns when model confidence drops near stall", async () => {
   enter("Angle of attack [°]", "-4");
   enter("End angle [°]", "26");
   expect(
-    await screen.findByText(/Low-confidence angles of 41: \d+ for NACA 2412/)
+    await screen.findByText(/Low confidence at \d+ of 41 angles for NACA 2412/)
   ).toBeVisible();
 });
 
@@ -193,7 +193,7 @@ it("puts the Reynolds and confidence cautions on one line", async () => {
   enter("End angle [°]", "22");
   expect(
     await screen.findByText(
-      /^Reynolds number outside 1,000 to 100 million\. Low-confidence angles of 41: \d+ for NACA 2412\.$/
+      /^Reynolds number outside 1,000 to 100 million\. Low confidence at \d+ of 41 angles for NACA 2412\.$/
     )
   ).toBeVisible();
 });
@@ -210,7 +210,7 @@ it("names only the comparison section when it alone has low confidence", async (
   enter("End angle [°]", "10");
   enter("Compare with", "0012");
   expect(
-    await screen.findByText("Low-confidence angles of 41: 41 for NACA 0012.")
+    await screen.findByText("Low confidence at 41 of 41 angles for NACA 0012.")
   ).toBeVisible();
 });
 

@@ -18,6 +18,7 @@ import {
   type SectionPolarSummary,
 } from "../../api/neuralfoil";
 import license from "../../../packages/neuralfoil/LICENSE.txt?raw";
+import { CHOICE_OPTION, CHOICE_TRACK } from "../choiceOption";
 import { Hint } from "../sheet/Hint";
 import { SectionCurve } from "./SectionCurve";
 
@@ -371,7 +372,9 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                   </div>
                 </div>
 
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <div
+                  className={`mt-1.5 flex flex-wrap gap-1 rounded-lg p-1 ${CHOICE_TRACK}`}
+                >
                   {presetSuggestions.map((code) => {
                     const active = compareDesignation === code;
                     return (
@@ -382,11 +385,7 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                         onClick={() =>
                           setCompareInput(active ? "" : code)
                         }
-                        className={`min-h-8 rounded-md px-2 text-small transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${
-                          active
-                            ? "bg-ink font-medium text-white"
-                            : "bg-studio-fill text-ink hover:bg-studio-rule"
-                        }`}
+                        className={`min-h-8 rounded-md px-2 text-small transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${CHOICE_OPTION}`}
                       >
                         NACA {code}
                       </button>
@@ -740,7 +739,7 @@ function Readout({
     { name: compareDesignation, polar: compareSummary },
   ].flatMap(({ name, polar }) =>
     points.length > 1 && name && polar?.lowConfidenceCount
-      ? [`${polar.lowConfidenceCount} for NACA ${name}`]
+      ? [`${polar.lowConfidenceCount} of ${points.length} angles for NACA ${name}`]
       : []
   );
   const cautions = [
@@ -748,7 +747,7 @@ function Readout({
       ? "Reynolds number outside 1,000 to 100 million"
       : null,
     low.length > 0
-      ? `Low-confidence angles of ${points.length}: ${low.join(", ")}`
+      ? `Low confidence at ${low.join(" and ")}`
       : null,
   ].filter((caution) => caution !== null);
 
