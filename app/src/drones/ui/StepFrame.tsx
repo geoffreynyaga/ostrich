@@ -114,6 +114,7 @@ export function StepFrame({
   after,
   bleed = false,
   stacked = false,
+  clearOfLinks = false,
   children,
 }: {
   step: string;
@@ -135,6 +136,8 @@ export function StepFrame({
   bleed?: boolean;
   /** Puts long view options on their own line, above the links. */
   stacked?: boolean;
+  /** Ends the scrolled content above the links, so they never cover it. */
+  clearOfLinks?: boolean;
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -156,7 +159,9 @@ export function StepFrame({
           </div>
         ) : (
           <div
-            className={`flex flex-col px-4 py-5 lg:absolute lg:inset-0 lg:overflow-y-auto lg:pb-24 lg:pl-[252px] lg:pt-8 ${
+            className={`flex flex-col px-4 py-5 lg:absolute lg:inset-x-0 lg:top-0 lg:overflow-y-auto lg:pl-[252px] lg:pt-8 ${
+              clearOfLinks ? "lg:bottom-[72px] lg:pb-6" : "lg:bottom-0 lg:pb-24"
+            } ${
               wide ? "lg:pr-6" : "lg:pr-[352px]"
             }`}
           >

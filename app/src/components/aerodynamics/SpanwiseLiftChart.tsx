@@ -26,6 +26,11 @@ function ticks([low, high]: Point, count: number): number[] {
 const figure = (value: number) =>
   value.toLocaleString("en-US", { maximumFractionDigits: 4 }).replace("-", "−");
 
+const loadFigure = (value: number) =>
+  value.toLocaleString("en-US", {
+    maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 1,
+  });
+
 /** Spreads label y positions cleanly within [PLOT.top + 12, PLOT.bottom - 12] so none collide with ticks. */
 function spreadWithinPlot(positions: number[]): number[] {
   const items = positions
@@ -175,7 +180,7 @@ export function SpanwiseLiftChart({
     const shortSummary =
       mode === "load"
         ? `Span efficiency ${baseline.spanEfficiency.toFixed(3)}, peak ${
-            peak ? `${peak.newtonsPerMetre.toFixed(1)} N/m` : "0 N/m"
+            peak ? `${loadFigure(peak.newtonsPerMetre)} N/m` : "0 N/m"
           } at y = ${peak ? peak.y.toFixed(2) : "0"} m.${
             comparison
               ? ` Comparison wing: ${comparison.spanEfficiency.toFixed(3)}.`
@@ -342,7 +347,7 @@ export function SpanwiseLiftChart({
                 fontWeight={600}
               >
                 {mode === "load"
-                  ? `Peak ${peakStrip.newtonsPerMetre.toFixed(1)} N/m`
+                  ? `Peak ${loadFigure(peakStrip.newtonsPerMetre)} N/m`
                   : `Peak cl ${peakStrip.cl.toFixed(2)}`}
               </text>
             </g>

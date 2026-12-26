@@ -123,5 +123,13 @@ describe("General Aviation AerodynamicsLab", () => {
     expect(
       await screen.findByRole("columnheader", { name: "+15° sweep" })
     ).toBeInTheDocument();
+    for (const cell of screen.getAllByRole("cell")) {
+      expect(cell.textContent).not.toMatch(/^[-+−]0(\.0+)?( |$)/);
+    }
+
+    await user.click(screen.getByRole("button", { name: "Off" }));
+    expect(
+      screen.queryByRole("columnheader", { name: "+15° sweep" })
+    ).not.toBeInTheDocument();
   });
 });

@@ -309,7 +309,6 @@ export default function AerodynamicsLab() {
         cgX={seed?.cgX}
         display={display}
         onDisplayChange={setDisplay}
-        renderToolbarInPlace
         assumptions={`Attached flow at small angles, without friction, stall or the body.${
           noTail
             ? ""

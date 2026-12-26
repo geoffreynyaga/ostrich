@@ -60,6 +60,13 @@ describe("Drone AerodynamicsStep", () => {
     expect(screen.getByText("Lift / induced drag")).toBeInTheDocument();
     expect(screen.getByText("Neutral point")).toBeInTheDocument();
 
+    const chart = screen.getByRole("heading", { name: "Lift across the span" });
+    expect(
+      screen
+        .getByRole("group", { name: "Camera preset" })
+        .compareDocumentPosition(chart)
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
     // Turn on side-by-side comparison via preset button.
     await user.click(screen.getByRole("button", { name: "−3° twist" }));
     expect(

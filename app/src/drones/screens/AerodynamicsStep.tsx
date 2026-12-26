@@ -9,7 +9,6 @@ import type {
 import {
   AerodynamicsControlRail,
   AerodynamicsLabCanvas,
-  AerodynamicsViewportToolbar,
 } from "../../components/aerodynamics/AerodynamicsLabView";
 import {
   useAerodynamicsLab,
@@ -30,7 +29,6 @@ import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
-import { ViewBar } from "../ui/ViewBar";
 
 interface MissingRequirement {
   stepPath: string;
@@ -256,23 +254,13 @@ export function AerodynamicsStep() {
   );
   if (seed && lab.result) {
     bodyContent = (
-      <>
-        <AerodynamicsLabCanvas
-          result={lab.result}
-          cgX={seed.cgX}
-          display={display}
-          onDisplayChange={setDisplay}
-          renderToolbarInPlace={false}
-          assumptions="Attached flow at small angles, without friction, stall or the body. The tail has a symmetric section at zero incidence."
-        />
-        <ViewBar>
-          <AerodynamicsViewportToolbar
-            display={display}
-            onDisplayChange={setDisplay}
-            hasComparison={Boolean(lab.result.comparison)}
-          />
-        </ViewBar>
-      </>
+      <AerodynamicsLabCanvas
+        result={lab.result}
+        cgX={seed.cgX}
+        display={display}
+        onDisplayChange={setDisplay}
+        assumptions="Attached flow at small angles, without friction, stall or the body. The tail has a symmetric section at zero incidence."
+      />
     );
   } else if (seed && lab.error) {
     bodyContent = <Unavailable>{lab.error}</Unavailable>;
@@ -286,7 +274,7 @@ export function AerodynamicsStep() {
     <StepFrame
       step="aerodynamics"
       title={title}
-      stacked
+      clearOfLinks
       summary={
         baseline
           ? [

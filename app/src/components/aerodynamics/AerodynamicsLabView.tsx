@@ -28,11 +28,12 @@ const fmt = (value: number, digits = 2) =>
     ? value.toLocaleString("en-US", {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
-      })
+      }).replace(/^-(?=[0.]*$)/, "")
     : "—";
 
 const signedFmt = (value: number, digits = 2, unit = "") => {
   if (!Number.isFinite(value)) return "—";
+  if (Number(value.toFixed(digits)) === 0) return "0";
   const prefix = value > 0 ? "+" : "";
   return `${prefix}${fmt(value, digits)}${unit}`;
 };
@@ -245,20 +246,15 @@ export function AerodynamicsControlRail({
           <h2 className="m-0 text-[16px] font-semibold text-ink">
             Compare
           </h2>
-          <button
-            type="button"
-            aria-pressed={controls.comparisonEnabled}
-            onClick={() =>
-              onPatch({ comparisonEnabled: !controls.comparisonEnabled })
-            }
-            className={`min-h-[32px] rounded-md px-3 text-small font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${
-              controls.comparisonEnabled
-                ? "bg-ink text-white"
-                : "bg-studio-fill text-ink hover:bg-studio-rule"
-            }`}
-          >
-            {controls.comparisonEnabled ? "On" : "Off"}
-          </button>
+          <ViewChoice<"off" | "on">
+            label="Compare"
+            value={controls.comparisonEnabled ? "on" : "off"}
+            onChange={(id) => onPatch({ comparisonEnabled: id === "on" })}
+            options={[
+              { id: "off", label: "Off" },
+              { id: "on", label: "On" },
+            ]}
+          />
         </div>
 
         <div className="mb-2 flex flex-wrap gap-1.5">
@@ -350,8 +346,8 @@ export function AerodynamicsControlRail({
   );
 }
 
-/** Reusable camera and layer toolbar (mountable inline or in Drone's ViewBar). */
-export function AerodynamicsViewportToolbar({
+/** Camera and layer options for the 3D view. */
+function AerodynamicsViewportToolbar({
   display,
   onDisplayChange,
   hasComparison,
@@ -408,15 +404,12 @@ export function AerodynamicsLabCanvas({
   cgX,
   display,
   onDisplayChange,
-  renderToolbarInPlace = true,
   assumptions,
 }: {
   result: AerodynamicsLabResult;
   cgX?: number | null;
   display: LatticeDisplayOptions;
   onDisplayChange: (next: LatticeDisplayOptions) => void;
-  /** When false, the parent mounts the toolbar in Drone's ViewBar. */
-  renderToolbarInPlace?: boolean;
   /** What the solution leaves out, for the help tip. */
   assumptions: string;
 }) {
@@ -558,14 +551,6 @@ export function AerodynamicsLabCanvas({
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const toolbar = (
-    <AerodynamicsViewportToolbar
-      display={display}
-      onDisplayChange={onDisplayChange}
-      hasComparison={Boolean(comparison)}
-    />
-  );
-
   const { stability } = baseline;
 
   return (
@@ -577,7 +562,11 @@ export function AerodynamicsLabCanvas({
           options={display}
           cgX={cgX}
         />
-        {renderToolbarInPlace ? toolbar : null}
+        <AerodynamicsViewportToolbar
+          display={display}
+          onDisplayChange={onDisplayChange}
+          hasComparison={Boolean(comparison)}
+        />
       </section>
 
       <SpanwiseLiftChart
