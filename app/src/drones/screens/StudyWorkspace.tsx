@@ -36,6 +36,7 @@ import { EnvelopeStep } from "./EnvelopeStep";
 import { ControlsStep } from "./ControlsStep";
 import { CostStep } from "./CostStep";
 import { EvidenceStep } from "./EvidenceStep";
+import { SensitivityStep } from "./SensitivityStep";
 import { ObjectivesStep } from "./ObjectivesStep";
 import { SearchStep } from "./SearchStep";
 import { ProposalsStep } from "./ProposalsStep";
@@ -118,6 +119,7 @@ function StudyScreens() {
         <Route path="energy" element={<EnergyStep />} />
         <Route path="envelope" element={<EnvelopeStep />} />
         <Route path="evidence" element={<EvidenceStep />} />
+        <Route path="sensitivity" element={<SensitivityStep />} />
         <Route path="objectives" element={<ObjectivesStep />} />
         <Route path="search" element={<SearchStep />} />
         <Route path="proposals" element={<ProposalsStep />} />

@@ -22,6 +22,10 @@ import type { RudderReferenceCatalog } from "./controlReferences";
 import type { MtowSizingRequest } from "./mtowSizing";
 import type { UasSizingRequest, UasSizingResult } from "./uasSizing";
 import type {
+  AviationSensitivityRequest,
+  AviationSensitivityResult,
+} from "./sensitivity";
+import type {
   SrefEngineSpec,
   SrefSizingRequest,
   SrefSizingResult,
@@ -57,6 +61,10 @@ export interface CalculationClient {
   costAnalysis(request: CostAnalysisRequest): Promise<CostAnalysisResult>;
   /** The iterative maximum take-off weight solution. */
   mtowSizing(request: MtowSizingRequest): Promise<ServerData>;
+  /** Local sensitivity and requirement-cost analysis around a confirmed baseline. */
+  aviationSensitivity(
+    request: AviationSensitivityRequest
+  ): Promise<AviationSensitivityResult>;
   /** Mass-fraction take-off weight sizing for an unmanned aircraft. */
   uasSizing(request: UasSizingRequest): Promise<UasSizingResult>;
   /** Every section the wind-tunnel catalogue has measurements for. */

@@ -18,6 +18,7 @@ const OPERATIONS: (keyof CalculationClient)[] = [
   "srefEngines",
   "costAnalysis",
   "mtowSizing",
+  "aviationSensitivity",
   "uasSizing",
   "airfoilCatalog",
   "aircraftTypes",
@@ -58,6 +59,7 @@ describe("calculation client", () => {
       costs,
       sref,
       mtow,
+      sensitivity,
       uas,
     ] = await Promise.all([
       client.srefEngines(),
@@ -80,6 +82,21 @@ describe("calculation client", () => {
         aspectRatio: 7.8,
         crew: 1,
         ldMax: 13,
+      }),
+      client.aviationSensitivity({
+        mtow: {
+          aircraft_type: "GA_Single",
+          altitude: 10000,
+          pax: 3,
+          propellerEfficiency: 0.78,
+          range: 1200,
+          aspectRatio: 7.8,
+          crew: 1,
+          ldMax: 13,
+          payloadLb: 0,
+          method: "raymer",
+        },
+        stepFraction: 0.1,
       }),
       client.uasSizing({
         fixed_weights: { payload_lb: 100, avionics_lb: 0, other_lb: 0 },
@@ -115,6 +132,7 @@ describe("calculation client", () => {
     expect(sref.curves).toHaveLength(19);
     expect(mtow.Status).toBe("Success");
     expect(mtow.finalMTOW).toBeGreaterThan(2800);
+    expect(sensitivity.metrics.takeoffWeightLb.items.length).toBeGreaterThan(0);
     expect(uas.weights.takeoff_lb).toBeGreaterThan(700);
   });
 

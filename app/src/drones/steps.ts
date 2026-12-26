@@ -37,6 +37,7 @@ export const STEP_GROUPS: { title: string; steps: Step[] }[] = [
       { path: "energy", label: "Energy" },
       { path: "envelope", label: "Envelope" },
       { path: "evidence", label: "Evidence" },
+      { path: "sensitivity", label: "Requirement costs" },
     ],
   },
   {

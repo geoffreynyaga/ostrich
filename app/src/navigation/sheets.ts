@@ -55,6 +55,7 @@ export const GROUPS: readonly Group[] = [
       { label: "Cruise", path: "performance/cruise" },
       { label: "Range and endurance", path: "performance/range" },
       { label: "Landing", path: "performance/landing" },
+      { label: "Requirement costs", path: "sensitivity" },
     ],
   },
   {
