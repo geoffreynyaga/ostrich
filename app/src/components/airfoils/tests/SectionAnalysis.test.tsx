@@ -97,13 +97,13 @@ it("compares against a second NACA section with matched flow, chart overlay, and
   await screen.findByRole("slider");
 
   // Reject invalid designation and self-comparison
-  enter("Compare against another airfoil", "9999X");
+  enter("Compare with", "9999X");
   expect(screen.getByText(/Choose a NACA 4- or 5-digit section/)).toBeVisible();
-  enter("Compare against another airfoil", "2412");
+  enter("Compare with", "2412");
   expect(screen.getByText(/Choose a different NACA section/)).toBeVisible();
 
   // Enter valid comparison section
-  enter("Compare against another airfoil", "0012");
+  enter("Compare with", "0012");
   const table = await screen.findByRole("table", {
     name: /Polar comparison between NACA 2412 and NACA 0012/,
   });
@@ -143,7 +143,74 @@ it("warns when model confidence drops near stall", async () => {
   enter("Angle of attack [°]", "-4");
   enter("End angle [°]", "26");
   expect(
-    await screen.findByText(/Model confidence drops below 0\.80/)
+    await screen.findByText(/Low-confidence angles of 41: \d+ for NACA 2412/)
+  ).toBeVisible();
+});
+
+it("sweeps far enough to bracket zero lift and stall at aviation Reynolds numbers", async () => {
+  const { change } = setup();
+  change("4412");
+  await fill();
+  enter("Reynolds number", "6000000");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Sweep −6° to 22°" })
+  );
+  const table = await screen.findByRole("table", {
+    name: "Polar summary for NACA 4412",
+  });
+  expect(within(table).queryByText("—")).toBeNull();
+  expect(within(table).queryByText("Outside sweep")).toBeNull();
+});
+
+it("does not report a stall the sweep never reached", async () => {
+  setup();
+  await fill();
+  enter("End angle [°]", "8");
+  const table = await screen.findByRole("table", {
+    name: "Polar summary for NACA 2412",
+  });
+  expect(within(table).getByText("Outside sweep")).toBeVisible();
+  expect(within(table).getByText(/^≥ /)).toBeVisible();
+});
+
+it("leaves Ncrit for the person to enter when it fills the sweep", async () => {
+  const { calculate } = setup();
+  await userEvent.click(screen.getByText("NeuralFoil section analysis"));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Sweep −6° to 22°" })
+  );
+  enter("Reynolds number", "500000");
+  enter("Mach number", "0.05");
+  expect(screen.getByLabelText("Ncrit")).toHaveValue("");
+  expect(calculate).not.toHaveBeenCalled();
+});
+
+it("puts the Reynolds and confidence cautions on one line", async () => {
+  setup();
+  await fill();
+  enter("Reynolds number", "900");
+  enter("Angle of attack [°]", "-6");
+  enter("End angle [°]", "22");
+  expect(
+    await screen.findByText(
+      /^Reynolds number outside 1,000 to 100 million\. Low-confidence angles of 41: \d+ for NACA 2412\.$/
+    )
+  ).toBeVisible();
+});
+
+it("names only the comparison section when it alone has low confidence", async () => {
+  const { calculate } = setup();
+  calculate.mockImplementation(async (request) =>
+    (await localCalculationClient.sectionAnalysis(request)).map((point) => ({
+      ...point,
+      confidence: request.designation === "0012" ? 0.5 : 0.95,
+    }))
+  );
+  await fill();
+  enter("End angle [°]", "10");
+  enter("Compare with", "0012");
+  expect(
+    await screen.findByText("Low-confidence angles of 41: 41 for NACA 0012.")
   ).toBeVisible();
 });
 

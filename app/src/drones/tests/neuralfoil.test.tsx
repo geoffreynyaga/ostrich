@@ -42,7 +42,7 @@ it("does not estimate a polar from the thickness preview and uses confirmed tip 
     target: { value: "4" },
   });
   expect(await screen.findByText("Model confidence")).toBeVisible();
-  expect(screen.getByText(/highest cruise leg at 100 m/)).toBeVisible();
+  expect(screen.getByText(/^100 m above sea level, Re/)).toBeVisible();
 });
 
 it("uses the highest cruise leg without clamping an unsupported atmosphere", () => {
@@ -83,8 +83,9 @@ it("runs a cruise polar sweep and compares two airfoils in the drone workspace",
     await screen.findByLabelText("Flow conditions"),
     "macRe"
   );
+  fireEvent.change(screen.getByLabelText("Ncrit"), { target: { value: "9" } });
   await userEvent.click(
-    screen.getByRole("button", { name: /Sweep −4° to 18°/ })
+    screen.getByRole("button", { name: /Sweep −6° to 22°/ })
   );
   expect(
     await screen.findByRole("slider", { name: "Inspect angle of attack" })

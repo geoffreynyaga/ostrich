@@ -19,12 +19,14 @@
 import { type SectionCruise } from "../../components/airfoils/SectionAnalysis";
 import { type QuantityStatus } from "../../domain/atoms";
 import {
-  densityAt,
+  densityKgM3,
+  dynamicViscosityPaS,
+  speedOfSoundMps,
+} from "../../domain/atmosphere";
+import {
   KNOT_TO_MPS,
   M_PER_FT,
   MAX_ISA_ALTITUDE_FT,
-  SEA_LEVEL_DENSITY_KG_M3,
-  SEA_LEVEL_DENSITY_SLUG_FT3,
 } from "../../domain/constants";
 import { polhamusLiftSlopePerRad } from "../../domain/liftSlope";
 
@@ -102,7 +104,9 @@ export interface Planform {
   yMgcM: number;
 }
 
-export function planform(inputs: AerofoilInputs): Planform {
+export function planform(
+  inputs: Pick<AerofoilInputs, "wingAreaM2" | "aspectRatio" | "taperRatio">
+): Planform {
   const spanM = Math.sqrt(inputs.wingAreaM2 * inputs.aspectRatio);
   const meanChordM = spanM / inputs.aspectRatio;
   const rootChordM =
@@ -487,7 +491,7 @@ export function aviationCruiseConditions({
     Number.isFinite(taperRatio) &&
     taperRatio > 0;
   if (!taperOk) {
-    quantities.push("taper ratio (root and tip chord)");
+    quantities.push("taper ratio");
     addSheet("Wing and airfoil", "wing-and-airfoil");
   }
 
@@ -502,31 +506,26 @@ export function aviationCruiseConditions({
     };
   }
 
-  const spanM = Math.sqrt(resolvedPlanform.area * resolvedPlanform.aspect);
-  const meanChordM = spanM / resolvedPlanform.aspect;
-  const rootChordM =
-    ((3 / 2) * meanChordM) /
-    ((1 + taperRatio + taperRatio ** 2) / (1 + taperRatio));
-  const tipChordM = rootChordM * taperRatio;
+  const { rootChordM, meanChordM, tipChordM } = planform({
+    wingAreaM2: resolvedPlanform.area,
+    aspectRatio: resolvedPlanform.aspect,
+    taperRatio,
+  });
 
   const altitudeM = cruiseAltitudeFt * M_PER_FT;
-  const tempK = altitudeM <= 11_000 ? 288.15 - 0.0065 * altitudeM : 216.65;
-  const rhoKgM3 =
-    (SEA_LEVEL_DENSITY_KG_M3 * densityAt(cruiseAltitudeFt)) /
-    SEA_LEVEL_DENSITY_SLUG_FT3;
-  const muPaS = (1.458e-6 * tempK ** 1.5) / (tempK + 110.4);
-  const speedOfSoundMps = Math.sqrt(1.4 * 287.05287 * tempK);
   const speedMps = cruiseSpeedKt * KNOT_TO_MPS;
-  const reAt = (chordM: number) => (rhoKgM3 * speedMps * chordM) / muPaS;
+  const reAt = (chordM: number) =>
+    (densityKgM3(altitudeM) * speedMps * chordM) /
+    dynamicViscosityPaS(altitudeM);
 
   return {
     cruise: {
       rootRe: reAt(rootChordM),
       macRe: reAt(meanChordM),
       tipRe: reAt(tipChordM),
-      mach: speedMps / speedOfSoundMps,
+      mach: speedMps / speedOfSoundMps(altitudeM),
       altitudeM,
-      note: `Using confirmed cruise at ${Math.round(cruiseSpeedKt)} kt and ${Math.round(cruiseAltitudeFt).toLocaleString("en-US")} ft (${Math.round(altitudeM).toLocaleString("en-US")} m) above sea level.`,
+      condition: `${cruiseSpeedKt.toLocaleString("en-US")} kt at ${cruiseAltitudeFt.toLocaleString("en-US")} ft`,
     },
     missing: null,
   };

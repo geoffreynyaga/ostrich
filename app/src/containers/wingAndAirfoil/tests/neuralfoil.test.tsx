@@ -131,17 +131,18 @@ it("wires confirmed General Aviation cruise Reynolds and Mach into SectionAnalys
 
   expect(screen.queryByLabelText("Mach number")).toBeNull();
   expect(
-    screen.getByText(/Using confirmed cruise at 140 kt and 10,000 ft/)
+    screen.getByText(/^140 kt at 10,000 ft, Re 6\.56M, Mach 0\.219$/)
   ).toBeVisible();
 
-  fireEvent.click(screen.getByRole("button", { name: /Sweep −4° to 18°/ }));
+  fireEvent.change(screen.getByLabelText("Ncrit"), { target: { value: "9" } });
+  fireEvent.click(screen.getByRole("button", { name: /Sweep −6° to 22°/ }));
   expect(await screen.findByRole("slider")).toBeVisible();
   expect(calculate).toHaveBeenCalledWith(
     expect.objectContaining({
       designation: "2412",
       nCrit: 9,
-      alphaDeg: -4,
-      endDeg: 18,
+      alphaDeg: -6,
+      endDeg: 22,
     })
   );
   const call = calculate.mock.calls[0][0];

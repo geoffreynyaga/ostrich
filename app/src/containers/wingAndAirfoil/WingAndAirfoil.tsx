@@ -27,7 +27,7 @@ import {
   wingTwistDegAtom,
   zeroLiftAlphaDegAtom,
 } from "../../domain/atoms";
-import { M_PER_FT } from "../../domain/constants";
+import { M_PER_FT, MAX_ISA_ALTITUDE_FT } from "../../domain/constants";
 import { layoutInputsAtom, resolvedPlanformAtom } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { NumberEntry, ResetButton } from "../../components/sheet/EntryRow";
@@ -256,10 +256,10 @@ export default function WingAndAirfoil() {
             )}
           </Fragment>
         );
-      })}{" "}
-      before using cruise flow conditions.
+      })}
+      .
       {aviationCruise.missing.outOfAtmosphereRange
-        ? " Cruise analysis covers 0 to 65,617 ft above sea level."
+        ? ` Altitude limit: 0 to ${MAX_ISA_ALTITUDE_FT.toLocaleString("en-US")} ft.`
         : ""}
     </p>
   ) : undefined;

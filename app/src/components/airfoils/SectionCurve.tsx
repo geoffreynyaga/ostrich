@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import {
   LOW_CONFIDENCE_THRESHOLD,
@@ -51,7 +51,7 @@ function pointXY(point: SectionPoint, mode: PolarChartMode): XY {
     case "drag":
       return { x: point.cd, y: point.cl };
     case "ld":
-      return { x: point.alphaDeg, y: point.cd > 0 ? point.cl / point.cd : 0 };
+      return { x: point.alphaDeg, y: point.cl / point.cd };
     case "moment":
       return { x: point.alphaDeg, y: point.cm };
   }
@@ -109,16 +109,15 @@ function formatTick(value: number, isDragX = false): string {
 
 const formatAngle = (alphaDeg: number) => `${Number(alphaDeg.toPrecision(6))}°`;
 
-const VIEW_W = 420;
+const TEXT_PX = 13;
+const DEFAULT_WIDTH = 420;
+const NARROW_WIDTH = 360;
 const VIEW_H = 232;
-const PLOT = {
-  left: 54,
-  right: 336,
-  top: 18,
-  bottom: 186,
-};
-const PLOT_W = PLOT.right - PLOT.left;
-const PLOT_H = PLOT.bottom - PLOT.top;
+const LABEL_COLUMN = 80;
+const PLOT_LEFT = 42;
+const PLOT_TOP = 10;
+const PLOT_BOTTOM = 188;
+const PLOT_H = PLOT_BOTTOM - PLOT_TOP;
 
 export interface SectionCurveProps {
   points: SectionPoint[];
@@ -144,6 +143,21 @@ export function SectionCurve({
   const [mode, setMode] = useState<PolarChartMode>("lift");
   const safeIndex = Math.max(0, Math.min(points.length - 1, index));
 
+  // One drawing unit is one pixel, so text keeps its size in a narrow panel.
+  const frame = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  useEffect(() => {
+    if (!frame.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setWidth(entry.contentRect.width);
+    });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, []);
+  const plotRight = width - LABEL_COLUMN;
+  const plotW = plotRight - PLOT_LEFT;
+  const xTickTarget = width < NARROW_WIDTH ? 3 : 4;
+
   const primaryXY = useMemo(
     () => points.map((point) => pointXY(point, mode)),
     [points, mode]
@@ -161,18 +175,18 @@ export function SectionCurve({
     const xs = all.map((p) => p.x);
     const ys = all.map((p) => p.y);
     return {
-      xAxis: niceAxis(Math.min(...xs), Math.max(...xs), 4),
+      xAxis: niceAxis(Math.min(...xs), Math.max(...xs), xTickTarget),
       yAxis: niceAxis(Math.min(...ys), Math.max(...ys), 4),
     };
-  }, [primaryXY, compareXY]);
+  }, [primaryXY, compareXY, xTickTarget]);
 
   const toSvgX = (value: number) =>
-    PLOT.left +
+    PLOT_LEFT +
     (xAxis.max === xAxis.min
-      ? PLOT_W / 2
-      : ((value - xAxis.min) / (xAxis.max - xAxis.min)) * PLOT_W);
+      ? plotW / 2
+      : ((value - xAxis.min) / (xAxis.max - xAxis.min)) * plotW);
   const toSvgY = (value: number) =>
-    PLOT.bottom -
+    PLOT_BOTTOM -
     (yAxis.max === yAxis.min
       ? PLOT_H / 2
       : ((value - yAxis.min) / (yAxis.max - yAxis.min)) * PLOT_H);
@@ -188,14 +202,13 @@ export function SectionCurve({
   const primaryPath = pathOf(primaryXY);
   const comparePath = compareXY ? pathOf(compareXY) : null;
 
-  // Compute low-confidence alpha bands for alpha-axis charts.
   const lowConfBands = useMemo(() => {
     if (mode === "drag" || points.length < 2) return [];
     const mapX = (value: number) =>
-      PLOT.left +
+      PLOT_LEFT +
       (xAxis.max === xAxis.min
-        ? PLOT_W / 2
-        : ((value - xAxis.min) / (xAxis.max - xAxis.min)) * PLOT_W);
+        ? plotW / 2
+        : ((value - xAxis.min) / (xAxis.max - xAxis.min)) * plotW);
     const bands: { id: string; x1: number; x2: number }[] = [];
     let start: number | null = null;
     for (let i = 0; i < points.length; i += 1) {
@@ -218,26 +231,23 @@ export function SectionCurve({
       });
     }
     return bands;
-  }, [mode, points, xAxis.min, xAxis.max]);
+  }, [mode, points, plotW, xAxis.min, xAxis.max]);
 
-  // Direct end-of-line label positions with collision avoidance.
   const primaryEnd = primaryXY[primaryXY.length - 1];
   const compareEnd = compareXY ? compareXY[compareXY.length - 1] : null;
   let primaryLabelY = toSvgY(primaryEnd.y);
   let compareLabelY = compareEnd ? toSvgY(compareEnd.y) : null;
+  const clampLabelY = (y: number, inset = 0) =>
+    Math.max(PLOT_TOP + 8 + inset, Math.min(PLOT_BOTTOM - 2 - inset, y));
   if (compareLabelY !== null && Math.abs(primaryLabelY - compareLabelY) < 15) {
-    const mid = (primaryLabelY + compareLabelY) / 2;
-    if (primaryLabelY <= compareLabelY) {
-      primaryLabelY = mid - 8;
-      compareLabelY = mid + 8;
-    } else {
-      primaryLabelY = mid + 8;
-      compareLabelY = mid - 8;
-    }
+    const offset = primaryLabelY <= compareLabelY ? 8 : -8;
+    const mid = clampLabelY((primaryLabelY + compareLabelY) / 2, 8);
+    primaryLabelY = mid - offset;
+    compareLabelY = mid + offset;
+  } else {
+    primaryLabelY = clampLabelY(primaryLabelY);
+    if (compareLabelY !== null) compareLabelY = clampLabelY(compareLabelY);
   }
-  const clampLabelY = (y: number) => Math.max(PLOT.top + 8, Math.min(PLOT.bottom - 2, y));
-  primaryLabelY = clampLabelY(primaryLabelY);
-  if (compareLabelY !== null) compareLabelY = clampLabelY(compareLabelY);
 
   const selectedPoint = points[safeIndex];
   const selectedXY = primaryXY[safeIndex];
@@ -266,7 +276,7 @@ export function SectionCurve({
   const handleSvgClick = (event: MouseEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const svgX = ((event.clientX - rect.left) / rect.width) * VIEW_W;
+    const svgX = ((event.clientX - rect.left) / rect.width) * width;
     const svgY = ((event.clientY - rect.top) / rect.height) * VIEW_H;
     let best = safeIndex;
     let bestDist = Number.POSITIVE_INFINITY;
@@ -302,35 +312,35 @@ export function SectionCurve({
         ))}
       </div>
 
-      <div className="mt-2">
+      <div ref={frame} className="mt-2">
+        <p aria-hidden className="m-0 mb-1 text-small text-ink-muted">
+          {MODES[mode].yTitle}
+        </p>
         <svg
-          viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+          viewBox={`0 0 ${width} ${VIEW_H}`}
           role="img"
           className="block w-full cursor-crosshair select-none"
           aria-label={ariaDescription}
           onClick={handleSvgClick}
         >
-          {/* Low-confidence regions for alpha-axis charts */}
           {lowConfBands.map((band) => (
             <rect
               key={`lowconf-${band.id}`}
               x={Math.min(band.x1, band.x2) - 2}
-              y={PLOT.top}
+              y={PLOT_TOP}
               width={Math.max(4, Math.abs(band.x2 - band.x1) + 4)}
               height={PLOT_H}
               fill="#FDECE7"
             />
           ))}
-
-          {/* Horizontal gridlines and Y ticks */}
           {yAxis.ticks.map((tick) => {
             const y = toSvgY(tick);
             const isZero = tick === 0 && yAxis.min < 0 && yAxis.max > 0;
             return (
               <g key={`y-${tick}`}>
                 <line
-                  x1={PLOT.left}
-                  x2={PLOT.right}
+                  x1={PLOT_LEFT}
+                  x2={plotRight}
                   y1={y}
                   y2={y}
                   stroke={isZero ? "#5A6068" : "#DCDAD4"}
@@ -338,19 +348,17 @@ export function SectionCurve({
                   strokeWidth={1}
                 />
                 <text
-                  x={PLOT.left - 6}
-                  y={y + 3.5}
+                  x={PLOT_LEFT - 6}
+                  y={y + 4.5}
                   textAnchor="end"
                   fill="#5A6068"
-                  fontSize={10.5}
+                  fontSize={TEXT_PX}
                 >
                   {formatTick(tick)}
                 </text>
               </g>
             );
           })}
-
-          {/* Vertical gridlines and X ticks */}
           {xAxis.ticks.map((tick) => {
             const x = toSvgX(tick);
             const isZero = tick === 0 && xAxis.min < 0 && xAxis.max > 0;
@@ -359,47 +367,33 @@ export function SectionCurve({
                 <line
                   x1={x}
                   x2={x}
-                  y1={PLOT.top}
-                  y2={PLOT.bottom}
+                  y1={PLOT_TOP}
+                  y2={PLOT_BOTTOM}
                   stroke={isZero ? "#5A6068" : "#DCDAD4"}
                   strokeOpacity={isZero ? 0.45 : 0.75}
                   strokeWidth={1}
                 />
                 <text
                   x={x}
-                  y={PLOT.bottom + 15}
+                  y={PLOT_BOTTOM + 18}
                   textAnchor="middle"
                   fill="#5A6068"
-                  fontSize={10.5}
+                  fontSize={TEXT_PX}
                 >
                   {formatTick(tick, mode === "drag")}
                 </text>
               </g>
             );
           })}
-
-          {/* Axis titles */}
           <text
-            x={PLOT.left + PLOT_W / 2}
+            x={PLOT_LEFT + plotW / 2}
             y={VIEW_H - 6}
             textAnchor="middle"
             fill="#5A6068"
-            fontSize={11}
+            fontSize={TEXT_PX}
           >
             {MODES[mode].xTitle}
           </text>
-          <text
-            x={14}
-            y={PLOT.top + PLOT_H / 2}
-            textAnchor="middle"
-            fill="#5A6068"
-            fontSize={11}
-            transform={`rotate(-90 14 ${PLOT.top + PLOT_H / 2})`}
-          >
-            {MODES[mode].yTitle}
-          </text>
-
-          {/* Comparison curve (muted dashed 2px) */}
           {comparePath ? (
             <path
               d={comparePath}
@@ -411,8 +405,6 @@ export function SectionCurve({
               strokeLinecap="round"
             />
           ) : null}
-
-          {/* Primary curve (ink solid 2.5px) */}
           <path
             d={primaryPath}
             fill="none"
@@ -421,8 +413,6 @@ export function SectionCurve({
             strokeLinejoin="round"
             strokeLinecap="round"
           />
-
-          {/* Low-confidence sample markers on Drag polar */}
           {mode === "drag"
             ? points.map((point, i) =>
                 point.confidence < LOW_CONFIDENCE_THRESHOLD ? (
@@ -436,30 +426,26 @@ export function SectionCurve({
                 ) : null
               )
             : null}
-
-          {/* Direct end-of-line labels */}
           <text
-            x={PLOT.right + 6}
-            y={primaryLabelY + 3.5}
+            x={plotRight + 6}
+            y={primaryLabelY + 4.5}
             fill="#14171A"
-            fontSize={11}
+            fontSize={TEXT_PX}
             fontWeight={600}
           >
             NACA {designation}
           </text>
           {compareDesignation && compareLabelY !== null ? (
             <text
-              x={PLOT.right + 6}
-              y={compareLabelY + 3.5}
+              x={plotRight + 6}
+              y={compareLabelY + 4.5}
               fill="#5A6068"
-              fontSize={11}
+              fontSize={TEXT_PX}
               fontWeight={500}
             >
               NACA {compareDesignation}
             </text>
           ) : null}
-
-          {/* Selected sample marker on comparison curve */}
           {selectedCompareXY ? (
             <circle
               cx={toSvgX(selectedCompareXY.x)}
@@ -470,8 +456,6 @@ export function SectionCurve({
               strokeWidth={2}
             />
           ) : null}
-
-          {/* Selected sample marker on primary curve */}
           <circle
             cx={toSvgX(selectedXY.x)}
             cy={toSvgY(selectedXY.y)}
@@ -484,21 +468,8 @@ export function SectionCurve({
       </div>
 
       <figcaption className="mt-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-small">
-          <span className="font-medium text-ink tabular-nums">
-            Angle of attack {formatAngle(selectedPoint.alphaDeg)}
-          </span>
-          <span
-            className={
-              selectedLowConf
-                ? "rounded bg-accent-wash px-2 py-0.5 font-medium text-accent-dark tabular-nums"
-                : "text-ink-muted tabular-nums"
-            }
-          >
-            {selectedLowConf
-              ? `Low confidence (${selectedPoint.confidence.toFixed(2)})`
-              : `Confidence ${selectedPoint.confidence.toFixed(2)}`}
-          </span>
+        <div className="text-small font-medium text-ink tabular-nums">
+          Angle of attack {formatAngle(selectedPoint.alphaDeg)}
         </div>
 
         <div className="mt-1 flex items-center gap-2">

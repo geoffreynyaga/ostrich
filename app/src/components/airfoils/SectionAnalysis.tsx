@@ -72,7 +72,7 @@ const outputs = {
   ],
   confidence: [
     "Model confidence",
-    "A score between 0 and 1. Lower scores flag sensitive or unfamiliar inputs. This score does not measure the probability of a correct answer.",
+    `A score from 0 to 1 that flags sensitive or unfamiliar inputs, not the probability of a correct answer. Scores below ${LOW_CONFIDENCE_THRESHOLD.toFixed(2)} are marked in red, a limit chosen for this app.`,
   ],
 } as const;
 
@@ -82,8 +82,8 @@ export interface SectionCruise {
   tipRe: number;
   mach: number;
   altitudeM: number;
-  /** Optional custom description for the active cruise condition. */
-  note?: string;
+  /** The cruise speed and altitude, in the units of the workspace. */
+  condition?: string;
 }
 
 interface Props {
@@ -191,9 +191,8 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
   const fillPolarRange = () => {
     setInputs((current) => ({
       ...current,
-      nCrit: current.nCrit.trim() ? current.nCrit : "9",
-      alphaDeg: "-4",
-      endDeg: "18",
+      alphaDeg: "-6",
+      endDeg: "22",
     }));
   };
 
@@ -207,10 +206,6 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
       </summary>
       {open && (
         <>
-          <p className="m-0 mb-2 text-ink-muted">
-            2D estimates with natural transition on both surfaces. These leave
-            the wing design and measured stall limits unchanged.
-          </p>
           {!designation ? (
             <p className="text-accent-dark">
               Select or enter a NACA section above to run an analysis.
@@ -219,12 +214,19 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
             <>
               {cruise !== undefined && (
                 <>
-                  <label
-                    htmlFor={id + "-station"}
-                    className="block font-medium"
-                  >
-                    Flow conditions
-                  </label>
+                  <div className="flex items-center gap-1">
+                    <label htmlFor={id + "-station"} className="font-medium">
+                      Flow conditions
+                    </label>
+                    <Hint
+                      inputId={id + "-station"}
+                      spec={{
+                        label: "Flow conditions",
+                        body: "Cruise options use the confirmed cruise speed, altitude and wing chords on a standard day. A mission with several cruise legs uses the highest.",
+                        cite: "ISO 2533:1975. US Standard Atmosphere, 1976, for viscosity.",
+                      }}
+                    />
+                  </div>
                   <select
                     id={id + "-station"}
                     className="mt-1 mb-2 min-h-8 w-full rounded-md bg-studio-fill px-2 focus-visible:outline-2"
@@ -241,10 +243,10 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                   {!custom &&
                     (cruise ? (
                       <p className="m-0 mb-2 text-ink-muted">
-                        {cruise.note ??
-                          `Using the highest cruise leg at ${cruise.altitudeM.toFixed(0)} m above sea level.`}{" "}
+                        {cruise.condition ??
+                          `${cruise.altitudeM.toFixed(0)} m above sea level`}
                         {activeRe !== null
-                          ? `Re ${formatRe(activeRe)}, Mach ${cruise.mach.toFixed(3)}.`
+                          ? `, Re ${formatRe(activeRe)}, Mach ${cruise.mach.toFixed(3)}`
                           : ""}
                       </p>
                     ) : (
@@ -319,8 +321,16 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                   onClick={fillPolarRange}
                   className="min-h-8 rounded-md bg-studio-fill px-2.5 text-small font-medium text-ink hover:bg-studio-rule focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
                 >
-                  Sweep −4° to 18°
+                  Sweep −6° to 22°
                 </button>
+                <Hint
+                  inputId={id + "-sweep"}
+                  spec={{
+                    label: "Sweep",
+                    body: "2D estimates with natural transition on both surfaces. They leave the wing design and measured stall limits unchanged.",
+                    cite: source,
+                  }}
+                />
               </div>
 
               <div className="mt-3 border-t border-studio-fill pt-2.5">
@@ -329,14 +339,14 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                     htmlFor={id + "-compare"}
                     className="font-medium text-ink"
                   >
-                    Compare against another airfoil
+                    Compare with
                   </label>
                   <div className="flex min-w-[140px] flex-1 items-center gap-1.5">
                     <input
                       id={id + "-compare"}
                       type="text"
                       autoComplete="off"
-                      placeholder="e.g. 0012 or 4412"
+                      placeholder="Not set"
                       value={compareInput}
                       aria-invalid={!!compareError}
                       aria-describedby={
@@ -408,12 +418,6 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
 
               {request && (
                 <>
-                  {(request.reynolds < 1e3 || request.reynolds > 1e8) && (
-                    <p className="text-accent-dark">
-                      This Reynolds number is outside most training cases. Check
-                      these estimates independently.
-                    </p>
-                  )}
                   {query.isPending && (
                     <p role="status">Calculating section coefficients…</p>
                   )}
@@ -452,6 +456,7 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                     <Readout
                       key={JSON.stringify(request)}
                       points={query.data}
+                      reynolds={request.reynolds}
                       designation={request.designation}
                       comparePoints={
                         compareQuery.isSuccess ? compareQuery.data : null
@@ -506,7 +511,13 @@ function PolarSummaryTable({
 
   const rows = useMemo<SummaryRow[]>(() => {
     const formatStall = (summary: SectionPolarSummary) =>
-      `${summary.alphaStallDeg.toFixed(1)}°${summary.stallAtBoundary ? " (edge)" : ""}`;
+      summary.stallAtBoundary
+        ? "Outside sweep"
+        : `${summary.alphaStallDeg.toFixed(1)}°`;
+    const formatClMax = (summary: SectionPolarSummary) =>
+      `${summary.stallAtBoundary ? "≥ " : ""}${summary.clMax.toFixed(3)}`;
+    const stallFound =
+      !primary.stallAtBoundary && !compare?.stallAtBoundary;
     const formatZeroLift = (summary: SectionPolarSummary) => {
       if (summary.alphaZeroLiftDeg === null) return "—";
       const val =
@@ -531,10 +542,10 @@ function PolarSummaryTable({
     return [
       {
         metric: "CL max",
-        primary: primary.clMax.toFixed(3),
-        compare: compare ? compare.clMax.toFixed(3) : undefined,
+        primary: formatClMax(primary),
+        compare: compare ? formatClMax(compare) : undefined,
         delta: compare
-          ? formatDelta(compare.clMax - primary.clMax, 3)
+          ? formatDelta(stallFound ? compare.clMax - primary.clMax : null, 3)
           : undefined,
       },
       {
@@ -542,7 +553,11 @@ function PolarSummaryTable({
         primary: formatStall(primary),
         compare: compare ? formatStall(compare) : undefined,
         delta: compare
-          ? formatDelta(compare.alphaStallDeg - primary.alphaStallDeg, 1, "°")
+          ? formatDelta(
+              stallFound ? compare.alphaStallDeg - primary.alphaStallDeg : null,
+              1,
+              "°"
+            )
           : undefined,
       },
       {
@@ -691,23 +706,20 @@ function PolarSummaryTable({
           ))}
         </tbody>
       </table>
-      {hasCompare ? (
-        <p className="m-0 border-t border-studio-fill px-1.5 py-1.5 text-small text-ink-muted">
-          Delta shows NACA {compareDesignation} minus NACA {primaryDesignation}.
-        </p>
-      ) : null}
     </div>
   );
 }
 
 function Readout({
   points,
+  reynolds,
   designation,
   comparePoints,
   compareDesignation,
   id,
 }: {
   points: SectionPoint[];
+  reynolds: number;
   designation: string;
   comparePoints?: SectionPoint[] | null;
   compareDesignation?: string | null;
@@ -723,9 +735,22 @@ function Readout({
   );
 
   const showSummaryTable = summary !== null && (points.length > 1 || !!compareSummary);
-  const hasLowConfidence =
-    (summary !== null && summary.lowConfidenceCount > 0) ||
-    (compareSummary !== null && compareSummary.lowConfidenceCount > 0);
+  const low = [
+    { name: designation, polar: summary },
+    { name: compareDesignation, polar: compareSummary },
+  ].flatMap(({ name, polar }) =>
+    points.length > 1 && name && polar?.lowConfidenceCount
+      ? [`${polar.lowConfidenceCount} for NACA ${name}`]
+      : []
+  );
+  const cautions = [
+    reynolds < 1e3 || reynolds > 1e8
+      ? "Reynolds number outside 1,000 to 100 million"
+      : null,
+    low.length > 0
+      ? `Low-confidence angles of ${points.length}: ${low.join(", ")}`
+      : null,
+  ].filter((caution) => caution !== null);
 
   return (
     <div className="mt-3">
@@ -740,37 +765,13 @@ function Readout({
         />
       )}
 
-      {hasLowConfidence && summary ? (
+      {cautions.length > 0 ? (
         <p
           role="status"
           className="my-2 rounded-md bg-accent-wash px-3 py-2 text-small text-accent-dark"
         >
-          Model confidence drops below {LOW_CONFIDENCE_THRESHOLD.toFixed(2)} at{" "}
-          {summary.lowConfidenceCount} of {points.length} sampled{" "}
-          {points.length === 1 ? "angle" : "angles"} for NACA {designation}
-          {compareSummary && compareDesignation && compareSummary.lowConfidenceCount > 0
-            ? ` (and ${compareSummary.lowConfidenceCount} for NACA ${compareDesignation})`
-            : ""}
-          . Confidence is {summary.confidenceAtStall.toFixed(2)} at peak CL and{" "}
-          {summary.confidenceAtMaxLd.toFixed(2)} at max L/D; verify stall
-          predictions independently.
+          {cautions.join(". ")}.
         </p>
-      ) : null}
-
-      {points.length > 1 && summary?.stallAtBoundary ? (
-        <p className="my-2 text-small text-ink-muted">
-          Peak CL sits at an edge of the sweep ({summary.alphaStallDeg.toFixed(1)}°).
-          Widen the angle range to bracket stall.
-        </p>
-      ) : null}
-
-      {showSummaryTable && summary ? (
-        <PolarSummaryTable
-          primaryDesignation={designation}
-          primary={summary}
-          compareDesignation={compareDesignation}
-          compare={compareSummary}
-        />
       ) : null}
 
       <dl className="m-0 mt-3 grid gap-x-6 gap-y-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,244px),1fr))]">
@@ -801,10 +802,15 @@ function Readout({
           );
         })}
       </dl>
-      <p className="mb-0 mt-2 text-ink-muted">
-        Lower confidence flags sensitive or unfamiliar conditions. Verify
-        estimates near stall independently.
-      </p>
+
+      {showSummaryTable && summary ? (
+        <PolarSummaryTable
+          primaryDesignation={designation}
+          primary={summary}
+          compareDesignation={compareDesignation}
+          compare={compareSummary}
+        />
+      ) : null}
     </div>
   );
 }

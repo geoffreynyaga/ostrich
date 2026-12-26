@@ -4,7 +4,7 @@ import { isGeneratable, nacaSection } from "../domain/naca";
 
 export const NEURALFOIL_VERSION = "0.4.3 small";
 
-/** NeuralFoil confidence below this value flags sensitive or unfamiliar flow conditions. */
+/** This app's own choice of where to mark a prediction, and the page says so. */
 export const LOW_CONFIDENCE_THRESHOLD = 0.8;
 
 // The same schema accepts entry text or resolved numbers at the client boundary.
@@ -95,7 +95,7 @@ export function summarizeSectionPolar(
   let maxClIndex = 0;
   let minCdIndex = 0;
   let maxLdIndex = 0;
-  let maxLd = Number.NEGATIVE_INFINITY;
+  let maxLd = sorted[0].cl / sorted[0].cd;
   let minConfidence = sorted[0].confidence;
   let lowConfidenceCount = 0;
 
@@ -103,7 +103,7 @@ export function summarizeSectionPolar(
     const point = sorted[i];
     if (point.cl > sorted[maxClIndex].cl) maxClIndex = i;
     if (point.cd < sorted[minCdIndex].cd) minCdIndex = i;
-    const ld = point.cd > 0 ? point.cl / point.cd : Number.NEGATIVE_INFINITY;
+    const ld = point.cl / point.cd;
     if (ld > maxLd) {
       maxLd = ld;
       maxLdIndex = i;
@@ -112,38 +112,20 @@ export function summarizeSectionPolar(
     if (point.confidence < lowConfidenceThreshold) lowConfidenceCount += 1;
   }
 
+  // Only a crossing from negative to positive lift is the zero-lift angle.
   let alphaZeroLiftDeg: number | null = null;
-  let bestPositiveCrossingDist = Number.POSITIVE_INFINITY;
-  let bestAnyCrossingDist = Number.POSITIVE_INFINITY;
-  let fallbackZeroLiftDeg: number | null = null;
-
-  for (let i = 0; i < sorted.length; i += 1) {
-    const curr = sorted[i];
-    if (curr.cl === 0) {
-      const dist = Math.abs(curr.alphaDeg);
-      if (dist < bestPositiveCrossingDist) {
-        bestPositiveCrossingDist = dist;
-        alphaZeroLiftDeg = curr.alphaDeg;
-      }
-      continue;
-    }
-    if (i === 0) continue;
+  for (let i = 1; i < sorted.length; i += 1) {
     const prev = sorted[i - 1];
-    if (prev.cl === 0) continue;
-    if ((prev.cl < 0 && curr.cl > 0) || (prev.cl > 0 && curr.cl < 0)) {
-      const zeroAlpha =
-        prev.alphaDeg +
-        ((0 - prev.cl) / (curr.cl - prev.cl)) * (curr.alphaDeg - prev.alphaDeg);
-      const dist = Math.abs(zeroAlpha);
-      if (prev.cl < 0 && curr.cl > 0) {
-        if (dist < bestPositiveCrossingDist) {
-          bestPositiveCrossingDist = dist;
-          alphaZeroLiftDeg = zeroAlpha;
-        }
-      } else if (dist < bestAnyCrossingDist) {
-        bestAnyCrossingDist = dist;
-        fallbackZeroLiftDeg = zeroAlpha;
-      }
+    const curr = sorted[i];
+    if (prev.cl <= 0 && curr.cl >= 0 && curr.cl > prev.cl) {
+      const crossing =
+        prev.alphaDeg -
+        (prev.cl * (curr.alphaDeg - prev.alphaDeg)) / (curr.cl - prev.cl);
+      if (
+        alphaZeroLiftDeg === null ||
+        Math.abs(crossing) < Math.abs(alphaZeroLiftDeg)
+      )
+        alphaZeroLiftDeg = crossing;
     }
   }
 
@@ -158,10 +140,10 @@ export function summarizeSectionPolar(
       sorted.length <= 1 ||
       maxClIndex === 0 ||
       maxClIndex === sorted.length - 1,
-    alphaZeroLiftDeg: alphaZeroLiftDeg ?? fallbackZeroLiftDeg,
+    alphaZeroLiftDeg,
     cdMin: minCdPoint.cd,
     clAtCdMin: minCdPoint.cl,
-    maxLd: Number.isFinite(maxLd) ? maxLd : 0,
+    maxLd,
     alphaMaxLdDeg: maxLdPoint.alphaDeg,
     minConfidence,
     lowConfidenceCount,
