@@ -20,9 +20,9 @@ import { SheetFrame, SheetShell } from "../../components/sheet/SheetFrame";
 import type { Waiting } from "../../components/sheet/waiting";
 import {
   buildTrapezoidalSurface,
-  isaDensityKgM3,
   surfaceMac,
 } from "../../compute/aerodynamicsLab";
+import { densityKgM3 } from "../../domain/atmosphere";
 import {
   activeProjectIdAtom,
   aspectRatioAtom,
@@ -227,7 +227,7 @@ export default function AerodynamicsLab() {
 
     const airspeedMps = cruiseSpeedKnots * KNOT_TO_MPS;
     const altitudeM = cruiseAltitudeFt * M_PER_FT;
-    const rho = isaDensityKgM3(altitudeM);
+    const rho = densityKgM3(altitudeM);
     const weightN = mtowLb * NEWTON_PER_LBF;
     const q = 0.5 * rho * airspeedMps * airspeedMps;
     const cruiseCl = weightN / (q * planform.area);

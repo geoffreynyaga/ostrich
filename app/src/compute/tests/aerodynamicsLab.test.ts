@@ -4,10 +4,10 @@ import {
   analyzeAerodynamicsLab,
   buildTrapezoidalSurface as trapezoid,
   compareWingDesigns,
-  isaDensityKgM3,
 } from "../aerodynamicsLab";
 import { aerodynamicsLabRequestSchema } from "../../api/aerodynamicsLab";
 import { localCalculationClient } from "../../api/localCalculationClient";
+import { densityKgM3 } from "../../domain/atmosphere";
 
 type SurfaceInput = Parameters<typeof trapezoid>[0];
 type Request = Parameters<typeof analyzeAerodynamicsLab>[0];
@@ -417,8 +417,8 @@ describe("extended VLM engine (aerodynamicsLab)", () => {
   });
 
   it("computes ISA air density accurately from sea level into stratosphere", () => {
-    expect(isaDensityKgM3(0)).toBeCloseTo(1.225, 3);
-    expect(isaDensityKgM3(5000)).toBeLessThan(isaDensityKgM3(0));
-    expect(isaDensityKgM3(15000)).toBeLessThan(isaDensityKgM3(11000));
+    expect(densityKgM3(0)).toBeCloseTo(1.225, 3);
+    expect(densityKgM3(5000)).toBeLessThan(densityKgM3(0));
+    expect(densityKgM3(15000)).toBeLessThan(densityKgM3(11000));
   });
 });
