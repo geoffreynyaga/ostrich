@@ -29,6 +29,7 @@ import {
   MAX_ISA_ALTITUDE_FT,
 } from "../../domain/constants";
 import { polhamusLiftSlopePerRad } from "../../domain/liftSlope";
+import { rootChord } from "../../domain/planform";
 
 const FT_PER_M = 3.28;
 const FT2_PER_M2 = 10.7639;
@@ -96,9 +97,9 @@ export interface Planform {
   spanM: number;
   /** Workbook B7 — span / AR, m. */
   meanChordM: number;
-  /** Workbook B8, m. */
+  /** Chord at the centreline, m. */
   rootChordM: number;
-  /** Workbook B9, m. */
+  /** Root chord times the taper ratio, m. */
   tipChordM: number;
   /** Workbook B16 — spanwise station of the mean chord, m. */
   yMgcM: number;
@@ -109,9 +110,8 @@ export function planform(
 ): Planform {
   const spanM = Math.sqrt(inputs.wingAreaM2 * inputs.aspectRatio);
   const meanChordM = spanM / inputs.aspectRatio;
-  const rootChordM =
-    ((3 / 2) * meanChordM) /
-    ((1 + inputs.taperRatio + inputs.taperRatio ** 2) / (1 + inputs.taperRatio));
+  // B8 inverts the mean aerodynamic chord but is fed area / span, so it is not used.
+  const rootChordM = rootChord(meanChordM, inputs.taperRatio);
   return {
     spanM,
     meanChordM,
@@ -129,9 +129,9 @@ export interface FlowConditions {
   reynoldsMeanChordTakeoff: number;
   /** Workbook F8 — at the mean chord, cruise. */
   reynoldsMeanChordCruise: number;
-  /** Workbook F10 — at the root chord, stall speed. */
+  /** At the root chord, stall speed. */
   reynoldsRootStall: number;
-  /** Workbook F12 — at the tip chord, stall speed. */
+  /** At the tip chord, stall speed. */
   reynoldsTipStall: number;
   /** Workbook F15 — Mach number at the stall. */
   machAtStall: number;

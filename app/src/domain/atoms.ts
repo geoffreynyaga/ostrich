@@ -23,6 +23,7 @@ import {
 } from "./constants";
 import { estimatedFuselageLengthM } from "./fuselageLength";
 import { polhamusLiftSlopePerRad } from "./liftSlope";
+import { rootChord } from "./planform";
 import { Stage, STAGES } from "./stages";
 import {
   armFraction,
@@ -874,9 +875,8 @@ export const wingspanMAtom = atom((get) => get(wingspanFtAtom) * M_PER_FT);
 
 export const meanChordMAtom = atom((get) => get(meanChordFtAtom) * M_PER_FT);
 
-// @link Wing & Airfoil!B8
-export const rootChordFtAtom = atom(
-  (get) => (2 * get(meanChordFtAtom)) / (1 + get(taperRatioAtom))
+export const rootChordFtAtom = atom((get) =>
+  rootChord(get(meanChordFtAtom), get(taperRatioAtom))
 );
 
 // Confirmation gates dependent results; it does not change a quantity.

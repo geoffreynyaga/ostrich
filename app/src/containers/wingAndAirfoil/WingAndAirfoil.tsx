@@ -427,8 +427,8 @@ export default function WingAndAirfoil() {
           rows={[
             { label: "Span", value: `${nf(result.plan.spanM, 4)} m`, hint: { cell: "B6", formula: "√(S × AR)", body: "Tip to tip. Follows from the wing area and the aspect ratio." } },
             { label: "Mean chord", value: `${nf(result.plan.meanChordM, 4)} m`, hint: { cell: "B7", formula: "span / AR", body: "The chord the section data is read at, and the reference length for the wing Reynolds number." } },
-            { label: "Root chord", value: `${nf(result.plan.rootChordM, 4)} m`, hint: { cell: "B8", body: "Chord at the centreline. Sets the structural depth the wing box is built in." } },
-            { label: "Tip chord", value: `${nf(result.plan.tipChordM, 4)} m`, hint: { cell: "B9", formula: "root × taper", body: "Chord at the tip." } },
+            { label: "Root chord", value: `${nf(result.plan.rootChordM, 4)} m`, hint: { formula: "2 × mean chord / (1 + taper)", body: "Chord at the centreline. Sets the structural depth the wing box is built in." } },
+            { label: "Tip chord", value: `${nf(result.plan.tipChordM, 4)} m`, hint: { formula: "root × taper", body: "Chord at the tip." } },
             { label: "Mean chord station", value: `${nf(result.plan.yMgcM, 4)} m`, hint: { cell: "B16", body: "Spanwise station where the mean chord sits. The bending moment is taken about it." } },
           ]}
           title="Planform"
@@ -447,8 +447,8 @@ export default function WingAndAirfoil() {
             { label: "Mean chord at stall", value: millions(result.flow.reynoldsMeanChordStall), hint: { cell: "F6", body: "Read the tunnel table at this Reynolds number when picking the section CL max." } },
             { label: "Mean chord at liftoff", value: millions(result.flow.reynoldsMeanChordTakeoff), hint: { cell: "F7", body: "At the liftoff speed." } },
             { label: "Mean chord at cruise", value: millions(result.flow.reynoldsMeanChordCruise), hint: { cell: "F8", body: "At cruise, and at a different viscosity from the low-speed rows." } },
-            { label: "Root at stall", value: millions(result.flow.reynoldsRootStall), hint: { cell: "F10", body: "The root chord is longer, so it runs at a higher Reynolds number than the mean." } },
-            { label: "Tip at stall", value: millions(result.flow.reynoldsTipStall), hint: { cell: "F12", body: "The tip is the lowest Reynolds number on the wing, and so the first place the section data stops being trustworthy." } },
+            { label: "Root at stall", value: millions(result.flow.reynoldsRootStall), hint: { body: "The root chord is longer, so it runs at a higher Reynolds number than the mean." } },
+            { label: "Tip at stall", value: millions(result.flow.reynoldsTipStall), hint: { body: "The tip is the lowest Reynolds number on the wing, and so the first place the section data stops being trustworthy." } },
           ]}
           title="Reynolds number"
         />
