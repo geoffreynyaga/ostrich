@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { setCalculationClient } from "../../../api/client";
@@ -33,6 +33,7 @@ async function fill() {
   enter("Ncrit", "9");
   enter("Angle of attack [°]", "4");
 }
+
 it("loads on demand, updates with the chosen section and clears stale results", async () => {
   const { calculate, change } = setup();
   expect(calculate).not.toHaveBeenCalled();
@@ -55,7 +56,8 @@ it("loads on demand, updates with the chosen section and clears stale results", 
   change(null);
   expect(screen.getByText(/Select or enter/)).toBeVisible();
 });
-it("lets a reviewer inspect a sampled angle and switch coefficients without solving again", async () => {
+
+it("lets a reviewer inspect a sampled angle and switch polar modes without solving again", async () => {
   const { calculate } = setup();
   await fill();
   await screen.findByText("0.7450");
@@ -64,13 +66,87 @@ it("lets a reviewer inspect a sampled angle and switch coefficients without solv
   const count = calculate.mock.calls.length;
   fireEvent.change(slider, { target: { value: "20" } });
   expect(slider).toHaveAttribute("aria-valuetext", "6°");
-  await userEvent.click(screen.getByRole("button", { name: "Drag" }));
-  expect(screen.getByRole("img", { name: /Drag ranges/ })).toBeVisible();
+
+  // Step forward with the button control
+  await userEvent.click(screen.getByRole("button", { name: "Next angle" }));
+  expect(slider).toHaveAttribute("aria-valuetext", "6.1°");
+
+  // Switch across all 4 chart modes without triggering another calculation
+  await userEvent.click(screen.getByRole("button", { name: "Drag polar" }));
+  expect(screen.getByRole("img", { name: /Drag polar for NACA 2412/ })).toBeVisible();
+
+  await userEvent.click(screen.getByRole("button", { name: "Efficiency" }));
+  expect(screen.getByRole("img", { name: /Efficiency for NACA 2412/ })).toBeVisible();
+
+  await userEvent.click(screen.getByRole("button", { name: "Moment" }));
+  expect(screen.getByRole("img", { name: /Moment for NACA 2412/ })).toBeVisible();
+
   expect(calculate).toHaveBeenCalledTimes(count);
+
   enter("End angle [°]", "3");
   expect(screen.queryByRole("slider")).toBeNull();
   expect(screen.queryByText("Drag coefficient")).toBeNull();
 });
+
+it("compares against a second NACA section with matched flow, chart overlay, and summary table", async () => {
+  const { calculate } = setup();
+  await fill();
+  await screen.findByText("0.7450");
+  enter("Angle of attack [°]", "-4");
+  enter("End angle [°]", "18");
+  await screen.findByRole("slider");
+
+  // Reject invalid designation and self-comparison
+  enter("Compare against another airfoil", "9999X");
+  expect(screen.getByText(/Choose a NACA 4- or 5-digit section/)).toBeVisible();
+  enter("Compare against another airfoil", "2412");
+  expect(screen.getByText(/Choose a different NACA section/)).toBeVisible();
+
+  // Enter valid comparison section
+  enter("Compare against another airfoil", "0012");
+  const table = await screen.findByRole("table", {
+    name: /Polar comparison between NACA 2412 and NACA 0012/,
+  });
+  expect(table).toBeVisible();
+  expect(within(table).getByText("NACA 2412")).toBeVisible();
+  expect(within(table).getByText("NACA 0012")).toBeVisible();
+  expect(within(table).getByText("Delta")).toBeVisible();
+  expect(within(table).getByText("CL max")).toBeVisible();
+  expect(within(table).getByText("Stall angle")).toBeVisible();
+  expect(within(table).getByText("Zero-lift angle")).toBeVisible();
+  expect(within(table).getByText("Min CD")).toBeVisible();
+  expect(within(table).getByText("Max L/D")).toBeVisible();
+  expect(within(table).getByText("Min confidence")).toBeVisible();
+
+  // Chart mentions the comparison airfoil
+  expect(
+    screen.getByRole("img", { name: /Compared against NACA 0012/ })
+  ).toBeVisible();
+
+  // Verified matched flow parameters were passed to sectionAnalysis
+  expect(calculate).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      designation: "0012",
+      reynolds: 500_000,
+      mach: 0.05,
+      nCrit: 9,
+      alphaDeg: -4,
+      endDeg: 18,
+    })
+  );
+});
+
+it("warns when model confidence drops near stall", async () => {
+  setup();
+  await fill();
+  await screen.findByText("0.7450");
+  enter("Angle of attack [°]", "-4");
+  enter("End angle [°]", "26");
+  expect(
+    await screen.findByText(/Model confidence drops below 0\.80/)
+  ).toBeVisible();
+});
+
 it("offers a retry when the model is unavailable", async () => {
   const { calculate } = setup();
   calculate.mockRejectedValueOnce(new Error("Missing chunk"));

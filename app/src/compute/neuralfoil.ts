@@ -1,7 +1,19 @@
 import { loadSmall } from "../../packages/neuralfoil/src/neuralfoil";
 import modelUrl from "../../packages/neuralfoil/small-0.4.3.bin?url&inline";
-import type { SectionAnalysis, SectionPoint } from "../api/neuralfoil";
+import {
+  LOW_CONFIDENCE_THRESHOLD,
+  summarizeSectionPolar,
+  type SectionAnalysis,
+  type SectionPoint,
+  type SectionPolarSummary,
+} from "../api/neuralfoil";
 import { nacaSection } from "../domain/naca";
+
+export {
+  LOW_CONFIDENCE_THRESHOLD,
+  summarizeSectionPolar,
+  type SectionPolarSummary,
+};
 
 // Vite inlines the model in this lazy chunk for both Tauri and the web.
 // The module cache shares the weights. Each sweep fits the geometry once.

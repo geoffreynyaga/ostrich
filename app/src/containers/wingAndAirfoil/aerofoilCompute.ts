@@ -16,6 +16,16 @@
  * `spreadsheets/1. initial sizing.xlsx`.
  */
 
+import { type SectionCruise } from "../../components/airfoils/SectionAnalysis";
+import { type QuantityStatus } from "../../domain/atoms";
+import {
+  densityAt,
+  KNOT_TO_MPS,
+  M_PER_FT,
+  MAX_ISA_ALTITUDE_FT,
+  SEA_LEVEL_DENSITY_KG_M3,
+  SEA_LEVEL_DENSITY_SLUG_FT3,
+} from "../../domain/constants";
 import { polhamusLiftSlopePerRad } from "../../domain/liftSlope";
 
 const FT_PER_M = 3.28;
@@ -390,4 +400,134 @@ export function aerofoilWarnings(
   }
 
   return warnings;
+}
+
+export interface SheetRef {
+  label: string;
+  path: string;
+}
+
+export interface AviationCruiseMissing {
+  quantities: string[];
+  sheets: SheetRef[];
+  outOfAtmosphereRange: boolean;
+}
+
+export interface AviationCruiseResult {
+  cruise: SectionCruise | null;
+  missing: AviationCruiseMissing | null;
+}
+
+/**
+ * Resolves confirmed General Aviation cruise Reynolds numbers (root, MAC, tip)
+ * and Mach number strictly from confirmed shared quantities. Never substitutes
+ * workbook defaults when cruise or wing dimensions are unresolved.
+ */
+export function aviationCruiseConditions({
+  statuses,
+  planform: resolvedPlanform,
+  taperRatio,
+  cruiseSpeedKt,
+  cruiseAltitudeFt,
+}: {
+  statuses: Record<string, QuantityStatus>;
+  planform: {
+    area: number;
+    aspect: number;
+    root: number | null;
+    mean: number;
+    span: number;
+  } | null;
+  taperRatio: number;
+  cruiseSpeedKt: number;
+  cruiseAltitudeFt: number;
+}): AviationCruiseResult {
+  const quantities: string[] = [];
+  const sheets = new Map<string, SheetRef>();
+  const addSheet = (label: string, path: string) => {
+    if (!sheets.has(path)) sheets.set(path, { label, path });
+  };
+  let outOfAtmosphereRange = false;
+
+  if (resolvedPlanform === null) {
+    if (statuses.mtowLb !== "confirmed") {
+      quantities.push("takeoff weight");
+      addSheet("Takeoff weight", "mtow");
+    }
+    quantities.push("wing area and aspect ratio");
+    addSheet("Wing area", "sref");
+  }
+
+  const speedOk =
+    statuses.cruiseSpeedKnots === "confirmed" &&
+    Number.isFinite(cruiseSpeedKt) &&
+    cruiseSpeedKt > 0;
+  if (!speedOk) {
+    quantities.push("cruise airspeed");
+    addSheet("Wing area", "sref");
+    addSheet("Mission", "performance-constraints");
+  }
+
+  const altitudeConfirmed =
+    statuses.cruiseAltitudeFt === "confirmed" &&
+    Number.isFinite(cruiseAltitudeFt);
+  const altitudeInRange =
+    altitudeConfirmed &&
+    cruiseAltitudeFt >= 0 &&
+    cruiseAltitudeFt <= MAX_ISA_ALTITUDE_FT;
+  if (!altitudeInRange) {
+    quantities.push("cruise altitude");
+    addSheet("Wing area", "sref");
+    addSheet("Mission", "performance-constraints");
+    if (altitudeConfirmed) outOfAtmosphereRange = true;
+  }
+
+  const taperOk =
+    statuses.taperRatio === "confirmed" &&
+    Number.isFinite(taperRatio) &&
+    taperRatio > 0;
+  if (!taperOk) {
+    quantities.push("taper ratio (root and tip chord)");
+    addSheet("Wing and airfoil", "wing-and-airfoil");
+  }
+
+  if (quantities.length > 0 || resolvedPlanform === null) {
+    return {
+      cruise: null,
+      missing: {
+        quantities,
+        sheets: [...sheets.values()],
+        outOfAtmosphereRange,
+      },
+    };
+  }
+
+  const spanM = Math.sqrt(resolvedPlanform.area * resolvedPlanform.aspect);
+  const meanChordM = spanM / resolvedPlanform.aspect;
+  const rootChordM =
+    ((3 / 2) * meanChordM) /
+    ((1 + taperRatio + taperRatio ** 2) / (1 + taperRatio));
+  const tipChordM = rootChordM * taperRatio;
+
+  const altitudeM = cruiseAltitudeFt * M_PER_FT;
+  const tempK = altitudeM <= 11_000 ? 288.15 - 0.0065 * altitudeM : 216.65;
+  const rhoKgM3 =
+    (SEA_LEVEL_DENSITY_KG_M3 * densityAt(cruiseAltitudeFt)) /
+    SEA_LEVEL_DENSITY_SLUG_FT3;
+  const muPaS = (1.458e-6 * tempK ** 1.5) / (tempK + 110.4);
+  const speedOfSoundMps = Math.sqrt(1.4 * 287.05287 * tempK);
+  const speedMps = cruiseSpeedKt * KNOT_TO_MPS;
+  const reAt = (chordM: number) => (rhoKgM3 * speedMps * chordM) / muPaS;
+
+  return {
+    cruise: {
+      rootRe: reAt(rootChordM),
+      macRe: reAt(meanChordM),
+      tipRe: reAt(tipChordM),
+      mach: speedMps / speedOfSoundMps,
+      altitudeM,
+      note: `Using confirmed cruise at ${Math.round(cruiseSpeedKt)} kt and ${Math.round(cruiseAltitudeFt).toLocaleString("en-US")} ft (${Math.round(altitudeM).toLocaleString("en-US")} m) above sea level.`,
+    },
+    missing: null,
+  };
 }

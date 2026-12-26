@@ -74,3 +74,31 @@ it("withholds the curve and links to the source of missing cruise inputs", async
   );
   expect(screen.queryByText("Model confidence")).toBeNull();
 });
+
+it("runs a cruise polar sweep and compares two airfoils in the drone workspace", async () => {
+  const study = testStudy({ ...FLYING_WING, airfoilDesignation: "2412" });
+  renderDrones("/design", study);
+  await userEvent.click(await screen.findByText("NeuralFoil section analysis"));
+  await userEvent.selectOptions(
+    await screen.findByLabelText("Flow conditions"),
+    "macRe"
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: /Sweep −4° to 18°/ })
+  );
+  expect(
+    await screen.findByRole("slider", { name: "Inspect angle of attack" })
+  ).toBeVisible();
+
+  await userEvent.click(screen.getByRole("button", { name: "NACA 0012" }));
+  expect(
+    await screen.findByRole("table", {
+      name: /Polar comparison between NACA 2412 and NACA 0012/,
+    })
+  ).toBeVisible();
+
+  await userEvent.click(screen.getByRole("button", { name: "Drag polar" }));
+  expect(
+    screen.getByRole("img", { name: /Drag polar for NACA 2412.*NACA 0012/ })
+  ).toBeVisible();
+});

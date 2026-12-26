@@ -3,14 +3,17 @@
  * the four span-efficiency estimates, all from aerofoilCompute.
  */
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useMemo } from "react";
+import { Fragment, useContext, useMemo } from "react";
+import { Link } from "react-router-dom";
 
 import {
   cd0Atom,
+  cruiseAltitudeFtAtom,
   cruiseSpeedKnotsAtom,
   fuselageDiameterMAtom,
   mtowLbAtom,
   oswaldEfficiencyAtom,
+  quantityStatusesAtom,
   resetQuantitiesAtom,
   sectionMomentCoefficientAtom,
   stallSpeedKcasAtom,
@@ -30,9 +33,10 @@ import { usePersistentState } from "../../hooks/usePersistentState";
 import { NumberEntry, ResetButton } from "../../components/sheet/EntryRow";
 import type { HintSpec } from "../../components/sheet/Hint";
 import { InputSection } from "../../components/sheet/InputSection";
+import { listOf } from "../../components/sheet/listOf";
 import { Notes, Panel } from "../../components/sheet/Panel";
 import { CarriedList } from "../../components/sheet/SheetEntry";
-import { SheetFrame } from "../../components/sheet/SheetFrame";
+import { SheetFrame, SheetShell } from "../../components/sheet/SheetFrame";
 import {
   StageCommitBar,
   useStageCommit,
@@ -42,6 +46,7 @@ import {
   aerofoil,
   AerofoilInputs,
   aerofoilWarnings,
+  aviationCruiseConditions,
 } from "./aerofoilCompute";
 import { WORKBOOK_INPUTS } from "./aerofoilFixture";
 import AirfoilPicker, { AirfoilSelection } from "./AirfoilPicker";
@@ -163,12 +168,15 @@ export default function WingAndAirfoil() {
   const setMaxThicknessStation = useSetAtom(wingMaxThicknessStationAtom);
 
   const setSectionName = useSetAtom(wingSectionNameAtom);
+  const { href } = useContext(SheetShell);
+  const statuses = useAtomValue(quantityStatusesAtom);
   const planform = useAtomValue(resolvedPlanformAtom);
   const { wFuselageFt } = useAtomValue(layoutInputsAtom);
   const mtowLb = useAtomValue(mtowLbAtom);
   const stallSpeedKcas = useAtomValue(stallSpeedKcasAtom);
   const cd0 = useAtomValue(cd0Atom);
   const cruiseSpeedKt = useAtomValue(cruiseSpeedKnotsAtom);
+  const cruiseAltitudeFt = useAtomValue(cruiseAltitudeFtAtom);
   const fuselageDiameterM = useAtomValue(fuselageDiameterMAtom);
   const [dihedral, setDihedral] = useAtom(wingDihedralDegAtom);
   const [twist, setTwist] = useAtom(wingTwistDegAtom);
@@ -215,6 +223,46 @@ export default function WingAndAirfoil() {
     () => aerofoilWarnings(inputs, result),
     [inputs, result]
   );
+  const aviationCruise = useMemo(
+    () =>
+      aviationCruiseConditions({
+        statuses,
+        planform,
+        taperRatio,
+        cruiseSpeedKt,
+        cruiseAltitudeFt,
+      }),
+    [statuses, planform, taperRatio, cruiseSpeedKt, cruiseAltitudeFt]
+  );
+
+  const missingCruiseNotice = aviationCruise.missing ? (
+    <p className="m-0 mb-2 text-accent-dark">
+      Confirm {listOf(aviationCruise.missing.quantities)} on{" "}
+      {aviationCruise.missing.sheets.map((sheet, index, list) => {
+        let sep = "";
+        if (index > 0) sep = index === list.length - 1 ? " or " : ", ";
+        return (
+          <Fragment key={sheet.path}>
+            {sep}
+            {href ? (
+              <Link
+                className="underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+                to={href(sheet.path)}
+              >
+                {sheet.label}
+              </Link>
+            ) : (
+              <span className="font-medium">{sheet.label}</span>
+            )}
+          </Fragment>
+        );
+      })}{" "}
+      before using cruise flow conditions.
+      {aviationCruise.missing.outOfAtmosphereRange
+        ? " Cruise analysis covers 0 to 65,617 ft above sea level."
+        : ""}
+    </p>
+  ) : undefined;
 
   function publishPlanform() {
     setSectionName(view.sectionName);
@@ -367,7 +415,12 @@ export default function WingAndAirfoil() {
         yMgcM={result.plan.yMgcM}
       />
 
-      <AirfoilPicker applied={view.sectionName} onApply={applySection} />
+      <AirfoilPicker
+        applied={view.sectionName}
+        onApply={applySection}
+        cruise={aviationCruise.cruise}
+        missingCruise={missingCruiseNotice}
+      />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Readouts
