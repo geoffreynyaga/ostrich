@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider, createStore } from "jotai";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -175,6 +175,20 @@ describe("RequirementSensitivity (General Aviation)", () => {
     expect(
       screen.getByRole("region", { name: "Binding limit diagnosis" })
     ).toBeVisible();
+
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("wing weight not counted")).toBeVisible();
+    await user.hover(
+      table.getByRole("button", { name: "Help for Aspect ratio" })
+    );
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      /heavier wing costs nothing here/
+    );
+    const chart = screen.getByRole("img", { name: /Tornado chart/ });
+    expect(within(chart).getByText("wing weight not counted")).toBeVisible();
+    expect(
+      screen.getByRole("region", { name: "Requirement cost summary" })
+    ).not.toHaveTextContent(/aspect ratio/i);
 
     // Switch to Required power and ±20% step
     const powerBtn = screen.getByRole("button", { name: "Required power" });

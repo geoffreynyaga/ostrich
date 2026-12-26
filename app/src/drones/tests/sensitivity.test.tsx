@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -106,6 +106,26 @@ describe("analyzeDroneSensitivity", () => {
     );
   });
 
+  it("marks the rows whose cost is only partly counted", () => {
+    const { metrics, costCards } = analyze();
+    const notes = Object.fromEntries(
+      metrics.takeoffKg.items.map(({ id, uncounted }) => [
+        id,
+        uncounted?.note ?? null,
+      ])
+    );
+    expect(notes).toEqual({
+      range: null,
+      payloadMass: null,
+      cruiseAltitude: null,
+      span: "wing mass not counted",
+      cruiseSpeed: "motor mass not counted",
+    });
+    const headlines = costCards.map(({ headline }) => headline).join("\n");
+    expect(headlines).toMatch(/10% more payload adds [\d.]+ kg/);
+    expect(headlines).not.toMatch(/wingspan|airspeed/);
+  });
+
   it("waits for a missing mission time instead of assuming one", () => {
     const { draft } = testStudy({
       ...FLYING_WING,
@@ -134,6 +154,15 @@ describe("SensitivityStep screen", () => {
     expect(
       screen.getByRole("region", { name: "Binding limit diagnosis" })
     ).toBeVisible();
+
+    const chart = screen.getByRole("img", { name: /Tornado chart/ });
+    expect(within(chart).getByText("wing mass not counted")).toBeVisible();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("wing mass not counted")).toBeVisible();
+    await user.hover(table.getByRole("button", { name: "Help for Wingspan" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      /Structure is a fixed share of the mass/
+    );
 
     await user.click(screen.getByRole("button", { name: "Endurance" }));
     expect(

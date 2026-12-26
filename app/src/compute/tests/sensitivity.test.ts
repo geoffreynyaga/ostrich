@@ -96,6 +96,43 @@ describe("analyzeAviationSensitivity", () => {
     });
   });
 
+  it("marks the rows whose cost is only partly counted", () => {
+    const { metrics } = withSref();
+    Object.values(metrics).forEach(({ items }) => {
+      const notes = Object.fromEntries(
+        items.map(({ id, uncounted }) => [id, uncounted?.note ?? null])
+      );
+      expect(notes).toEqual({
+        range: null,
+        payload: null,
+        aspectRatio: "wing weight not counted",
+        cd0: "added weight not counted",
+        cruiseSpeed: "extra fuel not counted",
+        takeoffRun: "engine weight not counted",
+        climbRate: "engine weight not counted",
+      });
+    });
+  });
+
+  it("gives cards only to requirements that are fully counted", () => {
+    const solve = (pax: number) =>
+      analyzeAviationSensitivity({
+        mtow: { ...MTOW, pax },
+        stepFraction: 0.1,
+      });
+    const { costCards, baseline } = solve(4);
+    expect(costCards.map(({ id }) => id)).toEqual([
+      "range-cost",
+      "payload-cost",
+      "passenger-cost",
+    ]);
+    const added = solve(5).baseline.takeoffWeightLb - baseline.takeoffWeightLb;
+    expect(costCards[2]).toMatchObject({
+      headline: `One more passenger adds ${Math.round(added)} lb`,
+      detail: "230 lb with baggage",
+    });
+  });
+
   it("names the requirement that sets required power", () => {
     const result = withSref({ rate_of_climb_fpm: 2000 });
     expect(result.diagnosis?.bindingLimit).toBe("Climb");

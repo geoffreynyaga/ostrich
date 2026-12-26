@@ -25,6 +25,7 @@ import {
   heightLabel,
 } from "./altitudeFields";
 import { SPAN } from "./designFields";
+import { installedEngine, isPetrol } from "./engine";
 import { PACK_POWER } from "./energyFields";
 import {
   evaluate,
@@ -287,6 +288,9 @@ function parametersOf(draft: Draft): DroneParameter[] {
           legs
         );
 
+  const driveKnown =
+    installedPower(draft) !== null || installedEngine(draft) !== null;
+  const drive = isPetrol(draft) ? "engine" : "motor";
   const parameters = [
     mission,
     whole(
@@ -297,6 +301,12 @@ function parametersOf(draft: Draft): DroneParameter[] {
         decimals: 0,
         baseline: need(draft, CRUISE_SPEED),
         rate: { per: 10, label: "10 km/h" },
+        uncounted: driveKnown
+          ? undefined
+          : {
+              note: `${drive} mass not counted`,
+              reason: `Propulsion is a fixed share of the mass, so a faster drone gets no heavier ${drive} here. Choose one on Equipment to use its real mass.`,
+            },
       },
       [CRUISE_SPEED]
     ),
@@ -308,6 +318,11 @@ function parametersOf(draft: Draft): DroneParameter[] {
         decimals: 2,
         baseline: need(draft, SPAN),
         rate: { per: 0.1, label: "0.1 m" },
+        uncounted: {
+          note: "wing mass not counted",
+          reason:
+            "Structure is a fixed share of the mass, so a longer wing gets no heavier here and a shorter one no lighter.",
+        },
       },
       [SPAN]
     ),
@@ -372,6 +387,7 @@ function parametersOf(draft: Draft): DroneParameter[] {
   return parameters;
 }
 
+/** Only requirements whose whole cost the sizing counts get a card. */
 function costCardsOf(
   metrics: Series,
   fixedBattery: boolean,
@@ -409,23 +425,26 @@ function costCardsOf(
     }
   }
 
-  const span = find("enduranceMin", "span")?.low;
-  const spanPower = find("cruisePowerW", "span")?.low.delta;
-  if (span && span.delta !== null)
+  const payload = find("takeoffKg", "payloadMass")?.high;
+  if (payload && payload.delta !== null) {
+    const minutes = find("enduranceMin", "payloadMass")?.high.delta;
     cards.push({
-      id: "drone-span-cost",
-      headline: `${percent}% less wingspan ${
-        span.delta < 0 ? "cuts" : "adds"
-      } ${formatFigure(Math.abs(span.delta), 1)} min`,
+      id: "drone-payload-cost",
+      headline: `${percent}% more payload ${addsOrSaves(payload.delta, "kg", 2)}`,
       detail:
-        span.failureReason ??
-        (typeof spanPower === "number"
-          ? `${formatChange(spanPower, "W")} cruise power`
+        payload.failureReason ??
+        (typeof minutes === "number" && !roundsToZero(minutes, 1)
+          ? `${formatChange(minutes, "min", 1)} endurance`
           : undefined),
-      severity: span.causesFailure ? "limit" : "neutral",
+      severity: payload.causesFailure ? "limit" : "neutral",
     });
+  }
 
-  const [lever] = metrics.enduranceMin.items;
+  const lever = metrics.enduranceMin.items.find(
+    ({ id, uncounted }) =>
+      uncounted === null && id !== "range" && id !== "payloadMass"
+  );
+  if (!lever) return cards;
   const better = [lever.high, lever.low].reduce((a, b) =>
     (b.delta ?? -Infinity) > (a.delta ?? -Infinity) ? b : a
   );
@@ -438,11 +457,7 @@ function costCardsOf(
       detail: better.failureReason ?? undefined,
       severity: better.causesFailure ? "limit" : "neutral",
     });
-  // The strongest lever can be the wingspan, which already has its card.
-  return cards.filter(
-    ({ headline }, index) =>
-      cards.findIndex((card) => card.headline === headline) === index
-  );
+  return cards;
 }
 
 /**

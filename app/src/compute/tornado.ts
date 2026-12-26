@@ -2,6 +2,7 @@ import type {
   PerturbationPoint,
   SensitivityMetricSeries,
   TornadoItem,
+  Uncounted,
 } from "../api/sensitivity";
 
 /** Fixed decimals below ten, so small figures line up; fewer above it. */
@@ -41,6 +42,7 @@ export interface Parameter {
   baseline: number;
   /** How much of the parameter the printed rate is for. */
   rate: { per: number; label: string };
+  uncounted?: Uncounted;
 }
 
 export interface Outcome<State> {
@@ -121,6 +123,7 @@ export function tornadoSeries<State, Id extends string>(
     return {
       id: parameter.id,
       label: parameter.label,
+      uncounted: parameter.uncounted ?? null,
       parameterUnit: parameter.unit,
       baselineParameter: parameter.baseline,
       parameterDecimals: parameter.decimals,

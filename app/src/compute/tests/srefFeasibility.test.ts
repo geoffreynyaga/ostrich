@@ -7,7 +7,7 @@ import {
   curveValueAt,
   evaluatePoint,
   optimumPoint,
-} from "./srefFeasibility";
+} from "../srefFeasibility";
 
 /**
  * The workbook's own curves either side of the stall limit, from

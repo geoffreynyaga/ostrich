@@ -18,7 +18,7 @@ const DECREASE_FILL = "#2f7a56";
 const DECREASE_TEXT = "#235c40";
 
 const VIEW_WIDTH = 720;
-const LABEL_WIDTH = 150;
+const LABEL_WIDTH = 176;
 const RIGHT_PAD = 4;
 const PLOT_LEFT = LABEL_WIDTH + 10;
 const PLOT_RIGHT = VIEW_WIDTH - RIGHT_PAD;
@@ -44,12 +44,24 @@ function buildTicks(maxAbs: number): {
   return { limit, values, decimals: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
 }
 
-function barColor(point: PerturbationPoint): {
+/** Outlined when the change is not fully counted, so it does not read as a saving. */
+function barColor(
+  point: PerturbationPoint,
+  counted: boolean
+): {
   fill: string;
   text: string;
+  stroke?: string;
 } {
   if (point.causesFailure) {
     return { fill: colors.accent.DEFAULT, text: colors.accent.dark };
+  }
+  if (!counted) {
+    return {
+      fill: "none",
+      text: colors.ink.muted,
+      stroke: colors.ink.muted,
+    };
   }
   if ((point.delta ?? 0) < 0) {
     return { fill: DECREASE_FILL, text: DECREASE_TEXT };
@@ -70,9 +82,14 @@ function describeChart({
   const failing = items
     .filter((item) => item.status === "infeasible")
     .map((item) => item.label.toLowerCase());
+  const partial = items.flatMap((item) =>
+    item.uncounted
+      ? [`${item.label.toLowerCase()}, ${item.uncounted.note}`]
+      : []
+  );
   return `Tornado chart of ${label.toLowerCase()}. ${effect}${
     failing.length ? ` Limits break with ${failing.join(", ")}.` : ""
-  }`;
+  }${partial.length ? ` Incomplete: ${partial.join("; ")}.` : ""}`;
 }
 
 export function TornadoChart({
@@ -111,7 +128,7 @@ export function TornadoChart({
     yCenter: number,
     dirTag: string
   ) => {
-    const color = barColor(point);
+    const color = barColor(point, item.uncounted === null);
 
     if (point.delta === null && point.causesFailure) {
       const toRight = point.direction === "high";
@@ -170,6 +187,7 @@ export function TornadoChart({
           height={BAR_HEIGHT}
           rx={3}
           fill={color.fill}
+          stroke={color.stroke}
         />
         <text
           x={labelX}
@@ -252,7 +270,7 @@ export function TornadoChart({
 
               <text
                 x={LABEL_WIDTH}
-                y={rowMid + 5}
+                y={item.uncounted ? rowMid - 3 : rowMid + 5}
                 textAnchor="end"
                 fill={colors.ink.DEFAULT}
                 fontSize={15}
@@ -260,6 +278,17 @@ export function TornadoChart({
               >
                 {item.label}
               </text>
+              {item.uncounted ? (
+                <text
+                  x={LABEL_WIDTH}
+                  y={rowMid + 15}
+                  textAnchor="end"
+                  fill={colors.ink.muted}
+                  fontSize={14}
+                >
+                  {item.uncounted.note}
+                </text>
+              ) : null}
               {unchanged ? (
                 <g>
                   <circle cx={CENTER_X} cy={rowMid} r={3} fill={colors.ink.muted} />

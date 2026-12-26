@@ -4,6 +4,7 @@ import type {
 } from "../../api/sensitivity";
 import { formatFigure } from "../../compute/tornado";
 import { DataTable } from "../sheet/DataTable";
+import { Hint } from "../sheet/Hint";
 import { Panel } from "../sheet/Panel";
 
 export function SensitivityTable({
@@ -34,7 +35,20 @@ export function SensitivityTable({
   const rows = series.items.map((item) => ({
     id: item.id,
     cells: {
-      requirement: <span className="font-medium text-ink">{item.label}</span>,
+      requirement: (
+        <>
+          <span className="font-medium text-ink">{item.label}</span>
+          {item.uncounted ? (
+            <span className="block text-small text-ink-muted">
+              {item.uncounted.note}{" "}
+              <Hint
+                inputId={`sensitivity-${item.id}`}
+                spec={{ label: item.label, body: item.uncounted.reason }}
+              />
+            </span>
+          ) : null}
+        </>
+      ),
       value: (
         <span className="whitespace-nowrap">
           {formatFigure(item.baselineParameter, item.parameterDecimals)}{" "}

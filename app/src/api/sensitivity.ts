@@ -20,9 +20,19 @@ export interface PerturbationPoint {
   failureReason: string | null;
 }
 
+/** One side of a trade that the sizing leaves out. */
+export interface Uncounted {
+  /** What is left out, e.g. "wing weight not counted". */
+  note: string;
+  /** Why, for the tooltip. */
+  reason: string;
+}
+
 export interface TornadoItem {
   id: string;
   label: string;
+  /** Null when the sizing counts both what a change gains and what it costs. */
+  uncounted: Uncounted | null;
   /** Parameter unit, or "" for a ratio. */
   parameterUnit: string;
   baselineParameter: number;

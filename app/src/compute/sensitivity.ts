@@ -9,6 +9,7 @@ import {
   type FeasibilityStatus,
   type RequirementCostCard,
   type SensitivityMetricSeries,
+  type Uncounted,
 } from "../api/sensitivity";
 import type { MtowSizingRequest } from "../api/mtowSizing";
 import type { SrefSizingRequest, SrefSizingResult } from "../api/srefDesign";
@@ -19,7 +20,7 @@ import {
   curveValueAt,
   evaluatePoint,
   type Feasibility,
-} from "../containers/sref/srefFeasibility";
+} from "./srefFeasibility";
 import {
   BAGGAGE_PER_PASSENGER_LB,
   PASSENGER_WEIGHT_LB,
@@ -38,6 +39,27 @@ import {
 
 /** The solver needs a chart range. It changes no weight, and no chart is drawn. */
 const UNUSED_CHART_RANGE = [0, 1];
+
+const WING_WEIGHT: Uncounted = {
+  note: "wing weight not counted",
+  reason:
+    "Empty weight comes from takeoff weight alone, so a longer, heavier wing costs nothing here. The real saving is smaller, and can turn into a cost.",
+};
+const DRAG_WEIGHT: Uncounted = {
+  note: "added weight not counted",
+  reason:
+    "Cutting drag can take heavier parts, such as retractable landing gear. Their weight is not counted.",
+};
+const ENGINE_WEIGHT: Uncounted = {
+  note: "engine weight not counted",
+  reason:
+    "Empty weight comes from takeoff weight alone, so needing more power does not make the engine heavier here.",
+};
+const SPEED_FUEL: Uncounted = {
+  note: "extra fuel not counted",
+  reason:
+    "Fuel is worked out at the same lift-to-drag ratio at every speed, so the extra drag of flying faster is left out. A heavier engine is not counted either.",
+};
 
 interface Inputs {
   mtow: MtowSizingRequest & { payloadLb: number };
@@ -157,6 +179,7 @@ function parametersOf(
       decimals: 2,
       baseline: mtow.aspectRatio,
       rate: { per: 1, label: "1.0 of aspect ratio" },
+      uncounted: WING_WEIGHT,
       // L/D max goes with the square root of aspect ratio on a parabolic polar.
       at: (value) =>
         withDrag(
@@ -188,6 +211,7 @@ function parametersOf(
       decimals: 0,
       baseline: cruiseSpeedKnots,
       rate: { per: 10, label: "10 kt" },
+      uncounted: SPEED_FUEL,
       at: (value) => ({
         mtow: { ...mtow, cruiseSpeedKnots: value },
         sref: sref && {
@@ -209,6 +233,7 @@ function parametersOf(
       decimals: 4,
       baseline: polar.cd0,
       rate: { per: 0.001, label: "0.001 of drag coefficient" },
+      uncounted: DRAG_WEIGHT,
       at: (cd0) => withDrag({ cd0 }, ldMax * Math.sqrt(polar.cd0 / cd0)),
     });
   else
@@ -219,6 +244,7 @@ function parametersOf(
       decimals: 1,
       baseline: ldMax,
       rate: { per: 1, label: "1.0 of lift-to-drag" },
+      uncounted: DRAG_WEIGHT,
       at: (value) => ({ mtow: { ...mtow, ldMax: value }, sref }),
     });
   if (sref) {
@@ -236,6 +262,7 @@ function parametersOf(
         decimals: 0,
         baseline: sref.requirements.takeoff_run_ft,
         rate: { per: 100, label: "100 ft" },
+        uncounted: ENGINE_WEIGHT,
         at: (value) => require({ takeoff_run_ft: value }),
       },
       {
@@ -245,6 +272,7 @@ function parametersOf(
         decimals: 0,
         baseline: sref.requirements.rate_of_climb_fpm,
         rate: { per: 100, label: "100 ft/min" },
+        uncounted: ENGINE_WEIGHT,
         at: (value) => require({ rate_of_climb_fpm: value }),
       }
     );
@@ -321,11 +349,12 @@ type Series = Record<
   SensitivityMetricSeries<AviationSensitivityMetric>
 >;
 
+/** Only requirements whose whole cost the sizing counts get a card. */
 function costCardsOf(
   metrics: Series,
-  stepFraction: number
+  baseline: State,
+  onePassengerMore: Outcome<State>
 ): RequirementCostCard[] {
-  const percent = Math.round(stepFraction * 100);
   const find = (metric: AviationSensitivityMetric, id: string) =>
     metrics[metric].items.find((item) => item.id === id);
   const cards: RequirementCostCard[] = [];
@@ -356,25 +385,14 @@ function costCardsOf(
       severity: payload.high.causesFailure ? "limit" : "neutral",
     });
 
-  const lever = metrics.takeoffWeightLb.items.find(({ id }) =>
-    ["aspectRatio", "cd0", "ldMax"].includes(id)
-  );
-  if (lever) {
-    const less = lever.id === "cd0";
-    const { delta } = less ? lever.low : lever.high;
-    const powerItem = find("requiredPowerHp", lever.id);
-    const power = (less ? powerItem?.low : powerItem?.high)?.delta;
-    if (delta !== null)
-      cards.push({
-        id: "aero-lever",
-        headline: `${percent}% ${less ? "less" : "more"} ${lever.label.toLowerCase()} ${addsOrSaves(delta, "lb")}`,
-        detail:
-          typeof power === "number" && !roundsToZero(power, 0)
-            ? `Required power ${power < 0 ? "falls" : "rises"} by ${formatFigure(Math.abs(power))} hp`
-            : undefined,
-        severity: "neutral",
-      });
-  }
+  const { state, failure } = onePassengerMore;
+  if (state)
+    cards.push({
+      id: "passenger-cost",
+      headline: `One more passenger ${addsOrSaves(state.takeoffWeightLb - baseline.takeoffWeightLb, "lb")}`,
+      detail: `${PASSENGER_WEIGHT_LB + BAGGAGE_PER_PASSENGER_LB} lb with baggage`,
+      severity: failure ? "limit" : "neutral",
+    });
   return cards;
 }
 
@@ -469,7 +487,11 @@ export function analyzeAviationSensitivity(
   return {
     baseline: { takeoffWeightLb, fuelWeightLb, requiredPowerHp },
     metrics,
-    costCards: costCardsOf(metrics, stepFraction),
+    costCards: costCardsOf(
+      metrics,
+      baseline,
+      outcomeOf({ ...inputs, mtow: { ...inputs.mtow, pax: mission.pax + 1 } })
+    ),
     diagnosis: diagnose(baseline, sref),
   };
 }

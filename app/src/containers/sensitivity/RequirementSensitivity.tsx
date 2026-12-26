@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
@@ -57,8 +57,8 @@ import {
   wingLoadingAtom,
 } from "../../domain/atoms";
 import { isUnmannedType } from "../../domain/projects";
+import { DEFAULT_METHOD, isMethodName } from "../../domain/weightMethods";
 import { usePersistentValue } from "../../hooks/usePersistentState";
-import { DEFAULT_METHOD, isMethodName } from "../InitialSizing/methods";
 
 const SREF_SOLVED_KEY = "kenya-one:sref:solved:v1";
 
@@ -197,8 +197,11 @@ export default function RequirementSensitivity() {
     null
   );
 
-  const isConfirmed = (key: string) =>
-    sharedNumericQuantity(statuses, key, 0).status === "confirmed";
+  const isConfirmed = useCallback(
+    (key: string) =>
+      sharedNumericQuantity(statuses, key, 0).status === "confirmed",
+    [statuses]
+  );
 
   const mtowWaiting: Waiting[] = useMemo(() => {
     const items: Waiting[] = [];
@@ -215,7 +218,7 @@ export default function RequirementSensitivity() {
       if (!isConfirmed(key)) items.push({ path: "sref", need });
     });
     return items;
-  }, [committed.mtow, jet, statuses]);
+  }, [committed.mtow, jet, isConfirmed]);
 
   const confirmedSref: SrefSizingRequest | undefined = useMemo(() => {
     if (!propeller || !committed.sref) return undefined;
@@ -273,7 +276,7 @@ export default function RequirementSensitivity() {
     propeller,
     committed.sref,
     solvedSref,
-    statuses,
+    isConfirmed,
     cruiseAltitudeFt,
     clMax,
     stallSpeedKcas,
@@ -360,7 +363,7 @@ export default function RequirementSensitivity() {
     method,
     confirmedSref,
     stepFraction,
-    statuses,
+    isConfirmed,
   ]);
 
   const query = useQuery({

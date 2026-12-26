@@ -54,7 +54,7 @@ import {
   flippedSenses,
   Sense,
   Senses,
-} from "./srefFeasibility";
+} from "../../compute/srefFeasibility";
 import {
   aircraftTypeAtom,
   confirmQuantitiesAtom,
