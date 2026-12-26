@@ -32,6 +32,7 @@ export const STEP_GROUPS: { title: string; steps: Step[] }[] = [
     steps: [
       { path: "sizing", label: "Sizing" },
       { path: "aerodynamics", label: "Aerodynamics" },
+      { path: "stability", label: "Stability" },
       { path: "drag", label: "Drag" },
       { path: "constraints", label: "Constraints" },
       { path: "energy", label: "Energy" },

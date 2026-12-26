@@ -16,6 +16,9 @@ import {
   cdTakeoffAtom,
   cruiseAltitudeFtAtom,
   cruiseSpeedKnotsAtom,
+  elevatorChordFractionAtom,
+  elevatorSpanFractionAtom,
+  ELEVATOR_STARTS,
   horizontalTailAreaM2Atom,
   horizontalTailAspectRatioAtom,
   horizontalTailTaperAtom,
@@ -24,6 +27,7 @@ import {
   meanChordMAtom,
   mtowLbAtom,
   pitchRadiusOfGyrationAtom,
+  resetQuantitiesAtom,
   rollingFrictionAtom,
   stallAngleDegAtom,
   stallSpeedKcasAtom,
@@ -84,14 +88,16 @@ export type TailField =
 /**
  * The thrust is an entry too, but the rudder needs it as well — one engine's
  * worth of it disappearing is the case the fin is sized for — so it lives in
- * `domain/atoms` and is written straight through. See `setEntry` below.
+ * `domain/atoms` and is written straight through. See `setEntry` below. The
+ * elevator's chord and span live there for Stability.
  */
-type LocalField = Exclude<EntryField, "thrustN">;
+type LocalField = Exclude<
+  EntryField,
+  "thrustN" | "chordFraction" | "spanFraction"
+>;
 
 const ENTRY_DEFAULTS: Record<LocalField, number> = {
   maxDeflectionDeg: -21,
-  chordFraction: 0.35,
-  spanFraction: 1,
 
   pitchAccelerationDegS2: 9,
 
@@ -186,6 +192,9 @@ export function useElevatorSheet(): ElevatorSheet {
   const tailEfficiency = useAtomValue(horizontalTailEfficiencyAtom);
   const tailArmM = useAtomValue(tailArmMAtom);
   const [thrustN, setThrustN] = useAtom(takeoffThrustNAtom);
+  const [chordFraction, setChordFraction] = useAtom(elevatorChordFractionAtom);
+  const [spanFraction, setSpanFraction] = useAtom(elevatorSpanFractionAtom);
+  const resetQuantities = useSetAtom(resetQuantitiesAtom);
 
   const [entry, setEntryState, resetEntry] = usePersistentState<
     Record<LocalField, number>
@@ -197,6 +206,8 @@ export function useElevatorSheet(): ElevatorSheet {
   const inputs = useMemo<ElevatorInputs>(
     () => ({
       ...entry,
+      chordFraction,
+      spanFraction,
       // The tail station is the wing's plus the arm Control 01 settled. It
       // used to be typed in, and disagreed with both the rudder sheet and the
       // workbook's own cruise figure.
@@ -240,6 +251,8 @@ export function useElevatorSheet(): ElevatorSheet {
     }),
     [
       entry,
+      chordFraction,
+      spanFraction,
       tailArmM,
       thrustN,
       mtowLb,
@@ -280,6 +293,14 @@ export function useElevatorSheet(): ElevatorSheet {
         setThrustN(value);
         return;
       }
+      if (field === "chordFraction") {
+        setChordFraction(value);
+        return;
+      }
+      if (field === "spanFraction") {
+        setSpanFraction(value);
+        return;
+      }
       setEntryState((current) => ({ ...current, [field]: value }));
     },
     openSections,
@@ -289,6 +310,10 @@ export function useElevatorSheet(): ElevatorSheet {
       ),
     reset: () => {
       resetEntry();
+      setChordFraction(ELEVATOR_STARTS.chordFraction);
+      setSpanFraction(ELEVATOR_STARTS.spanFraction);
+      // Writing a shared value confirms it, so this comes last.
+      resetQuantities(["elevatorChordFraction", "elevatorSpanFraction"]);
       resetSections();
     },
   };

@@ -10,6 +10,7 @@ import {
   type AerodynamicsLabResult,
   type AeroPoint,
   type AeroStation,
+  type ControlSurfaceInput,
   type ParsedAerodynamicsLabRequest,
   type ResolvedAeroSurface,
   type VerticalTailInput,
@@ -25,6 +26,12 @@ import { densityKgM3 as standardDensityKgM3 } from "../domain/atmosphere";
 
 const DEG_TO_RAD = Math.PI / 180;
 const MIRROR = ([x, y, z]: AeroPoint): AeroPoint => [x, -y, z];
+
+const cross = (a: AeroPoint, b: AeroPoint): AeroPoint => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 
 interface InternalPanel {
   strip: number;
@@ -400,8 +407,10 @@ function solveConfiguration(
     referenceSpanM?: number;
     referenceMacM?: number;
     cgX?: number;
+    cgZ?: number;
     wakeLengthSpans: number;
     verticalTail?: VerticalTailInput;
+    controlSurface?: ControlSurfaceInput;
   }
 ): VlmSolution {
   const wingSurface =
@@ -476,6 +485,7 @@ function solveConfiguration(
   const referenceMacM = options.referenceMacM ?? wingMac.chord;
   const aspectRatio = (referenceSpanM * referenceSpanM) / referenceAreaM2;
   const referenceX = options.cgX ?? wingMac.x + 0.25 * referenceMacM;
+  const referenceZ = options.cgZ ?? wingSurface.rootZ;
 
   const strips: InternalStrip[] = [];
   const panels: InternalPanel[] = [];
@@ -576,11 +586,31 @@ function solveConfiguration(
     return -lever * Math.cos(tilt);
   });
 
-  const [gammaCurrent, gammaUnit, gammaPitch] = solveMultipleRhs(influence(1), [
-    rhsCurrent,
-    rhsUnitAlpha,
-    rhsPitchRate,
-  ]);
+  /** Turns only the chosen strips by one radian. */
+  const rhsIncidence = (turned: (panel: InternalPanel) => boolean) =>
+    Float64Array.from(panels, (panel) =>
+      turned(panel) ? -Math.cos(panel.tilt) : 0
+    );
+  const control = options.controlSurface;
+  const controlIndex = control
+    ? surfaces.findIndex(({ id }) => id === control.surfaceId)
+    : -1;
+  if (control && controlIndex < 0)
+    throw new Error("The elevator is on a surface this aircraft does not have.");
+
+  const [gammaCurrent, gammaUnit, gammaPitch, gammaTail, gammaControl] =
+    solveMultipleRhs(influence(1), [
+      rhsCurrent,
+      rhsUnitAlpha,
+      rhsPitchRate,
+      rhsIncidence(({ strip }) => strips[strip].role === "tail"),
+      rhsIncidence(
+        ({ strip, surfaceIndex }) =>
+          control !== undefined &&
+          surfaceIndex === controlIndex &&
+          strips[strip].y <= control.spanFraction * tipOf(surfaces[controlIndex])
+      ),
+    ]);
 
   let halfLift = 0;
   let halfLiftUnit = 0;
@@ -817,28 +847,80 @@ function solveConfiguration(
   const clq = (4 * halfLiftPitch) / referenceAreaM2;
   const cmq = (4 * halfMomentPitch) / (referenceAreaM2 * referenceMacM);
 
-  // Sideslip raises the angle of attack on the upwind half of a wing with dihedral.
+  /** Lift and nose-up moment coefficients of a symmetric set of vortices. */
+  const pitchLoads = (gamma: Float64Array) => {
+    let lift = 0;
+    let moment = 0;
+    panels.forEach((panel, i) => {
+      const load = (4 * gamma[i] * strips[panel.strip].width) / referenceAreaM2;
+      lift += load;
+      moment -=
+        (load * (0.5 * (panel.a[0] + panel.b[0]) - referenceX)) / referenceMacM;
+    });
+    return { lift, moment };
+  };
+
+  // Downwash reaches the tail late by its distance over the airspeed. Caughey,
+  // Introduction to Aircraft Stability and Control (2011), Eqs. 4.68 to 4.73, pp. 58-59.
+  let clAlphaDot = 0;
+  let cmAlphaDot = 0;
+  const tailSurface = surfaces.find(({ role }) => role === "tail");
+  if (tailSurface) {
+    const onTail = (gamma: Float64Array) =>
+      panels.reduce(
+        (sum, { strip }, i) =>
+          strips[strip].role === "tail"
+            ? sum + gamma[i] * strips[strip].width
+            : sum,
+        0
+      );
+    const downwashSlope = 1 - onTail(gammaUnit) / onTail(gammaTail);
+    const tailMac = surfaceMac(tailSurface.stations);
+    const tailArm =
+      tailMac.x + 0.25 * tailMac.chord - (wingMac.x + 0.25 * wingMac.chord);
+    const delay = (2 * tailArm * downwashSlope) / referenceMacM;
+    const tail = pitchLoads(gammaTail);
+    clAlphaDot = tail.lift * delay;
+    cmAlphaDot = tail.moment * delay;
+  }
+  const controlLoads = control ? pitchLoads(gammaControl) : null;
+
+  // Rates as pb/2V and rb/2V, so a rate of one turns the aircraft at 2V/b.
+  const rate = 2 / referenceSpanM;
+  const [gammaSideslip, gammaRoll, gammaYaw] = solveMultipleRhs(influence(-1), [
+    // Sideslip raises the angle of attack on the upwind half of a wing with dihedral.
+    Float64Array.from(panels, ({ tilt }) => -Math.sin(tilt)),
+    Float64Array.from(
+      panels,
+      ({ control: at, tilt }) =>
+        -rate *
+        (at[1] * Math.cos(tilt) + (at[2] - referenceZ) * Math.sin(tilt))
+    ),
+    Float64Array.from(
+      panels,
+      ({ control: at, tilt, alphaEffRad }) =>
+        rate *
+        (at[1] * alphaEffRad * Math.cos(tilt) +
+          (at[0] - referenceX) * Math.sin(tilt))
+    ),
+  ]);
+
   let clBeta = 0;
   let cyBeta = 0;
   let cnBeta = 0;
-  if (panels.some(({ tilt }) => tilt !== 0)) {
-    const [gammaSideslip] = solveMultipleRhs(influence(-1), [
-      Float64Array.from(panels, ({ tilt }) => -Math.sin(tilt)),
-    ]);
-    panels.forEach((panel, i) => {
-      const strip = strips[panel.strip];
-      const load = (4 * gammaSideslip[i] * strip.width) / referenceAreaM2;
-      const side = load * Math.tan(strip.tilt);
-      const arm = 0.5 * (panel.a[0] + panel.b[0]) - referenceX;
-      const height = strip.z - wingSurface.rootZ;
-      clBeta -=
-        (load * strip.y + side * height) / referenceSpanM;
-      cyBeta -= side;
-      cnBeta += (side * arm) / referenceSpanM;
-    });
-  }
+  panels.forEach((panel, i) => {
+    const strip = strips[panel.strip];
+    const load = (4 * gammaSideslip[i] * strip.width) / referenceAreaM2;
+    const side = load * Math.tan(strip.tilt);
+    const arm = 0.5 * (panel.a[0] + panel.b[0]) - referenceX;
+    const height = strip.z - referenceZ;
+    clBeta -= (load * strip.y + side * height) / referenceSpanM;
+    cyBeta -= side;
+    cnBeta += (side * arm) / referenceSpanM;
+  });
 
-  // Simple sweep theory: lift follows the speed across the quarter chord line.
+  // Sideslip changes the speed across each half of a swept wing. Sadraey, Aircraft
+  // Design (2012), Ch. 5, Eq. 5.30, p. 214; Raymer, 6th ed., Fig. 16.21, p. 617.
   strips.forEach((strip, i) => {
     if (strip.role !== "wing") return;
     clBeta -=
@@ -850,24 +932,124 @@ function solveConfiguration(
       (referenceAreaM2 * referenceSpanM);
   });
 
+  /** Flow all the vortices induce at `at`, with the left half equal or opposite. */
+  const inducedAt = (at: AeroPoint, gamma: Float64Array, symmetry: 1 | -1) =>
+    panels.reduce<AeroPoint>(
+      ([x, y, z], { a, b }, i) => {
+        const right = horseshoe(at, a, b);
+        const left = horseshoe(at, MIRROR(b), MIRROR(a));
+        return [
+          x + gamma[i] * (right[0] + symmetry * left[0]),
+          y + gamma[i] * (right[1] + symmetry * left[1]),
+          z + gamma[i] * (right[2] + symmetry * left[2]),
+        ];
+      },
+      [0, 0, 0]
+    );
+
+  const middles = panels.map(
+    ({ a, b }) => a.map((from, axis) => (from + b[axis]) / 2) as AeroPoint
+  );
+  const steadyFlow = middles.map(
+    (at): AeroPoint => {
+      const [x, y, z] = inducedAt(at, gammaCurrent, 1);
+      return [1 + x, y, z];
+    }
+  );
+
+  /**
+   * Side force, roll and yaw while turning: the change in each vortex's force
+   * with the change in its strength and in the flow past it.
+   */
+  const rateLoads = (
+    gamma: Float64Array,
+    turning: (at: AeroPoint) => AeroPoint
+  ) => {
+    let side = 0;
+    let roll = 0;
+    let yaw = 0;
+    panels.forEach(({ a, b }, i) => {
+      const at = middles[i];
+      const along = b.map((to, axis) => to - a[axis]) as AeroPoint;
+      const turn = turning(at);
+      const wash = inducedAt(at, gamma, -1);
+      const steady = cross(steadyFlow[i], along);
+      const changed = cross(
+        wash.map((flow, axis) => flow + turn[axis]) as AeroPoint,
+        along
+      );
+      const [fx, fy, fz] = steady.map(
+        (force, axis) => gamma[i] * force + gammaCurrent[i] * changed[axis]
+      );
+      side += fy;
+      roll += (at[2] - referenceZ) * fy - at[1] * fz;
+      yaw += at[1] * fx - (at[0] - referenceX) * fy;
+    });
+    const scale = 4 / referenceAreaM2;
+    return {
+      cy: side * scale,
+      cl: (roll * scale) / referenceSpanM,
+      cn: (yaw * scale) / referenceSpanM,
+    };
+  };
+  const inRoll = rateLoads(gammaRoll, ([, y, z]) => [
+    0,
+    -rate * (z - referenceZ),
+    rate * y,
+  ]);
+  const inYaw = rateLoads(gammaYaw, ([x, y]) => [
+    -rate * y,
+    rate * (x - referenceX),
+    0,
+  ]);
+
   if (options.verticalTail) {
-    const { areaM2, armM, aspectRatio: finAspect } = options.verticalTail;
-    // Helmbold's lift slope for a wing of low aspect ratio.
+    const {
+      areaM2,
+      armM,
+      aspectRatio: finAspect,
+      heightM = 0,
+    } = options.verticalTail;
+    // Helmbold's lift slope for a low aspect ratio. Gudmundsson, General
+    // Aviation Aircraft Design (2013), Ch. 9, Eq. 9-56, p. 346.
     const finLiftSlope =
       (2 * Math.PI * finAspect) / (2 + Math.sqrt(finAspect * finAspect + 4));
     const finLoad = (areaM2 * finLiftSlope) / referenceAreaM2;
+    const aft = armM / referenceSpanM;
+    const up = heightM / referenceSpanM;
     cyBeta -= finLoad;
-    cnBeta += (finLoad * armM) / referenceSpanM;
+    clBeta -= finLoad * up;
+    cnBeta += finLoad * aft;
+    // A rate gives the fin a sideslip of its distance times that rate. Raymer,
+    // 6th ed., Ch. 16, Eq. 16.41, p. 615 and Eq. 16.56, p. 625, over the span.
+    inYaw.cy += 2 * finLoad * aft;
+    inYaw.cl += 2 * finLoad * aft * up;
+    inYaw.cn -= 2 * finLoad * aft ** 2;
+    inRoll.cy -= 2 * finLoad * up;
+    inRoll.cl -= 2 * finLoad * up ** 2;
+    inRoll.cn += 2 * finLoad * aft * up;
   }
 
+  const withFin = (value: number) => (options.verticalTail ? value : null);
   const stability: VlmStabilityDerivatives = {
+    cm: pitchLoads(gammaCurrent).moment,
     clAlpha: liftSlopePerRad,
     cmAlpha,
     clq,
     cmq,
-    cyBeta: options.verticalTail ? cyBeta : null,
+    clAlphaDot,
+    cmAlphaDot,
+    clControl: controlLoads && controlLoads.lift,
+    cmControl: controlLoads && controlLoads.moment,
+    cyBeta: withFin(cyBeta),
     clBeta,
-    cnBeta: options.verticalTail ? cnBeta : null,
+    cnBeta: withFin(cnBeta),
+    cyP: withFin(inRoll.cy),
+    clP: withFin(inRoll.cl),
+    cnP: withFin(inRoll.cn),
+    cyR: withFin(inYaw.cy),
+    clR: withFin(inYaw.cl),
+    cnR: withFin(inYaw.cn),
     referenceX,
   };
 
@@ -923,8 +1105,10 @@ export function analyzeAerodynamicsLab(
     referenceSpanM: request.referenceSpanM,
     referenceMacM: request.referenceMacM,
     cgX: request.cgX,
+    cgZ: request.cgZ,
     wakeLengthSpans: request.wakeLengthSpans,
     verticalTail: request.verticalTail,
+    controlSurface: request.controlSurface,
   });
 
   if (!request.comparison?.enabled) {
@@ -953,8 +1137,10 @@ export function analyzeAerodynamicsLab(
     referenceSpanM: compSpanM,
     referenceMacM: compMacM,
     cgX: request.cgX,
+    cgZ: request.cgZ,
     wakeLengthSpans: request.wakeLengthSpans,
     verticalTail: request.verticalTail,
+    controlSurface: request.controlSurface,
   });
 
   const deltas: VlmComparisonDelta = {

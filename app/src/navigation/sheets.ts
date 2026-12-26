@@ -51,6 +51,7 @@ export const GROUPS: readonly Group[] = [
     label: "Performance",
     sheets: [
       { label: "Aerodynamics", path: "aerodynamics" },
+      { label: "Stability", path: "stability" },
       { label: "Takeoff", path: "performance/take-off" },
       { label: "Climb", path: "performance/climb" },
       { label: "Cruise", path: "performance/cruise" },

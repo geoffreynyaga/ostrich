@@ -29,6 +29,7 @@ import { ExportStep } from "./ExportStep";
 import { RevisionsStep } from "./RevisionsStep";
 import { SizingStep } from "./SizingStep";
 import { AerodynamicsStep } from "./AerodynamicsStep";
+import { StabilityStep } from "./StabilityStep";
 import { DragStep } from "./DragStep";
 import { ConstraintsStep } from "./ConstraintsStep";
 import { EnergyStep } from "./EnergyStep";
@@ -114,6 +115,7 @@ function StudyScreens() {
         <Route path="revisions" element={<RevisionsStep />} />
         <Route path="sizing" element={<SizingStep />} />
         <Route path="aerodynamics" element={<AerodynamicsStep />} />
+        <Route path="stability" element={<StabilityStep />} />
         <Route path="drag" element={<DragStep />} />
         <Route path="constraints" element={<ConstraintsStep />} />
         <Route path="energy" element={<EnergyStep />} />

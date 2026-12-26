@@ -31,6 +31,7 @@ export interface AerodynamicsLabSeed {
   zeroLiftAlphaDeg: number;
   twistDeg: number;
   cgX?: number | null;
+  cgZ?: number | null;
   verticalTail?: VerticalTailInput;
 }
 
@@ -125,6 +126,7 @@ export function useAerodynamicsLab(
       chordwisePanels: mesh.chordwise,
       spacing: "cosine",
       cgX: seed.cgX ?? undefined,
+      cgZ: seed.cgZ ?? undefined,
       verticalTail: seed.verticalTail,
       comparison: controls.comparisonEnabled
         ? {

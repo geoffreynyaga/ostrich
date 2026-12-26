@@ -19,6 +19,19 @@ export interface LatticeDisplayOptions {
   showComparison: boolean;
 }
 
+/** Where the aircraft has moved to, as changes from steady flight. */
+export interface AircraftPose {
+  /** The point it turns about. */
+  about: AeroPoint;
+  /** Right wing down. */
+  bankDeg: number;
+  /** Nose up. */
+  pitchDeg: number;
+  /** Nose right. */
+  headingDeg: number;
+  riseM: number;
+}
+
 /** Blue for the least loaded panel, through teal and ochre, to red for the most. */
 const COLOR_STOPS: readonly [number, [number, number, number]][] = [
   [0.0, [0.19, 0.38, 0.56]],
@@ -78,6 +91,27 @@ interface MarkerSpec {
   label: string;
   color: number;
   accent?: boolean;
+}
+
+/** The aircraft's outside in one plain colour, for showing how it moves. */
+function buildShellGroup(shell: AeroPoint[][]): T.Group {
+  const corners = shell.flatMap((face) =>
+    face.slice(2).flatMap((c, i) => [...face[0], ...face[i + 1], ...c])
+  );
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(corners, 3));
+  geometry.computeVertexNormals();
+  const mesh = new T.Mesh(
+    geometry,
+    new T.MeshStandardMaterial({
+      color: 0x747b83,
+      roughness: 0.6,
+      metalness: 0.05,
+      side: T.DoubleSide,
+    })
+  );
+  mesh.castShadow = true;
+  return new T.Group().add(mesh);
 }
 
 function buildLatticeGroup(
@@ -260,6 +294,7 @@ interface ViewerState {
   comparison: VlmSolution | null;
   options: LatticeDisplayOptions;
   cgX?: number | null;
+  shell?: AeroPoint[][];
 }
 
 function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
@@ -307,6 +342,25 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
   let width = Math.max(1, host.clientWidth);
   let height = Math.max(1, host.clientHeight);
   let pending = 0;
+  let pose: AircraftPose | null = null;
+
+  function applyPose() {
+    if (!pose) return;
+    const turn = (deg: number) => (deg * Math.PI) / 180;
+    const about = new T.Vector3(...pose.about);
+    // Aft, right and up: banking right, pitching up and turning right.
+    model.rotation.set(
+      -turn(pose.bankDeg),
+      turn(pose.pitchDeg),
+      -turn(pose.headingDeg),
+      "ZYX"
+    );
+    model.position
+      .copy(about)
+      .sub(about.clone().applyEuler(model.rotation))
+      .add(new T.Vector3(0, 0, pose.riseM));
+    model.updateMatrixWorld(true);
+  }
 
   function drawOverlay() {
     const ctx = overlay.getContext("2d");
@@ -442,12 +496,14 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
       scene.remove(model);
       disposeObjectTree(model);
 
-      const built = buildLatticeGroup(
-        next.solution,
-        next.comparison,
-        next.options,
-        next.cgX
-      );
+      const built = next.shell
+        ? { group: buildShellGroup(next.shell), markers: [] }
+        : buildLatticeGroup(
+            next.solution,
+            next.comparison,
+            next.options,
+            next.cgX
+          );
       model = built.group;
       markers = built.markers;
       scene.add(model);
@@ -495,6 +551,12 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
       if (cameraChanged || sizeChanged) {
         fit(currentCamera, cameraChanged);
       }
+      applyPose();
+      schedule();
+    },
+    pose(next: AircraftPose) {
+      pose = next;
+      applyPose();
       schedule();
     },
     destroy() {
@@ -640,12 +702,17 @@ export function VortexLatticeScene({
   comparison = null,
   options,
   cgX,
+  shell,
+  pose,
   heightClass = "h-[420px] lg:h-[480px]",
 }: {
   solution: VlmSolution;
   comparison?: VlmSolution | null;
   options: LatticeDisplayOptions;
   cgX?: number | null;
+  /** Faces of the aircraft, drawn plain in place of the lattice. */
+  shell?: AeroPoint[][];
+  pose?: AircraftPose;
   heightClass?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -667,8 +734,12 @@ export function VortexLatticeScene({
   }, []);
 
   useEffect(() => {
-    viewerRef.current?.update({ solution, comparison, options, cgX });
-  }, [cgX, comparison, options, solution]);
+    viewerRef.current?.update({ solution, comparison, options, cgX, shell });
+  }, [cgX, comparison, options, shell, solution]);
+
+  useEffect(() => {
+    if (pose) viewerRef.current?.pose(pose);
+  }, [pose]);
 
   const gradientCss = useMemo(() => {
     const stops = COLOR_STOPS.map(
@@ -682,7 +753,9 @@ export function VortexLatticeScene({
   return (
     <div
       className={`relative w-full overflow-hidden rounded-lg bg-studio-canvas ${heightClass}`}
-      aria-label="Interactive 3D vortex lattice viewport"
+      aria-label={
+        shell ? "Aircraft in 3D" : "Interactive 3D vortex lattice viewport"
+      }
     >
       {webglFailed ? (
         <PlanformFallback
@@ -701,23 +774,25 @@ export function VortexLatticeScene({
         </div>
       )}
 
-      <div
-        aria-label="Panel lift coefficient scale"
-        className="studio-panel pointer-events-auto absolute bottom-3 left-3 z-10 w-[216px] px-3 py-2.5"
-      >
-        <div className="mb-1.5 text-small font-medium text-ink">
-          Lift coefficient
-        </div>
+      {shell ? null : (
         <div
-          className="h-2.5 w-full rounded-sm"
-          style={{ background: gradientCss }}
-        />
-        <div className="mt-1 flex justify-between text-small text-ink-muted">
-          <span>{solution.minPanelCl.toFixed(2)}</span>
-          <span>{midCl.toFixed(2)}</span>
-          <span>{solution.maxPanelCl.toFixed(2)}</span>
+          aria-label="Panel lift coefficient scale"
+          className="studio-panel pointer-events-auto absolute bottom-3 left-3 z-10 w-[216px] px-3 py-2.5"
+        >
+          <div className="mb-1.5 text-small font-medium text-ink">
+            Lift coefficient
+          </div>
+          <div
+            className="h-2.5 w-full rounded-sm"
+            style={{ background: gradientCss }}
+          />
+          <div className="mt-1 flex justify-between text-small text-ink-muted">
+            <span>{solution.minPanelCl.toFixed(2)}</span>
+            <span>{midCl.toFixed(2)}</span>
+            <span>{solution.maxPanelCl.toFixed(2)}</span>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

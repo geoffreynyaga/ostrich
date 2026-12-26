@@ -64,6 +64,17 @@ export const sideArea = (stations: Station[], fromY = 0): number =>
     (inner, outer, width) => ((inner.chord + outer.chord) / 2) * width
   );
 
+/** Distance of the area's centre from the root, along the span. */
+export const areaHeight = (stations: Station[]): number =>
+  overPanels(
+    stations,
+    0,
+    (inner, outer, width) =>
+      (width / 6) *
+      (inner.y * (2 * inner.chord + outer.chord) +
+        outer.y * (inner.chord + 2 * outer.chord))
+  ) / sideArea(stations);
+
 /**
  * Mean aerodynamic chord and its leading edge, from the exact integrals of
  * c² and c·x over each straight panel divided by the area.

@@ -1,7 +1,7 @@
 import {
   chordRatioForTau,
   tauAtChordRatio,
-} from "../ControlEffectivenessGuide";
+} from "../../../domain/controlEffectiveness";
 
 vi.mock("plotly.js-basic-dist", () => ({ default: {} }));
 vi.mock("react-plotly.js/factory", () => ({

@@ -17,6 +17,7 @@ import { Folded } from "../../../components/sheet/Folded";
 import type { HintSpec } from "../../../components/sheet/Hint";
 import { InputSection } from "../../../components/sheet/InputSection";
 import { Figure, Notes, Panel } from "../../../components/sheet/Panel";
+import { SeedRow, type SeedRowSpec } from "../../../components/sheet/SeedRow";
 import {
   CarriedList,
   Readings,
@@ -24,6 +25,8 @@ import {
 } from "../../../components/sheet/SheetEntry";
 import { SheetFrame } from "../../../components/sheet/SheetFrame";
 import {
+  elevatorChordFractionAtom,
+  elevatorSpanFractionAtom,
   fuselageLengthMAtom,
   tailConeRootRadiusMAtom,
   tailConeTipRadiusMAtom,
@@ -109,8 +112,13 @@ const SURFACE_FIELDS: Entry<EntryField>[] = [
     body: "How far the elevator moves with its trailing edge up, which raises the nose. Up is negative by convention.",
     typical: "−20 to −25°.",
   },
+];
+
+/** Shared with Stability, so each is an estimate until it is confirmed. */
+const SHARE_FIELDS: SeedRowSpec[] = [
   {
-    field: "chordFraction",
+    quantityKey: "elevatorChordFraction",
+    atom: elevatorChordFractionAtom,
     label: "Chord",
     unit: "of tail chord",
     cell: "B29",
@@ -118,7 +126,8 @@ const SURFACE_FIELDS: Entry<EntryField>[] = [
     typical: "0.30 to 0.45.",
   },
   {
-    field: "spanFraction",
+    quantityKey: "elevatorSpanFraction",
+    atom: elevatorSpanFractionAtom,
     label: "Span",
     unit: "of tail span",
     cell: "B40",
@@ -815,11 +824,7 @@ export default function Elevator() {
     <NumberEntry
       key={field}
       id={`el-${field}`}
-      spec={
-        field === "chordFraction"
-          ? { ...spec, guide: effectivenessGuide }
-          : spec
-      }
+      spec={spec}
       value={inputs[field]}
       onChange={(next) => sheet.setEntry(field, next)}
     />
@@ -834,7 +839,24 @@ export default function Elevator() {
     />
   );
   const sections: [key: SectionKey, title: string, rows: ReactNode][] = [
-    ["surface", "Elevator", SURFACE_FIELDS.map(entryRow)],
+    [
+      "surface",
+      "Elevator",
+      [
+        ...SURFACE_FIELDS.map(entryRow),
+        ...SHARE_FIELDS.map((spec) => (
+          <SeedRow
+            key={spec.quantityKey}
+            idPrefix="el"
+            spec={
+              spec.atom === elevatorChordFractionAtom
+                ? { ...spec, guide: effectivenessGuide }
+                : spec
+            }
+          />
+        )),
+      ],
+    ],
     ["tail", "Tailplane", TAIL_FIELDS.map(tailRow)],
     ["rotation", "Rotation", ROTATION_FIELDS.map(entryRow)],
     ["geometry", "Positions", GEOMETRY_FIELDS.map(entryRow)],
