@@ -492,7 +492,7 @@ export default function Rudder() {
     [
       "Fin root chord",
       q(result.fin.rootChordM, "m", 3),
-      "K7",
+      "—",
       "Chord where the fin meets the fuselage.",
     ],
     [
@@ -790,7 +790,11 @@ export default function Rudder() {
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="Fin and rudder effect" className="self-start">
-          <Readings prefix="ru-fin" rows={fin} />
+          <Readings
+            prefix="ru-fin"
+            rows={fin}
+            formulas={{ "—": "2 × mean chord / (1 + taper)" }}
+          />
         </Panel>
         <div className="grid min-w-0 gap-6 self-start">
           <Panel title="Crosswind landing">

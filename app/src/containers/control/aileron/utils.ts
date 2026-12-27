@@ -22,18 +22,6 @@
  */
 export const CORRECT_ROLL_INERTIA_DIVIDES_BY_G = false;
 
-/**
- * The root chord is worked out by inverting the mean *aerodynamic* chord
- * formula, but what is fed into it is the mean *geometric* chord — span over
- * aspect ratio. The two are not the same for a tapered wing, and the root
- * chord comes out short.
- *
- * It feeds the aileron's own rolling moment derivative, so the surface is
- * sized against a wing slightly narrower than the one being built. Both the
- * wing and the horizontal tail are worked the same way.
- */
-export const CORRECT_ROOT_CHORD_FROM_MEAN_GEOMETRIC = false;
-
 /** How finely the bank-against-time curve is drawn. */
 export const BANK_CURVE_POINT_COUNT = 13;
 
@@ -110,14 +98,14 @@ export interface TailPlanform {
   spanM: number;
   /** Workbook L5 — its mean geometric chord, m. */
   meanChordM: number;
-  /** Workbook L7 — its root chord, m. */
+  /** Its root chord, m. */
   rootChordM: number;
 }
 
 export interface AileronResult {
   /** Workbook B5 — maximum take-off mass, kg. */
   massKg: number;
-  /** Workbook B14 — wing root chord, m. */
+  /** Wing root chord, m. */
   rootChordM: number;
   /** Workbook D10 — stall speed, m/s. */
   stallSpeedMps: number;

@@ -57,16 +57,16 @@ describe("Aileron", () => {
     expect(screen.getByText("Time to bank 30°")).toBeInTheDocument();
     expect(
       screen.getByRole("img", {
-        name: "The aircraft banks 30° in 1.91 s, against 1.8 s allowed",
+        name: "The aircraft banks 30° in 1.87 s, against 1.8 s allowed",
       })
     ).toBeInTheDocument();
 
     const traces = plot.mock.lastCall![0].data;
     const named = (name: string) => traces.find((trace) => trace.name === name);
     expect(named("Corrected")!.line!.width).toBeGreaterThan(
-      named("Units error, 0.61 s")!.line!.width
+      named("Units error, 0.60 s")!.line!.width
     );
-    expect(named("1.91 s")!.x[0]).toBeGreaterThan(1.8);
+    expect(named("1.87 s")!.x[0]).toBeGreaterThan(1.8);
   });
 
   it("keeps every cell reference inside a tooltip", () => {
