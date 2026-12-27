@@ -12,6 +12,7 @@ export function InputSection({
   onToggle,
   unresolved = 0,
   provisional = 0,
+  replaced = 0,
   children,
 }: {
   title: string;
@@ -21,6 +22,8 @@ export function InputSection({
   unresolved?: number;
   /** Rows inside that are still estimates. */
   provisional?: number;
+  /** Rows inside where a typed value stands in for a calculated one. */
+  replaced?: number;
   children: ReactNode;
 }) {
   return (
@@ -40,6 +43,11 @@ export function InputSection({
           {!open && provisional > 0 ? (
             <span className={`${PILL} bg-attention-wash text-ink`}>
               {provisional} to confirm
+            </span>
+          ) : null}
+          {!open && replaced > 0 ? (
+            <span className={`${PILL} bg-studio-trough text-ink`}>
+              {replaced} replaced
             </span>
           ) : null}
           <svg

@@ -150,6 +150,10 @@ export function isWeightsLayoutInputKey(
   return (WEIGHTS_LAYOUT_INPUT_KEYS as readonly string[]).includes(key);
 }
 
+export function isLayoutInputKey(key: string): key is LayoutInputKey {
+  return (LAYOUT_INPUT_KEYS as readonly string[]).includes(key);
+}
+
 export function isDragLayoutInputKey(key: string): key is DragLayoutInputKey {
   return (DRAG_LAYOUT_INPUT_KEYS as readonly string[]).includes(key);
 }

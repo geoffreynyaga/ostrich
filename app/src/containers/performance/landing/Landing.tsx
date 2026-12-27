@@ -21,6 +21,7 @@ import {
 } from "../../../components/sheet/SeedRow";
 import {
   CarriedList,
+  entryCounts,
   entryEstimates,
   entryWaiting,
   Readings,
@@ -289,7 +290,7 @@ export default function Landing() {
     <InputSection
       open={sheet.openSections[key]}
       title={title}
-      unresolved={specs.filter(({ field }) => sheet.entryError(field)).length}
+      {...entryCounts(sheet, specs)}
       onToggle={(open) => sheet.toggleSection(key, open)}
     >
       {specs.map((spec) => (

@@ -7,7 +7,11 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { AircraftType } from "../api/aircraftTypes";
 import { setCalculationClient } from "../api/client";
 import { localCalculationClient } from "../api/localCalculationClient";
-import { aircraftTypeAtom, projectNameAtom } from "../domain/atoms";
+import {
+  aircraftTypeAtom,
+  projectNameAtom,
+  takeoffObstacleFtAtom,
+} from "../domain/atoms";
 import CreateProject from "./CreateProject";
 
 const AIRCRAFT_TYPES: AircraftType[] = [
@@ -126,6 +130,12 @@ test("creates the current design from the selected category", async () => {
 
   expect(smallUav).toHaveAttribute("aria-checked", "true");
 
+  await user.click(screen.getByRole("button", { name: "Set the mission" }));
+  const range = screen.getByLabelText(/^Range/, { selector: "input" });
+  await user.clear(range);
+  expect(screen.getByRole("button", { name: "Create aircraft" })).toBeDisabled();
+  await user.type(range, "800");
+  await user.selectOptions(screen.getByLabelText(/^Obstacle height/), "35");
   await user.click(screen.getByRole("button", { name: "Create aircraft" }));
 
   await waitFor(() =>
@@ -135,6 +145,8 @@ test("creates the current design from the selected category", async () => {
   );
   expect(store.get(projectNameAtom)).toBe("Swift UAS");
   expect(store.get(aircraftTypeAtom)).toBe("UAV_Small");
+  expect(store.get(takeoffObstacleFtAtom)).toBe(35);
+  expect(window.localStorage.getItem("kenya-one:mtow:range")).toBe('"800"');
 });
 
 test("does not substitute categories when the catalogue is unavailable", async () => {
@@ -164,5 +176,5 @@ test("does not substitute categories when the catalogue is unavailable", async (
     await screen.findByText(/categories could not be loaded/)
   ).toBeVisible();
   expect(screen.queryAllByRole("radio")).toHaveLength(0);
-  expect(screen.getByRole("button", { name: "Create aircraft" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Set the mission" })).toBeDisabled();
 });

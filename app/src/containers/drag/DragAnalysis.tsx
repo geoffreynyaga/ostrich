@@ -13,6 +13,7 @@ import {
 } from "../../components/sheet/EntryRow";
 import type { HintSpec } from "../../components/sheet/Hint";
 import { InputSection } from "../../components/sheet/InputSection";
+import { sectionCounts } from "../../components/sheet/sectionCounts";
 import { Notes, Panel } from "../../components/sheet/Panel";
 import { CarriedList } from "../../components/sheet/SheetEntry";
 import { SheetFrame } from "../../components/sheet/SheetFrame";
@@ -22,6 +23,7 @@ import {
 } from "../../components/sheet/StageCommit";
 import { UntilDrawnTag } from "../../components/sheet/UntilDrawnTag";
 import { useLayoutEntries } from "../../components/sheet/useLayoutEntries";
+import { useLayoutEstimates } from "../../components/sheet/useLayoutEstimates";
 import {
   aircraftTypeAtom,
   cd0Atom,
@@ -141,6 +143,7 @@ export default function DragAnalysis() {
   const { withdraw } = useStageCommit("drag");
   const layout = useLayoutEntries(DRAG_LAYOUT_INPUT_KEYS, withdraw);
   const layoutInputs = layout.inputs;
+  const estimates = useLayoutEstimates(DRAG_LAYOUT_INPUT_KEYS);
 
   /*
    * The quantities other stages own, read live. The sheet used to hold the
@@ -205,6 +208,7 @@ export default function DragAnalysis() {
       retractableGear: jetOrUnpowered,
       skipPistonCooling: jetOrUnpowered,
       ...(view.overrides ?? {}),
+      ...estimates.values,
       ...(layoutInputs.tyreWidthIn !== undefined
         ? { tyreWidthIn: layoutInputs.tyreWidthIn }
         : {}),
@@ -222,6 +226,7 @@ export default function DragAnalysis() {
   }, [
     cruiseSpeedKt,
     engineCount,
+    estimates.values,
     fuselageDiameterM,
     fuselageLengthM,
     horizontalTailAreaM2,
@@ -288,13 +293,21 @@ export default function DragAnalysis() {
     onToggle: (open: boolean) => toggle(key, open),
   });
   const entries = (key: string, title: string, specs: EntrySpec[]) => (
-    <InputSection title={title} {...section(key)}>
+    <InputSection
+      title={title}
+      {...section(key)}
+      {...sectionCounts(
+        specs.flatMap(({ field }) =>
+          isDragLayoutInputKey(field) ? layout.entry(field, inputs[field]) : []
+        )
+      )}
+    >
       {specs.map((spec) =>
         isDragLayoutInputKey(spec.field) ? (
           <EntryRow
             key={spec.field}
             id={`drag-${spec.field}`}
-            spec={spec}
+            spec={estimates.explain(spec)}
             {...layout.entry(spec.field, inputs[spec.field])}
           />
         ) : (

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { CarriedRow, EntryRow, type RowSpec } from "./EntryRow";
 import type { HintSpec } from "./Hint";
+import { sectionCounts } from "./sectionCounts";
 import type { SheetEstimate } from "./SheetFrame";
 import { ValueRow } from "./ValueRow";
 import type { Waiting } from "./waiting";
@@ -35,6 +36,19 @@ export const entryEstimates = <Field extends string>(
       label,
       confirm: () => sheet.setEntry(field, sheet.entryText(field)),
     }));
+
+/** What a closed section of these entries still needs. */
+export const entryCounts = <Field extends string>(
+  sheet: SheetEntries<Field>,
+  specs: readonly EntrySpec<Field>[]
+) =>
+  sectionCounts(
+    specs.map(({ field }) => {
+      const error = sheet.entryError(field);
+      const estimate = isEstimate(error);
+      return { error: estimate ? null : error, estimate };
+    })
+  );
 
 /** The entries on this sheet that still hold a result back. */
 export const entryWaiting = <Field extends string>(

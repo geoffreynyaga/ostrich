@@ -7,6 +7,8 @@ export interface RowSpec extends HintSpec {
   unit?: string;
   /** Most decimals shown. The stored value keeps all of them. */
   digits?: number;
+  /** The only values offered, when a rule fixes them. */
+  options?: readonly { value: string; label: string }[];
 }
 
 /** A stored number as its entry shows it. */
@@ -71,24 +73,41 @@ export function EntryRow({
 }) {
   const blank = value.trim() === "";
   const waiting = estimate || (Boolean(error) && blank);
+  const { options } = spec;
+  const control = {
+    id,
+    value,
+    className: INPUT,
+    "aria-describedby": error || estimate ? `${id}-status` : undefined,
+    "aria-invalid": Boolean(error) || estimate,
+    "data-waiting": waiting,
+    "data-wrong": Boolean(error) && !waiting,
+  };
   return (
     <div className="px-5 py-1.5">
       <div className="flex items-center justify-between gap-3">
         <RowLabel id={id} spec={spec} htmlFor={id} />
-        <input
-          id={id}
-          inputMode="decimal"
-          autoComplete="off"
-          aria-describedby={error || estimate ? `${id}-status` : undefined}
-          aria-invalid={Boolean(error) || estimate}
-          data-waiting={waiting}
-          data-wrong={Boolean(error) && !waiting}
-          className={INPUT}
-          placeholder={placeholder}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onBlur={onBlur && ((event) => onBlur(event.target.value))}
-        />
+        {options ? (
+          <select {...control} onChange={(event) => onChange(event.target.value)}>
+            {options.some((option) => option.value === value) ? null : (
+              <option value={value}>{value || placeholder}</option>
+            )}
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            {...control}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={placeholder}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur && ((event) => onBlur(event.target.value))}
+          />
+        )}
       </div>
       {estimate ? (
         <div className="flex items-center justify-between gap-2.5 pt-1.5 text-small text-ink-muted">

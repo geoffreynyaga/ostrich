@@ -41,6 +41,17 @@ describe("DragAnalysis shared layout inputs", () => {
     expect(document.body.textContent ?? "").not.toEqual(beforeCd0);
   });
 
+  it("counts the tyre estimates on the closed section", () => {
+    renderSheet();
+    const gear = screen.getByText("Landing gear", { selector: "summary" });
+    expect(gear).toHaveTextContent("2 to confirm");
+
+    fireEvent.click(gear);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Tyre width" }));
+    fireEvent.click(gear);
+    expect(gear).toHaveTextContent("1 to confirm");
+  });
+
   it("supports explicit confirmation and invalidates on clear or invalid value", () => {
     const store = renderSheet();
 
@@ -48,11 +59,12 @@ describe("DragAnalysis shared layout inputs", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm Tyre width" })
     );
-    expect(store.get(layoutInputsAtom)).toEqual({ tyreWidthIn: 8 });
-
     const widthInput = document.querySelector(
       "#drag-tyreWidthIn"
     ) as HTMLInputElement;
+    expect(store.get(layoutInputsAtom)).toEqual({
+      tyreWidthIn: Number(widthInput.value),
+    });
 
     fireEvent.change(widthInput, { target: { value: "" } });
     fireEvent.blur(widthInput);

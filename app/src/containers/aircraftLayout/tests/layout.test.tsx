@@ -2,7 +2,9 @@ import { renderHook, act } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import * as a from "../../../domain/atoms";
+import { layoutEstimatesAtom } from "../../../domain/layout/assemble";
 import {
+  isLayoutInputKey,
   layoutInputsAtom,
   resolvedPlanformAtom,
   ribCount,
@@ -31,9 +33,9 @@ function setup(project = "falcon") {
 test("a fresh project cannot draw any inherited example", () => {
   const { result, part } = setup();
   expect(result.current.scene).toEqual({ finish: null });
-  expect(part("body").missing.map((m) => m.path)).toContain("detailed-weights");
+  expect(part("body").missing.map((m) => m.path)).toEqual(["mtow"]);
 });
-test("a fuselage follows the chosen length and disappears when its width is cleared", () => {
+test("a fuselage follows the chosen length and is left out while its width is blank", () => {
   const { store, result, part, fill } = setup();
   act(() => store.set(layoutInputsAtom, { wFuselageFt: 4, dFsFt: 5 }));
   act(() => part("body").actions![0].run());
@@ -44,7 +46,8 @@ test("a fuselage follows the chosen length and disappears when its width is clea
     width: 4 * 0.3048,
     depth: 5 * 0.3048,
   });
-  act(() => store.set(layoutInputsAtom, { dFsFt: 5 }));
+  fill("body", { wFuselageFt: "" });
+  expect(store.get(layoutInputsAtom)).toEqual({ dFsFt: 5 });
   expect(result.current.scene.body).toBeUndefined();
 });
 test("a confirmed wing reacts to a different span and invalid rigging", () => {
@@ -74,14 +77,18 @@ test("a confirmed wing reacts to a different span and invalid rigging", () => {
   act(() => store.set(a.aspectRatioAtom, 11.4));
   expect(result.current.scene.wing!.reach).toBeGreaterThan(wing.reach);
   act(() => store.set(a.wingTwistDegAtom, null));
-  expect(result.current.scene.wing).toBeUndefined();
+  expect(result.current.scene.wing!.twist).toBe(-3);
+  expect(part("wing").missing.map((m) => m.label)).toEqual([
+    "twist (estimate -3 °)",
+  ]);
   act(() => store.set(a.wingTwistDegAtom, 0));
   fill("wing", { y: " " });
   expect(result.current.scene.wing).toBeUndefined();
 });
-test("historical dimensions require a committed selection and never size another model", () => {
+test("historical dimensions never size another model", () => {
   const { store, result, part, fill } = setup();
   act(() => {
+    store.set(a.mtowLbAtom, 5200);
     store.set(a.engineCountAtom, 2);
     store.set(a.selectedEngineAtom, {
       number: 13,
@@ -92,10 +99,12 @@ test("historical dimensions require a committed selection and never size another
     store.set(a.propellerDiameterFtAtom, 6);
     store.set(a.hubDiameterRatioAtom, 0.13);
   });
-  expect(result.current.scene.engines).toBeUndefined();
+  const owed = () => part("engines").missing.map((m) => m.label);
+  expect(owed()).toEqual(["engine selection"]);
   act(() =>
     store.set(a.committedStagesAtom, (prev) => ({ ...prev, sref: true }))
   );
+  expect(owed()).toEqual([]);
   fill("engines", { x: "1.3", y: "0", z: "2.1" });
   fill("prop", { blades: "2" });
   expect(result.current.scene.engines?.map((e) => e.at[2])).toEqual([
@@ -113,6 +122,71 @@ test("historical dimensions require a committed selection and never size another
   );
   expect(result.current.scene.engines?.[0].size[0]).toBeCloseTo(0.687);
   expect(part("engines").fields.at(-1)).toMatchObject({ estimate: true });
+});
+test("confirming the weight and then the wing area draws the aircraft part by part", () => {
+  const { store, result, part } = setup();
+  const drawn = () =>
+    result.current.sections.filter((s) => s.ready).map((s) => s.id);
+  expect(drawn()).toEqual([]);
+
+  act(() => {
+    store.set(a.mtowLbAtom, 5543);
+    store.set(a.fuelFractionAtom, 0.15);
+    store.set(a.pilotCountAtom, 2);
+    store.set(a.passengerCountAtom, 4);
+  });
+  expect(drawn()).toEqual(["body", "people", "cabin"]);
+
+  act(() => {
+    store.set(a.aspectRatioAtom, 7.8);
+    store.set(a.wingLoadingOverrideAtom, 22.7);
+  });
+  expect(drawn()).toEqual(
+    expect.arrayContaining(["wing", "tail", "fin", "tanks", "gear"])
+  );
+  expect(drawn()).not.toContain("engines");
+  expect(result.current.warnings).toEqual([]);
+
+  act(() => part("wing").missing.forEach(({ confirm }) => confirm?.()));
+  expect(part("wing").missing).toEqual([]);
+  expect(store.get(a.quantityStatusesAtom).taperRatio).toBe("confirmed");
+});
+test("a tyre size changed here holds the drag sheet back", () => {
+  const { store, part, fill } = setup();
+  act(() =>
+    store.set(a.committedStagesAtom, (prev) => ({ ...prev, drag: true }))
+  );
+  act(() => store.set(a.mtowLbAtom, 5543));
+  const shown = part("gear").fields.find((f) => f.id === "tyreWidthIn")!.value;
+  fill("gear", { tyreWidthIn: shown });
+  expect(store.get(a.committedStagesAtom).drag).toBe(true);
+
+  fill("gear", { tyreWidthIn: "7" });
+  expect(store.get(layoutInputsAtom)).toEqual({ tyreWidthIn: 7 });
+  expect(store.get(a.committedStagesAtom).drag).toBe(false);
+});
+test("the sheets that share a size estimate it as the layout does", () => {
+  const { store, result } = setup();
+  act(() => {
+    store.set(a.mtowLbAtom, 5543);
+    store.set(a.aspectRatioAtom, 7.8);
+    store.set(a.wingLoadingOverrideAtom, 22.7);
+    store.set(a.confirmQuantitiesAtom, ["engineCount"]);
+  });
+  const drawn = Object.fromEntries(
+    result.current.sections
+      .flatMap(({ fields }) => fields)
+      .filter(({ id }) => isLayoutInputKey(id))
+      .map(({ id, value }) => [id, Number(value)])
+  );
+  const shared = Object.fromEntries(
+    Object.entries(store.get(layoutEstimatesAtom)({})).map(([id, size]) => [
+      id,
+      size.value,
+    ])
+  );
+  expect(Object.keys(drawn)).toHaveLength(8);
+  expect(shared).toEqual(drawn);
 });
 test("a row accepts individual offsets and rejects incomplete or impossible seats", () => {
   const { store, fill, result } = setup();

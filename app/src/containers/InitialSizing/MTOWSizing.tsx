@@ -14,6 +14,7 @@ import { MtowSizingError } from "../../api/mtowSizing";
 import { WeightChart } from "../../components/chart/WeightChart";
 import { SheetFrame } from "../../components/sheet/SheetFrame";
 import { usePersistentValue } from "../../hooks/usePersistentState";
+import { MissionFigure } from "../mission/MissionFigure";
 import InitialValues from "./InitialValues";
 import {
   DEFAULT_METHOD,
@@ -111,6 +112,16 @@ function FuelMTOWSizing() {
         </>
       }
     >
+      {errors.range || errors.altitude ? null : (
+        <div className="max-w-[820px]">
+          <MissionFigure
+            rangeKm={Number(values.range)}
+            altitudeFt={Number(values.altitude)}
+            onRange={(km) => setField("range", String(km))}
+            onAltitude={(feet) => setField("altitude", String(feet))}
+          />
+        </div>
+      )}
       {methods.length ? (
         <WeightChart
           methods={methods}

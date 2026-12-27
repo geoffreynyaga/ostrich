@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 
 import { upstreamWaiting, type Waiting } from "../../../components/sheet/waiting";
 import {
+  aircraftTypeAtom,
   aspectRatioAtom,
   cd0Atom,
   cdTakeoffAtom,
@@ -16,6 +17,7 @@ import {
   installedPowerBhpAtom,
   mtowLbAtom,
   oswaldEfficiencyAtom,
+  powerPerEngineHpAtom,
   propellerDiameterFtAtom,
   propEfficiencyCruiseAtom,
   propEfficiencyTakeoffAtom,
@@ -25,14 +27,22 @@ import {
   selectedEngineAtom,
   sharedNumericQuantity,
   stallSpeedKcasAtom,
+  takeoffObstacleFtAtom,
   vmaxKnotsAtom,
   wingAreaM2Atom,
+  wingIncidenceDegAtom,
+  wingLiftSlopePerRadAtom,
+  zeroLiftAlphaDegAtom,
 } from "../../../domain/atoms";
+import { isJetCategory } from "../../../data/aircraftTypes";
+import { obstacleHeightFor } from "../../../domain/missionStart";
 import { SEA_LEVEL_DENSITY_SLUG_FT3 } from "../../../domain/constants";
 import { usePersistentState } from "../../../hooks/usePersistentState";
 import {
   estimatePropellerDiameter,
   PropellerDiameterEstimate,
+  threeBladeDiameterFt,
+  TYPICAL_HUB_RATIO,
 } from "../../../domain/propellerSizing";
 import { TakeoffInputs, takeoffEntrySchemas } from "./takeoffSchema";
 
@@ -50,11 +60,12 @@ type LocalField = Exclude<
   | "hubDiameterRatio"
 >;
 
-const ENTRY_DEFAULTS: Record<LocalField, number> = {
-  propEfficiencyMax: 0,
-  rollingCl: NaN,
-  propEfficiencyRapid: 0,
-  obstacleHeightFt: 0,
+/** Null until someone confirms the estimate or types a value. */
+const ENTRY_DEFAULTS: Record<LocalField, number | null> = {
+  propEfficiencyMax: null,
+  rollingCl: null,
+  propEfficiencyRapid: null,
+  obstacleHeightFt: null,
 };
 
 const ENTRY_KEY = "kenya-one:takeoff:entry:v2";
@@ -72,6 +83,8 @@ export interface TakeoffSheet {
   inputs: TakeoffInputs;
   engine: SelectedEngine | null;
   propellerDiameterEstimate: PropellerDiameterEstimate | null;
+  /** Power behind the diameter estimate until an engine is chosen, hp. */
+  requiredPowerPerEngineHp: number;
   upstreamResolved: { mtow: boolean; sref: boolean };
   /** What other sheets still owe this one. */
   waiting: Waiting[];
@@ -86,6 +99,11 @@ export interface TakeoffSheet {
 export function useTakeoffSheet(): TakeoffSheet {
   const maxRatedPowerBhp = useAtomValue(installedPowerBhpAtom);
   const engineCount = useAtomValue(engineCountAtom);
+  const aircraftType = useAtomValue(aircraftTypeAtom);
+  const requiredPowerPerEngineHp = useAtomValue(powerPerEngineHpAtom);
+  const wingIncidenceDeg = useAtomValue(wingIncidenceDegAtom);
+  const zeroLiftAlphaDeg = useAtomValue(zeroLiftAlphaDegAtom);
+  const wingLiftSlopePerRad = useAtomValue(wingLiftSlopePerRadAtom);
   const oswaldEfficiency = useAtomValue(oswaldEfficiencyAtom);
   const cdMin = useAtomValue(cd0Atom);
   const aspectRatio = useAtomValue(aspectRatioAtom);
@@ -103,6 +121,7 @@ export function useTakeoffSheet(): TakeoffSheet {
     propellerDiameterFtAtom
   );
   const [hubDiameterRatio, setHubDiameterRatio] = useAtom(hubDiameterRatioAtom);
+  const [obstacleFt, setObstacleFt] = useAtom(takeoffObstacleFtAtom);
   const propEfficiencyCruise = useAtomValue(propEfficiencyCruiseAtom);
   const propEfficiencyTakeoff = useAtomValue(propEfficiencyTakeoffAtom);
   const engine = useAtomValue(selectedEngineAtom);
@@ -110,7 +129,7 @@ export function useTakeoffSheet(): TakeoffSheet {
   const quantityStatuses = useAtomValue(quantityStatusesAtom);
 
   const [entry, setEntryState, resetEntry] = usePersistentState<
-    Record<LocalField, number>
+    Record<LocalField, number | null>
   >(ENTRY_KEY, ENTRY_DEFAULTS);
   const [drafts, setDrafts] = useState<Partial<Record<EntryField, string>>>({});
   const [openSections, setOpenSections, resetSections] = usePersistentState<
@@ -122,7 +141,8 @@ export function useTakeoffSheet(): TakeoffSheet {
     "vmaxKnots",
     maxSpeedKcas
   ).status;
-  const propellerDiameterEstimate = engine
+  const jet = isJetCategory(aircraftType);
+  const propellerDiameterEstimate = engine && engine.ratedHp > 0 && !jet
     ? estimatePropellerDiameter({
         ratedPowerBhp: engine.ratedHp,
         ratedRpm: engine.rpm,
@@ -130,25 +150,56 @@ export function useTakeoffSheet(): TakeoffSheet {
           speedStatus === "confirmed" ? maxSpeedKcas : undefined,
       })
     : null;
-  const diameterStatus = sharedNumericQuantity(
-    quantityStatuses,
-    "propellerDiameterFt",
-    propellerDiameterFt
-  ).status;
-  const effectivePropellerDiameterFt =
-    diameterStatus === "confirmed" ||
-    (diameterStatus === "provisional" && propellerDiameterFt > 0)
-      ? propellerDiameterFt
-      : (propellerDiameterEstimate?.threeBladeFt ?? propellerDiameterFt);
+  const estimatedDiameterFt =
+    propellerDiameterEstimate?.threeBladeFt ??
+    (!engine && !jet && requiredPowerPerEngineHp > 0
+      ? threeBladeDiameterFt(requiredPowerPerEngineHp)
+      : null);
+  const estimates: Record<EntryField, number | null> = {
+    propellerDiameterFt: estimatedDiameterFt,
+    hubDiameterRatio: TYPICAL_HUB_RATIO,
+    propEfficiencyMax: propEfficiencyCruise,
+    propEfficiencyRapid: propEfficiencyTakeoff,
+    rollingCl:
+      (wingLiftSlopePerRad * (wingIncidenceDeg - zeroLiftAlphaDeg) * Math.PI) /
+      180,
+    obstacleHeightFt: obstacleHeightFor(aircraftType),
+  };
+  const chosen: Record<EntryField, number | null> = {
+    ...entry,
+    obstacleHeightFt: obstacleFt ?? entry.obstacleHeightFt,
+    propellerDiameterFt:
+      quantityStatuses.propellerDiameterFt === "confirmed"
+        ? propellerDiameterFt
+        : null,
+    hubDiameterRatio:
+      quantityStatuses.hubDiameterRatio === "confirmed"
+        ? hubDiameterRatio
+        : null,
+  };
+  const isChosen = (field: EntryField) =>
+    chosen[field] !== null && !validateEntry(field, String(chosen[field]));
+  const resolve = (field: EntryField) => {
+    if (isChosen(field)) return chosen[field] ?? NaN;
+    const estimate = estimates[field];
+    return estimate === null ? NaN : Number(estimate.toFixed(2));
+  };
+  const effectivePropellerDiameterFt = resolve("propellerDiameterFt");
+  const effectiveHubDiameterRatio = resolve("hubDiameterRatio");
+  const propEfficiencyMax = resolve("propEfficiencyMax");
+  const propEfficiencyRapid = resolve("propEfficiencyRapid");
+  const rollingCl = resolve("rollingCl");
+  const obstacleHeightFt = resolve("obstacleHeightFt");
 
   const inputs = useMemo<TakeoffInputs>(
     () => ({
-      ...entry,
-      rollingCd: Number.isFinite(entry.rollingCl)
-        ? cdMin + gearDrag + induced * entry.rollingCl ** 2
-        : undefined,
+      propEfficiencyMax,
+      propEfficiencyRapid,
+      rollingCl,
+      obstacleHeightFt,
+      rollingCd: cdMin + gearDrag + induced * rollingCl ** 2,
       propellerDiameterFt: effectivePropellerDiameterFt,
-      hubDiameterRatio,
+      hubDiameterRatio: effectiveHubDiameterRatio,
       propEfficiencyCruise,
       propEfficiencyTakeoff,
       maxRatedPowerBhp,
@@ -167,11 +218,14 @@ export function useTakeoffSheet(): TakeoffSheet {
       seaLevelDensity: SEA_LEVEL_DENSITY_SLUG_FT3,
     }),
     [
-      entry,
+      propEfficiencyMax,
+      propEfficiencyRapid,
+      rollingCl,
+      obstacleHeightFt,
       gearDrag,
       induced,
       effectivePropellerDiameterFt,
-      hubDiameterRatio,
+      effectiveHubDiameterRatio,
       propEfficiencyCruise,
       propEfficiencyTakeoff,
       maxRatedPowerBhp,
@@ -190,10 +244,15 @@ export function useTakeoffSheet(): TakeoffSheet {
     ]
   );
 
+  const entryText = (field: EntryField) =>
+    drafts[field] ??
+    (Number.isFinite(inputs[field]) ? String(inputs[field]) : "");
+
   return {
     inputs,
     engine,
     propellerDiameterEstimate,
+    requiredPowerPerEngineHp,
     upstreamResolved: {
       mtow: committedStages.mtow,
       sref: committedStages.sref && engine !== null,
@@ -219,37 +278,10 @@ export function useTakeoffSheet(): TakeoffSheet {
         ["takeoffGearDrag", "Takeoff gear drag"],
       ],
     }),
-    entryText: (field) => {
-      if (drafts[field] !== undefined) return drafts[field] ?? "";
-      if (field === "propellerDiameterFt" && diameterStatus !== "confirmed") {
-        return propellerDiameterEstimate
-          ? String(propellerDiameterEstimate.threeBladeFt)
-          : "";
-      }
-      return Number.isFinite(inputs[field]) ? String(inputs[field]) : "";
-    },
-    entryError: (field) => {
-      const error = validateEntry(
-        field,
-        drafts[field] ??
-          (Number.isFinite(inputs[field]) ? String(inputs[field]) : "")
-      );
-      if (error) return error;
-      if (field === "propellerDiameterFt" || field === "hubDiameterRatio") {
-        const quantity = sharedNumericQuantity(
-          quantityStatuses,
-          field,
-          inputs[field]
-        );
-        if (quantity.status === "confirmed") return null;
-        if (field === "propellerDiameterFt" && propellerDiameterEstimate) {
-          return "Confirm or replace this estimate.";
-        }
-        if (quantity.status === "unresolved") return "Enter a value.";
-        return "Confirm or replace this estimate.";
-      }
-      return null;
-    },
+    entryText,
+    entryError: (field) =>
+      validateEntry(field, entryText(field)) ??
+      (isChosen(field) ? null : "Confirm or replace this estimate."),
     setEntry: (field, raw) => {
       setDrafts((current) => ({ ...current, [field]: raw }));
       if (validateEntry(field, raw)) return;
@@ -262,6 +294,10 @@ export function useTakeoffSheet(): TakeoffSheet {
         setHubDiameterRatio(value);
         return;
       }
+      if (field === "obstacleHeightFt") {
+        setObstacleFt(value);
+        return;
+      }
       setEntryState((current) => ({ ...current, [field]: value }));
     },
     openSections,
@@ -271,6 +307,7 @@ export function useTakeoffSheet(): TakeoffSheet {
       ),
     reset: () => {
       resetEntry();
+      setObstacleFt(null);
       resetSections();
       setDrafts({});
     },

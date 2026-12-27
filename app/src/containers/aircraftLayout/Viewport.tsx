@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createFloor, studioLight } from "../../components/scene/studio";
 import { Cabin } from "./Cabin";
 import { buildAircraft, disposeTree } from "./meshes";
-import { propExclusionGuides, type Point } from "./model";
+import { propExclusionGuides, type Point } from "../../domain/layout/model";
 import type { ViewportProps } from "./types";
 
 const world = ([x, y, z]: Point) => new T.Vector3(x, -z, y);

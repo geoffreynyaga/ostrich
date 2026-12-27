@@ -1,12 +1,15 @@
-import { M_PER_FT } from "../../domain/constants";
-import { thickness } from "../../domain/naca";
-import { estimatePropellerDiameter } from "../../domain/propellerSizing";
+import { M_PER_FT } from "../constants";
+import { thickness } from "../naca";
+import {
+  estimatePropellerDiameter,
+  TYPICAL_HUB_RATIO,
+} from "../propellerSizing";
 import {
   armFraction,
   TAIL_VOLUMES,
   raymerTailArm,
   tailShapeFor,
-} from "../../domain/tailSizing";
+} from "../tailSizing";
 import { uprightSeating } from "./fuselage";
 import {
   checks,
@@ -28,6 +31,7 @@ export interface Estimate {
 export type Estimates<K extends string = string> = Partial<Record<K, Estimate>>;
 
 const inch = M_PER_FT / 12;
+const SEATED_HEIGHT = 38 * inch;
 const RAYMER = "Raymer, Aircraft Design, 6th ed. (2018), ";
 const GUDMUNDSSON = "Gudmundsson, General Aviation Aircraft Design (2013), ";
 
@@ -180,6 +184,71 @@ export function tailPosition(
   };
 }
 
+const CROWN_TO_SOLE = 1.416;
+
+/** Fuselage section before anyone draws one, round unless people need depth. */
+export function bodyEstimates(
+  diameter: number,
+  upright: boolean
+): Estimates<"width" | "depth"> {
+  // The outer foot of each person sits where the section is shallower.
+  const foot = (uprightSeating.perSeat / 2) * inch + SHOE;
+  const curve = Math.sqrt(Math.max(0, 1 - (foot / (diameter / 2)) ** 2));
+  const people = curve
+    ? (CROWN_TO_SOLE * SEATED_HEIGHT * 1.04) / curve + 2 * inch
+    : 0;
+  const cite = RAYMER + "§6.5.1, p. 157, and Fig. 9.1, p. 263.";
+  const basis = "Fuselage length over the usual fineness ratio for this class.";
+  return {
+    width: estimate(diameter, basis, cite),
+    depth: estimate(
+      upright ? Math.max(diameter, people) : diameter,
+      upright && people > diameter
+        ? "Deep enough for two people side by side, seated upright."
+        : basis,
+      cite
+    ),
+  };
+}
+
+/** Wing root leading edge that leaves the usual tail arm behind it, m. */
+export function wingStation(
+  length: number | undefined,
+  wing: Pick<Surface, "root" | "reach" | "taper" | "sweep">,
+  tail: ReturnType<typeof tailShape>
+) {
+  const { arm, area, aspect, taper } = tail;
+  if (!length || !arm || !area || !aspect || !taper) return undefined;
+  const root =
+    (2 * area.value) /
+    (Math.sqrt(area.value * aspect.value) * (1 + taper.value));
+  const x =
+    length -
+    0.75 * root -
+    arm -
+    wing.root / 4 -
+    meanStation(wing.reach, wing.taper) * tan(wing.sweep);
+  return estimate(
+    x > 0 ? x : null,
+    "Leaves the usual tail arm between the wing and a tailplane that ends with the fuselage.",
+    RAYMER + "Fig. 6.2 and pp. 159–160."
+  );
+}
+
+/** Dihedral and twist of the wing before anyone chooses them, degrees. */
+export const riggingEstimates = (sweep: number) => ({
+  dihedral: estimate(
+    Math.abs(sweep) > 10 ? 0 : 3,
+    "Middle of the usual range for a wing at mid height.",
+    RAYMER + "Table 4.2."
+  ),
+  twist: estimate(
+    -3,
+    "The usual washout, so the root stalls before the tip.",
+    RAYMER + "Ch. 4, wing twist."
+  ),
+});
+
 /** Clear space inside the fuselage once its structure is taken off. */
 export function cabinEstimates(
   body: Body | undefined
@@ -202,6 +271,8 @@ export function cabinEstimates(
 // Feet of the drawn occupant sit this fraction of seated height below the seat.
 const FEET = 0.416;
 const LEGS = 0.71;
+/** Room the drawn shoes need inside the fuselage skin, m. */
+const SHOE = 0.1;
 
 function abreast(widthIn: number) {
   const seats = Math.floor(widthIn / uprightSeating.perSeat);
@@ -217,7 +288,7 @@ export function seatEstimates(
 ): Estimates<"height" | "across" | "pitch" | "spacing"> {
   return {
     height: estimate(
-      38 * inch,
+      SEATED_HEIGHT,
       "A 95th percentile pilot, 40 in seated with a helmet, less 2 in for the helmet.",
       RAYMER + "Fig. 9.1, p. 263, measured on its 4 in grid."
     ),
@@ -299,7 +370,11 @@ export function placeRows(
   const lowest = Math.ceil(low * 1000) / 1000;
   const ys =
     typed.y === undefined
-      ? [lowest, ...(high > low ? [millimetres((low + high) / 2)] : [])]
+      ? [
+          ...(high > lowest + SHOE ? [millimetres(lowest + SHOE)] : []),
+          lowest,
+          ...(high > low ? [millimetres((low + high) / 2)] : []),
+        ]
       : [typed.y];
   // Checked to the millimetre, because that is the value shown and stored.
   const xs =
@@ -374,7 +449,7 @@ export function engineSize(
 export function propEstimates(
   engine: { ratedHp: number; rpm: number } | null,
   diameterFt: number | null
-): Estimates<"diameterFt" | "blades"> {
+): Estimates<"diameterFt" | "blades" | "hub"> {
   if (!engine || !(engine.ratedHp > 0) || !(engine.rpm > 0)) return {};
   const typical = estimatePropellerDiameter({
     ratedPowerBhp: engine.ratedHp,
@@ -396,6 +471,11 @@ export function propEstimates(
       typical.threeBladeFt,
       "Three-blade propeller for this power.",
       cite
+    ),
+    hub: estimate(
+      TYPICAL_HUB_RATIO,
+      "An 18 in spinner on a 76 in propeller.",
+      GUDMUNDSSON + "Example 14-15."
     ),
     blades: estimate(
       blades,

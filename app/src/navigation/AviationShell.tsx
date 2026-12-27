@@ -63,40 +63,57 @@ function SheetNav({ base, path }: { base: string; path: string }) {
         }`}
       >
         <nav aria-label="Sheets" className="studio-panel p-1.5">
-          {GROUPS.map(({ label, sheets }) => (
-            <div key={label}>
-              <button
-                type="button"
-                aria-expanded={label === expanded}
-                onClick={() =>
-                  setChosen({ path, label: label === expanded ? "" : label })
+          {GROUPS.map(({ label, sheets }) =>
+            sheets.length === 1 ? (
+              <NavLink
+                key={label}
+                to={`${base}/${sheets[0].path}`}
+                onClick={() => setMenu(false)}
+                className={({ isActive }) =>
+                  `${ROW} pl-3 font-semibold ${
+                    isActive
+                      ? "bg-ink text-white"
+                      : "text-ink hover:bg-studio-fill"
+                  }`
                 }
-                className={`${ROW} pl-3 font-semibold text-ink hover:bg-studio-fill`}
               >
                 {label}
-                {label !== expanded && sheets.some(waits) ? <Dot /> : null}
-              </button>
-              {label === expanded
-                ? sheets.map((sheet) => (
-                    <NavLink
-                      key={sheet.path}
-                      to={`${base}/${sheet.path}`}
-                      onClick={() => setMenu(false)}
-                      className={({ isActive }) =>
-                        `${ROW} pl-[22px] ${
-                          isActive
-                            ? "bg-ink font-medium text-white"
-                            : "text-ink-body hover:bg-studio-fill"
-                        }`
-                      }
-                    >
-                      {sheet.label}
-                      {waits(sheet) ? <Dot /> : null}
-                    </NavLink>
-                  ))
-                : null}
-            </div>
-          ))}
+              </NavLink>
+            ) : (
+              <div key={label}>
+                <button
+                  type="button"
+                  aria-expanded={label === expanded}
+                  onClick={() =>
+                    setChosen({ path, label: label === expanded ? "" : label })
+                  }
+                  className={`${ROW} pl-3 font-semibold text-ink hover:bg-studio-fill`}
+                >
+                  {label}
+                  {label !== expanded && sheets.some(waits) ? <Dot /> : null}
+                </button>
+                {label === expanded
+                  ? sheets.map((sheet) => (
+                      <NavLink
+                        key={sheet.path}
+                        to={`${base}/${sheet.path}`}
+                        onClick={() => setMenu(false)}
+                        className={({ isActive }) =>
+                          `${ROW} pl-[22px] ${
+                            isActive
+                              ? "bg-ink font-medium text-white"
+                              : "text-ink-body hover:bg-studio-fill"
+                          }`
+                        }
+                      >
+                        {sheet.label}
+                        {waits(sheet) ? <Dot /> : null}
+                      </NavLink>
+                    ))
+                  : null}
+              </div>
+            )
+          )}
         </nav>
         <p className="studio-panel m-0 px-[18px] py-3 text-small text-ink-muted">
           Saved in this browser

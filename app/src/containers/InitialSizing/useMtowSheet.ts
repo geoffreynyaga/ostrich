@@ -3,6 +3,7 @@ import { useAtom, useAtomValue } from "jotai";
 import type { MtowFieldErrors, MtowSizingRequest } from "../../api/mtowSizing";
 import { getAircraftCategoryMeta } from "../../data/aircraftTypes";
 import { aircraftTypeAtom, ldMaxAtom } from "../../domain/atoms";
+import { MISSION_START, missionKey } from "../../domain/missionStart";
 import { usePersistentValue } from "../../hooks/usePersistentState";
 
 export type MtowValues = {
@@ -139,13 +140,13 @@ export function useMtowSheet() {
   const [aircraft_type, setAircraftTypeRaw] = useAtom(aircraftTypeAtom);
   const meta = getAircraftCategoryMeta(aircraft_type);
   const [altitude, setAltitude] = usePersistentValue<string>(
-    "kenya-one:mtow:altitude",
-    "10000"
+    missionKey("altitude"),
+    MISSION_START.altitude
   );
-  const [pax, setPax] = usePersistentValue<string>("kenya-one:mtow:pax", "4");
+  const [pax, setPax] = usePersistentValue<string>(missionKey("pax"), MISSION_START.pax);
   const [payloadLb, setPayloadLb] = usePersistentValue<string>(
-    "kenya-one:mtow:payloadLb",
-    "0"
+    missionKey("payloadLb"),
+    MISSION_START.payloadLb
   );
   const [propellerEfficiency, setPropellerEfficiency] =
     usePersistentValue<string>("kenya-one:mtow:propellerEfficiency", "0.78");
@@ -158,14 +159,14 @@ export function useMtowSheet() {
     String(meta.defaultCruiseSfc || 0.5)
   );
   const [range, setRange] = usePersistentValue<string>(
-    "kenya-one:mtow:range",
-    "1200"
+    missionKey("range"),
+    MISSION_START.range
   );
   const [aspectRatio, setAspectRatio] = usePersistentValue<string>(
     "kenya-one:mtow:aspectRatio",
     "7.8"
   );
-  const [crew, setCrew] = usePersistentValue<string>("kenya-one:mtow:crew", "2");
+  const [crew, setCrew] = usePersistentValue<string>(missionKey("crew"), MISSION_START.crew);
 
   const setAircraftType = (nextType: string) => {
     setAircraftTypeRaw(nextType);

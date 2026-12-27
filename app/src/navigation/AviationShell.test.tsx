@@ -26,6 +26,13 @@ test("every sheet can be reached from the list", () => {
   const nav = renderAt("mtow");
 
   for (const { label, sheets } of GROUPS) {
+    if (sheets.length === 1) {
+      expect(nav.getByRole("link", { name: label })).toHaveAttribute(
+        "href",
+        `/projects/project1/${sheets[0].path}`
+      );
+      continue;
+    }
     const group = nav.getByRole("button", { name: new RegExp(`^${label}`) });
     if (group.getAttribute("aria-expanded") === "false") fireEvent.click(group);
     for (const sheet of sheets)

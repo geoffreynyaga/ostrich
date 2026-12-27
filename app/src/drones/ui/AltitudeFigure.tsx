@@ -8,7 +8,7 @@ import {
 } from "../model/altitudeFields";
 import type { PhaseId } from "../model/missionFields";
 import { AltitudeLandscape } from "./AltitudeLandscape";
-import { DragPart, Grip, useHeldScale } from "./DragPart";
+import { DragPart, Grip, useHeldScale } from "../../components/chart/DragPart";
 import { ViewBar, ViewChoice } from "./ViewBar";
 
 const SEA = 418;

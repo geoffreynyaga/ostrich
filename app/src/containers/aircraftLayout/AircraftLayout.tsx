@@ -1,11 +1,18 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
+import { listOf } from "../../components/sheet/listOf";
 import { QUIET_BUTTON } from "../../components/sheet/quietButton";
-import { SheetShell } from "../../components/sheet/SheetFrame";
+import { Attention, SheetShell } from "../../components/sheet/SheetFrame";
 import { ViewChoice, ViewToggles } from "../../components/scene/ViewControls";
-import { MissingList, openFields, PartSection } from "./PartSection";
+import { SHEETS } from "../../navigation/sheets";
+import {
+  confirmations,
+  MissingList,
+  openFields,
+  PartSection,
+} from "./PartSection";
 import type { CameraView, Finish, Section, Skin, View } from "./types";
 import { useLayout } from "./useLayout";
 
@@ -57,16 +64,20 @@ function FirstSteps({
   sections: Section[];
   onOpen: (id: string) => void;
 }) {
-  const missing = sections.flatMap((section) => section.missing);
-  const local = sections.filter((section) => openFields(section).length);
+  // Confirming these two gives every other part an estimate to start from.
+  const missing = sections.flatMap((section) =>
+    section.missing.filter(({ path }) => path === "mtow" || path === "sref")
+  );
+  const local = sections.filter(
+    (section) => !section.missing.length && openFields(section).length
+  );
   return (
     <section
       aria-label="Where to begin"
       className="studio-panel pointer-events-auto max-w-[460px] overflow-y-auto px-5 py-[18px]"
     >
       <p className="m-0">
-        Each part appears as soon as its own sizes are known. You can start with
-        any of them.
+        Each part appears as soon as its own sizes are known.
       </p>
       {missing.length ? (
         <>
@@ -99,7 +110,57 @@ function FirstSteps({
   );
 }
 
-function Warnings({ warnings }: { warnings: string[] }) {
+/** The parts still left out, and the first sheet that lets them be drawn. */
+function Undrawn({ sections }: { sections: Section[] }) {
+  const { href } = useContext(SheetShell);
+  if (!sections.length) return null;
+  const owner = sections
+    .flatMap(({ missing }) => missing)
+    .find(
+      ({ path, estimated }) =>
+        !estimated && SHEETS.some((s) => s.path === path && s.confirms)
+    )?.path;
+  const sheet = SHEETS.find(({ path }) => path === owner);
+  const who =
+    sections.length > 2
+      ? `${sections.length} parts are`
+      : `${listOf(sections.map(({ label }) => label))} ${
+          sections.length === 1 ? "is" : "are"
+        }`;
+  return (
+    <p className="m-0 mt-1.5 text-ink-body">
+      {who} not drawn yet.{" "}
+      {sheet && href ? (
+        <Link
+          to={href(sheet.path)}
+          className="pointer-events-auto font-medium text-ink underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+        >
+          Confirm {sheet.label}
+        </Link>
+      ) : null}
+    </p>
+  );
+}
+
+/** Warnings that differ only in the person they name, said once. */
+function groupPeople(warnings: string[]) {
+  const people = new Map<string, string[]>();
+  for (const warning of warnings) {
+    const [, name, fault] =
+      /^((?:Pilot|Passenger) \d+) (.+)$/.exec(warning) ?? [];
+    const key = fault ?? warning;
+    people.set(key, [...(people.get(key) ?? []), ...(name ? [name] : [])]);
+  }
+  return [...people].map(([fault, names]) => {
+    if (!names.length) return fault;
+    if (names.length === 1) return `${names[0]} ${fault}`;
+    const plural = fault.replace(/^(extend|exceed|overlap|lie)s/, "$1");
+    return `${names.length} people ${plural}`;
+  });
+}
+
+function Warnings({ warnings: all }: { warnings: string[] }) {
+  const warnings = groupPeople(all);
   if (!warnings.length) return null;
   return (
     <section className="bg-accent-wash px-5 py-[18px] text-accent-dark">
@@ -170,6 +231,11 @@ function LayoutSheet({ projectId }: { projectId: string }) {
   const panel = useRef<HTMLElement>(null);
   const empty = !sections.some(({ ready }) => ready);
   const part = sections.find(({ id }) => id === selected);
+  const undrawn = sections.filter(({ ready }) => !ready);
+  const waiting = sections
+    .filter(({ ready }) => ready)
+    .map(confirmations)
+    .filter(({ length }) => length);
 
   // A part picked in the drawing may be out of sight in the panel.
   useEffect(() => {
@@ -199,6 +265,7 @@ function LayoutSheet({ projectId }: { projectId: string }) {
                   : "Select a part in the drawing or the list to see its sizes and position."}
               </p>
             )}
+            {empty ? null : <Undrawn sections={undrawn} />}
           </div>
           {empty ? (
             <FirstSteps sections={sections} onOpen={setSelected} />
@@ -282,6 +349,13 @@ function LayoutSheet({ projectId }: { projectId: string }) {
         className="studio-panel relative divide-y divide-studio-fill lg:max-h-full lg:w-[312px] lg:shrink-0 lg:self-start lg:overflow-y-auto"
       >
         <Warnings warnings={warnings} />
+        {waiting.length > 1 ? (
+          <Attention
+            title={`${waiting.flat().length} estimates to confirm`}
+            action="Confirm all parts"
+            onAction={() => waiting.flat().forEach((confirm) => confirm())}
+          />
+        ) : null}
         <div className="divide-y divide-studio-fill">
           <h2 className="m-0 px-5 pb-2 pt-4 text-[16px] font-semibold text-ink">
             Parts

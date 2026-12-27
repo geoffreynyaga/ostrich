@@ -1,6 +1,6 @@
 import { toText } from "../model/fields";
 import type { PayloadPlan } from "../model/payloadFields";
-import { DragPart, Grip, useHeldScale } from "./DragPart";
+import { DragPart, Grip, useHeldScale } from "../../components/chart/DragPart";
 
 const BASE = 190;
 const TOP = 60;

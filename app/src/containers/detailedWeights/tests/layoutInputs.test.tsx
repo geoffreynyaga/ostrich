@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 
+import { fuselageDiameterMAtom } from "../../../domain/atoms";
+import { M_PER_FT } from "../../../domain/constants";
 import { layoutInputsAtom } from "../../../domain/layoutInputs";
 import DetailedWeights from "../DetailedWeights";
 
@@ -65,15 +67,19 @@ describe("DetailedWeights shared layout inputs", () => {
 
   it("resolves a field on explicit confirmation and invalidates on clear or invalid entry", () => {
     const store = renderSheet();
+    const widthInput = document.querySelector(
+      "#weights-wFuselageFt"
+    ) as HTMLInputElement;
+    const estimated = Number(widthInput.value);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm Fuselage width" })
     );
-    expect(store.get(layoutInputsAtom)).toEqual({ wFuselageFt: 3.75 });
-
-    const widthInput = document.querySelector(
-      "#weights-wFuselageFt"
-    ) as HTMLInputElement;
+    expect(estimated).toBeCloseTo(
+      store.get(fuselageDiameterMAtom) / M_PER_FT,
+      3
+    );
+    expect(store.get(layoutInputsAtom)).toEqual({ wFuselageFt: estimated });
 
     // Clearing invalidates the shared entry and shows a Zod error.
     fireEvent.change(widthInput, { target: { value: "" } });

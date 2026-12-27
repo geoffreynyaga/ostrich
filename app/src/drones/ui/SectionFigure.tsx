@@ -6,7 +6,7 @@ import {
   type SectionSize,
   type ShapedBody,
 } from "../model/sectionEdits";
-import { DragPart, Grip, useHeldScale } from "./DragPart";
+import { DragPart, Grip, useHeldScale } from "../../components/chart/DragPart";
 import { niceStep } from "../../components/chart/niceStep";
 
 const SIZE = 460;
