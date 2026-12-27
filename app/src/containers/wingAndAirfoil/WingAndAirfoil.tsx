@@ -27,6 +27,7 @@ import {
   wingTwistDegAtom,
   zeroLiftAlphaDegAtom,
 } from "../../domain/atoms";
+import { TUNNEL_SECTIONS } from "../../data/airfoils";
 import { M_PER_FT, MAX_ISA_ALTITUDE_FT } from "../../domain/constants";
 import { layoutInputsAtom, resolvedPlanformAtom } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
@@ -36,7 +37,11 @@ import { InputSection } from "../../components/sheet/InputSection";
 import { listOf } from "../../components/sheet/listOf";
 import { Notes, Panel } from "../../components/sheet/Panel";
 import { CarriedList } from "../../components/sheet/SheetEntry";
-import { SheetFrame, SheetShell } from "../../components/sheet/SheetFrame";
+import {
+  Attention,
+  SheetFrame,
+  SheetShell,
+} from "../../components/sheet/SheetFrame";
 import {
   StageCommitBar,
   useStageCommit,
@@ -49,7 +54,10 @@ import {
   aviationCruiseConditions,
 } from "./aerofoilCompute";
 import { WORKBOOK_INPUTS } from "./aerofoilFixture";
-import AirfoilPicker, { AirfoilSelection } from "./AirfoilPicker";
+import AirfoilPicker, {
+  AIRFOIL_SEARCH_ID,
+  AirfoilSelection,
+} from "./AirfoilPicker";
 import WingPlanform from "./WingPlanform";
 
 const nf = (value: number, digits = 3) => {
@@ -86,6 +94,12 @@ const SECTION_FIELDS: EntrySpec[] = [
   { field: "clmaxAtRe6M", label: "CL max at Reynolds 6 million", cell: "I5", body: "Section maximum lift at Reynolds 6 million. The interpolation starts here and works out toward the mean-chord station.", cite: "NACA R-824" },
 ];
 
+const CL_MAX_FIELDS: (keyof AerofoilInputs)[] = ["clmaxAtRe3M", "clmaxAtRe6M"];
+/** What every airfoil settles. CL max is apart, because it has to be measured. */
+const AIRFOIL_FIELDS = SECTION_FIELDS.map(({ field }) => field).filter(
+  (field) => !CL_MAX_FIELDS.includes(field)
+);
+
 const CARRIED_FIELDS: EntrySpec[] = [
   { field: "wingAreaM2", label: "Wing area", unit: "m²", cell: "H80", origin: "SHEET 02", body: "Reference area from the matching plot. With aspect ratio it fixes the span and every chord on this sheet." },
   { field: "aspectRatio", label: "Aspect ratio", cell: "B17", origin: "SHEET 02", body: "Span squared over area. The single strongest lever on induced drag and on the 3-D lift slope." },
@@ -113,6 +127,8 @@ interface ViewState {
   openSections: string[];
   /** The catalogue section the 2-D coefficients were taken from, if any. */
   sectionName: string | null;
+  /** Airfoil entries a person settled. Absent on a sheet saved before this. */
+  sectionEntered?: (keyof AerofoilInputs)[];
 }
 
 const DEFAULT_VIEW: ViewState = {
@@ -121,17 +137,45 @@ const DEFAULT_VIEW: ViewState = {
   sectionName: null,
 };
 
+/** The airfoil entries a sheet saved without a record of them had settled. */
+function enteredBefore(sectionName: string | null, inputs: AerofoilInputs) {
+  const tested = TUNNEL_SECTIONS.some(({ name }) => name === sectionName);
+  return SECTION_FIELDS.map(({ field }) => field).filter(
+    (field) =>
+      tested ||
+      (sectionName !== null && AIRFOIL_FIELDS.includes(field)) ||
+      inputs[field] !== DEFAULT_VIEW.inputs[field]
+  );
+}
+
+function goToAirfoils() {
+  const search = document.getElementById(AIRFOIL_SEARCH_ID);
+  search?.scrollIntoView({ block: "center" });
+  search?.focus({ preventScroll: true });
+}
+
 interface PanelRow {
   label: string;
-  value: string;
+  /** Null while the airfoil values behind it are missing. */
+  value: string | null;
   hint: Omit<HintSpec, "label">;
 }
 
-function Readouts({ title, rows }: { title: string; rows: PanelRow[] }) {
+function Readouts({
+  title,
+  rows,
+  waiting,
+}: {
+  title: string;
+  rows: PanelRow[];
+  /** Names the missing results and what they need. */
+  waiting?: string | null;
+}) {
   return (
     <Panel title={title} className="self-start">
+      {waiting ? <p className="m-0 pb-2">{waiting}</p> : null}
       <dl className="m-0">
-        {rows.map((row) => (
+        {rows.filter(({ value }) => value !== null).map((row) => (
           <ValueRow
             hint={row.hint}
             id={`aero-${title}-${row.label}`.replace(/\W+/g, "-")}
@@ -150,7 +194,7 @@ export default function WingAndAirfoil() {
     "kenya-one:aerofoil:view",
     DEFAULT_VIEW
   );
-  const { withdraw } = useStageCommit("wingAndAirfoil");
+  const { confirmed, withdraw } = useStageCommit("wingAndAirfoil");
 
   /*
    * Two of this sheet's entries are read by other sheets — the aileron and the
@@ -217,6 +261,13 @@ export default function WingAndAirfoil() {
       wFuselageFt,
     ]
   );
+
+  const entered =
+    view.sectionEntered ?? enteredBefore(view.sectionName, inputs);
+  const hasAirfoil = AIRFOIL_FIELDS.every((field) => entered.includes(field));
+  const hasClMax =
+    hasAirfoil && CL_MAX_FIELDS.every((field) => entered.includes(field));
+  const requested = sharedSection === view.sectionName ? null : sharedSection;
 
   const result = useMemo(() => aerofoil(inputs), [inputs]);
   const warnings = useMemo(
@@ -290,6 +341,12 @@ export default function WingAndAirfoil() {
     setView((current) => ({
       ...current,
       sectionName: name,
+      sectionEntered: [
+        ...AIRFOIL_FIELDS,
+        ...CL_MAX_FIELDS.filter(
+          (field) => selection[field as keyof AirfoilSelection] !== undefined
+        ),
+      ],
       inputs: {
         ...current.inputs,
         sectionLiftSlopePerDeg: selection.sectionLiftSlopePerDeg,
@@ -317,9 +374,12 @@ export default function WingAndAirfoil() {
       setSectionName(null);
     }
     if (field === "taperRatio") return setTaperRatio(next);
-    if (field === "sectionMomentSlope") return setSectionMomentSlope(next);
+    if (field === "sectionMomentSlope") setSectionMomentSlope(next);
     setView((current) => ({
       ...current,
+      sectionEntered: SECTION_FIELDS.some((spec) => spec.field === field)
+        ? [...new Set([...entered, field])]
+        : current.sectionEntered,
       sectionName: field === "thicknessToChord" ? null : current.sectionName,
       inputs: { ...current.inputs, [field]: next },
     }));
@@ -340,34 +400,74 @@ export default function WingAndAirfoil() {
     open: view.openSections.includes(key),
     onToggle: (open: boolean) => toggle(key, open),
   });
+  const missing = SECTION_FIELDS.map(({ field }) => field).filter(
+    (field) => !entered.includes(field)
+  );
   const entries = (key: string, title: string, specs: EntrySpec[]) => (
-    <InputSection title={title} {...section(key)}>
+    <InputSection
+      title={title}
+      unresolved={specs.filter(({ field }) => missing.includes(field)).length}
+      {...section(key)}
+    >
       {specs.map((spec) => (
         <NumberEntry
           key={spec.field}
           id={`aero-${spec.field}`}
           spec={spec}
-          value={inputs[spec.field]}
+          value={missing.includes(spec.field) ? null : inputs[spec.field]}
           onChange={(next) => setField(spec.field, next)}
         />
       ))}
     </InputSection>
   );
 
+  const clMaxNote = hasAirfoil
+    ? "Enter CL max under Airfoil in the entries to see the stall speed."
+    : undefined;
+  const clMaxWaiting = hasClMax
+    ? null
+    : "Wing CL max and clean stall speed appear once you enter CL max for this airfoil.";
+
   return (
     <SheetFrame
-      title={`The wing stalls at ${nf(result.threeD.cleanStallSpeedKt, 1)} kt with the flaps up`}
-      note={`The entries here assume a stall at ${nf(inputs.stallSpeedKcas, 0)} kt.`}
+      title={
+        hasClMax
+          ? `The wing stalls at ${nf(result.threeD.cleanStallSpeedKt, 1)} kt with the flaps up`
+          : "Wing and airfoil"
+      }
+      note={
+        hasClMax
+          ? `The entries here assume a stall at ${nf(inputs.stallSpeedKcas, 0)} kt.`
+          : clMaxNote
+      }
       attention={
-        <StageCommitBar
-          onConfirm={publishPlanform}
-          quantities={OWNED_QUANTITIES}
-          stage="wingAndAirfoil"
-        />
+        <>
+          {hasAirfoil || requested ? null : (
+            <Attention
+              title="The wing has no airfoil"
+              action="Choose an airfoil"
+              onAction={goToAirfoils}
+            >
+              {confirmed
+                ? "Stall speed, lift and drag depend on it."
+                : "Choose one before you confirm this sheet."}
+            </Attention>
+          )}
+          {hasAirfoil || confirmed ? (
+            <StageCommitBar
+              onConfirm={publishPlanform}
+              quantities={OWNED_QUANTITIES}
+              stage="wingAndAirfoil"
+            />
+          ) : null}
+        </>
       }
       results={[
         { label: "Span", value: `${nf(result.plan.spanM, 2)} m` },
-        { label: "Wing CL max", value: nf(result.threeD.wingClmax, 3) },
+        {
+          label: "Wing CL max",
+          value: hasClMax ? nf(result.threeD.wingClmax, 3) : null,
+        },
         { label: "Span efficiency", value: nf(result.oswald.average, 3) },
       ]}
       entries={
@@ -395,7 +495,7 @@ export default function WingAndAirfoil() {
                 "sweepQuarterChordDeg",
                 "thicknessToChord",
               ]);
-              setView({ ...DEFAULT_VIEW });
+              setView({ ...DEFAULT_VIEW, sectionEntered: [] });
             }}
           >
             Reset wing entries
@@ -417,8 +517,9 @@ export default function WingAndAirfoil() {
 
       <AirfoilPicker
         applied={view.sectionName}
+        typed={hasAirfoil}
         onApply={applySection}
-        requested={sharedSection === view.sectionName ? null : sharedSection}
+        requested={requested}
         cruise={aviationCruise.cruise}
         missingCruise={missingCruiseNotice}
       />
@@ -438,10 +539,13 @@ export default function WingAndAirfoil() {
           rows={[
             { label: "Mach at stall", value: nf(result.flow.machAtStall, 4), hint: { cell: "F15", body: "Low enough that compressibility barely matters, which is what the next line confirms." } },
             { label: "Prandtl-Glauert factor", value: nf(result.flow.prandtlGlauert, 4), hint: { cell: "F16", formula: "√(1 − M²)", body: "The compressibility correction. Close to 1, the air behaves as if it could not be compressed." } },
-            { label: "Lift slope ratio", value: nf(result.flow.sectionSlopeRatio, 4), hint: { cell: "F17", body: "Section lift slope over 2π. Feeds the Polhamus three-dimensional slope." } },
+            { label: "Lift slope ratio", value: hasAirfoil ? nf(result.flow.sectionSlopeRatio, 4) : null, hint: { cell: "F17", body: "Section lift slope over 2π. Feeds the Polhamus three-dimensional slope." } },
             { label: "Leading edge suction", value: nf(result.flow.leadingEdgeSuction, 4), hint: { cell: "F18", body: "Leading-edge suction parameter from the leading-edge sweep. Only the Douglas span-efficiency method uses it." } },
           ]}
           title="Compressibility"
+          waiting={
+            hasAirfoil ? null : "Lift slope ratio appears once you choose an airfoil."
+          }
         />
         <Readouts
           rows={[
@@ -455,14 +559,19 @@ export default function WingAndAirfoil() {
         />
         <Readouts
           rows={[
-            { label: "Lift slope, Polhamus", value: `${nf(result.threeD.liftSlopePolhamusPerRad, 4)} per radian`, hint: { cell: "L11", body: "Three-dimensional lift-curve slope accounting for sweep and compressibility.", cite: "Polhamus" } },
+            { label: "Lift slope, Polhamus", value: hasAirfoil ? `${nf(result.threeD.liftSlopePolhamusPerRad, 4)} per radian` : null, hint: { cell: "L11", body: "Three-dimensional lift-curve slope accounting for sweep and compressibility.", cite: "Polhamus" } },
             { label: "Lift slope, Helmbold", value: `${nf(result.threeD.liftSlopeHelmboldPerRad, 4)} per radian`, hint: { cell: "L13", formula: "2πAR / (2 + √(AR² + 4))", body: "The simpler estimate, on aspect ratio alone. The gap between the two is the sweep and compressibility effect.", cite: "Helmbold" } },
-            { label: "CL at zero incidence", value: nf(result.threeD.liftAtZeroIncidence, 4), hint: { cell: "L14", body: "Lift the wing makes rigged at zero, from the section's zero-lift angle." } },
-            { label: "Pitching moment", value: nf(result.threeD.momentSlope, 4), hint: { cell: "L15", body: "Wing pitching-moment slope. Negative, so the wing alone is stable in pitch." } },
-            { label: "Wing CL max", value: nf(result.threeD.wingClmax, 4), hint: { cell: "L18", body: "Maximum lift for the whole wing. It carries a known error, described in the notes." } },
-            { label: "Clean stall speed", value: `${nf(result.threeD.cleanStallSpeedKt, 2)} kt`, hint: { cell: "O20", body: "What this CL max implies for the stall. Compare it with the stall speed the wing area was sized for." } },
+            { label: "CL at zero incidence", value: hasAirfoil ? nf(result.threeD.liftAtZeroIncidence, 4) : null, hint: { cell: "L14", body: "Lift the wing makes rigged at zero, from the section's zero-lift angle." } },
+            { label: "Pitching moment", value: hasAirfoil ? nf(result.threeD.momentSlope, 4) : null, hint: { cell: "L15", body: "Wing pitching-moment slope. Negative, so the wing alone is stable in pitch." } },
+            { label: "Wing CL max", value: hasClMax ? nf(result.threeD.wingClmax, 4) : null, hint: { cell: "L18", body: "Maximum lift for the whole wing. It carries a known error, described in the notes." } },
+            { label: "Clean stall speed", value: hasClMax ? `${nf(result.threeD.cleanStallSpeedKt, 2)} kt` : null, hint: { cell: "O20", body: "What this CL max implies for the stall. Compare it with the stall speed the wing area was sized for." } },
           ]}
           title="Lift of the whole wing"
+          waiting={
+            hasAirfoil
+              ? clMaxWaiting
+              : "The Polhamus lift slope, CL at zero incidence, pitching moment, CL max and stall speed appear once you choose an airfoil."
+          }
         />
       </div>
 

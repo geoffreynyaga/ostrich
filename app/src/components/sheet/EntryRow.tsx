@@ -128,18 +128,24 @@ export function NumberEntry({
 }: {
   id: string;
   spec: RowSpec;
-  value: number;
+  /** Null until someone enters it. */
+  value: number | null;
   onChange: (next: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const isNumber = (raw: string) =>
     raw.trim() !== "" && Number.isFinite(Number(raw));
+  const text = draft ?? (value === null ? "" : shownNumber(value, spec.digits));
   return (
     <EntryRow
       id={id}
       spec={spec}
-      value={draft ?? shownNumber(value, spec.digits)}
-      error={draft === null || isNumber(draft) ? null : "Enter a number."}
+      value={text}
+      error={
+        isNumber(text) || (draft === null && value !== null)
+          ? null
+          : "Enter a number."
+      }
       onChange={(raw) => {
         setDraft(raw);
         if (isNumber(raw)) onChange(Number(raw));
