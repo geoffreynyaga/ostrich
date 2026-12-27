@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { EntryRow } from "../../components/sheet/EntryRow";
 import { listOf } from "../../components/sheet/listOf";
 import { QUIET_BUTTON } from "../../components/sheet/quietButton";
-import { SheetShell } from "../../components/sheet/SheetFrame";
+import { SheetShell, YELLOW_BUTTON } from "../../components/sheet/SheetFrame";
 import { ValueRow } from "../../components/sheet/ValueRow";
 import { SHEETS } from "../../navigation/sheets";
 import type { Field, Section } from "./types";
@@ -21,6 +21,12 @@ export const openFields = ({ fields }: Section) =>
       field.error ||
       field.estimate ||
       (!field.value.trim() && !isOptional(field))
+  );
+
+/** Entries whose estimate can be confirmed as it stands. */
+const confirmable = ({ fields }: Section) =>
+  fields.filter(
+    (field) => field.estimate && !field.error && !isOptional(field)
   );
 
 /** Quantities other sheets owe, listed under a link to each sheet. */
@@ -86,6 +92,7 @@ export function PartSection({
 }) {
   const { id, label, ready, missing, facts, notes, fields, actions } = section;
   const body = `layout-${id}-body`;
+  const estimates = confirmable(section);
   return (
     <section data-part={id}>
       <h3 className="m-0 text-copy">
@@ -133,6 +140,19 @@ export function PartSection({
               onSubmit={(event) => event.preventDefault()}
               className="pt-2"
             >
+              {estimates.length > 1 ? (
+                <div className="px-5 pb-2">
+                  <button
+                    type="button"
+                    className={YELLOW_BUTTON}
+                    onClick={() =>
+                      estimates.forEach((field) => field.set(field.value))
+                    }
+                  >
+                    Confirm all {estimates.length}
+                  </button>
+                </div>
+              ) : null}
               {fields.map((field) => {
                 const optional = isOptional(field);
                 const blank = !field.value.trim();

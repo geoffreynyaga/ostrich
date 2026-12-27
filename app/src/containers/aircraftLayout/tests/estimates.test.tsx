@@ -1,9 +1,11 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import * as a from "../../../domain/atoms";
 import { landingGear } from "../../../domain/landingGear";
 import { layoutInputsAtom } from "../../../domain/layoutInputs";
+import { PartSection } from "../PartSection";
 import { useLayout } from "../useLayout";
 
 interface Design {
@@ -198,6 +200,39 @@ test("estimates follow the design until a value is confirmed or typed", () => {
   expect(result.current.scene.tail).toBeUndefined();
   act(() => field("tail", "x").restore!());
   expect(field("tail", "x")).toMatchObject({ value: before, estimate: true });
+});
+
+test("one click keeps every estimate of a part and leaves the other parts alone", async () => {
+  const { result, part } = open(turboprop);
+  const values = (id: string) =>
+    part(id).fields.map(({ id: key, value, estimate }) => ({
+      key,
+      value,
+      estimate,
+    }));
+  const shown = values("engines");
+  const others = () =>
+    result.current.sections
+      .map(({ id }) => id)
+      .filter((id) => id !== "engines")
+      .map((id) => [id, values(id)]);
+  const before = others();
+  const engines = () => (
+    <PartSection section={part("engines")} open onToggle={() => {}} />
+  );
+  const { rerender } = render(engines());
+
+  await userEvent.click(
+    screen.getByRole("button", { name: `Confirm all ${shown.length}` })
+  );
+  expect(shown.length).toBeGreaterThan(2);
+  expect(values("engines")).toEqual(
+    shown.map((item) => ({ ...item, estimate: false }))
+  );
+  expect(others()).toEqual(before);
+
+  rerender(engines());
+  expect(screen.queryByRole("button", { name: /^Confirm/ })).toBeNull();
 });
 
 test("a turbofan gets no piston engine or propeller estimate", () => {
