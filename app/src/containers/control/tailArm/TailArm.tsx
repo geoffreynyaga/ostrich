@@ -11,7 +11,6 @@ import { NumberEntry, ResetButton } from "../../../components/sheet/EntryRow";
 import { Hint } from "../../../components/sheet/Hint";
 import { InputSection } from "../../../components/sheet/InputSection";
 import { Figure, Notes, Panel } from "../../../components/sheet/Panel";
-import { QUIET_BUTTON } from "../../../components/sheet/quietButton";
 import { CarriedList } from "../../../components/sheet/SheetEntry";
 import { Attention, SheetFrame } from "../../../components/sheet/SheetFrame";
 import { UntilDrawnTag } from "../../../components/sheet/UntilDrawnTag";
@@ -40,6 +39,12 @@ const METHOD_COLUMNS = [
   { id: "fin", header: "Fin,\u00a0m²" },
   { id: "wetted", header: "Wetted\u00a0area,\u00a0m²" },
 ];
+
+/** Shared by the button and the in-use mark, so choosing a row does not move the columns. */
+const USE_BOX =
+  "inline-flex min-h-[34px] min-w-[84px] items-center justify-center whitespace-nowrap rounded-md px-3 text-copy";
+
+const USE_BUTTON = `${USE_BOX} bg-ink font-medium text-white hover:bg-ink-body active:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`;
 
 const ENGINE_LAYOUTS = RAYMER_ARM_FRACTIONS.map(({ key, label }) => ({
   value: key,
@@ -310,11 +315,23 @@ export default function TailArm() {
               wetted: nf(result.wettedArea),
               use:
                 chosen?.key === key ? (
-                  "In use"
+                  <span className={`${USE_BOX} gap-1.5 font-semibold text-ink`}>
+                    <svg
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      viewBox="0 0 14 14"
+                    >
+                      <path d="M2 7.5 5.5 11 12 3.5" />
+                    </svg>
+                    In use
+                  </span>
                 ) : (
                   <button
                     aria-label={`Use ${label.toLowerCase()}`}
-                    className={QUIET_BUTTON}
+                    className={USE_BUTTON}
                     type="button"
                     onClick={() => sheet.carryForward(key)}
                   >
