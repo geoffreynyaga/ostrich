@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { SheetShell } from "../../../components/sheet/SheetFrame";
 import AircraftLayout from "../AircraftLayout";
-import type { Layout, Section, ViewportProps } from "../types";
+import type { Field, Layout, Section, ViewportProps } from "../types";
 
 const state = vi.hoisted(() => ({ layout: null as unknown, asked: "" }));
 
@@ -201,4 +201,52 @@ test("an estimate is confirmed as it stands and comes back when a field is left 
   expect(restore).not.toHaveBeenCalled();
   await userEvent.tab();
   expect(restore).toHaveBeenCalledOnce();
+});
+
+test("confirm all covers only the estimates of the open part", async () => {
+  const field = (id: string, over: Partial<Field>) => ({
+    id,
+    label: id,
+    unit: "m",
+    value: "1",
+    hint: "",
+    ...over,
+    set: vi.fn(),
+  });
+  const length = field("Length", { value: "1.371", estimate: true });
+  const height = field("Height", { value: "0.554", estimate: true });
+  const others = [
+    field("Typed", { value: "2" }),
+    field("Blank", { value: "" }),
+    field("Invalid", { value: "0", estimate: true, error: "Too small" }),
+    field("Spare", { value: "", hint: "Optional shift." }),
+  ];
+  const root = field("Root", { estimate: true });
+  open({
+    sections: [
+      section({
+        id: "engines",
+        label: "Engines",
+        missing: [{ path: "sref", label: "engine count" }],
+        fields: [length, ...others, height],
+      }),
+      section({ fields: [root] }),
+    ],
+  });
+  expect(screen.queryByRole("button", { name: /^Confirm all/ })).toBeNull();
+
+  const engines = screen.getByRole("button", { name: /^Engines/ });
+  expect(engines).toHaveTextContent("5 to settle");
+  await userEvent.click(engines);
+  expect(
+    screen.getByRole("button", { name: "Confirm Length" })
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Confirm all 2" }));
+  expect(length.set.mock.calls).toEqual([["1.371"]]);
+  expect(height.set.mock.calls).toEqual([["0.554"]]);
+  for (const { set } of [...others, root]) expect(set).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: /^Wing/ }));
+  expect(screen.getByRole("button", { name: "Confirm Root" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Confirm all/ })).toBeNull();
 });
