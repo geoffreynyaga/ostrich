@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { Cabin } from "../Cabin";
-import { frame, loftPoint, type CabinGeometry } from "../fuselage";
+import { frame, loftPoint, type CabinGeometry } from "../../../domain/layout/fuselage";
 
 const body = { length: 8, width: 1.5, depth: 1.6 };
 test("the loft honours both endpoints and the maximum cabin dimensions", () => {

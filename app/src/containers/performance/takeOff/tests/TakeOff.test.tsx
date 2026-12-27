@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 
 import {
+  aircraftTypeAtom,
   aspectRatioAtom,
   cd0Atom,
   clMaxAtom,
@@ -18,6 +19,7 @@ import {
   selectedEngineAtom,
   stallSpeedKcasAtom,
   takeoffGearDragAtom,
+  takeoffObstacleFtAtom,
   vmaxKnotsAtom,
   wingLoadingOverrideAtom,
 } from "../../../../domain/atoms";
@@ -182,6 +184,34 @@ describe("TakeOff", () => {
       within(row).getByRole("button", { name: "Confirm Propeller diameter" })
     );
     expect(within(row).queryByText("Estimate.")).toBeNull();
+  });
+
+  it("starts every entry from an estimate before an engine is chosen", () => {
+    const { container } = renderFreshTakeoff();
+    const value = (field: string) =>
+      container.querySelector<HTMLInputElement>(`#to-${field}`)!.value;
+
+    expect(Number(value("propellerDiameterFt"))).toBeGreaterThan(0);
+    expect(value("hubDiameterRatio")).toBe("0.24");
+    expect(value("obstacleHeightFt")).toBe("50");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm all 6" }));
+    expect(screen.queryByText("Estimate.")).toBeNull();
+  });
+
+  it("starts a jet transport at the 35 ft obstacle and keeps a change", () => {
+    const store = createStore();
+    store.set(aircraftTypeAtom, "Jet_Transport");
+    const { container } = render(
+      <Provider store={store}>
+        <TakeOff />
+      </Provider>
+    );
+    const height = container.querySelector<HTMLSelectElement>(
+      "#to-obstacleHeightFt"
+    )!;
+    expect(height.value).toBe("35");
+    fireEvent.change(height, { target: { value: "50" } });
+    expect(store.get(takeoffObstacleFtAtom)).toBe(50);
   });
 
   it("shows the three ground runs, integration first", () => {

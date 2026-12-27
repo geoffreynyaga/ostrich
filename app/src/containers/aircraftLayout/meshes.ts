@@ -15,7 +15,7 @@ import {
   type Surface,
   surfacePoint,
   tankSlopes,
-} from "./model";
+} from "../../domain/layout/model";
 import type { Skin } from "./types";
 
 const tau = Math.PI * 2;

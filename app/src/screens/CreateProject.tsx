@@ -6,9 +6,23 @@ import { useNavigate } from "react-router-dom";
 import { PAGE_BUTTON, PAGE_FOCUS } from "../components/pageButton";
 import { aircraftTypeKeys } from "../api/aircraftTypes";
 import { getCalculationClient } from "../api/client";
-import { createProjectAtom } from "../domain/atoms";
+import { createProjectAtom, takeoffObstacleFtAtom } from "../domain/atoms";
+import {
+  MISSION_START,
+  missionKey,
+  obstacleHeightFor,
+} from "../domain/missionStart";
+import {
+  PERFORMANCE_TARGET_DEFAULTS,
+  PERFORMANCE_TARGETS_KEY,
+} from "../domain/performanceTargets";
 import AircraftSketch from "./AircraftSketch";
-import { createProjectSchema } from "./createProjectSchema";
+import {
+  createProjectSchema,
+  missionSchema,
+  type Mission,
+} from "./createProjectSchema";
+import { MissionStep } from "./MissionStep";
 
 const TITLE =
   "m-0 text-[clamp(34px,4vw,44px)] font-semibold leading-[1.05] tracking-[-0.03em]";
@@ -59,10 +73,30 @@ function NameStep({ name, error, onNameChange, onContinue }: NameStepProps) {
   );
 }
 
+/** Writes the mission where the sheets that own each entry read it. */
+function storeMission({ takeoffRun, ...mission }: Mission) {
+  try {
+    for (const [field, value] of Object.entries(mission))
+      window.localStorage.setItem(missionKey(field), JSON.stringify(value));
+    window.localStorage.setItem(
+      PERFORMANCE_TARGETS_KEY,
+      JSON.stringify({ takeoffRun: Number(takeoffRun) })
+    );
+  } catch {
+    // Storage is full or blocked. The sheets open on their usual values.
+  }
+}
+
 export default function CreateProject() {
   const navigate = useNavigate();
   const saveProject = useSetAtom(createProjectAtom);
-  const [step, setStep] = useState<1 | 2>(1);
+  const saveObstacle = useSetAtom(takeoffObstacleFtAtom);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [mission, setMission] = useState<Mission>({
+    ...MISSION_START,
+    takeoffRun: String(PERFORMANCE_TARGET_DEFAULTS.takeoffRun),
+  });
+  const [obstacleFt, setObstacleFt] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -95,12 +129,16 @@ export default function CreateProject() {
       ({ value }) => value === selectedType
     );
 
+    const flown = missionSchema.safeParse(mission);
+    if (!flown.success) return;
     if (!result.success || !categoryExists) {
       setCategoryError("Select an aircraft category.");
       return;
     }
 
     const project = saveProject(result.data);
+    storeMission(flown.data);
+    saveObstacle(obstacleFt);
     navigate(`/projects/${project.id}/mtow`);
   };
 
@@ -115,6 +153,18 @@ export default function CreateProject() {
             if (nameError) setNameError(null);
           }}
           onContinue={continueToCategories}
+        />
+      ) : step === 3 && selectedType ? (
+        <MissionStep
+          name={name}
+          mission={mission}
+          obstacleFt={obstacleFt ?? obstacleHeightFor(selectedType)}
+          onChange={(field, value) =>
+            setMission((now) => ({ ...now, [field]: value }))
+          }
+          onObstacle={setObstacleFt}
+          onBack={() => setStep(2)}
+          onCreate={createProject}
         />
       ) : (
         <>
@@ -193,10 +243,10 @@ export default function CreateProject() {
             <button
               type="button"
               disabled={!selectedType || !aircraftTypes.data}
-              onClick={createProject}
+              onClick={() => setStep(3)}
               className={PAGE_BUTTON.ink}
             >
-              Create aircraft
+              Set the mission
             </button>
             {categoryError ? (
               <span role="alert" className="text-accent-dark">

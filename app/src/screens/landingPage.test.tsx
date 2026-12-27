@@ -54,6 +54,7 @@ test("a newly created project appears on the projects list", async () => {
   await user.click(
     await screen.findByRole("radio", { name: /Single engine/i })
   );
+  await user.click(screen.getByRole("button", { name: "Set the mission" }));
   await user.click(screen.getByRole("button", { name: "Create aircraft" }));
   await user.click(screen.getByRole("link", { name: "PROJECTS" }));
 

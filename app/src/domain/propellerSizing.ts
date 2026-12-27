@@ -31,6 +31,16 @@ const diameterAtTipMachFt = (
     60) /
   (Math.PI * ratedRpm);
 
+/** Three-blade diameter, ft, from power alone. Gudmundsson Eq. 14-22. */
+export const threeBladeDiameterFt = (powerBhp: number) =>
+  powerDiameterFt(POWER_DIAMETER_FACTOR_IN.threeBlade, powerBhp);
+
+/**
+ * Spinner over propeller diameter: an 18 in spinner on a 76 in propeller.
+ * Gudmundsson, General Aviation Aircraft Design (2013), Example 14-15.
+ */
+export const TYPICAL_HUB_RATIO = 0.24;
+
 /**
  * Initial diameter estimate from Gudmundsson §14.3.2, Equation 14-22 and
  * Table 14-2, followed by the rated-RPM helical tip-speed check. Catalogue

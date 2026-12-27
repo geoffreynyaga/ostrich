@@ -98,7 +98,10 @@ test.each([single, twin, turboprop])(
     expect(result.current.sections.filter((s) => !s.ready)).toEqual([]);
     for (const { fields } of result.current.sections)
       for (const item of fields)
-        expect(item.estimate).toBe(!item.hint.startsWith("Optional"));
+        expect(item.estimate).toBe(
+          !item.hint.startsWith("Optional") &&
+            !["wFuselageFt", "dFsFt", "leDistanceM"].includes(item.id)
+        );
     expect(result.current.warnings).toEqual([]);
   }
 );
@@ -164,9 +167,7 @@ describe.each([
 
 test("seats wait in the deepest part while no engine is chosen", () => {
   const { store, field } = open({ ...twin, mtow: 5540, width: 4, depth: 4.8 });
-  act(() =>
-    store.set(a.committedStagesAtom, (now) => ({ ...now, sref: false }))
-  );
+  act(() => store.set(a.selectedEngineAtom, null));
   expect(Number(field("people", "x").value)).toBeGreaterThan(2.6);
 });
 

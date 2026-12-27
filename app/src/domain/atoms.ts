@@ -622,6 +622,12 @@ export const selectedEngineAtom = persisted<SelectedEngine | null>(
   null
 );
 
+/** Chosen screen height, ft. Null follows the aircraft category. */
+export const takeoffObstacleFtAtom = persisted<number | null>(
+  "takeoffObstacleFt",
+  null
+);
+
 // @link spreadsheets/2. Performance.xlsx, take-off!C8
 export const propellerDiameterFtAtom = provisional("propellerDiameterFt", 0);
 

@@ -9,6 +9,7 @@ import { Folded } from "../../../components/sheet/Folded";
 import { Figure, Notes, Panel, TABLE } from "../../../components/sheet/Panel";
 import {
   CarriedList,
+  entryCounts,
   entryEstimates,
   entryWaiting,
   Readings,
@@ -19,6 +20,7 @@ import {
 } from "../../../components/sheet/SheetEntry";
 import { SheetFrame } from "../../../components/sheet/SheetFrame";
 import { ValueRow } from "../../../components/sheet/ValueRow";
+import { OBSTACLE_HEIGHTS_FT } from "../../../domain/missionStart";
 import {
   GroundRunStep,
   takeoff,
@@ -54,14 +56,15 @@ const PROPELLER_FIELDS: EntrySpec<EntryField>[] = [
     label: "Hub to propeller diameter",
     cell: "C9",
     body: "How much of the disc the spinner blanks off. That area makes no thrust.",
-    typical: "0.15–0.25.",
+    typical: "0.15–0.25. Starts at an 18 in spinner on a 76 in propeller.",
+    cite: "Gudmundsson, Example 14-15",
     formula: "Dhub = ratio·Dₚ",
   },
   {
     field: "propEfficiencyMax",
     label: "Efficiency at top speed",
     cell: "G17",
-    body: "Propeller efficiency at the maximum level speed — the last of the four points the curve is fitted through.",
+    body: "Propeller efficiency at the maximum level speed — the last of the four points the curve is fitted through. Starts at the cruise efficiency.",
     typical: "About 0.75 fixed-pitch; up to about 0.85 constant-speed.",
     cite: "Gudmundsson §14.4–14.5",
   },
@@ -72,14 +75,15 @@ const RUN_FIELDS: EntrySpec<EntryField>[] = [
     field: "rollingCl",
     label: "Ground-roll lift coefficient",
     cell: "",
-    body: "Lift coefficient at the ground attitude before rotation. Use the wing lift curve at the ground incidence.",
+    body: "Lift coefficient at the ground attitude before rotation. Starts at the lift the wing makes with the fuselage level.",
+    formula: "CL = CLα·(iw − α₀)",
     cite: "Gudmundsson (2013), Ch. 17, p. 806",
   },
   {
     field: "propEfficiencyRapid",
     label: "Efficiency, rapid estimate",
     cell: "D61",
-    body: "Low-speed propeller efficiency used by the rapid piston estimate. It depends on propeller type; it is not a universal method coefficient.",
+    body: "Low-speed propeller efficiency used by the rapid piston estimate. It depends on propeller type; it is not a universal method coefficient. Starts at the efficiency on the run from Wing area.",
     typical:
       "0.45–0.50 fixed-pitch climb; 0.35–0.45 fixed-pitch cruise; 0.45–0.60 constant-speed.",
     cite: "Gudmundsson §17.3.2, Eq. 17-21",
@@ -89,9 +93,12 @@ const RUN_FIELDS: EntrySpec<EntryField>[] = [
     label: "Obstacle height",
     unit: "ft",
     cell: "P4",
-    body: "The screen the aircraft has to be over at the end of the takeoff distance. 50 ft for general aviation, 35 ft for transport jets.",
-    typical: "50 ft for GA; 35 ft for transport-category comparison.",
-    cite: "Raymer §17.5; Gudmundsson §17.3",
+    body: "The screen the aircraft has to be over at the end of the takeoff distance. 50 ft for general aviation and military aircraft, 35 ft for commercial transports. Starts from the aircraft category.",
+    cite: "Gudmundsson §17.3.6; Raymer §17.5",
+    options: OBSTACLE_HEIGHTS_FT.map((height) => ({
+      value: String(height),
+      label: String(height),
+    })),
   },
 ];
 
@@ -160,7 +167,12 @@ export default function TakeOff() {
                 `${nf(diameterEstimate.metalCompositeTipDiameterFt.atMach075, 2)}–` +
                 `${nf(diameterEstimate.metalCompositeTipDiameterFt.atMach080, 2)} ft ${diameterEstimate.forwardSpeedKtas ? "at maximum sea-level speed" : "at rest"}.`),
         }
-      : spec
+      : spec.field === "propellerDiameterFt" && !sheet.engine
+        ? {
+            ...spec,
+            body: `${spec.body} Starts at a three-blade propeller for the ${nf(sheet.requiredPowerPerEngineHp, 0)} hp each engine needs, and follows the engine once you choose one.`,
+          }
+        : spec
   );
   const entrySpecs = [...propellerFields, ...RUN_FIELDS];
   const hasEntryErrors = entrySpecs.some((spec) =>
@@ -344,7 +356,7 @@ export default function TakeOff() {
     <InputSection
       open={sheet.openSections[key]}
       title={title}
-      unresolved={specs.filter(({ field }) => sheet.entryError(field)).length}
+      {...entryCounts(sheet, specs)}
       onToggle={(open) => sheet.toggleSection(key, open)}
     >
       {specs.map((spec) => (

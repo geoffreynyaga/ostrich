@@ -1,4 +1,7 @@
-export type Finish = "aluminium" | "carbon";
+import type { SceneData } from "../../domain/layout/model";
+import type { Finish, Section } from "../../domain/layout/types";
+
+export type { Field, Finish, Section } from "../../domain/layout/types";
 export type CameraView = "orbit" | "top" | "side" | "front" | "cabin";
 export type Skin = "solid" | "transparent" | "open";
 export interface View {
@@ -7,36 +10,6 @@ export interface View {
   dimensions: boolean;
   discs: boolean;
   fit: number; // increment to reframe
-}
-export interface Field {
-  id: string;
-  label: string;
-  unit: string;
-  value: string;
-  hint: string;
-  error?: string;
-  /** A starting value that is drawn but still waits to be confirmed. */
-  estimate?: boolean;
-  /** Source of the starting value. */
-  cite?: string;
-  /** Drops the typed value and goes back to the starting one. */
-  restore?: () => void;
-  set: (raw: string) => void;
-}
-export interface Section {
-  id: string;
-  label: string;
-  ready: boolean;
-  missing: { path: string; label: string }[]; // project-relative stage links
-  facts: { label: string; value: string; hint?: string }[];
-  notes: string[];
-  fields: Field[];
-  actions?: { label: string; run: () => void }[];
-  /** Saved values that fit the design worse than their estimates. */
-  stale?: {
-    values: { label: string; saved: string; estimate: string }[];
-    restore: () => void;
-  };
 }
 export interface Layout {
   sections: Section[];
@@ -52,4 +25,3 @@ export interface ViewportProps {
   onMove?: (id: string, dx: number, dy: number) => void;
   onSelect: (id: string | null) => void;
 }
-import type { SceneData } from "./model";

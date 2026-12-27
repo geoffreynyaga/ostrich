@@ -1,4 +1,4 @@
-import { thickness, nacaSection, isGeneratable } from "../../domain/naca";
+import { thickness, nacaSection, isGeneratable } from "../naca";
 import type { Finish } from "./types";
 
 import {

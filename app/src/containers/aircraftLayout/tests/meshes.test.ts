@@ -10,7 +10,7 @@ import {
   surfacePoint,
   tankCorner,
   tankSlopes,
-} from "../model";
+} from "../../../domain/layout/model";
 const wing = {
   x: 2,
   y: 0,

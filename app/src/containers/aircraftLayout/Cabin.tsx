@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
-import { frame, uprightSeating, type CabinGeometry } from "./fuselage";
+import { frame, uprightSeating, type CabinGeometry } from "../../domain/layout/fuselage";
 interface CabinProps {
   scene: CabinGeometry;
   view: { dimensions: boolean };

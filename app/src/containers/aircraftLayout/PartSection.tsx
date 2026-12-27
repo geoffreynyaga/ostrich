@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { EntryRow } from "../../components/sheet/EntryRow";
 import { listOf } from "../../components/sheet/listOf";
 import { QUIET_BUTTON } from "../../components/sheet/quietButton";
-import { SheetShell, YELLOW_BUTTON } from "../../components/sheet/SheetFrame";
+import { SheetShell } from "../../components/sheet/SheetFrame";
 import { ValueRow } from "../../components/sheet/ValueRow";
 import { SHEETS } from "../../navigation/sheets";
 import type { Field, Section } from "./types";
@@ -28,6 +28,12 @@ const confirmable = ({ fields }: Section) =>
   fields.filter(
     (field) => field.estimate && !field.error && !isOptional(field)
   );
+
+/** Everything about a part that can be confirmed as it stands. */
+export const confirmations = (section: Section) => [
+  ...section.missing.flatMap(({ confirm }) => confirm ?? []),
+  ...confirmable(section).map((field) => () => field.set(field.value)),
+];
 
 /** Quantities other sheets owe, listed under a link to each sheet. */
 export function MissingList({ items }: { items: Section["missing"] }) {
@@ -70,6 +76,12 @@ function Status({ section }: { section: Section }) {
     section.missing.length +
     openFields(section).length +
     (section.stale?.values.length ?? 0);
+  if (!section.ready)
+    return (
+      <span className="shrink-0 rounded-md bg-attention-wash px-2 py-0.5 text-small font-medium text-ink">
+        Not drawn
+      </span>
+    );
   if (count)
     return (
       <span className="shrink-0 rounded-md bg-attention-wash px-2 py-0.5 text-small font-medium text-ink">
@@ -78,7 +90,7 @@ function Status({ section }: { section: Section }) {
     );
   return (
     <span className="shrink-0 text-small font-normal opacity-80">
-      {section.ready ? "Shown" : "Not shown"}
+      Shown
     </span>
   );
 }
@@ -96,7 +108,8 @@ export function PartSection({
   const { id, label, ready, missing, facts, notes, fields, actions, stale } =
     section;
   const body = `layout-${id}-body`;
-  const estimates = confirmable(section);
+  const confirms = confirmations(section);
+  const owed = missing.some(({ confirm }) => confirm);
   return (
     <section data-part={id}>
       <h3 className="m-0 text-copy">
@@ -149,6 +162,19 @@ export function PartSection({
               </button>
             </div>
           ) : null}
+          {confirms.length > 1 || owed ? (
+            <div className="px-5 pb-2">
+              <button
+                type="button"
+                className={`${QUIET_BUTTON} mt-3.5`}
+                onClick={() => confirms.forEach((confirm) => confirm())}
+              >
+                {confirms.length > 1
+                  ? `Confirm all ${confirms.length}`
+                  : "Confirm this estimate"}
+              </button>
+            </div>
+          ) : null}
           {facts.length ? (
             <dl className="m-0 px-5 pt-2">
               {facts.map((fact) => (
@@ -168,19 +194,6 @@ export function PartSection({
               onSubmit={(event) => event.preventDefault()}
               className="pt-2"
             >
-              {estimates.length > 1 ? (
-                <div className="px-5 pb-2">
-                  <button
-                    type="button"
-                    className={YELLOW_BUTTON}
-                    onClick={() =>
-                      estimates.forEach((field) => field.set(field.value))
-                    }
-                  >
-                    Confirm all {estimates.length}
-                  </button>
-                </div>
-              ) : null}
               {fields.map((field) => {
                 const optional = isOptional(field);
                 const blank = !field.value.trim();

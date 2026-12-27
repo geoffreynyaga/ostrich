@@ -100,6 +100,33 @@ test("an empty layout says where each missing size is settled", async () => {
   expect(set).toHaveBeenCalledWith("7");
 });
 
+test("a partly drawn aircraft says which sheet the rest waits for", () => {
+  open({
+    sections: [
+      section({ id: "body", label: "Fuselage" }),
+      section({
+        ready: false,
+        missing: [{ path: "sref", label: "wing area" }],
+      }),
+    ],
+  });
+  expect(screen.getByText(/Wing is not drawn yet/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Wing Not drawn" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Confirm Wing area" })).toHaveAttribute(
+    "href",
+    "/projects/kestrel/sref"
+  );
+});
+
+test("one fault shared by several people is said once", () => {
+  const fault = "extends outside the fuselage at the head, shoulders or feet.";
+  open({ warnings: [`Pilot 1 ${fault}`, `Passenger 1 ${fault}`] });
+  expect(screen.getByText("1 problem in the layout")).toBeInTheDocument();
+  expect(
+    screen.getByText(/^2 people extend outside the fuselage/)
+  ).toBeInTheDocument();
+});
+
 test("a part picked in the drawing opens in the list and can be cleared", async () => {
   open({
     sections: [section({ facts: [{ label: "Span", value: "10 m" }] })],
@@ -233,7 +260,7 @@ test("confirm all covers only the estimates of the open part", async () => {
       section({ fields: [root] }),
     ],
   });
-  expect(screen.queryByRole("button", { name: /^Confirm all/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Confirm all \d/ })).toBeNull();
 
   const engines = screen.getByRole("button", { name: /^Engines/ });
   expect(engines).toHaveTextContent("5 to settle");
@@ -248,5 +275,43 @@ test("confirm all covers only the estimates of the open part", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: /^Wing/ }));
   expect(screen.getByRole("button", { name: "Confirm Root" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /^Confirm all/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Confirm all \d/ })).toBeNull();
+});
+
+test("confirm all parts keeps every estimate that is drawn", async () => {
+  const estimate = (id: string) => ({
+    id,
+    label: id,
+    unit: "m",
+    value: "1",
+    hint: "",
+    estimate: true,
+    set: vi.fn(),
+  });
+  const [span, length, height] = ["Span", "Length", "Height"].map(estimate);
+  const taper = vi.fn();
+  open({
+    sections: [
+      section({
+        fields: [span],
+        missing: [
+          {
+            path: "wing-and-airfoil",
+            label: "taper",
+            estimated: true,
+            confirm: taper,
+          },
+        ],
+      }),
+      section({ id: "body", label: "Fuselage", fields: [length] }),
+      section({ id: "fin", label: "Fin", ready: false, fields: [height] }),
+    ],
+  });
+  expect(screen.getByText("3 estimates to confirm")).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Confirm all parts" })
+  );
+  for (const { set } of [span, length]) expect(set).toHaveBeenCalledWith("1");
+  expect(taper).toHaveBeenCalledOnce();
+  expect(height.set).not.toHaveBeenCalled();
 });

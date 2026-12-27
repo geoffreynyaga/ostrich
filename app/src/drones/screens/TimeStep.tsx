@@ -17,7 +17,7 @@ import { ChoiceRows } from "../ui/ChoiceRows";
 import { ChooseProfile } from "../ui/ChooseProfile";
 import { ClockFigure } from "../ui/ClockFigure";
 import { Notice } from "../ui/controls";
-import { FigureNote } from "../ui/DragPart";
+import { FigureNote } from "../../components/chart/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { Segmented } from "../ui/Segmented";
 import { StepFrame } from "../ui/StepFrame";

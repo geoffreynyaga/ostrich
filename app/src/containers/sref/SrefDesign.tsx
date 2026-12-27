@@ -5,7 +5,7 @@
 
 import { crewedPropulsionAtom } from "../../domain/atoms";
 import { ElectricSizing } from "../InitialSizing/ElectricSizing";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
 
@@ -372,7 +372,7 @@ function FuelSrefDesign() {
   const setCommittedStages = useSetAtom(committedStagesAtom);
   const confirmQuantities = useSetAtom(confirmQuantitiesAtom);
   const resetQuantities = useSetAtom(resetQuantitiesAtom);
-  useEffect(() => {
+  const publishSelected = useCallback(() => {
     if (selectedEngine === null) return;
     publishEngine({
       number: selectedEngine.number,
@@ -384,6 +384,7 @@ function FuelSrefDesign() {
       dryWeightLb: selectedEngine.weight_lb,
     });
   }, [publishEngine, selectedEngine]);
+  useEffect(publishSelected, [publishSelected]);
 
   const changeField = (field: FormField, value: string) => {
     // Typing a number is the reader replacing a provisional value, and the
@@ -400,6 +401,8 @@ function FuelSrefDesign() {
   const confirm = () => {
     if (blocked) return;
     const request = toSrefRequest(values);
+    // A reset clears the engine without changing which one is selected.
+    publishSelected();
     confirmQuantities(SREF_QUANTITY_KEYS);
     setCommittedStages((current) => ({ ...current, sref: true }));
     if (submitted && JSON.stringify(request) === JSON.stringify(submitted)) {
@@ -424,6 +427,7 @@ function FuelSrefDesign() {
     const nextErrors = srefFormErrors(next);
     if (Object.keys(nextErrors).length > 0) return;
     setSubmitted(toSrefRequest(next));
+    publishSelected();
     confirmQuantities(SREF_QUANTITY_KEYS);
     setCommittedStages((current) => ({ ...current, sref: true }));
   };
@@ -556,6 +560,19 @@ function FuelSrefDesign() {
       ? { ...spec, guide: srefGuide(spec.field) }
       : spec;
 
+  const calculatedValue = (field: FormField) =>
+    field === "wingLoading" ? stallLimitWingLoading : upstreamValue(field);
+
+  /** True while a typed value differs from the calculated one it stands in for. */
+  const isReplaced = ({ field }: FieldSpec) => {
+    if (!isOverridden(field)) return false;
+    const calculated = calculatedValue(field);
+    return (
+      calculated === null ||
+      readable(values[field]) !== readable(String(calculated))
+    );
+  };
+
   const row = (rawSpec: FieldSpec) => {
     const spec = withGeometryGuide(rawSpec);
     const { field } = spec;
@@ -592,8 +609,7 @@ function FuelSrefDesign() {
         />
       );
 
-    const calculated =
-      field === "wingLoading" ? stallLimitWingLoading : upstreamValue(field);
+    const calculated = calculatedValue(field);
     return (
       <div key={field}>
         <EntryRow
@@ -611,7 +627,7 @@ function FuelSrefDesign() {
             commitField(field);
           }}
         />
-        {overridden ? (
+        {isReplaced(spec) ? (
           <div className="flex items-center justify-between gap-2.5 px-5 pb-1.5 text-small text-ink-muted">
             {calculated === null
               ? "Replaces the calculated value."
@@ -638,6 +654,7 @@ function FuelSrefDesign() {
         onToggle={(open) => toggleSection(key, open)}
         open={view.openSections.includes(key)}
         provisional={statuses.filter((s) => s === "provisional").length}
+        replaced={specs.filter(isReplaced).length}
         title={title}
         unresolved={statuses.filter((s) => s === "unresolved").length}
       >
@@ -800,7 +817,16 @@ function FuelSrefDesign() {
       }
       note={`At ${formatNumber(picked.wingLoading)} lb/ft² and ${formatNumber(picked.powerLoading)} lb/hp, for a takeoff weight of ${formatNumber(Number(values.designWeight), 0)} lb.`}
       attention={
-        !feasibility.feasible ? (
+        !committedStages.sref && !blocked ? (
+          <Attention
+            title="Confirm the wing area again"
+            action="Confirm wing area"
+            onAction={confirm}
+          >
+            An entry or the drag changed after you confirmed this sheet. Later
+            sheets wait until you confirm it.
+          </Attention>
+        ) : !feasibility.feasible ? (
           <Attention
             title="The design point is not allowed"
             action={

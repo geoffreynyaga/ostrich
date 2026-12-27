@@ -22,6 +22,7 @@ import {
 } from "../../../components/sheet/SeedRow";
 import {
   CarriedList,
+  entryCounts,
   entryEstimates,
   entryWaiting,
   SheetEntry,
@@ -221,9 +222,7 @@ export default function Cruise() {
       <InputSection
         open={sheet.openSections.loading}
         title="Condition and loading"
-        unresolved={
-          ENTRY_FIELDS.filter(({ field }) => sheet.entryError(field)).length
-        }
+        {...entryCounts(sheet, ENTRY_FIELDS)}
         onToggle={(open) => sheet.toggleSection("loading", open)}
       >
         {ENTRY_FIELDS.map((spec) => (

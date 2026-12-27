@@ -1,5 +1,5 @@
 import { durationLabel } from "../model/timeFields";
-import { DragPart, Grip, useHeldScale } from "./DragPart";
+import { DragPart, Grip, useHeldScale } from "../../components/chart/DragPart";
 import { niceStep } from "../../components/chart/niceStep";
 
 const CENTRE = { x: 320, y: 190 };

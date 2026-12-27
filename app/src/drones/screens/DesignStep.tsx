@@ -17,7 +17,7 @@ import {
   viewShowing,
   type View,
 } from "../ui/DesignViews";
-import { FigureNote } from "../ui/DragPart";
+import { FigureNote } from "../../components/chart/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
 import { MaterialPicker } from "../ui/MaterialPicker";
 import { ReferenceNote } from "../ui/ReferenceNote";

@@ -16,7 +16,7 @@ import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "../ui/ChoiceRows";
 import { ChooseProfile } from "../ui/ChooseProfile";
 import { Notice } from "../ui/controls";
-import { FigureNote } from "../ui/DragPart";
+import { FigureNote } from "../../components/chart/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { EnvelopeFigure } from "../ui/EnvelopeFigure";
 import { PayloadFigure } from "../ui/PayloadFigure";

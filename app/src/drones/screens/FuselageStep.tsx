@@ -11,7 +11,7 @@ import { AirframeView } from "../ui/AirframeView";
 import { BodyProfile } from "../ui/BodyProfile";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, isSolid, type View } from "../ui/DesignViews";
-import { FigureNote } from "../ui/DragPart";
+import { FigureNote } from "../../components/chart/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
 import { SectionFigure } from "../ui/SectionFigure";
 import { SectionPanel } from "../ui/SectionPanel";

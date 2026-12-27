@@ -42,7 +42,6 @@ export const GROUPS: readonly Group[] = [
       },
       { label: "Drag", path: "drag-analysis", confirms: "drag" },
       { label: "Structure", path: "wing-structural" },
-      { label: "3D layout", path: "aircraft-layout" },
       { label: "Cost", path: "cost-analysis" },
       { label: "Design optimizer", path: "optimizer" },
     ],
@@ -70,6 +69,11 @@ export const GROUPS: readonly Group[] = [
       { label: "Elevator", path: "control/elevator" },
       { label: "Rudder", path: "control/rudder" },
     ],
+  },
+  {
+    // It draws sizes from every group above, so it stands alone at the end.
+    label: "3D layout",
+    sheets: [{ label: "3D layout", path: "aircraft-layout" }],
   },
 ];
 
