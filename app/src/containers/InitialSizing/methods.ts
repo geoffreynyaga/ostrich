@@ -8,10 +8,15 @@
  */
 
 import type { WeightMethod } from "../../components/chart/WeightChart";
+import type { MethodName } from "../../domain/weightMethods";
 import { toNumber } from "./format";
 import type { ServerData } from "./types";
 
-export type MethodName = "Raymer" | "Gudmundsson" | "Roskam" | "Sadraey";
+export {
+  DEFAULT_METHOD,
+  isMethodName,
+  type MethodName,
+} from "../../domain/weightMethods";
 
 export interface MethodSpec {
   name: MethodName;
@@ -47,12 +52,6 @@ export const METHODS: MethodSpec[] = [
     intersect: "sadraeyIntersect",
   },
 ];
-
-/** The method the sheet promotes until the reader picks another. */
-export const DEFAULT_METHOD: MethodName = "Raymer";
-
-export const isMethodName = (value: unknown): value is MethodName =>
-  METHODS.some((method) => method.name === value);
 
 const CHART_DASH: Partial<Record<MethodName, string>> = {
   Gudmundsson: "8 5",

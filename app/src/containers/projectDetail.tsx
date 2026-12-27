@@ -56,6 +56,9 @@ const Climb = lazy(() => import("./performance/climb/Climb"));
 const Cruise = lazy(() => import("./performance/cruise/Cruise"));
 const Range = lazy(() => import("./performance/range/Range"));
 const Landing = lazy(() => import("./performance/landing/Landing"));
+const RequirementSensitivity = lazy(
+  () => import("./sensitivity/RequirementSensitivity")
+);
 const TailArm = lazy(() => import("./control/tailArm/TailArm"));
 const Aileron = lazy(() => import("./control/aileron/Aileron"));
 const Elevator = lazy(() => import("./control/elevator/Elevator"));
@@ -159,6 +162,10 @@ const ProjectDetail = () => {
     {
       path: "performance/landing",
       component: Landing,
+    },
+    {
+      path: "sensitivity",
+      component: RequirementSensitivity,
     },
     {
       path: "control/tail-arm",

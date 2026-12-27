@@ -11,6 +11,7 @@ import { liftingLine } from "../compute/wingAerodynamics";
 import { bladeElements } from "../compute/propulsion";
 import { calculateCosts } from "../compute/costAnalysis";
 import { calculateMtowSizing } from "../compute/mtowSizing";
+import { analyzeAviationSensitivity } from "../compute/sensitivity";
 import { calculateSref } from "../compute/srefSizing";
 import { calculateUasSizing } from "../compute/uasSizing";
 import { AERO_CLASSES } from "../data/aeroClasses";
@@ -37,6 +38,7 @@ export const localCalculationClient: CalculationClient = {
   srefEngines: async () => [...ENGINE_CATALOG],
   costAnalysis: async (request) => calculateCosts(request),
   mtowSizing: async (request) => calculateMtowSizing(request),
+  aviationSensitivity: async (request) => analyzeAviationSensitivity(request),
   uasSizing: async (request) => calculateUasSizing(request),
   airfoilCatalog: async () => listAirfoils(),
   aircraftTypes: async () => [...AIRCRAFT_TYPE_CATALOG],

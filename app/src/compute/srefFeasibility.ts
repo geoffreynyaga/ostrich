@@ -13,7 +13,7 @@
  * stall line is allowed.
  */
 
-import { SrefCurvePoint } from "../../api/srefDesign";
+import { SrefCurvePoint } from "../api/srefDesign";
 
 export type Sense = "atMost" | "atLeast";
 
