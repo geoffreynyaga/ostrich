@@ -145,6 +145,32 @@ test("no finish is chosen until the person picks one", async () => {
   expect(setFinish).toHaveBeenCalledWith("carbon");
 });
 
+test("a saved position shows both numbers and goes back to the estimate", async () => {
+  const restore = vi.fn();
+  open({
+    sections: [
+      section({
+        id: "people",
+        label: "Seats",
+        stale: {
+          values: [
+            { label: "First row", saved: "0.685 m", estimate: "3.176 m" },
+          ],
+          restore,
+        },
+      }),
+    ],
+  });
+  const seats = screen.getByRole("button", { name: /^Seats/ });
+  expect(seats).toHaveTextContent("1 to settle");
+  await userEvent.click(seats);
+  expect(
+    screen.getByText(/Saved 0.685 m, estimate 3.176 m/)
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Use estimates" }));
+  expect(restore).toHaveBeenCalledOnce();
+});
+
 test("an estimate is confirmed as it stands and comes back when a field is left blank", async () => {
   const set = vi.fn(),
     restore = vi.fn();

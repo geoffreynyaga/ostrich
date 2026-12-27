@@ -32,6 +32,11 @@ export interface Section {
   notes: string[];
   fields: Field[];
   actions?: { label: string; run: () => void }[];
+  /** Saved values that fit the design worse than their estimates. */
+  stale?: {
+    values: { label: string; saved: string; estimate: string }[];
+    restore: () => void;
+  };
 }
 export interface Layout {
   sections: Section[];
