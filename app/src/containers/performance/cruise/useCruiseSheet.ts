@@ -1,4 +1,5 @@
 import { useAtom, useAtomValue } from "jotai";
+import { RESET } from "jotai/utils";
 import { useMemo, useState } from "react";
 
 import { upstreamWaiting, type Waiting } from "../../../components/sheet/waiting";
@@ -9,6 +10,7 @@ import {
   clMaxAtom,
   committedStagesAtom,
   cruiseAltitudeFtAtom,
+  cruiseEntryAtom,
   cruisePowerFractionAtom,
   cruiseSpeedKnotsAtom,
   inducedDragFactorAtom,
@@ -37,9 +39,7 @@ import {
 } from "./cruiseSchema";
 
 export type EntryField = CruiseEntryField;
-type LocalField = Exclude<EntryField, "cruisePowerFraction">;
 
-const ENTRY_KEY = "kenya-one:cruise:entry:v2";
 const SECTIONS_KEY = "kenya-one:cruise:sections:v1";
 const SECTION_DEFAULTS = { loading: true, seeded: true, carried: false };
 export type SectionKey = keyof typeof SECTION_DEFAULTS;
@@ -84,9 +84,7 @@ export function useCruiseSheet(): CruiseSheet {
   const committedStages = useAtomValue(committedStagesAtom);
   const [quantityStatuses, setQuantityStatuses] = useAtom(quantityStatusesAtom);
 
-  const [entry, setEntryState, resetEntry] = usePersistentState<
-    Record<LocalField, number | null>
-  >(ENTRY_KEY, { bankAngleDeg: null, forwardCgMac: null, aftCgMac: null });
+  const [entry, setEntryState] = useAtom(cruiseEntryAtom);
   const [drafts, setDrafts] = useState<Partial<Record<EntryField, string>>>({});
   const [openSections, setOpenSections, resetSections] = usePersistentState<
     Record<SectionKey, boolean>
@@ -217,7 +215,7 @@ export function useCruiseSheet(): CruiseSheet {
         current[key] === open ? current : { ...current, [key]: open }
       ),
     reset: () => {
-      resetEntry();
+      setEntryState(RESET);
       resetSections();
       setDrafts({});
       setQuantityStatuses((current) => ({

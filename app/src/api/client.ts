@@ -14,6 +14,10 @@ import type {
   AerodynamicsLabRequest,
   AerodynamicsLabResult,
 } from "./aerodynamicsLab";
+import type {
+  FlightStabilityRequest,
+  FlightStabilityResult,
+} from "./flightStability";
 import type { AeroClass } from "./aeroClasses";
 import type { TunnelSection } from "./airfoils";
 import type { AircraftType } from "./aircraftTypes";
@@ -49,6 +53,10 @@ export interface CalculationClient {
   aerodynamicsLab(
     request: AerodynamicsLabRequest
   ): Promise<AerodynamicsLabResult>;
+  /** Motions after an upset, and the elevator that holds steady flight. */
+  flightStability(
+    request: FlightStabilityRequest
+  ): Promise<FlightStabilityResult>;
   /** Symmetric wing lift distribution and induced drag. */
   liftingLine(
     ...args: Parameters<LiftingLine>

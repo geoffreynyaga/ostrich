@@ -672,6 +672,37 @@ export const thrustLineOffsetFtAtom = provisional("thrustLineOffsetFt", 0.5);
 
 export const aerodynamicCentreMacAtom = provisional("aerodynamicCentreMac", 0.23);
 
+const CRUISE_ENTRY_KEY = "kenya-one:cruise:entry:v2";
+
+export interface CruiseEntry {
+  bankAngleDeg: number | null;
+  /** Balance limits as shares of the mean chord. */
+  forwardCgMac: number | null;
+  aftCgMac: number | null;
+}
+
+/** What is typed on Cruise. Null until entered, so no balance is assumed. */
+export const cruiseEntryAtom = followsProject(
+  CRUISE_ENTRY_KEY,
+  atomWithStorage<CruiseEntry>(
+    CRUISE_ENTRY_KEY,
+    { bankAngleDeg: null, forwardCgMac: null, aftCgMac: null },
+    undefined,
+    { getOnInit: true }
+  )
+);
+
+/** Shares of the tail, to be confirmed. @link Elevator!B29,B40 */
+export const ELEVATOR_STARTS = { chordFraction: 0.35, spanFraction: 1 };
+export const elevatorChordFractionAtom = provisional(
+  "elevatorChordFraction",
+  ELEVATOR_STARTS.chordFraction
+);
+export const elevatorSpanFractionAtom = provisional(
+  "elevatorSpanFraction",
+  ELEVATOR_STARTS.spanFraction
+);
+
 export const mainGearMacAtom = provisional("mainGearMac", 0.23);
 
 // @link Wing & Airfoil!B25

@@ -50,6 +50,7 @@ export function SeedRow({
         // Writing through the provisional atom is what confirms it.
         setValue(next);
       }}
+      onBlur={() => setDraft(null)}
     />
   );
 }

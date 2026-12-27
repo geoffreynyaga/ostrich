@@ -7,6 +7,7 @@
 import { sectionAnalysisSchema } from "./neuralfoil";
 import { aerodynamicsLabRequestSchema } from "./aerodynamicsLab";
 import { analyzeAerodynamicsLab } from "../compute/aerodynamicsLab";
+import { analyzeFlightStability } from "../compute/flightStability";
 import { liftingLine } from "../compute/wingAerodynamics";
 import { bladeElements } from "../compute/propulsion";
 import { calculateCosts } from "../compute/costAnalysis";
@@ -32,6 +33,7 @@ export const localCalculationClient: CalculationClient = {
     const validated = aerodynamicsLabRequestSchema.parse(request);
     return analyzeAerodynamicsLab(validated);
   },
+  flightStability: async (request) => analyzeFlightStability(request),
   liftingLine: async (request) => liftingLine(request),
   bladeElements: async (...args) => bladeElements(...args),
   srefSizing: async (request) => calculateSref(request),

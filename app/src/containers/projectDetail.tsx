@@ -53,6 +53,7 @@ const CostAnalysis = lazy(() => import("./costs/CostAnalysis"));
 const DesignOptimizer = lazy(() => import("./optimizer/DesignOptimizer"));
 const TakeOff = lazy(() => import("./performance/takeOff/TakeOff"));
 const AerodynamicsLab = lazy(() => import("./aerodynamics/AerodynamicsLab"));
+const Stability = lazy(() => import("./aerodynamics/Stability"));
 const Climb = lazy(() => import("./performance/climb/Climb"));
 const Cruise = lazy(() => import("./performance/cruise/Cruise"));
 const Range = lazy(() => import("./performance/range/Range"));
@@ -143,6 +144,10 @@ const ProjectDetail = () => {
     {
       path: "aerodynamics",
       component: AerodynamicsLab,
+    },
+    {
+      path: "stability",
+      component: Stability,
     },
     {
       path: "optimizer",

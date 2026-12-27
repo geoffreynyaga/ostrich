@@ -332,7 +332,7 @@ export interface Geometry {
 }
 
 /** Area of both sides, leaving out the strip that the body covers. */
-function exposedArea(part: Surface, body: Body | null): number {
+export function exposedArea(part: Surface, body: Body | null): number {
   if (part.vertical) return sideArea(part.stations);
   const [root] = part.stations;
   const covered = body ? bodyWidthAt(body, root.x + root.chord / 2) / 2 : 0;

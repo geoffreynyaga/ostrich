@@ -35,6 +35,15 @@ export const verticalTailInputSchema = z.object({
   /** From the moment reference aft to the quarter chord of the fin. */
   armM: z.number().finite(),
   aspectRatio: z.number().finite().positive(),
+  /** From the moment reference up to the middle of the fin. Without it the fin adds no roll. */
+  heightM: z.number().finite().optional(),
+});
+
+/** The part of a tail or foreplane that turns when the elevator moves. */
+export const controlSurfaceInputSchema = z.object({
+  surfaceId: z.string().trim().min(1),
+  /** Outer end of the elevator over the half-span. It starts at the root. */
+  spanFraction: z.number().finite().positive().max(1),
 });
 
 export const wingComparisonInputSchema = z.object({
@@ -68,8 +77,11 @@ export const aerodynamicsLabRequestSchema = z.object({
   chordwisePanels: z.number().int().min(1).max(8).default(4),
   spacing: z.enum(["cosine", "uniform"]).default("cosine"),
   cgX: z.number().finite().optional(),
+  /** Height of the moment reference. The wing root when left out. */
+  cgZ: z.number().finite().optional(),
   wakeLengthSpans: z.number().finite().positive().max(4).default(0.85),
   verticalTail: verticalTailInputSchema.optional(),
+  controlSurface: controlSurfaceInputSchema.optional(),
   comparison: wingComparisonInputSchema.optional(),
 });
 
@@ -77,6 +89,7 @@ export type AeroStation = z.output<typeof aeroStationSchema>;
 export type AeroSurfaceInput = z.input<typeof aeroSurfaceInputSchema>;
 export type ResolvedAeroSurface = z.output<typeof aeroSurfaceInputSchema>;
 export type VerticalTailInput = z.input<typeof verticalTailInputSchema>;
+export type ControlSurfaceInput = z.input<typeof controlSurfaceInputSchema>;
 export type WingComparisonInput = z.input<typeof wingComparisonInputSchema>;
 export type AerodynamicsLabRequest = z.input<typeof aerodynamicsLabRequestSchema>;
 export type ParsedAerodynamicsLabRequest = z.output<
@@ -136,6 +149,8 @@ export interface VlmSpanStrip {
 }
 
 export interface VlmStabilityDerivatives {
+  /** Pitching moment coefficient about referenceX from the lift, without section camber moments. */
+  cm: number;
   /** Lift-curve slope dCL/dalpha (1/rad). */
   clAlpha: number;
   /** Pitching moment slope dCm/dalpha (1/rad) about referenceX. */
@@ -144,12 +159,27 @@ export interface VlmStabilityDerivatives {
   clq: number;
   /** Pitch damping derivative dCm/dq_hat (1/rad) about referenceX. */
   cmq: number;
+  /** Lift from the delay of the wing's downwash at the tail, dCL/d(alpha-dot MAC / 2V). */
+  clAlphaDot: number;
+  /** Pitching moment from the same delay. */
+  cmAlphaDot: number;
+  /** Lift per radian of incidence of the control surface's strips. Null when none is given. */
+  clControl: number | null;
+  cmControl: number | null;
   /** Sideforce due to sideslip dCY/dbeta (1/rad). Null without a fin. */
   cyBeta: number | null;
   /** Roll moment due to sideslip (dihedral effect) dCl/dbeta (1/rad). */
   clBeta: number;
   /** Yawing moment due to sideslip (weathercock stability) dCn/dbeta (1/rad). Null without a fin. */
   cnBeta: number | null;
+  /** Rates of roll as pb/2V, right wing down. Null without a fin. */
+  cyP: number | null;
+  clP: number | null;
+  cnP: number | null;
+  /** Rates of yaw as rb/2V, nose right. Null without a fin. */
+  cyR: number | null;
+  clR: number | null;
+  cnR: number | null;
   /** Longitudinal reference point x (m aft of wing root LE) used for moments. */
   referenceX: number;
 }
