@@ -25,7 +25,8 @@ export interface SheetEstimate {
   confirm: () => void;
 }
 
-const YELLOW_BUTTON =
+/** The screen's one pending action. */
+export const YELLOW_BUTTON =
   "mt-3.5 min-h-[40px] rounded-md bg-attention px-4 text-copy font-semibold text-ink hover:bg-attention-hover active:bg-attention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:bg-studio-fill disabled:text-ink-muted";
 
 /** Something waiting on the person, with the one yellow button of the screen. */
