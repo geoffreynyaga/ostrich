@@ -203,12 +203,26 @@ describe("a seeded quantity can be resolved from the sheet that needs it", () =>
   });
 });
 
+/** The sheet cannot be confirmed until the wing has an airfoil. */
+async function putOnWing(designation: string) {
+  fireEvent.change(screen.getByLabelText("Search or type a designation"), {
+    target: { value: designation },
+  });
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: new RegExp(`^NACA ${designation}(?!\\d)`),
+    })
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Use this airfoil" }));
+}
+
 describe("a stage the reader can actually confirm", () => {
-  it("Wing & Airfoil commits and withdraws on edit", () => {
+  it("Wing & Airfoil commits and withdraws on edit", async () => {
     const store = createStore();
     render(withProviders(store, <WingAndAirfoil />));
     expect(store.get(committedStagesAtom).wingAndAirfoil).toBe(false);
 
+    await putOnWing("2412");
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm wing and airfoil" })
     );
@@ -227,10 +241,11 @@ describe("a stage the reader can actually confirm", () => {
    * confirmed "in their owning stage" after that stage had just been signed
    * off. Confirming the sheet has to confirm what the sheet owns.
    */
-  it("confirming Wing & Airfoil confirms the quantities it owns", () => {
+  it("confirming Wing & Airfoil confirms the quantities it owns", async () => {
     const store = createStore();
     render(withProviders(store, <WingAndAirfoil />));
 
+    await putOnWing("2412");
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm wing and airfoil" })
     );
@@ -257,7 +272,7 @@ describe("a stage the reader can actually confirm", () => {
    * Cruise. Every other test here pre-sets the store, so none of them would
    * have caught Cruise still naming these four after both sheets were signed.
    */
-  it("confirming both sheets clears the four blockers they own", () => {
+  it("confirming both sheets clears the four blockers they own", async () => {
     const store = upstreamDoneStore();
     store.set(committedStagesAtom, {
       ...store.get(committedStagesAtom),
@@ -271,6 +286,7 @@ describe("a stage the reader can actually confirm", () => {
     store.set(quantityStatusesAtom, rest);
 
     const wing = render(withProviders(store, <WingAndAirfoil />));
+    await putOnWing("2412");
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm wing and airfoil" })
     );

@@ -104,6 +104,12 @@ export interface AirfoilSelection {
 
 const DESIGNATIONS = standardDesignations();
 
+const INK_BUTTON =
+  "inline-flex min-h-[34px] items-center justify-center rounded-md bg-ink px-3.5 text-copy font-medium text-white hover:bg-ink-body active:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+/** The id of the search field, so the sheet can lead a person to it. */
+export const AIRFOIL_SEARCH_ID = "airfoil-search";
+
 /** Why a designation cannot be drawn. */
 const reasonAgainst = (term: string) => {
   try {
@@ -116,6 +122,7 @@ const reasonAgainst = (term: string) => {
 
 export default function AirfoilPicker({
   applied,
+  typed = false,
   requested,
   onApply,
   cruise,
@@ -123,6 +130,8 @@ export default function AirfoilPicker({
 }: {
   /** Name of the airfoil the wing uses, once one was picked here. */
   applied: string | null;
+  /** The airfoil values were entered by hand instead. */
+  typed?: boolean;
   /** Name of an airfoil another sheet chose, to be taken over here. */
   requested?: string | null;
   onApply: (selection: AirfoilSelection, name: string) => void;
@@ -202,50 +211,68 @@ export default function AirfoilPicker({
     if (requested && !catalog.isPending) takeOver(requested);
   }, [requested, catalog.isPending]);
 
+  const byHand = typed ? "The wing uses the values you entered" : undefined;
+  const inUse = section !== null && section.name === applied;
+
   return (
     <Panel
       id="airfoil-catalogue"
       title="Airfoil"
-      aside={applied ? `The wing uses ${applied}` : undefined}
+      aside={applied ? `The wing uses ${applied}` : byHand}
       hint={{
-        body: "Airfoils are drawn from their designation, so any valid 4- or 5-digit one works. The coefficients come from thin-airfoil theory, which has no stall and so gives no CL max.",
+        body: "Select an airfoil to see it, then use it on the wing. You can also type its values under Airfoil in the entries. Airfoils are drawn from their designation, so any valid 4- or 5-digit one works. The coefficients come from thin-airfoil theory, which has no stall and so gives no CL max.",
         cite: "Abbott & von Doenhoff, Theory of Wing Sections",
       }}
     >
+      {applied || requested || typed ? null : (
+        <p className="-mx-5 mb-3 mt-1 bg-attention-wash px-5 py-3 text-ink-body">
+          <strong className="font-semibold text-ink">
+            The wing has no airfoil yet.
+          </strong>{" "}
+          Stall speed, lift and drag depend on it.
+        </p>
+      )}
       <div className="grid gap-x-8 gap-y-4 pt-1 md:grid-cols-[180px_minmax(0,1fr)]">
         <div className="min-w-0">
-          <label className="sr-only" htmlFor="airfoil-search">
+          <label className="sr-only" htmlFor={AIRFOIL_SEARCH_ID}>
             Search or type a designation
           </label>
           <input
             autoComplete="off"
             className="min-h-[36px] w-full border-b border-dashed border-ink-muted bg-transparent text-copy text-ink outline-none placeholder:text-ink-muted focus-visible:border-solid focus-visible:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
-            id="airfoil-search"
+            id={AIRFOIL_SEARCH_ID}
             onChange={(event) => setTerm(event.target.value)}
             placeholder="Search, or type 4412"
             type="search"
             value={term}
           />
           <ul className="m-0 mt-2 max-h-[300px] list-none overflow-y-auto p-0">
-            {matches.map((designation) => (
-              <li key={designation}>
-                <button
-                  aria-pressed={designation === chosen}
-                  className={`flex min-h-[32px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
-                    designation === chosen
-                      ? "bg-ink font-medium text-white"
-                      : "text-ink-body hover:bg-studio-fill"
-                  }`}
-                  onClick={() => setChosen(designation)}
-                  type="button"
-                >
-                  NACA {designation}
-                  {measured.has(designation) ? (
-                    <span className="text-small font-normal">Tested</span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
+            {matches.map((designation) => {
+              const used = applied === `NACA ${designation}`;
+              const shown =
+                designation === chosen
+                  ? "bg-studio-fill font-medium text-ink"
+                  : "text-ink-body hover:bg-studio-fill";
+              return (
+                <li key={designation}>
+                  <button
+                    aria-pressed={designation === chosen}
+                    className={`flex min-h-[32px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
+                      used ? "bg-ink font-medium text-white" : shown
+                    }`}
+                    onClick={() => setChosen(designation)}
+                    type="button"
+                  >
+                    NACA {designation}
+                    {used || measured.has(designation) ? (
+                      <span className="text-small font-normal">
+                        {used ? "In use" : "Tested"}
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
             {typedButUnbuildable ? (
               <li className="px-2.5 py-2 text-small">{reasonAgainst(term)}</li>
             ) : null}
@@ -257,11 +284,20 @@ export default function AirfoilPicker({
         ) : (
           <div className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="m-0 text-copy font-semibold text-ink">
-                {section.name}
-              </h3>
-              <button className={QUIET_BUTTON} onClick={() => apply(section)} type="button">
-                Use this airfoil
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <h3 className="m-0 text-copy font-semibold text-ink">
+                  {section.name}
+                </h3>
+                <span className="text-ink-muted">
+                  {inUse ? "In use on the wing" : "Preview, not on the wing"}
+                </span>
+              </div>
+              <button
+                className={inUse ? QUIET_BUTTON : INK_BUTTON}
+                onClick={() => apply(section)}
+                type="button"
+              >
+                {inUse ? "Reload its values" : "Use this airfoil"}
               </button>
             </div>
             <SectionPlot section={section} />
