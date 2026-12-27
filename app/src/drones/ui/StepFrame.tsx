@@ -19,9 +19,12 @@ function BottomBar({
   onSlot,
   wide,
   stacked,
+  floating,
 }: {
   step: string;
   stacked: boolean;
+  /** Over a drawing. Otherwise the bar takes its own space under the content. */
+  floating: boolean;
   onSlot: (element: HTMLElement | null) => void;
   wide: boolean;
 }) {
@@ -40,8 +43,10 @@ function BottomBar({
   // entries, so each wrapper gives way to its contents there.
   return (
     <div
-      className={`max-lg:contents lg:pointer-events-none lg:absolute lg:bottom-0 lg:left-[236px] lg:z-10 lg:flex lg:flex-wrap lg:items-center lg:justify-center lg:gap-2 lg:px-3 lg:pb-4 ${
-        wide ? "lg:right-0" : "lg:right-[336px]"
+      className={`max-lg:contents lg:pointer-events-none lg:flex lg:flex-wrap lg:items-center lg:justify-center lg:gap-2 lg:px-3 lg:pb-4 ${
+        floating
+          ? `lg:absolute lg:bottom-0 lg:left-[236px] lg:z-10 ${wide ? "lg:right-0" : "lg:right-[336px]"}`
+          : `lg:ml-[236px] lg:shrink-0 lg:pt-3 ${wide ? "" : "lg:mr-[336px]"}`
       }`}
     >
       <div
@@ -114,7 +119,6 @@ export function StepFrame({
   after,
   bleed = false,
   stacked = false,
-  clearOfLinks = false,
   children,
 }: {
   step: string;
@@ -136,8 +140,6 @@ export function StepFrame({
   bleed?: boolean;
   /** Puts long view options on their own line, above the links. */
   stacked?: boolean;
-  /** Ends the scrolled content above the links, so they never cover it. */
-  clearOfLinks?: boolean;
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -153,32 +155,44 @@ export function StepFrame({
     <ViewBarSlot.Provider value={slot}>
       <main className="flex flex-1 flex-col lg:static">
         {bleed ? <h1 className="sr-only">{title}</h1> : null}
-        {bleed ? (
-          <div className="relative h-[58dvh] min-h-[320px] overflow-hidden lg:absolute lg:inset-0 lg:h-auto">
-            {children}
-          </div>
-        ) : (
-          <div
-            className={`flex flex-col px-4 py-5 lg:absolute lg:inset-x-0 lg:top-0 lg:overflow-y-auto lg:pl-[252px] lg:pt-8 ${
-              clearOfLinks ? "lg:bottom-[72px] lg:pb-6" : "lg:bottom-0 lg:pb-24"
-            } ${
-              wide ? "lg:pr-6" : "lg:pr-[352px]"
-            }`}
-          >
-            <div className="flex w-full max-w-[1200px] flex-col gap-6">
-              <header>
-                <h1 className="m-0 text-title text-ink">{title}</h1>
-                {note ? (
-                  <p className="m-0 mt-1.5 max-w-[80ch] text-[16px] leading-[1.45] text-ink-body">
-                    {note}
-                  </p>
-                ) : null}
-              </header>
+        <div
+          className={
+            bleed
+              ? "contents"
+              : "max-lg:contents lg:absolute lg:inset-0 lg:flex lg:flex-col"
+          }
+        >
+          {bleed ? (
+            <div className="relative h-[58dvh] min-h-[320px] overflow-hidden lg:absolute lg:inset-0 lg:h-auto">
               {children}
             </div>
-          </div>
-        )}
-        <BottomBar step={step} onSlot={setSlot} wide={wide} stacked={stacked} />
+          ) : (
+            <div
+              className={`flex flex-col px-4 py-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-6 lg:pl-[252px] lg:pt-8 ${
+                wide ? "lg:pr-6" : "lg:pr-[352px]"
+              }`}
+            >
+              <div className="flex w-full max-w-[1200px] flex-col gap-6">
+                <header>
+                  <h1 className="m-0 text-title text-ink">{title}</h1>
+                  {note ? (
+                    <p className="m-0 mt-1.5 max-w-[80ch] text-[16px] leading-[1.45] text-ink-body">
+                      {note}
+                    </p>
+                  ) : null}
+                </header>
+                {children}
+              </div>
+            </div>
+          )}
+          <BottomBar
+            step={step}
+            onSlot={setSlot}
+            wide={wide}
+            stacked={stacked}
+            floating={bleed}
+          />
+        </div>
         {wide ? null : (
           <aside
             aria-label="Results and entries"

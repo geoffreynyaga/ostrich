@@ -274,7 +274,6 @@ export function AerodynamicsStep() {
     <StepFrame
       step="aerodynamics"
       title={title}
-      clearOfLinks
       summary={
         baseline
           ? [
