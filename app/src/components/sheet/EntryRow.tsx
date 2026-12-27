@@ -5,7 +5,13 @@ import { QUIET_BUTTON } from "./quietButton";
 
 export interface RowSpec extends HintSpec {
   unit?: string;
+  /** Most decimals shown. The stored value keeps all of them. */
+  digits?: number;
 }
+
+/** A stored number as its entry shows it. */
+export const shownNumber = (value: number, digits?: number) =>
+  String(digits === undefined ? value : Number(value.toFixed(digits)));
 
 const INPUT =
   "min-h-[32px] w-[92px] shrink-0 border-b border-dashed border-ink-muted bg-transparent py-1 text-right text-copy font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted focus-visible:border-solid focus-visible:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink data-[waiting=true]:border-attention-line data-[waiting=true]:bg-attention-wash data-[waiting=true]:px-2 data-[wrong=true]:border-accent data-[wrong=true]:bg-accent-wash data-[wrong=true]:px-2";
@@ -132,7 +138,7 @@ export function NumberEntry({
     <EntryRow
       id={id}
       spec={spec}
-      value={draft ?? String(value)}
+      value={draft ?? shownNumber(value, spec.digits)}
       error={draft === null || isNumber(draft) ? null : "Enter a number."}
       onChange={(raw) => {
         setDraft(raw);

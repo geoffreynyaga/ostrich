@@ -29,7 +29,9 @@ import {
   armFraction,
   armFractionKeyFor,
   raymerTailArm,
+  TAIL_SHAPES,
   TAIL_VOLUMES,
+  tailShapeFor,
 } from "./tailSizing";
 import {
   NewProjectRecord,
@@ -435,12 +437,19 @@ export const verticalTailAreaM2Atom = provisional(
   }
 );
 
-// @link spreadsheets/4. Control Surfaces.xlsx, Aileron!B17,B20,B19
+/** Raymer Table 4.3 for the class, until Elevator settles it. @link Aileron!B17 */
 export const horizontalTailAspectRatioAtom = provisional(
   "horizontalTailAspectRatio",
-  3.8
+  TAIL_SHAPES.other.tail.aspect,
+  (get) => tailShapeFor(get(aircraftTypeAtom)).tail.aspect
 );
-export const horizontalTailTaperAtom = provisional("horizontalTailTaper", 0.8);
+/** Raymer Table 4.3 for the class, until Elevator settles it. @link Aileron!B20 */
+export const horizontalTailTaperAtom = provisional(
+  "horizontalTailTaper",
+  TAIL_SHAPES.other.tail.taper,
+  (get) => tailShapeFor(get(aircraftTypeAtom)).tail.taper
+);
+// @link spreadsheets/4. Control Surfaces.xlsx, Aileron!B19
 export const horizontalTailSweepDegAtom = provisional(
   "horizontalTailSweepDeg",
   5
@@ -457,12 +466,19 @@ export const pitchRadiusOfGyrationAtom = provisional(
   0.29
 );
 
-// @link spreadsheets/4. Control Surfaces.xlsx, Rudder!K3,K8,K4,K5,N3,B5
+/** Raymer Table 4.3 for the class, until Rudder settles it. @link Rudder!K3 */
 export const verticalTailAspectRatioAtom = provisional(
   "verticalTailAspectRatio",
-  1.4
+  TAIL_SHAPES.other.fin.aspect,
+  (get) => tailShapeFor(get(aircraftTypeAtom)).fin.aspect
 );
-export const verticalTailTaperAtom = provisional("verticalTailTaper", 0.85);
+/** Raymer Table 4.3 for the class, until Rudder settles it. @link Rudder!K8 */
+export const verticalTailTaperAtom = provisional(
+  "verticalTailTaper",
+  TAIL_SHAPES.other.fin.taper,
+  (get) => tailShapeFor(get(aircraftTypeAtom)).fin.taper
+);
+// @link spreadsheets/4. Control Surfaces.xlsx, Rudder!K4,K5,N3,B5
 export const verticalTailSweepDegAtom = provisional("verticalTailSweepDeg", 20);
 export const verticalTailThicknessRatioAtom = provisional(
   "verticalTailThicknessRatio",
