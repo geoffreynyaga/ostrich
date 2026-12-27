@@ -21,14 +21,23 @@ const CONVERSION_TOLERANCE = 3e-3;
 describe("rudderCompute parity with the rudder sheet", () => {
   const result = rudder(WORKBOOK_INPUTS);
 
-  it("lays the fin out on B3:B4 and K6:K7", () => {
+  it("lays the fin out on B3:B4 and K6", () => {
     expect(close(result.fin.spanM, 2.3514761321348767)).toBe(true);
     expect(close(result.fin.meanChordM, 1.6796258086677691)).toBe(true);
-    expect(close(result.fin.rootChordM, 1.8118412513325792)).toBe(true);
     expect(
       close(result.finLiftSlopePerRad, 2.4992072765827937, CONVERSION_TOLERANCE)
     ).toBe(true);
     expect(close(result.finVolumeCoefficient, 0.051870507334625074)).toBe(true);
+  });
+
+  // K7 comes out short because its formula is for the mean aerodynamic chord.
+  it("gives the root chord that encloses the fin area", () => {
+    const { rootChordM, spanM } = result.fin;
+    const tipChordM = rootChordM * WORKBOOK_INPUTS.verticalTailTaper;
+    expect(((rootChordM + tipChordM) / 2) * spanM).toBeCloseTo(
+      WORKBOOK_INPUTS.verticalTailAreaM2,
+      9
+    );
   });
 
   it("sets the crosswind case up on B10:E13", () => {
@@ -235,8 +244,7 @@ describe("rudderWarnings", () => {
     expect(keys).toContain("vmc-engine-offset");
   });
 
-  it("names the fin root chord and the hand-searched crab angle", () => {
-    expect(keys).toContain("fin-root-chord");
+  it("names the hand-searched crab angle", () => {
     expect(keys).toContain("crab-solved-not-typed");
   });
 

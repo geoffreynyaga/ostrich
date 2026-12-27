@@ -21,8 +21,8 @@ import {
   KNOT_TO_MPS,
   SEA_LEVEL_DENSITY_KG_M3,
 } from "../../../domain/constants";
+import { rootChord } from "../../../domain/planform";
 import {
-  CORRECT_ROOT_CHORD_FROM_MEAN_GEOMETRIC,
   CORRECT_VMC_USES_ENGINE_OFFSET,
   FinPlanform,
   RudderInputs,
@@ -52,16 +52,6 @@ const SIDE_AREA_ALLOWANCE = 1.02;
  * at half the total thrust — so a quarter of their product.
  */
 const ENGINE_OUT_MOMENT_FRACTION = 4;
-
-/** Root chord from a mean chord and a taper ratio. See the aileron sheet. */
-function rootChordM(meanChordM: number, taperRatio: number): number {
-  if (CORRECT_ROOT_CHORD_FROM_MEAN_GEOMETRIC) {
-    return (2 * meanChordM) / (1 + taperRatio);
-  }
-  return (
-    (1.5 * meanChordM * (1 + taperRatio)) / (1 + taperRatio + taperRatio ** 2)
-  );
-}
 
 /**
  * Finds the crab angle where a residual changes sign, by bisection.
@@ -104,7 +94,8 @@ export function rudder(inputs: RudderInputs): RudderResult {
   const fin: FinPlanform = {
     spanM: finSpanM,
     meanChordM: finMeanChordM,
-    rootChordM: rootChordM(finMeanChordM, inputs.verticalTailTaper),
+    // K7 inverts the mean aerodynamic chord but is fed area / span, so it is not used.
+    rootChordM: rootChord(finMeanChordM, inputs.verticalTailTaper),
   };
 
   const sectionSlopePerRad = inputs.finSectionLiftSlopePerDeg * DEG_PER_RAD;
@@ -298,18 +289,6 @@ export function rudderWarnings(
         `uses ${inputs.engineOffsetM.toFixed(2)} m. It comes out at ` +
         `${result.achievableControlSpeedKnots.toFixed(1)} kt and should be ` +
         `${(honestMps / KNOT_TO_MPS).toFixed(1)} kt.`,
-    });
-  }
-
-  if (!CORRECT_ROOT_CHORD_FROM_MEAN_GEOMETRIC) {
-    warnings.push({
-      key: "fin-root-chord",
-      severity: "defect",
-      cell: "K7",
-      message:
-        "The fin's root chord is worked out from the wrong kind of mean " +
-        "chord, as on the Aileron sheet. For this taper it barely " +
-        "changes the answer.",
     });
   }
 

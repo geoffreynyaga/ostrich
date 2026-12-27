@@ -20,6 +20,7 @@ import {
   KNOT_TO_MPS,
   SEA_LEVEL_DENSITY_KG_M3,
 } from "../../../domain/constants";
+import { rootChord } from "../../../domain/planform";
 import {
   AileronInputs,
   AileronResult,
@@ -28,28 +29,11 @@ import {
   BANK_CURVE_POINT_COUNT,
   BankPoint,
   CORRECT_ROLL_INERTIA_DIVIDES_BY_G,
-  CORRECT_ROOT_CHORD_FROM_MEAN_GEOMETRIC,
   span,
   TailPlanform,
 } from "./utils";
 
 const DEG_PER_RAD = 180 / Math.PI;
-
-/**
- * Root chord from a mean chord and a taper ratio.
- *
- * The sheet inverts the mean *aerodynamic* chord relation and feeds it the
- * mean *geometric* chord. For an untapered wing the two agree; for this one
- * the root comes out short. Both forms are here so the gap can be shown.
- */
-export function rootChordM(meanChordM: number, taperRatio: number): number {
-  if (CORRECT_ROOT_CHORD_FROM_MEAN_GEOMETRIC) {
-    return (2 * meanChordM) / (1 + taperRatio);
-  }
-  return (
-    (1.5 * meanChordM * (1 + taperRatio)) / (1 + taperRatio + taperRatio ** 2)
-  );
-}
 
 /** Rolling moment of inertia, kg·m². */
 export function rollInertiaKgM2(
@@ -67,7 +51,8 @@ export function aileron(inputs: AileronInputs): AileronResult {
   const { wingAreaM2: area, wingspanM: span_, taperRatio, meanChordM } = inputs;
 
   const massKg = inputs.mtowLb * KG_PER_LB;
-  const root = rootChordM(meanChordM, taperRatio);
+  // B14 and L7 invert the mean aerodynamic chord but are fed area / span, so they are not used.
+  const root = rootChord(meanChordM, taperRatio);
   const stallSpeedMps = inputs.stallSpeedKcas * KNOT_TO_MPS;
   const approachSpeedMps = inputs.approachSpeedRatio * stallSpeedMps;
 
@@ -136,7 +121,7 @@ export function aileron(inputs: AileronInputs): AileronResult {
   const tail: TailPlanform = {
     spanM: tailSpanM,
     meanChordM: tailMeanChordM,
-    rootChordM: rootChordM(tailMeanChordM, inputs.horizontalTailTaper),
+    rootChordM: rootChord(tailMeanChordM, inputs.horizontalTailTaper),
   };
 
   const bankCurve: BankPoint[] = span(
@@ -208,22 +193,6 @@ export function aileronWarnings(
         (honestTimeS <= inputs.requiredTimeS
           ? "it still passes."
           : "this aileron does not meet the requirement."),
-    });
-  }
-
-  if (!CORRECT_ROOT_CHORD_FROM_MEAN_GEOMETRIC) {
-    const honest = (2 * inputs.meanChordM) / (1 + inputs.taperRatio);
-    const shortBy = 100 * (1 - result.rootChordM / honest);
-    warnings.push({
-      key: "root-chord-from-mean-chord",
-      severity: "defect",
-      cell: "B14",
-      message:
-        "The root chord is found by inverting the mean aerodynamic chord " +
-        "relation, but the mean geometric chord is what gets fed into it. For " +
-        `this taper the root comes out ${shortBy.toFixed(1)}% short, and the ` +
-        "aileron is then sized against a wing narrower than the one being " +
-        "built. The tail's root chord is worked the same way.",
     });
   }
 

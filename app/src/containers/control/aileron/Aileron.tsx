@@ -254,8 +254,7 @@ export default function Aileron() {
       unit: "m",
       value: result.rootChordM,
       digits: 4,
-      cell: "B14",
-      origin: "SHEET 06",
+      formula: "2 × mean chord / (1 + taper)",
       body: "Chord at the centerline. The rolling moment is integrated across the taper from here.",
     },
     {
@@ -435,7 +434,7 @@ export default function Aileron() {
     [
       "Tail root chord",
       q(result.tail.rootChordM, "m", 4),
-      "L7",
+      "—",
       "Chord at the tail's centerline, from its mean chord and taper.",
     ],
   ];
@@ -612,7 +611,11 @@ export default function Aileron() {
               body: "The tailplane is worked out here because its area damps the roll. The elevator is sized against these chords.",
             }}
           >
-            <Readings prefix="al-tail" rows={tail} />
+            <Readings
+              prefix="al-tail"
+              rows={tail}
+              formulas={{ "—": "2 × mean chord / (1 + taper)" }}
+            />
           </Panel>
         </div>
       </div>

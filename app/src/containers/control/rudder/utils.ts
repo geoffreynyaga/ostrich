@@ -25,13 +25,6 @@ export const CORRECT_VMC_USES_ENGINE_OFFSET = false;
 export const VMC_ENGINE_OFFSET_AS_WRITTEN_M = 3.5;
 
 /**
- * The fin's root chord is found the same way the wing's and the tailplane's
- * are on the other two sheets: by inverting the mean aerodynamic chord
- * relation and feeding it the mean geometric chord.
- */
-export const CORRECT_ROOT_CHORD_FROM_MEAN_GEOMETRIC = false;
-
-/**
  * How many crab angles the crosswind solution is drawn at. The curve is only
  * ever read near the crossing, so it is sampled finely over a narrow window
  * rather than coarsely over the whole search bracket.
@@ -134,7 +127,7 @@ export interface FinPlanform {
   spanM: number;
   /** Workbook K6 — its mean geometric chord, m. */
   meanChordM: number;
-  /** Workbook K7 — its root chord, m. */
+  /** Its root chord, m. */
   rootChordM: number;
 }
 
