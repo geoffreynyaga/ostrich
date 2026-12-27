@@ -6,7 +6,7 @@ import {
   ProvisionalAtom,
   quantityStatusesAtom,
 } from "../../domain/atoms";
-import { EntryRow, type RowSpec } from "./EntryRow";
+import { EntryRow, shownNumber, type RowSpec } from "./EntryRow";
 import type { SheetEstimate } from "./SheetFrame";
 
 export interface SeedRowSpec extends RowSpec {
@@ -32,7 +32,7 @@ export function SeedRow({
   const confirmQuantities = useSetAtom(confirmQuantitiesAtom);
   const [draft, setDraft] = useState<string | null>(null);
 
-  const text = draft ?? String(value);
+  const text = draft ?? shownNumber(value, spec.digits);
   const invalid = text.trim() === "" || !Number.isFinite(Number(text));
 
   return (

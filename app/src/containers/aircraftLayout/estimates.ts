@@ -5,6 +5,7 @@ import {
   armFraction,
   TAIL_VOLUMES,
   raymerTailArm,
+  tailShapeFor,
 } from "../../domain/tailSizing";
 import { uprightSeating } from "./fuselage";
 import {
@@ -59,19 +60,6 @@ function armLayout(type: string, engines: number | null) {
   return "wingEngines";
 }
 
-// Midpoints of Raymer Table 4.3: aspect ratio, then taper.
-const TAIL_SHAPES = {
-  fighter: { tail: [3.5, 0.3], fin: [1, 0.3] },
-  sailplane: { tail: [8, 0.4], fin: [1.75, 0.5] },
-  other: { tail: [4, 0.45], fin: [1.65, 0.45] },
-} as const;
-
-function tailRow(type: string) {
-  if (type === "Jet_Fighter") return TAIL_SHAPES.fighter;
-  if (type.startsWith("SailPlane")) return TAIL_SHAPES.sailplane;
-  return TAIL_SHAPES.other;
-}
-
 /**
  * Leading edge sweep less quarter chord sweep, as tangents, for a straight
  * tapered surface with two halves.
@@ -116,7 +104,7 @@ export function tailShape(t: TailInputs) {
     arm && t.plan && volume && reference
       ? (volume * t.plan.area * reference) / arm
       : null;
-  const [aspect, taper] = tailRow(t.type)[t.vertical ? "fin" : "tail"];
+  const { aspect, taper } = tailShapeFor(t.type)[t.vertical ? "fin" : "tail"];
   const { wing } = t;
   const thinner = isJet(t.type) && !t.vertical ? 0.9 : 1;
   const carried = "Carried from the value confirmed on another sheet.";
