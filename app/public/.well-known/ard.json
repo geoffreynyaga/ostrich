@@ -1,0 +1,35 @@
+{
+  "specVersion": "0.9",
+  "host": {
+    "displayName": "Ostrich",
+    "documentationUrl": "https://ostrich.geoffreynyaga.com/llms.txt",
+    "logoUrl": "https://ostrich.geoffreynyaga.com/logo512.png"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:ostrich.geoffreynyaga.com:drone-study-guide",
+      "displayName": "Ostrich Drone Study Guide",
+      "type": "application/agent-skills+md",
+      "url": "https://ostrich.geoffreynyaga.com/agents/drone-study.md",
+      "description": "Instructions, field reference, annotated schema, and example designs for writing a fixed-wing or VTOL drone study JSON file that imports into Ostrich.",
+      "tags": ["aircraft-design", "drones", "uav", "vtol", "fixed-wing"],
+      "representativeQueries": [
+        "Write an Ostrich drone study JSON file for a fixed-wing or VTOL UAV",
+        "Size a hand-launched or VTOL survey drone and export a study for Ostrich",
+        "Show the required fields and example designs for an Ostrich drone study"
+      ]
+    },
+    {
+      "identifier": "urn:air:ostrich.geoffreynyaga.com:fuselage-library",
+      "displayName": "Ostrich Drone Fuselage Cross-Sections",
+      "type": "application/json",
+      "url": "https://ostrich.geoffreynyaga.com/agents/fuselages.json",
+      "description": "Measured fuselage lengths, widths, heights, corner radii, and cross-section stations in millimetres for real fixed-wing and VTOL drones.",
+      "tags": ["aircraft-design", "drones", "fuselage", "geometry"],
+      "representativeQueries": [
+        "Look up fuselage cross-section dimensions for real fixed-wing and VTOL drones",
+        "Get fuselage length, width, height, and corner radii in millimetres for drone geometry"
+      ]
+    }
+  ]
+}

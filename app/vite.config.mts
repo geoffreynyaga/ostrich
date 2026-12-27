@@ -6,7 +6,15 @@ import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
 const DEFAULT_SITE_URL = "https://ostrich.geoffreynyaga.com";
-const STATIC_SEO_FILES = ["robots.txt", "sitemap.xml", "llms.txt"];
+const DEFAULT_SITE_HOST = new URL(DEFAULT_SITE_URL).hostname;
+const ARD_MANIFEST_PATH = ".well-known/ard.json";
+const AI_CATALOG_MANIFEST_PATH = ".well-known/ai-catalog.json";
+const STATIC_SEO_FILES = [
+  "robots.txt",
+  "sitemap.xml",
+  "llms.txt",
+  ARD_MANIFEST_PATH,
+];
 
 function normalizeSiteUrl(raw?: string): string {
   const trimmed = raw?.trim();
@@ -28,6 +36,14 @@ function rewriteSiteOrigin(content: string, siteUrl: string): string {
   return content.split(DEFAULT_SITE_URL).join(siteUrl);
 }
 
+function rewriteArdPublisher(content: string, siteUrl: string): string {
+  const targetHost = new URL(siteUrl).hostname;
+  if (targetHost === DEFAULT_SITE_HOST) return content;
+  return content
+    .split(`urn:air:${DEFAULT_SITE_HOST}:`)
+    .join(`urn:air:${targetHost}:`);
+}
+
 function seoSiteUrlPlugin(siteUrl: string): Plugin {
   const normalized = normalizeSiteUrl(siteUrl);
   return {
@@ -36,13 +52,28 @@ function seoSiteUrlPlugin(siteUrl: string): Plugin {
       return rewriteSiteOrigin(html, normalized);
     },
     writeBundle(options) {
-      if (normalized === DEFAULT_SITE_URL) return;
       const outDir = options.dir ?? resolve(process.cwd(), "build");
-      for (const file of STATIC_SEO_FILES) {
-        const target = resolve(outDir, file);
-        if (!existsSync(target)) continue;
-        const current = readFileSync(target, "utf8");
-        writeFileSync(target, rewriteSiteOrigin(current, normalized), "utf8");
+      if (normalized !== DEFAULT_SITE_URL) {
+        for (const file of STATIC_SEO_FILES) {
+          const target = resolve(outDir, file);
+          if (!existsSync(target)) continue;
+          const current = readFileSync(target, "utf8");
+          const rewritten =
+            file === ARD_MANIFEST_PATH
+              ? rewriteArdPublisher(rewriteSiteOrigin(current, normalized), normalized)
+              : rewriteSiteOrigin(current, normalized);
+          writeFileSync(target, rewritten, "utf8");
+        }
+      }
+      // ARD §5.1 consumers check both /.well-known/ard.json and /.well-known/ai-catalog.json;
+      // emit the same manifest at both paths so neither falls through to index.html.
+      const ardSource = resolve(outDir, ARD_MANIFEST_PATH);
+      if (existsSync(ardSource)) {
+        writeFileSync(
+          resolve(outDir, AI_CATALOG_MANIFEST_PATH),
+          readFileSync(ardSource, "utf8"),
+          "utf8"
+        );
       }
     },
   };
