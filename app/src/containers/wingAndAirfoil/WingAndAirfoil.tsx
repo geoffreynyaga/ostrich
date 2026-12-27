@@ -22,6 +22,7 @@ import {
   wingMaxThicknessStationAtom,
   wingSectionNameAtom,
   wingTwistDegAtom,
+  zeroLiftAlphaDegAtom,
 } from "../../domain/atoms";
 import { M_PER_FT } from "../../domain/constants";
 import { layoutInputsAtom, resolvedPlanformAtom } from "../../domain/layoutInputs";
@@ -172,6 +173,7 @@ export default function WingAndAirfoil() {
   const [dihedral, setDihedral] = useAtom(wingDihedralDegAtom);
   const [twist, setTwist] = useAtom(wingTwistDegAtom);
   const setIncidence = useSetAtom(wingIncidenceDegAtom);
+  const setZeroLift = useSetAtom(zeroLiftAlphaDegAtom);
   const setSweep = useSetAtom(sweepQuarterChordDegAtom);
   const setThickness = useSetAtom(thicknessToChordAtom);
   const setOswald = useSetAtom(oswaldEfficiencyAtom);
@@ -219,6 +221,7 @@ export default function WingAndAirfoil() {
     setDihedral(inputs.dihedralDeg);
     setTwist(inputs.twistDeg);
     setIncidence(inputs.incidenceDeg);
+    setZeroLift(inputs.zeroLiftAlphaDeg);
     setSweep(inputs.sweepQuarterDeg);
     setThickness(inputs.thicknessToChord);
     if (

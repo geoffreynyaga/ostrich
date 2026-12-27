@@ -5,6 +5,8 @@
  */
 
 import { sectionAnalysisSchema } from "./neuralfoil";
+import { aerodynamicsLabRequestSchema } from "./aerodynamicsLab";
+import { analyzeAerodynamicsLab } from "../compute/aerodynamicsLab";
 import { liftingLine } from "../compute/wingAerodynamics";
 import { bladeElements } from "../compute/propulsion";
 import { calculateCosts } from "../compute/costAnalysis";
@@ -24,6 +26,10 @@ export const localCalculationClient: CalculationClient = {
     const validated = sectionAnalysisSchema.parse(input);
     const { evaluateSection } = await import("../compute/neuralfoil");
     return evaluateSection(validated);
+  },
+  aerodynamicsLab: async (request) => {
+    const validated = aerodynamicsLabRequestSchema.parse(request);
+    return analyzeAerodynamicsLab(validated);
   },
   liftingLine: async (request) => liftingLine(request),
   bladeElements: async (...args) => bladeElements(...args),
