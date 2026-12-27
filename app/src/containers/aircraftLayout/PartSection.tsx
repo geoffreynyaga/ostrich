@@ -60,7 +60,10 @@ export function MissingList({ items }: { items: Section["missing"] }) {
 
 /** What a closed part still needs, or that it is in the drawing. */
 function Status({ section }: { section: Section }) {
-  const count = section.missing.length + openFields(section).length;
+  const count =
+    section.missing.length +
+    openFields(section).length +
+    (section.stale?.values.length ?? 0);
   if (count)
     return (
       <span className="shrink-0 rounded-md bg-attention-wash px-2 py-0.5 text-small font-medium text-ink">
@@ -84,7 +87,8 @@ export function PartSection({
   open: boolean;
   onToggle: () => void;
 }) {
-  const { id, label, ready, missing, facts, notes, fields, actions } = section;
+  const { id, label, ready, missing, facts, notes, fields, actions, stale } =
+    section;
   const body = `layout-${id}-body`;
   return (
     <section data-part={id}>
@@ -112,6 +116,30 @@ export function PartSection({
                   : "This part is not drawn yet. It waits for:"}
               </p>
               <MissingList items={missing} />
+            </div>
+          ) : null}
+          {stale ? (
+            <div className="bg-attention-wash px-5 py-3.5">
+              <p className="m-0 mb-2">
+                The estimate fits better than the saved position.
+              </p>
+              <ul className="m-0 mb-3 flex list-none flex-col gap-2 p-0">
+                {stale.values.map((value) => (
+                  <li key={value.label}>
+                    <span className="block font-medium text-ink">
+                      {value.label}
+                    </span>
+                    Saved {value.saved}, estimate {value.estimate}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className={QUIET_BUTTON}
+                onClick={stale.restore}
+              >
+                Use estimates
+              </button>
             </div>
           ) : null}
           {facts.length ? (

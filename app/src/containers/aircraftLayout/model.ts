@@ -276,6 +276,31 @@ function outside(b: Body, [x, y, z]: Point) {
   const f = frame(b, x / b.length);
   return ((y - f.y) / f.ry) ** 2 + (z / f.rz) ** 2 > 1;
 }
+const ENVELOPE: Point[] = [
+  [0, 1, 0],
+  [0, 0.62, 0.26],
+  [0, 0.62, -0.26],
+  [-0.59, -0.416, 0],
+];
+/** Crown, shoulders and feet of a seated person. */
+const envelope = ({ at: [x, y, z], height: h }: Person) =>
+  ENVELOPE.map(([a, b, c]): Point => [x + a * h, y + b * h, z + c * h]);
+
+/**
+ * How far the crown, shoulders and feet reach outside the fuselage in total,
+ * each measured towards the centre of its cross section, m.
+ */
+export function overhang(b: Body, person: Person) {
+  return envelope(person).reduce((sum, [x, y, z]) => {
+    const past = Math.max(0, -x, x - b.length);
+    const f = frame(b, x / b.length);
+    const fromCentre = Math.hypot(y - f.y, z);
+    if (past) return sum + past + fromCentre;
+    const ratio = Math.hypot((y - f.y) / f.ry, z / f.rz);
+    return ratio > 1 ? sum + fromCentre * (1 - 1 / ratio) : sum;
+  }, 0);
+}
+
 export function checks(scene: SceneData) {
   const { body, people, gear, engines, prop, tanks, wing, tail, fin, cabin } =
     scene;
@@ -307,15 +332,7 @@ export function checks(scene: SceneData) {
         name +
           " exceeds the cabin width, floor or ceiling. Adjust the seat position."
       );
-    if (
-      body &&
-      [
-        [0, 1, 0],
-        [0, 0.62, 0.26],
-        [0, 0.62, -0.26],
-        [-0.59, -0.416, 0],
-      ].some(([a, b, c]) => outside(body, [x + a * h, y + b * h, z + c * h]))
-    )
+    if (body && envelope(person).some((point) => outside(body, point)))
       warnings.push(
         name + " extends outside the fuselage at the head, shoulders or feet."
       );

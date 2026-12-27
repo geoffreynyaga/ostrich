@@ -10,6 +10,7 @@ import { uprightSeating } from "./fuselage";
 import {
   checks,
   frame,
+  overhang,
   rad,
   type Body,
   type Person,
@@ -255,64 +256,104 @@ const MOUNT = 1.5;
 const firewall = (plane: number, length: number) => plane + MOUNT * length;
 
 const STEPS = 160;
+const millimetres = (n: number) => Math.round(n * 1000) / 1000;
+
+/** Layout warnings caused by where the people sit. */
+export const seatFaults = (
+  { body, cabin, engines }: SceneData,
+  people: Person[]
+) => checks({ finish: null, body, cabin, engines, people }).length;
+
+/** A row position with its warnings and its reach outside the fuselage, m. */
+export interface RowPlace {
+  x: number;
+  y: number;
+  faults: number;
+  reach: number;
+}
+
+/** Fewer warnings first, then less reach outside the fuselage. */
+const fitsBetter = (a: RowPlace, b: RowPlace) =>
+  a.faults < b.faults || (a.faults === b.faults && a.reach < b.reach - 0.001);
 
 /**
- * The station of the first row and the seat height that cause the fewest
- * layout warnings, preferring a low seat and then a forward row. A typed x or
- * y is kept and only the other one is searched.
+ * Whether the estimate beats a saved position. With equal warnings it must also
+ * lie more than one search step away.
  */
-export function rowEstimates(
+export const outgrown = (saved: RowPlace, best: RowPlace, length: number) =>
+  fitsBetter(best, saved) &&
+  (best.faults < saved.faults ||
+    Math.max(Math.abs(best.x - saved.x), Math.abs(best.y - saved.y)) >
+      length / STEPS);
+
+/**
+ * The station of the first row and the seat height that fit best, preferring a
+ * low seat and then a forward row. A typed x or y is kept and only the other
+ * one is searched.
+ */
+export function placeRows(
   scene: SceneData,
   height: number,
   outermost: number,
   typed: { x?: number; y?: number },
   seats: (x: number, y: number) => Person[]
-): Estimates<"x" | "y"> {
+): RowPlace | undefined {
   const { body, cabin, engines } = scene;
-  if (!body || !cabin) return {};
+  if (!body || !cabin) return undefined;
   const nose = engines?.length === 1 ? engines[0] : undefined;
   const from = (nose ? firewall(nose.at[0], nose.size[0]) : 0) + LEGS * height;
   const across = Math.min(1, outermost / (body.width / 2));
   const curve = (body.depth / 2) * Math.sqrt(1 - across ** 2);
   const low = Math.max(cabin.floor, -curve) + FEET * height;
   const high = Math.min(cabin.floor + cabin.height, curve) - height;
-  if (![from, low, high].every(Number.isFinite)) return {};
+  if (![from, low, high].every(Number.isFinite)) return undefined;
   // Rounding down would put the feet through the floor.
   const lowest = Math.ceil(low * 1000) / 1000;
   const ys =
     typed.y === undefined
-      ? [lowest, ...(high > low ? [(low + high) / 2] : [])]
+      ? [lowest, ...(high > low ? [millimetres((low + high) / 2)] : [])]
       : [typed.y];
+  // Checked to the millimetre, because that is the value shown and stored.
   const xs =
     typed.x === undefined
-      ? Array.from(
-          { length: STEPS },
-          (_, i) => from + ((body.length - from) * i) / STEPS
+      ? Array.from({ length: STEPS }, (_, i) =>
+          millimetres(from + ((body.length - from) * i) / STEPS)
         )
       : [typed.x];
-  let best: { x: number; y: number; faults: number } | undefined;
+  let best: RowPlace | undefined;
   for (const y of ys)
     for (const x of xs) {
-      if (best?.faults === 0) break;
+      if (best?.faults === 0) return best;
       const people = seats(x, y);
-      if (!people.every(({ at }) => at.every(Number.isFinite))) return {};
-      const faults = checks({
-        finish: null,
-        body,
-        cabin,
-        engines,
-        people,
-      }).length;
-      if (!best || faults < best.faults) best = { x, y, faults };
+      if (!people.every(({ at }) => at.every(Number.isFinite)))
+        return undefined;
+      const next = {
+        x,
+        y,
+        faults: seatFaults(scene, people),
+        reach: people.reduce((sum, p) => sum + overhang(body, p), 0),
+      };
+      if (!best || fitsBetter(next, best)) best = next;
     }
+  return best;
+}
+
+/** The row position as estimates that say whether the people fit there. */
+export function rowEstimates(
+  place: RowPlace | undefined
+): Estimates<"x" | "y"> {
+  const fits = place?.faults === 0;
   return {
     x: estimate(
-      best?.x,
-      "Furthest forward station where the people fit inside the fuselage, clear of the engine and the plane of any propeller."
+      place?.x,
+      fits
+        ? "Furthest forward station where the people fit inside the fuselage, clear of the engine and the plane of any propeller."
+        : "The people do not fit at any station. This one has the fewest warnings and leaves the least of them outside the fuselage."
     ),
     y: estimate(
-      best?.y,
-      "Feet just above the floor, or raised to the middle of the cabin when the fuselage narrows around the rows."
+      place?.y,
+      (fits ? "" : "The people do not fit. ") +
+        "Feet just above the floor, or raised to the middle of the cabin when the fuselage narrows around the rows."
     ),
   };
 }

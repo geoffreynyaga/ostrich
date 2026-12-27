@@ -100,6 +100,100 @@ test.each([single, twin, turboprop])(
   }
 );
 
+const garrett: a.SelectedEngine = {
+  number: 23,
+  name: "TPE331-10U",
+  ratedHp: 940,
+  rpm: 2000,
+  engineType: "turboprop",
+};
+
+describe.each([
+  [1, twin.engine],
+  [2, twin.engine],
+  [1, garrett],
+  [2, garrett],
+])("a GA twin with %i × $name seating six", (engines, engine) => {
+  const design = { ...twin, mtow: 5540, engines, engine };
+
+  test("estimated seats fit wherever the fuselage has room", () => {
+    const { store, result } = open(design);
+    for (const [wFuselageFt, dFsFt] of [
+      [3.5, 6],
+      [3.8, 5.2],
+      [3.8, 5.6],
+      [4, 5],
+      [4.4, 4.9],
+      [4.4, 5.6],
+      [5, 4.8],
+      [5, 5.4],
+    ]) {
+      act(() =>
+        store.set(layoutInputsAtom, { leDistanceM: 2.6, wFuselageFt, dFsFt })
+      );
+      expect(result.current.scene.people).toHaveLength(6);
+      expect(result.current.warnings).toEqual([]);
+    }
+  });
+
+  test("estimated seats stay in the deepest part when nothing fits", () => {
+    const { store, result, field } = open(design);
+    for (const [wFuselageFt, dFsFt] of [
+      [3.5, 4.5],
+      [3.5, 5],
+      [4, 4.8],
+      [4.4, 4.5],
+    ]) {
+      act(() =>
+        store.set(layoutInputsAtom, { leDistanceM: 2.6, wFuselageFt, dFsFt })
+      );
+      const { warnings, scene } = result.current;
+      expect(warnings[0]).toMatch(/^The seats do not fit this fuselage/);
+      expect(warnings.join()).not.toMatch(/propeller/);
+      expect(field("people", "x").hint).toMatch(/do not fit at any station/);
+      // The loft holds its full section from 27% to 42% of the length.
+      const stations = scene.people!.map(({ at }) => at[0] / scene.body!.length);
+      expect(Math.min(...stations)).toBeGreaterThan(0.27);
+      expect(Math.max(...stations)).toBeLessThan(0.5);
+    }
+  });
+});
+
+test("seats wait in the deepest part while no engine is chosen", () => {
+  const { store, field } = open({ ...twin, mtow: 5540, width: 4, depth: 4.8 });
+  act(() =>
+    store.set(a.committedStagesAtom, (now) => ({ ...now, sref: false }))
+  );
+  expect(Number(field("people", "x").value)).toBeGreaterThan(2.6);
+});
+
+test("a saved seat position the estimate beats is kept, marked and easy to reset", () => {
+  const { result, part, field } = open({ ...twin, mtow: 5540, engines: 1 });
+  const { x, y } = {
+    x: field("people", "x").value,
+    y: field("people", "y").value,
+  };
+  act(() => field("people", "x").set(x));
+  act(() => field("people", "y").set(y));
+  expect(part("people").stale).toBeUndefined();
+
+  act(() => field("people", "x").set("0.685"));
+  expect(field("people", "x")).toMatchObject({ value: "0.685", estimate: false });
+  expect(result.current.scene.people![0].at[0]).toBe(0.685);
+  expect(result.current.warnings[0]).toMatch(/^Pilot 1/);
+  expect(part("people").stale!.values[0]).toEqual({
+    label: "First row",
+    saved: "0.685 m",
+    estimate: x + " m",
+  });
+
+  act(() => part("people").stale!.restore());
+  expect(field("people", "x")).toMatchObject({ value: x, estimate: true });
+  expect(field("people", "y")).toMatchObject({ value: y, estimate: true });
+  expect(part("people").stale).toBeUndefined();
+  expect(result.current.warnings).toEqual([]);
+});
+
 test("estimated gear meets the tipback, overturn and nose load limits", () => {
   for (const design of [single, twin, turboprop]) {
     const { result } = open(design);

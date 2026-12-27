@@ -16,9 +16,12 @@ import {
   enginePosition,
   gearEstimates,
   legEstimates,
+  outgrown,
+  placeRows,
   propEstimates,
   rowEstimates,
   seatEstimates,
+  seatFaults,
   tailPosition,
   tailShape,
   tankEstimates,
@@ -151,7 +154,8 @@ export function assemble(
       ? choices.finish
       : null;
   const scene: SceneData = { finish },
-    sections: Section[] = [];
+    sections: Section[] = [],
+    problems: string[] = [];
   const part = (id: string, label: string) => {
     const s: Section = {
       id,
@@ -677,18 +681,46 @@ export function assemble(
         const { value, result } = read(key, signed);
         return value ? (result.data ?? NaN) : undefined;
       };
-      if (abreast)
-        Object.assign(
-          guess,
-          rowEstimates(
-            scene,
-            value("height"),
-            ((abreast - 1) / 2) * spread,
-            { x: typed("x"), y: typed("y") },
-            (x, y) =>
-              seats(x, y, abreast, total > abreast ? value("pitch") : 0, spread)
-          )
-        );
+      const place = (row: { x?: number; y?: number }) =>
+        abreast
+          ? placeRows(
+              scene,
+              value("height"),
+              ((abreast - 1) / 2) * spread,
+              row,
+              (x, y) =>
+                seats(
+                  x,
+                  y,
+                  abreast,
+                  total > abreast ? value("pitch") : 0,
+                  spread
+                )
+            )
+          : undefined;
+      const saved = { x: typed("x"), y: typed("y") };
+      const held = (["x", "y"] as const).filter(
+        (key) => saved[key] !== undefined
+      );
+      const free = place({});
+      const current = held.length ? place(saved) : free;
+      Object.assign(guess, rowEstimates(current));
+      for (const key of held) guess[key] = rowEstimates(free)[key];
+      if (
+        scene.body &&
+        free &&
+        current &&
+        outgrown(current, free, scene.body.length)
+      )
+        s.stale = {
+          values: held.map((key) => ({
+            label: key === "x" ? "First row" : "Seat height",
+            saved: metres(current[key]),
+            estimate: metres(free[key]),
+          })),
+          restore: () =>
+            write({ "people.x": undefined, "people.y": undefined }),
+        };
       const x = field("x", "First row", lengthHint, signed),
         y = field("y", "Seat height", heightHint, signed);
       const h = field(
@@ -739,6 +771,10 @@ export function assemble(
         if (!s.fields.some((f) => f.error)) {
           scene.people = people;
           s.ready = true;
+          if (free?.faults && seatFaults(scene, people))
+            problems.push(
+              "The seats do not fit this fuselage. Change the fuselage, cabin or seat sizes."
+            );
         }
       }
     } else if (total > 32)
@@ -907,7 +943,7 @@ export function assemble(
     );
   }
   sections.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-  return { scene, sections, finish, warnings: checks(scene) };
+  return { scene, sections, finish, warnings: [...problems, ...checks(scene)] };
 }
 
 export function useLayout(projectId: string): Layout {
