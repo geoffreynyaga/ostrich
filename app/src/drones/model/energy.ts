@@ -8,13 +8,11 @@ import { installedPack, installedPower, motorCount } from "./powerSystem";
 import { hardwareChecks } from "./hardware";
 import { liftMotors, selectedLift, tiltsFront } from "./liftSystem";
 import {
-  densityAt,
   GRAVITY_MPS2,
-  M_PER_FT,
   SEA_LEVEL_DENSITY_KG_M3,
-  SEA_LEVEL_DENSITY_SLUG_FT3,
   SECONDS_PER_HOUR,
 } from "../../domain/constants";
+import { densityKgM3 } from "../../domain/atmosphere";
 import { altitudeProfile } from "./altitudeFields";
 import {
   AUXILIARY_POWER,
@@ -47,16 +45,13 @@ import {
 import type { Draft } from "./study";
 import { timeRequirement } from "./timeFields";
 
+export { densityKgM3 };
+
 /** Kept, because making a formatter for every mass tried is slow. */
 const WHOLE = new Intl.NumberFormat("en-GB");
 
 /** The density relation holds in the troposphere only. */
 const TROPOSPHERE_M = 11000;
-
-/** Standard-day air density at a height above sea level. */
-export const densityKgM3 = (altitudeM: number): number =>
-  (SEA_LEVEL_DENSITY_KG_M3 * densityAt(altitudeM / M_PER_FT)) /
-  SEA_LEVEL_DENSITY_SLUG_FT3;
 
 export interface PhaseEnergy {
   id: PhaseId;

@@ -21,12 +21,7 @@ import {
   type VlmWakeLine,
   type WingComparisonInput,
 } from "../api/aerodynamicsLab";
-import {
-  densityAt,
-  M_PER_FT,
-  SEA_LEVEL_DENSITY_KG_M3,
-  SEA_LEVEL_DENSITY_SLUG_FT3,
-} from "../domain/constants";
+import { densityKgM3 as standardDensityKgM3 } from "../domain/atmosphere";
 
 const DEG_TO_RAD = Math.PI / 180;
 const MIRROR = ([x, y, z]: AeroPoint): AeroPoint => [x, -y, z];
@@ -58,22 +53,6 @@ interface InternalStrip {
   zOuter: number;
   tilt: number;
   sweepQuarterRad: number;
-}
-
-/** Standard-day air density in kg/m³ at altitude in metres (ISA troposphere + lower stratosphere). */
-export function isaDensityKgM3(altitudeM: number): number {
-  const clamped = Math.max(-500, Math.min(25000, altitudeM));
-  if (clamped <= 11000) {
-    return (
-      (SEA_LEVEL_DENSITY_KG_M3 * densityAt(clamped / M_PER_FT)) /
-      SEA_LEVEL_DENSITY_SLUG_FT3
-    );
-  }
-  const tropoRho =
-    (SEA_LEVEL_DENSITY_KG_M3 * densityAt(11000 / M_PER_FT)) /
-    SEA_LEVEL_DENSITY_SLUG_FT3;
-  // Isothermal stratosphere (T = 216.65 K, H = 6341.6 m).
-  return tropoRho * Math.exp(-(clamped - 11000) / 6341.62);
 }
 
 /** Flow induced at `p` by a unit-strength bound vortex segment from `a` to `b`. */
@@ -658,7 +637,7 @@ function solveConfiguration(
   }
 
   const densityKgM3 =
-    options.densityKgM3 ?? isaDensityKgM3(options.altitudeM);
+    options.densityKgM3 ?? standardDensityKgM3(options.altitudeM);
   const dynamicPressurePa = 0.5 * densityKgM3 * options.airspeedMps ** 2;
   const liftN = dynamicPressurePa * referenceAreaM2 * cl;
   const inducedDragN = dynamicPressurePa * referenceAreaM2 * cdi;

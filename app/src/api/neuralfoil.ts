@@ -1,8 +1,11 @@
 import type { Prediction } from "../../packages/neuralfoil/src/neuralfoil";
 import { z } from "zod";
-import { isGeneratable } from "../domain/naca";
+import { isGeneratable, nacaSection } from "../domain/naca";
 
 export const NEURALFOIL_VERSION = "0.4.3 small";
+
+/** This app's own choice of where to mark a prediction, and the page says so. */
+export const LOW_CONFIDENCE_THRESHOLD = 0.8;
 
 // The same schema accepts entry text or resolved numbers at the client boundary.
 // In particular, neither an empty Mach field nor a blank angle means zero.
@@ -50,7 +53,101 @@ export const sectionAnalysisSchema = z
     message: "Choose an end angle above the starting angle.",
   });
 
+export const compareDesignationSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a NACA 4- or 5-digit section.")
+  .refine(isGeneratable, "Choose a NACA 4- or 5-digit section.")
+  .transform((value) => nacaSection(value).designation);
+
 export type SectionAnalysis = z.output<typeof sectionAnalysisSchema>;
 export interface SectionPoint extends Prediction {
   alphaDeg: number;
+}
+
+export interface SectionPolarSummary {
+  clMax: number;
+  alphaStallDeg: number;
+  stallAtBoundary: boolean;
+  alphaZeroLiftDeg: number | null;
+  cdMin: number;
+  clAtCdMin: number;
+  maxLd: number;
+  alphaMaxLdDeg: number;
+  minConfidence: number;
+  lowConfidenceCount: number;
+  confidenceAtStall: number;
+  confidenceAtMaxLd: number;
+}
+
+/**
+ * Summarizes an angle-of-attack sweep into stall, zero-lift, minimum-drag,
+ * maximum lift-to-drag, and model-confidence metrics.
+ */
+export function summarizeSectionPolar(
+  points: readonly SectionPoint[],
+  lowConfidenceThreshold = LOW_CONFIDENCE_THRESHOLD
+): SectionPolarSummary | null {
+  if (points.length === 0) return null;
+
+  const sorted = [...points].sort((a, b) => a.alphaDeg - b.alphaDeg);
+
+  let maxClIndex = 0;
+  let minCdIndex = 0;
+  let maxLdIndex = 0;
+  let maxLd = sorted[0].cl / sorted[0].cd;
+  let minConfidence = sorted[0].confidence;
+  let lowConfidenceCount = 0;
+
+  for (let i = 0; i < sorted.length; i += 1) {
+    const point = sorted[i];
+    if (point.cl > sorted[maxClIndex].cl) maxClIndex = i;
+    if (point.cd < sorted[minCdIndex].cd) minCdIndex = i;
+    const ld = point.cl / point.cd;
+    if (ld > maxLd) {
+      maxLd = ld;
+      maxLdIndex = i;
+    }
+    if (point.confidence < minConfidence) minConfidence = point.confidence;
+    if (point.confidence < lowConfidenceThreshold) lowConfidenceCount += 1;
+  }
+
+  // Only a crossing from negative to positive lift is the zero-lift angle.
+  let alphaZeroLiftDeg: number | null = null;
+  for (let i = 1; i < sorted.length; i += 1) {
+    const prev = sorted[i - 1];
+    const curr = sorted[i];
+    if (prev.cl <= 0 && curr.cl >= 0 && curr.cl > prev.cl) {
+      const crossing =
+        prev.alphaDeg -
+        (prev.cl * (curr.alphaDeg - prev.alphaDeg)) / (curr.cl - prev.cl);
+      if (
+        alphaZeroLiftDeg === null ||
+        Math.abs(crossing) < Math.abs(alphaZeroLiftDeg)
+      )
+        alphaZeroLiftDeg = crossing;
+    }
+  }
+
+  const stallPoint = sorted[maxClIndex];
+  const minCdPoint = sorted[minCdIndex];
+  const maxLdPoint = sorted[maxLdIndex];
+
+  return {
+    clMax: stallPoint.cl,
+    alphaStallDeg: stallPoint.alphaDeg,
+    stallAtBoundary:
+      sorted.length <= 1 ||
+      maxClIndex === 0 ||
+      maxClIndex === sorted.length - 1,
+    alphaZeroLiftDeg,
+    cdMin: minCdPoint.cd,
+    clAtCdMin: minCdPoint.cl,
+    maxLd,
+    alphaMaxLdDeg: maxLdPoint.alphaDeg,
+    minConfidence,
+    lowConfidenceCount,
+    confidenceAtStall: stallPoint.confidence,
+    confidenceAtMaxLd: maxLdPoint.confidence,
+  };
 }

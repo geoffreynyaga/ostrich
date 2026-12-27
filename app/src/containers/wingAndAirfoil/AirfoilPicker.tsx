@@ -11,12 +11,15 @@
  * measured coefficients the catalogue names the source, and where it does not
  * the picker says so rather than showing a number nobody measured.
  */
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { airfoilKeys, TunnelSection } from "../../api/airfoils";
 import { getCalculationClient } from "../../api/client";
-import { SectionAnalysis } from "../../components/airfoils/SectionAnalysis";
+import {
+  SectionAnalysis,
+  type SectionCruise,
+} from "../../components/airfoils/SectionAnalysis";
 import { Panel } from "../../components/sheet/Panel";
 import { QUIET_BUTTON } from "../../components/sheet/quietButton";
 import { ValueRow } from "../../components/sheet/ValueRow";
@@ -107,10 +110,15 @@ const reasonAgainst = (term: string) => {
 export default function AirfoilPicker({
   applied,
   onApply,
+  cruise,
+  missingCruise,
 }: {
   /** Name of the airfoil the wing uses, once one was picked here. */
   applied: string | null;
   onApply: (selection: AirfoilSelection, name: string) => void;
+  /** Confirmed cruise conditions for NeuralFoil analysis, or null if unresolved. */
+  cruise?: SectionCruise | null;
+  missingCruise?: ReactNode;
 }) {
   const [term, setTerm] = useState("");
   const [chosen, setChosen] = useState(() => applied?.replace(/^NACA\s*/i, "") ?? "");
@@ -311,7 +319,11 @@ export default function AirfoilPicker({
                   `Measured coefficients from ${tunnel.source}.`)
                 : "No wind tunnel data for this airfoil, so there is no CL max. Read one from a tunnel report before sizing on it."}
             </p>
-            <SectionAnalysis designation={section.designation} />
+            <SectionAnalysis
+              designation={section.designation}
+              cruise={cruise}
+              missingCruise={missingCruise}
+            />
           </div>
         )}
       </div>

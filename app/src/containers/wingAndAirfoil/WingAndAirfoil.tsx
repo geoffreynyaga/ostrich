@@ -3,14 +3,17 @@
  * the four span-efficiency estimates, all from aerofoilCompute.
  */
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useMemo } from "react";
+import { Fragment, useContext, useMemo } from "react";
+import { Link } from "react-router-dom";
 
 import {
   cd0Atom,
+  cruiseAltitudeFtAtom,
   cruiseSpeedKnotsAtom,
   fuselageDiameterMAtom,
   mtowLbAtom,
   oswaldEfficiencyAtom,
+  quantityStatusesAtom,
   resetQuantitiesAtom,
   sectionMomentCoefficientAtom,
   stallSpeedKcasAtom,
@@ -24,15 +27,16 @@ import {
   wingTwistDegAtom,
   zeroLiftAlphaDegAtom,
 } from "../../domain/atoms";
-import { M_PER_FT } from "../../domain/constants";
+import { M_PER_FT, MAX_ISA_ALTITUDE_FT } from "../../domain/constants";
 import { layoutInputsAtom, resolvedPlanformAtom } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { NumberEntry, ResetButton } from "../../components/sheet/EntryRow";
 import type { HintSpec } from "../../components/sheet/Hint";
 import { InputSection } from "../../components/sheet/InputSection";
+import { listOf } from "../../components/sheet/listOf";
 import { Notes, Panel } from "../../components/sheet/Panel";
 import { CarriedList } from "../../components/sheet/SheetEntry";
-import { SheetFrame } from "../../components/sheet/SheetFrame";
+import { SheetFrame, SheetShell } from "../../components/sheet/SheetFrame";
 import {
   StageCommitBar,
   useStageCommit,
@@ -42,6 +46,7 @@ import {
   aerofoil,
   AerofoilInputs,
   aerofoilWarnings,
+  aviationCruiseConditions,
 } from "./aerofoilCompute";
 import { WORKBOOK_INPUTS } from "./aerofoilFixture";
 import AirfoilPicker, { AirfoilSelection } from "./AirfoilPicker";
@@ -163,12 +168,15 @@ export default function WingAndAirfoil() {
   const setMaxThicknessStation = useSetAtom(wingMaxThicknessStationAtom);
 
   const setSectionName = useSetAtom(wingSectionNameAtom);
+  const { href } = useContext(SheetShell);
+  const statuses = useAtomValue(quantityStatusesAtom);
   const planform = useAtomValue(resolvedPlanformAtom);
   const { wFuselageFt } = useAtomValue(layoutInputsAtom);
   const mtowLb = useAtomValue(mtowLbAtom);
   const stallSpeedKcas = useAtomValue(stallSpeedKcasAtom);
   const cd0 = useAtomValue(cd0Atom);
   const cruiseSpeedKt = useAtomValue(cruiseSpeedKnotsAtom);
+  const cruiseAltitudeFt = useAtomValue(cruiseAltitudeFtAtom);
   const fuselageDiameterM = useAtomValue(fuselageDiameterMAtom);
   const [dihedral, setDihedral] = useAtom(wingDihedralDegAtom);
   const [twist, setTwist] = useAtom(wingTwistDegAtom);
@@ -215,6 +223,46 @@ export default function WingAndAirfoil() {
     () => aerofoilWarnings(inputs, result),
     [inputs, result]
   );
+  const aviationCruise = useMemo(
+    () =>
+      aviationCruiseConditions({
+        statuses,
+        planform,
+        taperRatio,
+        cruiseSpeedKt,
+        cruiseAltitudeFt,
+      }),
+    [statuses, planform, taperRatio, cruiseSpeedKt, cruiseAltitudeFt]
+  );
+
+  const missingCruiseNotice = aviationCruise.missing ? (
+    <p className="m-0 mb-2 text-accent-dark">
+      Confirm {listOf(aviationCruise.missing.quantities)} on{" "}
+      {aviationCruise.missing.sheets.map((sheet, index, list) => {
+        let sep = "";
+        if (index > 0) sep = index === list.length - 1 ? " or " : ", ";
+        return (
+          <Fragment key={sheet.path}>
+            {sep}
+            {href ? (
+              <Link
+                className="underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+                to={href(sheet.path)}
+              >
+                {sheet.label}
+              </Link>
+            ) : (
+              <span className="font-medium">{sheet.label}</span>
+            )}
+          </Fragment>
+        );
+      })}
+      .
+      {aviationCruise.missing.outOfAtmosphereRange
+        ? ` Altitude limit: 0 to ${MAX_ISA_ALTITUDE_FT.toLocaleString("en-US")} ft.`
+        : ""}
+    </p>
+  ) : undefined;
 
   function publishPlanform() {
     setSectionName(view.sectionName);
@@ -367,15 +415,20 @@ export default function WingAndAirfoil() {
         yMgcM={result.plan.yMgcM}
       />
 
-      <AirfoilPicker applied={view.sectionName} onApply={applySection} />
+      <AirfoilPicker
+        applied={view.sectionName}
+        onApply={applySection}
+        cruise={aviationCruise.cruise}
+        missingCruise={missingCruiseNotice}
+      />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Readouts
           rows={[
             { label: "Span", value: `${nf(result.plan.spanM, 4)} m`, hint: { cell: "B6", formula: "√(S × AR)", body: "Tip to tip. Follows from the wing area and the aspect ratio." } },
             { label: "Mean chord", value: `${nf(result.plan.meanChordM, 4)} m`, hint: { cell: "B7", formula: "span / AR", body: "The chord the section data is read at, and the reference length for the wing Reynolds number." } },
-            { label: "Root chord", value: `${nf(result.plan.rootChordM, 4)} m`, hint: { cell: "B8", body: "Chord at the centreline. Sets the structural depth the wing box is built in." } },
-            { label: "Tip chord", value: `${nf(result.plan.tipChordM, 4)} m`, hint: { cell: "B9", formula: "root × taper", body: "Chord at the tip." } },
+            { label: "Root chord", value: `${nf(result.plan.rootChordM, 4)} m`, hint: { formula: "2 × mean chord / (1 + taper)", body: "Chord at the centreline. Sets the structural depth the wing box is built in." } },
+            { label: "Tip chord", value: `${nf(result.plan.tipChordM, 4)} m`, hint: { formula: "root × taper", body: "Chord at the tip." } },
             { label: "Mean chord station", value: `${nf(result.plan.yMgcM, 4)} m`, hint: { cell: "B16", body: "Spanwise station where the mean chord sits. The bending moment is taken about it." } },
           ]}
           title="Planform"
@@ -394,8 +447,8 @@ export default function WingAndAirfoil() {
             { label: "Mean chord at stall", value: millions(result.flow.reynoldsMeanChordStall), hint: { cell: "F6", body: "Read the tunnel table at this Reynolds number when picking the section CL max." } },
             { label: "Mean chord at liftoff", value: millions(result.flow.reynoldsMeanChordTakeoff), hint: { cell: "F7", body: "At the liftoff speed." } },
             { label: "Mean chord at cruise", value: millions(result.flow.reynoldsMeanChordCruise), hint: { cell: "F8", body: "At cruise, and at a different viscosity from the low-speed rows." } },
-            { label: "Root at stall", value: millions(result.flow.reynoldsRootStall), hint: { cell: "F10", body: "The root chord is longer, so it runs at a higher Reynolds number than the mean." } },
-            { label: "Tip at stall", value: millions(result.flow.reynoldsTipStall), hint: { cell: "F12", body: "The tip is the lowest Reynolds number on the wing, and so the first place the section data stops being trustworthy." } },
+            { label: "Root at stall", value: millions(result.flow.reynoldsRootStall), hint: { body: "The root chord is longer, so it runs at a higher Reynolds number than the mean." } },
+            { label: "Tip at stall", value: millions(result.flow.reynoldsTipStall), hint: { body: "The tip is the lowest Reynolds number on the wing, and so the first place the section data stops being trustworthy." } },
           ]}
           title="Reynolds number"
         />

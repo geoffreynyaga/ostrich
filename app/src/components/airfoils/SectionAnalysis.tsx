@@ -1,18 +1,32 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
+import {
+  createColumnHelper,
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 
 import { getCalculationClient } from "../../api/client";
 import {
+  compareDesignationSchema,
+  LOW_CONFIDENCE_THRESHOLD,
   NEURALFOIL_VERSION,
   sectionAnalysisSchema,
+  summarizeSectionPolar,
   type SectionPoint,
+  type SectionPolarSummary,
 } from "../../api/neuralfoil";
 import license from "../../../packages/neuralfoil/LICENSE.txt?raw";
+import { CHOICE_OPTION, CHOICE_TRACK } from "../choiceOption";
 import { Hint } from "../sheet/Hint";
 import { SectionCurve } from "./SectionCurve";
 
 const source =
   "Peter Sharpe, NeuralFoil 0.4.3, small model. See Valid Range and Accuracy in the NeuralFoil documentation.";
+
+const COMPARE_PRESETS = ["0012", "2412", "4412", "23012", "23112"] as const;
+
 const fields = {
   reynolds: [
     "Reynolds number",
@@ -35,6 +49,7 @@ const fields = {
     "Optional. Enter a higher angle to compare 41 evenly spaced predictions, including both endpoints.",
   ],
 } as const;
+
 const outputs = {
   cl: [
     "Lift coefficient",
@@ -58,22 +73,37 @@ const outputs = {
   ],
   confidence: [
     "Model confidence",
-    "A score between 0 and 1. Lower scores flag sensitive or unfamiliar inputs. This score does not measure the probability of a correct answer.",
+    `A score from 0 to 1 that flags sensitive or unfamiliar inputs, not the probability of a correct answer. Scores below ${LOW_CONFIDENCE_THRESHOLD.toFixed(2)} are marked in red, a limit chosen for this app.`,
   ],
 } as const;
 
+export interface SectionCruise {
+  rootRe: number;
+  macRe: number;
+  tipRe: number;
+  mach: number;
+  altitudeM: number;
+  /** The cruise speed and altitude, in the units of the workspace. */
+  condition?: string;
+}
+
 interface Props {
   designation: string | null;
-  /** Supplied by the drone workspace only. A null value means unresolved cruise conditions. */
-  cruise?: {
-    rootRe: number;
-    macRe: number;
-    tipRe: number;
-    mach: number;
-    altitudeM: number;
-  } | null;
-  missingCruise?: React.ReactNode;
+  /** Confirmed cruise conditions at root, MAC, and tip. Null means unresolved cruise conditions. */
+  cruise?: SectionCruise | null;
+  missingCruise?: ReactNode;
 }
+
+const formatRe = (re: number) =>
+  re >= 1e6 ? `${(re / 1e6).toFixed(2)}M` : `${Math.round(re / 1000)}k`;
+
+const formatDelta = (delta: number | null, digits: number, suffix = "") => {
+  if (delta === null || !Number.isFinite(delta)) return "—";
+  const rounded = Number(delta.toFixed(digits));
+  if (rounded === 0) return `0.${"0".repeat(digits)}${suffix}`;
+  const sign = rounded > 0 ? "+" : "−";
+  return `${sign}${Math.abs(rounded).toFixed(digits)}${suffix}`;
+};
 
 export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
   const id = useId();
@@ -87,7 +117,9 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
     alphaDeg: "",
     endDeg: "",
   });
+  const [compareInput, setCompareInput] = useState("");
   const [open, setOpen] = useState(false);
+
   const custom = station === "custom";
   const parsed = sectionAnalysisSchema.safeParse({
     ...inputs,
@@ -97,6 +129,39 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
     endDeg: inputs.endDeg.trim() || undefined,
   });
   const request = parsed.data;
+
+  const compareTrimmed = compareInput.trim();
+  const compareParsed = useMemo(() => {
+    if (!compareTrimmed) return null;
+    return compareDesignationSchema.safeParse(compareTrimmed);
+  }, [compareTrimmed]);
+
+  const compareSameAsPrimary =
+    !!compareParsed?.success &&
+    !!request &&
+    compareParsed.data === request.designation;
+
+  let compareError: string | null = null;
+  if (compareTrimmed) {
+    if (!compareParsed?.success) {
+      compareError =
+        compareParsed?.error.issues[0]?.message ??
+        "Choose a NACA 4- or 5-digit section.";
+    } else if (compareSameAsPrimary) {
+      compareError = "Choose a different NACA section to compare.";
+    }
+  }
+
+  const compareDesignation =
+    compareParsed?.success && !compareSameAsPrimary
+      ? compareParsed.data
+      : null;
+
+  const compareRequest =
+    request && compareDesignation
+      ? { ...request, designation: compareDesignation }
+      : undefined;
+
   const query = useQuery({
     queryKey: ["section-analysis", NEURALFOIL_VERSION, request],
     queryFn: request
@@ -107,6 +172,31 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
     retry: false,
     staleTime: Infinity,
   });
+
+  const compareQuery = useQuery({
+    queryKey: ["section-analysis", NEURALFOIL_VERSION, compareRequest],
+    queryFn: compareRequest
+      ? () => getCalculationClient().sectionAnalysis(compareRequest)
+      : skipToken,
+    enabled: open && !!compareRequest,
+    networkMode: "always",
+    retry: false,
+    staleTime: Infinity,
+  });
+
+  const activeRe = !custom && cruise ? cruise[station] : null;
+  const presetSuggestions = COMPARE_PRESETS.filter(
+    (code) => code !== designation?.replace(/^NACA\s*/i, "")
+  );
+
+  const fillPolarRange = () => {
+    setInputs((current) => ({
+      ...current,
+      alphaDeg: "-6",
+      endDeg: "22",
+    }));
+  };
+
   return (
     <details
       className="mt-4 text-small text-ink"
@@ -117,10 +207,6 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
       </summary>
       {open && (
         <>
-          <p className="m-0 mb-2 text-ink-muted">
-            2D estimates with natural transition on both surfaces. These leave
-            the wing design and measured stall limits unchanged.
-          </p>
           {!designation ? (
             <p className="text-accent-dark">
               Select or enter a NACA section above to run an analysis.
@@ -129,12 +215,19 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
             <>
               {cruise !== undefined && (
                 <>
-                  <label
-                    htmlFor={id + "-station"}
-                    className="block font-medium"
-                  >
-                    Flow conditions
-                  </label>
+                  <div className="flex items-center gap-1">
+                    <label htmlFor={id + "-station"} className="font-medium">
+                      Flow conditions
+                    </label>
+                    <Hint
+                      inputId={id + "-station"}
+                      spec={{
+                        label: "Flow conditions",
+                        body: "Cruise options use the confirmed cruise speed, altitude and wing chords on a standard day. A mission with several cruise legs uses the highest.",
+                        cite: "ISO 2533:1975. US Standard Atmosphere, 1976, for viscosity.",
+                      }}
+                    />
+                  </div>
                   <select
                     id={id + "-station"}
                     className="mt-1 mb-2 min-h-8 w-full rounded-md bg-studio-fill px-2 focus-visible:outline-2"
@@ -151,14 +244,18 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                   {!custom &&
                     (cruise ? (
                       <p className="m-0 mb-2 text-ink-muted">
-                        Using the highest cruise leg at{" "}
-                        {cruise.altitudeM.toFixed(0)} m above sea level.
+                        {cruise.condition ??
+                          `${cruise.altitudeM.toFixed(0)} m above sea level`}
+                        {activeRe !== null
+                          ? `, Re ${formatRe(activeRe)}, Mach ${cruise.mach.toFixed(3)}`
+                          : ""}
                       </p>
                     ) : (
                       missingCruise
                     ))}
                 </>
               )}
+
               <div className="grid gap-x-6 gap-y-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,244px),1fr))]">
                 {(Object.keys(fields) as (keyof typeof fields)[]).map((key) => {
                   if (!custom && (key === "reynolds" || key === "mach"))
@@ -218,6 +315,94 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                   );
                 })}
               </div>
+
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={fillPolarRange}
+                  className="min-h-8 rounded-md bg-studio-fill px-2.5 text-small font-medium text-ink hover:bg-studio-rule focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+                >
+                  Sweep −6° to 22°
+                </button>
+                <Hint
+                  inputId={id + "-sweep"}
+                  spec={{
+                    label: "Sweep",
+                    body: "2D estimates with natural transition on both surfaces. They leave the wing design and measured stall limits unchanged.",
+                    cite: source,
+                  }}
+                />
+              </div>
+
+              <div className="mt-3 border-t border-studio-fill pt-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor={id + "-compare"}
+                    className="font-medium text-ink"
+                  >
+                    Compare with
+                  </label>
+                  <div className="flex min-w-[140px] flex-1 items-center gap-1.5">
+                    <input
+                      id={id + "-compare"}
+                      type="text"
+                      autoComplete="off"
+                      placeholder="Not set"
+                      value={compareInput}
+                      aria-invalid={!!compareError}
+                      aria-describedby={
+                        compareError ? id + "-compare-error" : undefined
+                      }
+                      onChange={(e) => setCompareInput(e.target.value)}
+                      className={`min-h-8 min-w-0 flex-1 border-b border-dashed bg-transparent text-right tabular-nums focus-visible:outline-2 ${
+                        compareError
+                          ? "border-accent text-accent-dark"
+                          : "border-ink-muted text-ink"
+                      }`}
+                    />
+                    {compareTrimmed ? (
+                      <button
+                        type="button"
+                        onClick={() => setCompareInput("")}
+                        className="min-h-8 rounded-md bg-studio-fill px-2 text-small text-ink hover:bg-studio-rule focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+                      >
+                        Clear
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div
+                  className={`mt-1.5 flex flex-wrap gap-1 rounded-lg p-1 ${CHOICE_TRACK}`}
+                >
+                  {presetSuggestions.map((code) => {
+                    const active = compareDesignation === code;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setCompareInput(active ? "" : code)
+                        }
+                        className={`min-h-8 rounded-md px-2 text-small transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${CHOICE_OPTION}`}
+                      >
+                        NACA {code}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {compareError ? (
+                  <p
+                    id={id + "-compare-error"}
+                    className="m-0 mt-1 text-accent-dark"
+                  >
+                    {compareError}
+                  </p>
+                ) : null}
+              </div>
+
               {!custom &&
                 cruise &&
                 parsed.error?.issues
@@ -229,14 +414,9 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                       {issue.message}
                     </p>
                   ))}
+
               {request && (
                 <>
-                  {(request.reynolds < 1e3 || request.reynolds > 1e8) && (
-                    <p className="text-accent-dark">
-                      This Reynolds number is outside most training cases. Check
-                      these estimates independently.
-                    </p>
-                  )}
                   {query.isPending && (
                     <p role="status">Calculating section coefficients…</p>
                   )}
@@ -253,10 +433,36 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                       </button>
                     </p>
                   )}
+                  {compareRequest && compareQuery.isPending && (
+                    <p role="status" className="text-ink-muted">
+                      Calculating comparison NACA {compareRequest.designation}…
+                    </p>
+                  )}
+                  {compareRequest && compareQuery.isError && (
+                    <p role="alert" className="text-accent-dark">
+                      Comparison calculation failed for NACA{" "}
+                      {compareRequest.designation}.{" "}
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => void compareQuery.refetch()}
+                      >
+                        Retry comparison
+                      </button>
+                    </p>
+                  )}
                   {query.isSuccess && (
                     <Readout
                       key={JSON.stringify(request)}
                       points={query.data}
+                      reynolds={request.reynolds}
+                      designation={request.designation}
+                      comparePoints={
+                        compareQuery.isSuccess ? compareQuery.data : null
+                      }
+                      compareDesignation={
+                        compareQuery.isSuccess ? compareDesignation : null
+                      }
                       id={id}
                     />
                   )}
@@ -276,21 +482,307 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
   );
 }
 
-function Readout({ points, id }: { points: SectionPoint[]; id: string }) {
+interface SummaryRow {
+  metric: string;
+  primary: string;
+  primarySub?: string;
+  primaryWarn?: boolean;
+  compare?: string;
+  compareSub?: string;
+  compareWarn?: boolean;
+  delta?: string;
+}
+
+const summaryColumn = createColumnHelper<SummaryRow>();
+
+function PolarSummaryTable({
+  primaryDesignation,
+  primary,
+  compareDesignation,
+  compare,
+}: {
+  primaryDesignation: string;
+  primary: SectionPolarSummary;
+  compareDesignation?: string | null;
+  compare?: SectionPolarSummary | null;
+}) {
+  const hasCompare = !!(compare && compareDesignation);
+
+  const rows = useMemo<SummaryRow[]>(() => {
+    const formatStall = (summary: SectionPolarSummary) =>
+      summary.stallAtBoundary
+        ? "Outside sweep"
+        : `${summary.alphaStallDeg.toFixed(1)}°`;
+    const formatClMax = (summary: SectionPolarSummary) =>
+      `${summary.stallAtBoundary ? "≥ " : ""}${summary.clMax.toFixed(3)}`;
+    const stallFound =
+      !primary.stallAtBoundary && !compare?.stallAtBoundary;
+    const formatZeroLift = (summary: SectionPolarSummary) => {
+      if (summary.alphaZeroLiftDeg === null) return "—";
+      const val =
+        Math.abs(summary.alphaZeroLiftDeg) < 0.005
+          ? 0
+          : summary.alphaZeroLiftDeg;
+      return `${val.toFixed(2)}°`;
+    };
+
+    let zeroLiftDelta: string | undefined;
+    if (compare) {
+      zeroLiftDelta =
+        primary.alphaZeroLiftDeg !== null && compare.alphaZeroLiftDeg !== null
+          ? formatDelta(
+              compare.alphaZeroLiftDeg - primary.alphaZeroLiftDeg,
+              2,
+              "°"
+            )
+          : "—";
+    }
+
+    return [
+      {
+        metric: "CL max",
+        primary: formatClMax(primary),
+        compare: compare ? formatClMax(compare) : undefined,
+        delta: compare
+          ? formatDelta(stallFound ? compare.clMax - primary.clMax : null, 3)
+          : undefined,
+      },
+      {
+        metric: "Stall angle",
+        primary: formatStall(primary),
+        compare: compare ? formatStall(compare) : undefined,
+        delta: compare
+          ? formatDelta(
+              stallFound ? compare.alphaStallDeg - primary.alphaStallDeg : null,
+              1,
+              "°"
+            )
+          : undefined,
+      },
+      {
+        metric: "Zero-lift angle",
+        primary: formatZeroLift(primary),
+        compare: compare ? formatZeroLift(compare) : undefined,
+        delta: zeroLiftDelta,
+      },
+      {
+        metric: "Min CD",
+        primary: primary.cdMin.toFixed(5),
+        compare: compare ? compare.cdMin.toFixed(5) : undefined,
+        delta: compare
+          ? formatDelta(compare.cdMin - primary.cdMin, 5)
+          : undefined,
+      },
+      {
+        metric: "Max L/D",
+        primary: primary.maxLd.toFixed(1),
+        primarySub: `at ${primary.alphaMaxLdDeg.toFixed(1)}°`,
+        compare: compare ? compare.maxLd.toFixed(1) : undefined,
+        compareSub: compare ? `at ${compare.alphaMaxLdDeg.toFixed(1)}°` : undefined,
+        delta: compare
+          ? formatDelta(compare.maxLd - primary.maxLd, 1)
+          : undefined,
+      },
+      {
+        metric: "Min confidence",
+        primary: primary.minConfidence.toFixed(3),
+        primaryWarn: primary.minConfidence < LOW_CONFIDENCE_THRESHOLD,
+        compare: compare ? compare.minConfidence.toFixed(3) : undefined,
+        compareWarn: compare
+          ? compare.minConfidence < LOW_CONFIDENCE_THRESHOLD
+          : false,
+        delta: compare
+          ? formatDelta(compare.minConfidence - primary.minConfidence, 3)
+          : undefined,
+      },
+    ];
+  }, [primary, compare]);
+
+  const columns = useMemo(
+    () => [
+      summaryColumn.accessor("metric", {
+        header: "Metric",
+      }),
+      summaryColumn.accessor("primary", {
+        header: `NACA ${primaryDesignation}`,
+        cell: ({ row, getValue }) => (
+          <>
+            <span
+              className={
+                row.original.primaryWarn
+                  ? "font-medium text-accent-dark"
+                  : undefined
+              }
+            >
+              {getValue()}
+            </span>
+            {row.original.primarySub ? (
+              <div className="text-ink-muted">{row.original.primarySub}</div>
+            ) : null}
+          </>
+        ),
+      }),
+      ...(hasCompare
+        ? [
+            summaryColumn.accessor("compare", {
+              header: `NACA ${compareDesignation}`,
+              cell: ({ row, getValue }) => (
+                <>
+                  <span
+                    className={
+                      row.original.compareWarn
+                        ? "font-medium text-accent-dark"
+                        : undefined
+                    }
+                  >
+                    {getValue()}
+                  </span>
+                  {row.original.compareSub ? (
+                    <div className="text-ink-muted">
+                      {row.original.compareSub}
+                    </div>
+                  ) : null}
+                </>
+              ),
+            }),
+            summaryColumn.accessor("delta", {
+              header: "Delta",
+              cell: ({ getValue }) => (
+                <span className="text-ink-muted">{getValue()}</span>
+              ),
+            }),
+          ]
+        : []),
+    ],
+    [compareDesignation, hasCompare, primaryDesignation]
+  );
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
+  return (
+    <div className="mt-3 overflow-x-auto rounded-md bg-studio-panel">
+      <table
+        aria-label={
+          hasCompare
+            ? `Polar comparison between NACA ${primaryDesignation} and NACA ${compareDesignation}`
+            : `Polar summary for NACA ${primaryDesignation}`
+        }
+        className="w-full border-collapse text-right text-small tabular-nums [&_td:first-child]:text-left [&_th:first-child]:text-left"
+      >
+        <thead className="text-ink-muted">
+          {table.getHeaderGroups().map((group) => (
+            <tr key={group.id}>
+              {group.headers.map((header) => (
+                <th
+                  key={header.id}
+                  className="px-1.5 py-2 align-bottom font-medium first:pl-1 last:pr-1"
+                >
+                  {flexRender(
+                    header.column.columnDef.header,
+                    header.getContext()
+                  )}
+                </th>
+              ))}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows.map((row) => (
+            <tr key={row.id} className="border-t border-studio-fill">
+              {row.getVisibleCells().map((cell) => (
+                <td
+                  key={cell.id}
+                  className="px-1.5 py-1.5 align-top first:pl-1 last:pr-1"
+                >
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Readout({
+  points,
+  reynolds,
+  designation,
+  comparePoints,
+  compareDesignation,
+  id,
+}: {
+  points: SectionPoint[];
+  reynolds: number;
+  designation: string;
+  comparePoints?: SectionPoint[] | null;
+  compareDesignation?: string | null;
+  id: string;
+}) {
   const [index, setIndex] = useState(0);
-  const sample = points[index];
+  const safeIndex = Math.max(0, Math.min(points.length - 1, index));
+  const sample = points[safeIndex];
+  const summary = useMemo(() => summarizeSectionPolar(points), [points]);
+  const compareSummary = useMemo(
+    () => (comparePoints ? summarizeSectionPolar(comparePoints) : null),
+    [comparePoints]
+  );
+
+  const showSummaryTable = summary !== null && (points.length > 1 || !!compareSummary);
+  const low = [
+    { name: designation, polar: summary },
+    { name: compareDesignation, polar: compareSummary },
+  ].flatMap(({ name, polar }) =>
+    points.length > 1 && name && polar?.lowConfidenceCount
+      ? [`${polar.lowConfidenceCount} of ${points.length} angles for NACA ${name}`]
+      : []
+  );
+  const cautions = [
+    reynolds < 1e3 || reynolds > 1e8
+      ? "Reynolds number outside 1,000 to 100 million"
+      : null,
+    low.length > 0
+      ? `Low confidence at ${low.join(" and ")}`
+      : null,
+  ].filter((caution) => caution !== null);
+
   return (
     <div className="mt-3">
       {points.length > 1 && (
-        <SectionCurve points={points} index={index} onChange={setIndex} />
+        <SectionCurve
+          points={points}
+          designation={designation}
+          comparePoints={comparePoints}
+          compareDesignation={compareDesignation}
+          index={safeIndex}
+          onChange={setIndex}
+        />
       )}
-      <dl className="m-0 grid gap-x-6 gap-y-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,244px),1fr))]">
+
+      {cautions.length > 0 ? (
+        <p
+          role="status"
+          className="my-2 rounded-md bg-accent-wash px-3 py-2 text-small text-accent-dark"
+        >
+          {cautions.join(". ")}.
+        </p>
+      ) : null}
+
+      <dl className="m-0 mt-3 grid gap-x-6 gap-y-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,244px),1fr))]">
         {(Object.keys(outputs) as (keyof typeof outputs)[]).map((key) => {
           const [label, body] = outputs[key];
           const value =
             key === "upperTransition" || key === "lowerTransition"
               ? (sample[key] * 100).toFixed(1) + "%"
               : sample[key].toFixed(key === "cd" ? 5 : 4);
+          const warn =
+            key === "confidence" &&
+            sample.confidence < LOW_CONFIDENCE_THRESHOLD;
           return (
             <div
               className="flex items-center justify-between gap-2 px-2 py-1 shadow-carried"
@@ -300,15 +792,24 @@ function Readout({ points, id }: { points: SectionPoint[]; id: string }) {
                 {label}
                 <Hint inputId={id + key} spec={{ label, body, cite: source }} />
               </dt>
-              <dd className="m-0 font-medium tabular-nums">{value}</dd>
+              <dd
+                className={`m-0 font-medium tabular-nums ${warn ? "text-accent-dark" : ""}`}
+              >
+                {value}
+              </dd>
             </div>
           );
         })}
       </dl>
-      <p className="mb-0 mt-2 text-ink-muted">
-        Lower confidence flags sensitive or unfamiliar conditions. Verify
-        estimates near stall independently.
-      </p>
+
+      {showSummaryTable && summary ? (
+        <PolarSummaryTable
+          primaryDesignation={designation}
+          primary={summary}
+          compareDesignation={compareDesignation}
+          compare={compareSummary}
+        />
+      ) : null}
     </div>
   );
 }

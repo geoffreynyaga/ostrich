@@ -235,7 +235,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
             <Link className="underline" to={`/drones/${study.id}/altitude`}>
               launch elevation and cruise heights
             </Link>
-            . Cruise analysis covers 0 to 11,000 m above sea level.
+            . Altitude limit: 0 to 11,000 m.
           </p>
         }
       />

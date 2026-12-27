@@ -16,7 +16,20 @@
  * `spreadsheets/1. initial sizing.xlsx`.
  */
 
+import { type SectionCruise } from "../../components/airfoils/SectionAnalysis";
+import { type QuantityStatus } from "../../domain/atoms";
+import {
+  densityKgM3,
+  dynamicViscosityPaS,
+  speedOfSoundMps,
+} from "../../domain/atmosphere";
+import {
+  KNOT_TO_MPS,
+  M_PER_FT,
+  MAX_ISA_ALTITUDE_FT,
+} from "../../domain/constants";
 import { polhamusLiftSlopePerRad } from "../../domain/liftSlope";
+import { rootChord } from "../../domain/planform";
 
 const FT_PER_M = 3.28;
 const FT2_PER_M2 = 10.7639;
@@ -84,20 +97,21 @@ export interface Planform {
   spanM: number;
   /** Workbook B7 — span / AR, m. */
   meanChordM: number;
-  /** Workbook B8, m. */
+  /** Chord at the centreline, m. */
   rootChordM: number;
-  /** Workbook B9, m. */
+  /** Root chord times the taper ratio, m. */
   tipChordM: number;
   /** Workbook B16 — spanwise station of the mean chord, m. */
   yMgcM: number;
 }
 
-export function planform(inputs: AerofoilInputs): Planform {
+export function planform(
+  inputs: Pick<AerofoilInputs, "wingAreaM2" | "aspectRatio" | "taperRatio">
+): Planform {
   const spanM = Math.sqrt(inputs.wingAreaM2 * inputs.aspectRatio);
   const meanChordM = spanM / inputs.aspectRatio;
-  const rootChordM =
-    ((3 / 2) * meanChordM) /
-    ((1 + inputs.taperRatio + inputs.taperRatio ** 2) / (1 + inputs.taperRatio));
+  // B8 inverts the mean aerodynamic chord but is fed area / span, so it is not used.
+  const rootChordM = rootChord(meanChordM, inputs.taperRatio);
   return {
     spanM,
     meanChordM,
@@ -115,9 +129,9 @@ export interface FlowConditions {
   reynoldsMeanChordTakeoff: number;
   /** Workbook F8 — at the mean chord, cruise. */
   reynoldsMeanChordCruise: number;
-  /** Workbook F10 — at the root chord, stall speed. */
+  /** At the root chord, stall speed. */
   reynoldsRootStall: number;
-  /** Workbook F12 — at the tip chord, stall speed. */
+  /** At the tip chord, stall speed. */
   reynoldsTipStall: number;
   /** Workbook F15 — Mach number at the stall. */
   machAtStall: number;
@@ -390,4 +404,129 @@ export function aerofoilWarnings(
   }
 
   return warnings;
+}
+
+export interface SheetRef {
+  label: string;
+  path: string;
+}
+
+export interface AviationCruiseMissing {
+  quantities: string[];
+  sheets: SheetRef[];
+  outOfAtmosphereRange: boolean;
+}
+
+export interface AviationCruiseResult {
+  cruise: SectionCruise | null;
+  missing: AviationCruiseMissing | null;
+}
+
+/**
+ * Resolves confirmed General Aviation cruise Reynolds numbers (root, MAC, tip)
+ * and Mach number strictly from confirmed shared quantities. Never substitutes
+ * workbook defaults when cruise or wing dimensions are unresolved.
+ */
+export function aviationCruiseConditions({
+  statuses,
+  planform: resolvedPlanform,
+  taperRatio,
+  cruiseSpeedKt,
+  cruiseAltitudeFt,
+}: {
+  statuses: Record<string, QuantityStatus>;
+  planform: {
+    area: number;
+    aspect: number;
+    root: number | null;
+    mean: number;
+    span: number;
+  } | null;
+  taperRatio: number;
+  cruiseSpeedKt: number;
+  cruiseAltitudeFt: number;
+}): AviationCruiseResult {
+  const quantities: string[] = [];
+  const sheets = new Map<string, SheetRef>();
+  const addSheet = (label: string, path: string) => {
+    if (!sheets.has(path)) sheets.set(path, { label, path });
+  };
+  let outOfAtmosphereRange = false;
+
+  if (resolvedPlanform === null) {
+    if (statuses.mtowLb !== "confirmed") {
+      quantities.push("takeoff weight");
+      addSheet("Takeoff weight", "mtow");
+    }
+    quantities.push("wing area and aspect ratio");
+    addSheet("Wing area", "sref");
+  }
+
+  const speedOk =
+    statuses.cruiseSpeedKnots === "confirmed" &&
+    Number.isFinite(cruiseSpeedKt) &&
+    cruiseSpeedKt > 0;
+  if (!speedOk) {
+    quantities.push("cruise airspeed");
+    addSheet("Wing area", "sref");
+    addSheet("Mission", "performance-constraints");
+  }
+
+  const altitudeConfirmed =
+    statuses.cruiseAltitudeFt === "confirmed" &&
+    Number.isFinite(cruiseAltitudeFt);
+  const altitudeInRange =
+    altitudeConfirmed &&
+    cruiseAltitudeFt >= 0 &&
+    cruiseAltitudeFt <= MAX_ISA_ALTITUDE_FT;
+  if (!altitudeInRange) {
+    quantities.push("cruise altitude");
+    addSheet("Wing area", "sref");
+    addSheet("Mission", "performance-constraints");
+    if (altitudeConfirmed) outOfAtmosphereRange = true;
+  }
+
+  const taperOk =
+    statuses.taperRatio === "confirmed" &&
+    Number.isFinite(taperRatio) &&
+    taperRatio > 0;
+  if (!taperOk) {
+    quantities.push("taper ratio");
+    addSheet("Wing and airfoil", "wing-and-airfoil");
+  }
+
+  if (quantities.length > 0 || resolvedPlanform === null) {
+    return {
+      cruise: null,
+      missing: {
+        quantities,
+        sheets: [...sheets.values()],
+        outOfAtmosphereRange,
+      },
+    };
+  }
+
+  const { rootChordM, meanChordM, tipChordM } = planform({
+    wingAreaM2: resolvedPlanform.area,
+    aspectRatio: resolvedPlanform.aspect,
+    taperRatio,
+  });
+
+  const altitudeM = cruiseAltitudeFt * M_PER_FT;
+  const speedMps = cruiseSpeedKt * KNOT_TO_MPS;
+  const reAt = (chordM: number) =>
+    (densityKgM3(altitudeM) * speedMps * chordM) /
+    dynamicViscosityPaS(altitudeM);
+
+  return {
+    cruise: {
+      rootRe: reAt(rootChordM),
+      macRe: reAt(meanChordM),
+      tipRe: reAt(tipChordM),
+      mach: speedMps / speedOfSoundMps(altitudeM),
+      altitudeM,
+      condition: `${cruiseSpeedKt.toLocaleString("en-US")} kt at ${cruiseAltitudeFt.toLocaleString("en-US")} ft`,
+    },
+    missing: null,
+  };
 }

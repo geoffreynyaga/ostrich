@@ -1,10 +1,16 @@
+import {
+  densityKgM3,
+  dynamicViscosityPaS,
+  speedOfSoundMps,
+} from "../../domain/atmosphere";
 import { nacaSection, type NacaSection } from "../../domain/naca";
 import { ALTITUDE_UNIT, altitudeProfile } from "./altitudeFields";
 import type { Geometry } from "./designFields";
-import { densityKgM3 } from "./energy";
 import { readNumber } from "./fields";
 import { CRUISE_SPEED } from "./sizingFields";
 import type { Draft } from "./study";
+
+export { dynamicViscosityPaS, speedOfSoundMps };
 
 export const AIRFOIL_KEY = "airfoilDesignation";
 
@@ -20,20 +26,6 @@ export const UAV_AIRFOIL_PRESETS: readonly AirfoilPreset[] = [
   { designation: "23112", note: "Reflexed, for flying wing or BWB" },
   { designation: "0012", note: "Symmetric baseline" },
 ];
-
-/** Standard-day troposphere temperature (K) and Sutherland dynamic viscosity (Pa·s). */
-export function dynamicViscosityPaS(altitudeM: number): number {
-  const clamped = Math.max(0, Math.min(11000, altitudeM));
-  const tempK = 288.15 - 0.0065 * clamped;
-  return (1.458e-6 * tempK ** 1.5) / (tempK + 110.4);
-}
-
-/** Standard-day speed of sound in the troposphere (m/s). */
-export function speedOfSoundMps(altitudeM: number): number {
-  const clamped = Math.max(0, Math.min(11000, altitudeM));
-  const tempK = 288.15 - 0.0065 * clamped;
-  return Math.sqrt(1.4 * 287.05287 * tempK);
-}
 
 /** Reads the selected NACA 4- or 5-digit section, defaulting to symmetric NACA 00XX from wing thickness. */
 export function selectedAirfoil(draft: Draft, thicknessPct: number | null): {
