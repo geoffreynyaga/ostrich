@@ -17,7 +17,11 @@ import { Folded } from "../../../components/sheet/Folded";
 import type { HintSpec } from "../../../components/sheet/Hint";
 import { InputSection } from "../../../components/sheet/InputSection";
 import { Figure, Notes, Panel } from "../../../components/sheet/Panel";
-import { SeedRow, type SeedRowSpec } from "../../../components/sheet/SeedRow";
+import {
+  SeedRow,
+  useSeedEstimates,
+  type SeedRowSpec,
+} from "../../../components/sheet/SeedRow";
 import {
   CarriedList,
   Readings,
@@ -28,8 +32,12 @@ import {
   elevatorChordFractionAtom,
   elevatorSpanFractionAtom,
   fuselageLengthMAtom,
+  horizontalTailAreaM2Atom,
+  horizontalTailAspectRatioAtom,
+  horizontalTailTaperAtom,
   tailConeRootRadiusMAtom,
   tailConeTipRadiusMAtom,
+  takeoffThrustNAtom,
   thicknessToChordAtom,
   verticalTailAreaM2Atom,
   verticalTailAspectRatioAtom,
@@ -42,7 +50,6 @@ import { elevator, elevatorWarnings } from "./elevatorCompute";
 import {
   EntryField,
   SectionKey,
-  TailField,
   useElevatorSheet,
 } from "./useElevatorSheet";
 import { ElevatorInputs, ElevatorResult, TrimPoint } from "./utils";
@@ -79,27 +86,34 @@ interface CarriedValue extends HintSpec {
 }
 
 /** Shared values nobody else owns yet. The aileron reads them for its roll damping. */
-const TAIL_FIELDS: Entry<TailField>[] = [
+const TAIL_FIELDS: SeedRowSpec[] = [
   {
-    field: "horizontalTailAreaM2",
+    quantityKey: "horizontalTailAreaM2",
+    atom: horizontalTailAreaM2Atom,
     label: "Tailplane area",
     unit: "m²",
+    digits: 3,
     cell: "Aileron!B8",
     body: "Horizontal tail area. The elevator is a fraction of it, and with the aspect ratio it sets the span and chords the drawing is built from.",
   },
   {
-    field: "horizontalTailAspectRatio",
+    quantityKey: "horizontalTailAspectRatio",
+    atom: horizontalTailAspectRatioAtom,
     label: "Tailplane aspect ratio",
     cell: "Aileron!B17",
     body: "Sets the tail's own lift-curve slope and, with the area, its span.",
-    typical: "3 to 5.",
+    typical: "3 to 5. Fighters 3 to 4, sailplanes 6 to 10.",
+    cite: "Raymer, Aircraft Design, 6th ed. (2018), Table 4.3, p. 111.",
   },
   {
-    field: "horizontalTailTaper",
+    quantityKey: "horizontalTailTaper",
+    atom: horizontalTailTaperAtom,
     label: "Tailplane taper",
     cell: "Aileron!B20",
     body: "Tail tip chord over root chord. It shapes the drawing. The elevator sizing does not use it, but the aileron and the weight estimate do.",
-    typical: "0.7 to 1.0.",
+    typical:
+      "0.3 to 0.6. Fighters 0.2 to 0.4, sailplanes 0.3 to 0.5. Some light aircraft use 1, which is untapered.",
+    cite: "Raymer, Aircraft Design, 6th ed. (2018), Table 4.3, p. 111.",
   },
 ];
 
@@ -136,14 +150,20 @@ const SHARE_FIELDS: SeedRowSpec[] = [
   },
 ];
 
+/** Shared with the rudder, which loses half of it in an engine failure. */
+const THRUST_FIELD: SeedRowSpec = {
+  quantityKey: "takeoffThrustN",
+  atom: takeoffThrustNAtom,
+  label: "Thrust at rotation",
+  unit: "N",
+  digits: 0,
+  cell: "B13",
+  body: "Total thrust from all engines as the nose comes up. It acts above the wheels, so it pitches the aircraft as well as accelerating it.",
+};
+
+const SHARED_FIELDS = [...SHARE_FIELDS, ...TAIL_FIELDS, THRUST_FIELD];
+
 const ROTATION_FIELDS: Entry<EntryField>[] = [
-  {
-    field: "thrustN",
-    label: "Thrust at rotation",
-    unit: "N",
-    cell: "B13",
-    body: "Total thrust from all engines as the nose comes up. It acts above the wheels, so it pitches the aircraft as well as accelerating it.",
-  },
   {
     field: "pitchAccelerationDegS2",
     label: "Pitch acceleration",
@@ -459,6 +479,7 @@ function RotationDrawing({
 export default function Elevator() {
   const sheet = useElevatorSheet();
   const { inputs } = sheet;
+  const estimates = useSeedEstimates(SHARED_FIELDS);
 
   const result = useMemo(() => elevator(inputs), [inputs]);
   const warnings = useMemo(
@@ -829,36 +850,41 @@ export default function Elevator() {
       onChange={(next) => sheet.setEntry(field, next)}
     />
   );
-  const tailRow = ({ field, ...spec }: Entry<TailField>) => (
-    <NumberEntry
-      key={field}
-      id={`el-${field}`}
-      spec={spec}
-      value={inputs[field]}
-      onChange={(next) => sheet.setTail(field, next)}
-    />
+  const seedRow = (spec: SeedRowSpec) => (
+    <SeedRow key={spec.quantityKey} idPrefix="el" spec={spec} />
   );
-  const sections: [key: SectionKey, title: string, rows: ReactNode][] = [
+  const waiting = (specs: SeedRowSpec[]) =>
+    specs.filter(({ label }) =>
+      estimates.some((estimate) => estimate.label === label)
+    ).length;
+  const sections: [
+    key: SectionKey,
+    title: string,
+    rows: ReactNode,
+    shared?: SeedRowSpec[],
+  ][] = [
     [
       "surface",
       "Elevator",
       [
         ...SURFACE_FIELDS.map(entryRow),
-        ...SHARE_FIELDS.map((spec) => (
-          <SeedRow
-            key={spec.quantityKey}
-            idPrefix="el"
-            spec={
-              spec.atom === elevatorChordFractionAtom
-                ? { ...spec, guide: effectivenessGuide }
-                : spec
-            }
-          />
-        )),
+        ...SHARE_FIELDS.map((spec) =>
+          seedRow(
+            spec.atom === elevatorChordFractionAtom
+              ? { ...spec, guide: effectivenessGuide }
+              : spec
+          )
+        ),
       ],
+      SHARE_FIELDS,
     ],
-    ["tail", "Tailplane", TAIL_FIELDS.map(tailRow)],
-    ["rotation", "Rotation", ROTATION_FIELDS.map(entryRow)],
+    ["tail", "Tailplane", TAIL_FIELDS.map(seedRow), TAIL_FIELDS],
+    [
+      "rotation",
+      "Rotation",
+      [seedRow(THRUST_FIELD), ...ROTATION_FIELDS.map(entryRow)],
+      [THRUST_FIELD],
+    ],
     ["geometry", "Positions", GEOMETRY_FIELDS.map(entryRow)],
     [
       "carried",
@@ -914,6 +940,7 @@ export default function Elevator() {
           ? "This is at the slowest speed. The tail needs more area, a longer arm or more elevator chord."
           : `It can move ${q(available, "°")}.`
       }
+      estimates={estimates}
       results={[
         {
           label: "Elevator area",
@@ -936,10 +963,11 @@ export default function Elevator() {
       ]}
       entries={
         <>
-          {sections.map(([key, title, rows]) => (
+          {sections.map(([key, title, rows, shared = []]) => (
             <InputSection
               key={key}
               open={sheet.openSections[key]}
+              provisional={waiting(shared)}
               title={title}
               onToggle={(open) => sheet.toggleSection(key, open)}
             >

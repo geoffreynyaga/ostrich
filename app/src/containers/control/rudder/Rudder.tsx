@@ -19,22 +19,30 @@ import { InputSection } from "../../../components/sheet/InputSection";
 import { Figure, Notes, Panel } from "../../../components/sheet/Panel";
 import { RudderReferenceGuide } from "../../../components/sheet/RudderReferenceGuide";
 import {
+  SeedRow,
+  useSeedEstimates,
+  type SeedRowSpec,
+} from "../../../components/sheet/SeedRow";
+import {
   CarriedList,
   Readings,
   type Reading,
 } from "../../../components/sheet/SheetEntry";
 import { SheetFrame } from "../../../components/sheet/SheetFrame";
 import {
+  finSectionLiftSlopePerDegAtom,
   horizontalTailAreaM2Atom,
   horizontalTailAspectRatioAtom,
   horizontalTailTaperAtom,
   taperRatioAtom,
+  verticalTailAreaM2Atom,
+  verticalTailAspectRatioAtom,
+  verticalTailTaperAtom,
 } from "../../../domain/atoms";
 import { ControlEffectivenessGuide } from "../ControlEffectivenessGuide";
 import { rudder, rudderWarnings } from "./rudderCompute";
 import {
   EntryField,
-  FinField,
   SectionKey,
   useRudderSheet,
 } from "./useRudderSheet";
@@ -70,30 +78,39 @@ interface CarriedValue extends HintSpec {
 }
 
 /** Shared values nobody else owns yet: this is the only sheet that draws the fin. */
-const FIN_FIELDS: Entry<FinField>[] = [
+const FIN_FIELDS: SeedRowSpec[] = [
   {
-    field: "verticalTailAreaM2",
+    quantityKey: "verticalTailAreaM2",
+    atom: verticalTailAreaM2Atom,
     label: "Fin area",
     unit: "m²",
+    digits: 3,
     cell: "B2",
     body: "Vertical tail area. The rudder is a fraction of it, and both cases scale with it.",
   },
   {
-    field: "verticalTailAspectRatio",
+    quantityKey: "verticalTailAspectRatio",
+    atom: verticalTailAspectRatioAtom,
     label: "Fin aspect ratio",
     cell: "K3",
     body: "With the area it sets the height of the fin. It is low, which is why a fin lifts much less per degree than a wing.",
-    typical: "1.2 to 1.8.",
+    typical:
+      "1.3 to 2.0. Fighters 0.6 to 1.4, sailplanes 1.5 to 2.0, T-tails 0.7 to 1.2.",
+    cite: "Raymer, Aircraft Design, 6th ed. (2018), Table 4.3, p. 111.",
   },
   {
-    field: "verticalTailTaper",
+    quantityKey: "verticalTailTaper",
+    atom: verticalTailTaperAtom,
     label: "Fin taper",
     cell: "K8",
     body: "Fin tip chord over root chord. It sets the sweep of the leading edge in the drawing.",
-    typical: "0.7 to 0.9.",
+    typical:
+      "0.3 to 0.6. Fighters 0.2 to 0.4, sailplanes 0.4 to 0.6, T-tails 0.6 to 1.0.",
+    cite: "Raymer, Aircraft Design, 6th ed. (2018), Table 4.3, p. 111.",
   },
   {
-    field: "finSectionLiftSlopePerDeg",
+    quantityKey: "finSectionLiftSlopePerDeg",
+    atom: finSectionLiftSlopePerDegAtom,
     label: "Fin section lift slope",
     unit: "1/°",
     cell: "N3",
@@ -158,6 +175,7 @@ const CASE_FIELDS: Entry<EntryField>[] = [
     field: "crosswindArmM",
     label: "Crosswind arm",
     unit: "m",
+    digits: 3,
     cell: "E8",
     body: "How far behind the center of gravity the crosswind force acts. The rudder has to yaw against it.",
   },
@@ -398,6 +416,7 @@ function YawDrawing({
 export default function Rudder() {
   const sheet = useRudderSheet();
   const { inputs } = sheet;
+  const estimates = useSeedEstimates(FIN_FIELDS);
 
   const result = useMemo(() => rudder(inputs), [inputs]);
   const warnings = useMemo(
@@ -640,19 +659,16 @@ export default function Rudder() {
       guide:
         spec.field === "tauEffectiveness" ? effectivenessGuide : referenceGuide,
     });
-  const finRow = ({ field, ...spec }: Entry<FinField>) => (
-    <NumberEntry
-      key={field}
-      id={`ru-${field}`}
-      spec={spec}
-      value={inputs[field]}
-      onChange={(next) => sheet.setFin(field, next)}
-    />
-  );
   const sections: [key: SectionKey, title: string, rows: ReactNode][] = [
     ["surface", "Rudder", SURFACE_FIELDS.map(surfaceRow)],
     ["cases", "Crosswind", CASE_FIELDS.map(entryRow)],
-    ["fin", "Fin", FIN_FIELDS.map(finRow)],
+    [
+      "fin",
+      "Fin",
+      FIN_FIELDS.map((spec) => (
+        <SeedRow key={spec.quantityKey} idPrefix="ru" spec={spec} />
+      )),
+    ],
     [
       "carried",
       "From other sheets",
@@ -672,6 +688,7 @@ export default function Rudder() {
     <SheetFrame
       title={title}
       note={note}
+      estimates={estimates}
       results={[
         {
           label: "Rudder for an engine failure",
@@ -703,6 +720,7 @@ export default function Rudder() {
             <InputSection
               key={key}
               open={sheet.openSections[key]}
+              provisional={key === "fin" ? estimates.length : 0}
               title={heading}
               onToggle={(open) => sheet.toggleSection(key, open)}
             >

@@ -38,6 +38,29 @@ export const TAIL_VOLUMES: Record<string, { ht: number; vt: number }> = {
   Jet_Transport: { ht: 1.0, vt: 0.09 },
 };
 
+/** Midpoints of Raymer Table 4.3, p. 111. */
+export const TAIL_SHAPES = {
+  fighter: {
+    tail: { aspect: 3.5, taper: 0.3 },
+    fin: { aspect: 1, taper: 0.3 },
+  },
+  sailplane: {
+    tail: { aspect: 8, taper: 0.4 },
+    fin: { aspect: 1.75, taper: 0.5 },
+  },
+  other: {
+    tail: { aspect: 4, taper: 0.45 },
+    fin: { aspect: 1.65, taper: 0.45 },
+  },
+} as const;
+
+/** The usual shape of each tail surface for this class, until one is chosen. */
+export function tailShapeFor(aircraftType: string) {
+  if (aircraftType === "Jet_Fighter") return TAIL_SHAPES.fighter;
+  if (aircraftType.startsWith("SailPlane")) return TAIL_SHAPES.sailplane;
+  return TAIL_SHAPES.other;
+}
+
 /**
  * Raymer's tail arm as a fraction of fuselage length, chapter 6.
  *
