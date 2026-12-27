@@ -31,6 +31,9 @@ it("requires a deliberate choice and keeps predictions separate from applied dat
     </QueryClientProvider>
   );
   expect(screen.getByText("Pick an airfoil from the list.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Search or type a designation"), {
+    target: { value: "0012" },
+  });
   await userEvent.click(screen.getByRole("button", { name: "NACA 0012" }));
   await userEvent.click(screen.getByText("NeuralFoil section analysis"));
   await screen.findByLabelText("Ncrit");

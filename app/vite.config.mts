@@ -82,6 +82,8 @@ export default defineConfig({
           name: "app",
           environment: "jsdom",
           setupFiles: "./src/setupTests.js",
+          // Page tests that take 1 s locally can pass the 5 s default on slow CI machines.
+          testTimeout: 15_000,
           exclude: [...configDefaults.exclude, proofs, properties, benchmark],
         },
       },
