@@ -401,7 +401,7 @@ export function assemble(
   }
   let isTurbofan = false;
   {
-    const { s, guess, need, value, field, fact, resolved } = part(
+    const { s, guess, need, read, value, field, fact, resolved } = part(
       "engines",
       "Engine installation"
     );
@@ -461,10 +461,9 @@ export function assemble(
           basis: "Outboard pair estimate at 1.8× the inboard offset.",
         };
       }
-      Object.assign(
-        guess,
+      const position = (engines: number) =>
         enginePosition(
-          number >= 2 ? 2 : 1,
+          engines,
           knownPiston
             ? 29.05 * inch
             : turbofanDims
@@ -473,8 +472,8 @@ export function assemble(
           diameter,
           value("z"),
           scene
-        )
-      );
+        );
+      Object.assign(guess, position(number >= 2 ? 2 : 1));
       const x = field(
           "x",
           isTurbofan ? "Inlet plane" : "Propeller plane",
@@ -495,6 +494,19 @@ export function assemble(
               "Distance from the centreline to the inboard engine pair."
             )
           : 0;
+      if (number >= 2) {
+        const nose = position(1);
+        for (const { id, label } of s.fields) {
+          if (id !== "x" && id !== "y") continue;
+          const saved = read(id, signed);
+          const wing = guess[id];
+          if (saved.estimate || !nose[id] || !wing) continue;
+          if (saved.result.data === Number(rounded(nose[id])))
+            problems.push(
+              `${label} is saved at the nose, ${saved.value} m. The wing estimate is ${rounded(wing)} m. Clear the entry to use it.`
+            );
+        }
+      }
       const zOut =
         number === 4
           ? field(

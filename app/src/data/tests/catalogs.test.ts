@@ -5,6 +5,7 @@ import {
   AIRCRAFT_TYPE_CATALOG,
   AIRCRAFT_TYPE_VALUES,
   EMPTY_WEIGHT_CONSTANTS,
+  getAircraftCategoryMeta,
   getEmptyWeightConstants,
 } from "../aircraftTypes";
 import { AirfoilNotFoundError, getAirfoil, listAirfoils } from "../airfoils";
@@ -38,6 +39,13 @@ describe("aircraft type catalogue and Raymer Table 3.1 constants", () => {
       expect(c).toBeLessThan(0);
     });
   });
+
+  it.each(["GA_Twin", "Twin_Turboprop"])(
+    "gives %s two engines by default",
+    (type) => {
+      expect(getAircraftCategoryMeta(type).defaultEngineCount).toBe(2);
+    }
+  );
 });
 
 describe("engine reference catalogue", () => {

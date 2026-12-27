@@ -195,7 +195,7 @@ export const AIRCRAFT_CATEGORY_META: Readonly<
     typicalThrustToWeight: null,
     typicalWingLoadingLbFt2: 26,
     typicalFinenessRatio: 7,
-    defaultEngineCount: 1,
+    defaultEngineCount: 2,
     weightFamily: "ga",
     retractableGearDefault: true,
   },
