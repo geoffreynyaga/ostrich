@@ -13,7 +13,7 @@ interface Design {
   width: number;
   depth: number;
   leading: number;
-  engines: number;
+  engines?: number;
   engine: a.SelectedEngine;
   people: [number, number];
 }
@@ -72,7 +72,8 @@ function open(design: Design) {
     store.set(a.wingTwistDegAtom, -2);
     store.set(a.pilotCountAtom, design.people[0]);
     store.set(a.passengerCountAtom, design.people[1]);
-    store.set(a.engineCountAtom, design.engines);
+    if (design.engines !== undefined)
+      store.set(a.engineCountAtom, design.engines);
     store.set(a.selectedEngineAtom, design.engine);
     store.set(a.hubDiameterRatioAtom, 0.13);
     store.set(a.committedStagesAtom, (now) => ({ ...now, sref: true }));
@@ -99,6 +100,50 @@ test.each([single, twin, turboprop])(
     expect(result.current.warnings).toEqual([]);
   }
 );
+
+test("a GA twin confirmed without an engine count entry has two wing engines", () => {
+  const { store, result } = open({ ...twin, engines: undefined });
+  act(() => store.set(a.confirmQuantitiesAtom, ["engineCount"]));
+  const { body, engines } = result.current.scene;
+  expect(engines).toHaveLength(2);
+  const [left, right] = engines!.map((engine) => engine.at[2]);
+  expect(left).toBe(-right);
+  expect(right).toBeGreaterThan(body!.width / 2);
+});
+
+test("a saved nose engine position is kept and reported when a second engine is added", () => {
+  const { store, result, field } = open({ ...twin, engines: 1 });
+  const keys = ["x", "y"];
+  const nose = keys.map((key) => field("engines", key).value);
+  keys.forEach((key, i) => act(() => field("engines", key).set(nose[i])));
+  expect(result.current.warnings).toEqual([]);
+
+  act(() => store.set(a.engineCountAtom, 2));
+  expect(keys.map((key) => field("engines", key).value)).toEqual(nose);
+  expect(result.current.scene.engines!.map(({ at }) => at[0])).toEqual([0, 0]);
+  const { warnings } = result.current;
+  expect(warnings).toHaveLength(2);
+
+  keys.forEach((key) => act(() => field("engines", key).restore!()));
+  keys.forEach((key, i) => {
+    const { label, value, estimate } = field("engines", key);
+    expect(estimate).toBe(true);
+    expect(warnings[i]).toContain(`${label} is saved at the nose, ${nose[i]} m.`);
+    expect(warnings[i]).toContain(`The wing estimate is ${value} m.`);
+  });
+  const { engines, wing } = result.current.scene;
+  for (const { at } of engines!) {
+    expect(at[0]).toBeGreaterThan(0);
+    expect(at[0]).toBeLessThan(wing!.x);
+  }
+  expect(result.current.warnings).toEqual([]);
+});
+
+test("a chosen engine position away from the nose is not reported", () => {
+  const { result, field } = open(twin);
+  act(() => field("engines", "x").set("1.1"));
+  expect(result.current.warnings).toEqual([]);
+});
 
 test("estimated gear meets the tipback, overturn and nose load limits", () => {
   for (const design of [single, twin, turboprop]) {
