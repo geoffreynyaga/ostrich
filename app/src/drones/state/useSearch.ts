@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { readChoice } from "../model/fields";
 import { METHOD } from "../model/searchFields";
-import { searchKey, type SearchSpec, type SearchState } from "../model/search";
+import type { SearchState } from "../model/search";
+import { searchKey, type SearchSpec } from "../model/searchSpec";
 import type { SearchReport, SearchRequest } from "./searchLoop";
 
 export type SearchStatus = "idle" | "running" | "paused" | "done" | "failed";

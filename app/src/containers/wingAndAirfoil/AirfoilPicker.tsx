@@ -11,7 +11,14 @@
  * measured coefficients the catalogue names the source, and where it does not
  * the picker says so rather than showing a number nobody measured.
  */
-import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { airfoilKeys, TunnelSection } from "../../api/airfoils";
@@ -109,19 +116,24 @@ const reasonAgainst = (term: string) => {
 
 export default function AirfoilPicker({
   applied,
+  requested,
   onApply,
   cruise,
   missingCruise,
 }: {
   /** Name of the airfoil the wing uses, once one was picked here. */
   applied: string | null;
+  /** Name of an airfoil another sheet chose, to be taken over here. */
+  requested?: string | null;
   onApply: (selection: AirfoilSelection, name: string) => void;
   /** Confirmed cruise conditions for NeuralFoil analysis, or null if unresolved. */
   cruise?: SectionCruise | null;
   missingCruise?: ReactNode;
 }) {
   const [term, setTerm] = useState("");
-  const [chosen, setChosen] = useState(() => applied?.replace(/^NACA\s*/i, "") ?? "");
+  const [chosen, setChosen] = useState(
+    () => (requested ?? applied)?.replace(/^NACA\s*/i, "") ?? ""
+  );
   // The list is a few hundred rows, so keep typing responsive.
   const deferredTerm = useDeferredValue(term);
 
@@ -164,8 +176,8 @@ export default function AirfoilPicker({
   const typedButUnbuildable =
     term.trim() !== "" && matches.length === 0 && !isGeneratable(term);
 
-  const apply = () => {
-    if (!section) return;
+  const apply = (section: NacaSection) => {
+    const tunnel = measured.get(section.designation);
     // Measurements beat theory wherever the catalogue has them.
     const clMaxAt = (re: number) =>
       tunnel?.reynolds.find((row) => Math.abs(row.reynolds - re) < 1)?.cl_max;
@@ -184,6 +196,11 @@ export default function AirfoilPicker({
       section.name
     );
   };
+
+  const takeOver = useEffectEvent((name: string) => apply(nacaSection(name)));
+  useEffect(() => {
+    if (requested && !catalog.isPending) takeOver(requested);
+  }, [requested, catalog.isPending]);
 
   return (
     <Panel
@@ -243,7 +260,7 @@ export default function AirfoilPicker({
               <h3 className="m-0 text-copy font-semibold text-ink">
                 {section.name}
               </h3>
-              <button className={QUIET_BUTTON} onClick={apply} type="button">
+              <button className={QUIET_BUTTON} onClick={() => apply(section)} type="button">
                 Use this airfoil
               </button>
             </div>

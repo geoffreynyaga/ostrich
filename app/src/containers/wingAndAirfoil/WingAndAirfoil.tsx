@@ -167,7 +167,7 @@ export default function WingAndAirfoil() {
   // The picker shows (x/c)m for the chosen section; the drag build-up needs it.
   const setMaxThicknessStation = useSetAtom(wingMaxThicknessStationAtom);
 
-  const setSectionName = useSetAtom(wingSectionNameAtom);
+  const [sharedSection, setSectionName] = useAtom(wingSectionNameAtom);
   const { href } = useContext(SheetShell);
   const statuses = useAtomValue(quantityStatusesAtom);
   const planform = useAtomValue(resolvedPlanformAtom);
@@ -418,6 +418,7 @@ export default function WingAndAirfoil() {
       <AirfoilPicker
         applied={view.sectionName}
         onApply={applySection}
+        requested={sharedSection === view.sectionName ? null : sharedSection}
         cruise={aviationCruise.cruise}
         missingCruise={missingCruiseNotice}
       />

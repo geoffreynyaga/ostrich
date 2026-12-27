@@ -574,10 +574,26 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   random: Random. Covers the whole range evenly..
         //   evolution: Evolution. Breeds new designs from the better ones found so far..
         "searchMethod": "evolution",
-        // How far to look, +/- % (above 0, below 100). Optional. How far each wing dimension may move from the current design, either way.
+        // How far to look, +/- % (above 0, below 100). Optional. How far each dimension may move from the current design, either way.
         "searchReach": "20",
         // Repeat number (whole number, 0 or more). Optional. The same number on the same design always gives the same search. Change it to try other shapes. Blank counts as 0.
         // "searchSeed": "number",
+        // Wing. Optional. Span and chords.
+        //   on: On. The search may change it.
+        //   off: Off. Kept as it is.
+        // "searchGroupWing": "on | off",
+        // Tailplane. Optional. Position, span and chords, never with less tail volume than the current design.
+        //   on: On. The search may change it.
+        //   off: Off. Kept as it is.
+        // "searchGroupTail": "on | off",
+        // Motor and battery. Optional. Every kit in the catalogue, with the mounting positions held.
+        //   on: On. The search may change it.
+        //   off: Off. Kept as it is.
+        // "searchGroupPropulsion": "on | off",
+        // Airfoil. Optional. The NACA sections offered on the design step, with drag and lift from NeuralFoil.
+        //   on: On. The search may change it.
+        //   off: Off. Kept as it is.
+        // "searchGroupAirfoil": "on | off",
       },
       // Ids of entries in choices that you suggested and the person has not agreed to. See rule 3.
       "provisional": [],

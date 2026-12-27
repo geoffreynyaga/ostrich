@@ -35,6 +35,12 @@ export const localCalculationClient: CalculationClient = {
   liftingLine: async (request) => liftingLine(request),
   bladeElements: async (...args) => bladeElements(...args),
   srefSizing: async (request) => calculateSref(request),
+  optimizeAviationDesign: async (request) => {
+    const { optimizeAviationDesign } = await import(
+      "../compute/aviationOptimizer"
+    );
+    return optimizeAviationDesign(request);
+  },
   srefEngines: async () => [...ENGINE_CATALOG],
   costAnalysis: async (request) => calculateCosts(request),
   mtowSizing: async (request) => calculateMtowSizing(request),

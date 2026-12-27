@@ -15,6 +15,7 @@ const OPERATIONS: (keyof CalculationClient)[] = [
   "liftingLine",
   "bladeElements",
   "srefSizing",
+  "optimizeAviationDesign",
   "srefEngines",
   "costAnalysis",
   "mtowSizing",

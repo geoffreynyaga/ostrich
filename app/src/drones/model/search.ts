@@ -1,23 +1,44 @@
-import { BREAK_CHORD, hasBreak, ROOT_CHORD, TIP_CHORD } from "./designFields";
+import { cruiseSection, type CruiseSection } from "../../compute/cruiseSection";
+import { nacaSection } from "../../domain/naca";
+import { AIRFOIL_KEY, selectedAirfoil, wingReynolds } from "./airfoil";
+import {
+  BREAK_CHORD,
+  geometryOf,
+  hasBreak,
+  ROOT_CHORD,
+  TAILPLANE,
+  THICKNESS,
+  TIP_CHORD,
+  type Geometry,
+} from "./designFields";
+import type { Evaluation } from "./evaluate";
+import { MAX_LIFT } from "./evidenceFields";
 import { readChoice, readNumber, toText, writeChoices } from "./fields";
+import { meanChord, sideArea, type Station } from "./geometry";
 import { judge, score, usedObjectives, OBJECTIVES } from "./objectives";
-import { METHOD, SEED, variablesOf, type Variable } from "./searchFields";
+import {
+  HARDWARE_ID,
+  METHOD,
+  SEED,
+  TAIL_GROUP,
+  variablesOf,
+  varies,
+  type Variable,
+} from "./searchFields";
+import { heldFor, type SearchSpec } from "./searchSpec";
+import { FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
 
-export const BUDGET = 600;
+export * from "./searchSpec";
+
 export const SHOWN = 12;
 /** Shapes closer than this share of every range count as the same find. */
 const ALIKE = 0.08;
 
-export interface SearchSpec {
-  draft: Draft;
-  budget: number;
-}
-
 export interface Candidate {
   /** Place in the order tried. The current design is 0. */
   index: number;
-  /** Wing dimensions as typed text, so a candidate can be entered exactly. */
+  /** Entries as typed text, so a candidate can be entered exactly. */
   choices: Record<string, string>;
   /** Position in each range, from 0 to 1. */
   point: number[];
@@ -35,6 +56,8 @@ export interface SearchState {
   best: Candidate[];
   /** Indexes no ranked design beats on every objective in use. */
   unbeaten: { index: number; values: number[] }[];
+  /** Every ranked design, in the order tried. */
+  feasible: Candidate[];
 }
 
 /** A repeatable stream of numbers from 0 up to 1 (mulberry32). */
@@ -56,33 +79,200 @@ export interface Trial {
   score: number | null;
 }
 
-/** Turns a point between the bounds into dimensions and judges them. */
+/** What the airfoils and the tail are measured against. */
+interface Reference {
+  /** Null for a section that cannot hold the cruise lift. */
+  sections: Map<string, CruiseSection | null>;
+  section: string;
+  friction: number;
+  maxLift: number;
+  tail: {
+    volume: number;
+    /** Furthest aft its trailing edge may reach at the root, m. */
+    end: number;
+  } | null;
+}
+
+/** Tail area times its arm, over wing area times mean chord. */
+function tailVolume({ areaM2, mac, surfaces }: Geometry): number | null {
+  const tail = surfaces.find(({ id }) => id === TAILPLANE.id);
+  if (!tail || !areaM2 || !mac) return null;
+  const own = meanChord(tail.stations);
+  const arm = own.x + own.chord / 4 - (mac.x + mac.chord / 4);
+  return (2 * sideArea(tail.stations) * arm) / (areaM2 * mac.chord);
+}
+
+function tailReference(geometry: Geometry): Reference["tail"] {
+  const volume = tailVolume(geometry);
+  const root = geometry.surfaces.find(({ id }) => id === TAILPLANE.id)
+    ?.stations[0];
+  const { body } = geometry;
+  return volume === null || !root || !body
+    ? null
+    : {
+        volume,
+        end: Math.max(body.noseX + body.length, root.x + root.chord),
+      };
+}
+
+/**
+ * Cuts a sampled tail back to its root chord and to the end of the body, then
+ * widens it towards the volume to keep. Raymer, 6th ed., Eq. 6.29: at a fixed
+ * arm the volume follows the tail area, and so the span.
+ */
+function fitTail(
+  draft: Draft,
+  variables: Variable[],
+  choices: Record<string, string>,
+  { volume, end }: NonNullable<Reference["tail"]>
+): void {
+  const { root, tip, position, span } = TAILPLANE;
+  const read = (id: string) => Number(choices[id] ?? draft.choices[id]);
+  const chord = read(root.id);
+  if (tip.id in choices)
+    choices[tip.id] = toText(Math.min(read(tip.id), chord));
+  if (position.id in choices)
+    choices[position.id] = toText(Math.min(read(position.id), end - chord));
+  const widest = variables.find(({ id }) => id === span.id)?.high;
+  const now = tailVolume(geometryOf(writeChoices(draft, choices)));
+  if (widest === undefined || now === null || now <= 0 || now >= volume) return;
+  // Rounded up, so that the typed entry still holds the volume.
+  const needed = Math.ceil(((read(span.id) * volume) / now) * 1e4) / 1e4;
+  choices[span.id] = toText(Math.min(needed, widest));
+}
+
+function referenceFor(
+  draft: Draft,
+  variables: Variable[],
+  { energy }: Evaluation
+): Reference {
+  const geometry = geometryOf(draft);
+  const options =
+    variables.find(({ id }) => id === AIRFOIL_KEY)?.options ?? [];
+  const flow = wingReynolds(draft, geometry);
+  const phases = energy.packs.flatMap((pack) => pack.phases);
+  const minutes = phases.reduce((sum, phase) => sum + phase.minutes, 0);
+  const cruiseCl =
+    phases.reduce(
+      (sum, phase) => sum + phase.liftCoefficient * phase.minutes,
+      0
+    ) / minutes;
+  const read = (field: typeof FRICTION) => {
+    const reading = readNumber(draft, field);
+    return reading.status === "ok" ? reading.value : NaN;
+  };
+  return {
+    sections: new Map(
+      flow
+        ? options.map((name) => [
+            name,
+            cruiseSection(name, {
+              reynolds: flow.macRe,
+              mach: flow.mach,
+              cruiseCl,
+            }),
+          ])
+        : []
+    ),
+    section: selectedAirfoil(draft, null).designation,
+    friction: read(FRICTION),
+    maxLift: read(MAX_LIFT),
+    tail: varies(draft, TAIL_GROUP) ? tailReference(geometry) : null,
+  };
+}
+
+/** Sweep of the quarter-chord line from root to tip, as a cosine. */
+function cosSweep(stations: Station[]): number {
+  const root = stations[0];
+  const tip = stations[stations.length - 1];
+  const back = tip.x + tip.chord / 4 - root.x - root.chord / 4;
+  return Math.cos(Math.atan2(back, tip.y));
+}
+
+/**
+ * The entries that follow from another section: its thickness, the drag it
+ * adds over the wing and the lift it adds before the stall. Null when either
+ * section cannot hold the cruise lift.
+ */
+function sectionChoices(
+  draft: Draft,
+  name: string,
+  { sections, section, friction, maxLift }: Reference
+): Record<string, string> | null {
+  const from = sections.get(section);
+  const to = sections.get(name);
+  if (!from || !to) return null;
+  if (name === section) return {};
+  const thickness = {
+    [THICKNESS.id]: toText(nacaSection(name).thicknessToChord * 100, 1),
+  };
+  const geometry = geometryOf(writeChoices(draft, thickness));
+  if (!geometry.wing || !geometry.areaM2 || !geometry.wettedM2) return null;
+  const drag =
+    ((to.cdCruise - from.cdCruise) * geometry.areaM2) / geometry.wettedM2;
+  // Raymer, 6th ed., Eq. 12.15.
+  const lift = 0.9 * (to.clMax - from.clMax) * cosSweep(geometry.wing.stations);
+  return {
+    ...thickness,
+    [FRICTION.id]: toText(friction + drag, 6),
+    [MAX_LIFT.id]: toText(maxLift + lift),
+  };
+}
+
+/** Turns a point between the bounds into entries and judges them. */
 export function tryPoint(
   draft: Draft,
   variables: Variable[],
   baseline: number[],
-  point: number[]
+  sampled: number[],
+  reference: Reference
 ): Trial {
-  const choices = Object.fromEntries(
-    variables.map(({ id, low, high }, axis) => [
-      id,
-      toText(low + point[axis] * (high - low)),
-    ])
-  );
-  const next = writeChoices(draft, choices);
+  const choices: Record<string, string> = {};
+  const point = variables.map(({ id, low, high, options }, axis) => {
+    if (!options) {
+      choices[id] = toText(low + sampled[axis] * (high - low));
+      return sampled[axis];
+    }
+    const at = Math.min(
+      options.length - 1,
+      Math.floor(sampled[axis] * options.length)
+    );
+    choices[id] = options[at];
+    return (at + 0.5) / options.length;
+  });
+  const refuse = (refusal: string): Trial => ({
+    choices,
+    point,
+    values: null,
+    refusal,
+    score: null,
+  });
+
+  if (reference.tail) fitTail(draft, variables, choices, reference.tail);
+  const name = choices[AIRFOIL_KEY];
+  if (name) {
+    const follow = sectionChoices(
+      writeChoices(draft, choices),
+      name,
+      reference
+    );
+    if (!follow) return refuse("Airfoil cannot hold the cruise lift");
+    Object.assign(choices, follow);
+  }
+  const next = heldFor(draft, choices);
   const chords = [
     ROOT_CHORD,
     ...(hasBreak(draft) ? [BREAK_CHORD] : []),
     TIP_CHORD,
   ].map(({ id }) => Number(next.choices[id]));
   if (chords.some((chord, at) => at > 0 && chord > chords[at - 1]))
-    return {
-      choices,
-      point,
-      values: null,
-      refusal: "Wing widens towards the tip",
-      score: null,
-    };
+    return refuse("Wing widens towards the tip");
+  if (reference.tail) {
+    const volume = tailVolume(geometryOf(next));
+    // Compared to the precision of the typed entries.
+    if (volume === null || volume < reference.tail.volume - 1e-6)
+      return refuse("Tail volume below the current design");
+  }
   const { values, refusal } = judge(next);
   return {
     choices,
@@ -93,8 +283,9 @@ export function tryPoint(
   };
 }
 
-const alike = (a: number[], b: number[]) =>
-  a.every((value, axis) => Math.abs(value - b[axis]) < ALIKE);
+const alike = (a: Trial | Candidate, b: Trial | Candidate) =>
+  a.point.every((value, axis) => Math.abs(value - b.point[axis]) < ALIKE) &&
+  [HARDWARE_ID, AIRFOIL_KEY].every((id) => a.choices[id] === b.choices[id]);
 
 /** True when `a` is at least as good as `b` throughout and better once. */
 function beats(draft: Draft, a: number[], b: number[]): boolean {
@@ -126,12 +317,12 @@ export function record(
   }
   const found: Candidate = { index, choices, point, values, score: total };
   const rival = state.best.some(
-    (item) => item.score >= total && alike(item.point, point)
+    (item) => item.score >= total && alike(item, trial)
   );
   const best = rival
     ? state.best
     : [
-        ...state.best.filter((item) => !alike(item.point, point)),
+        ...state.best.filter((item) => !alike(item, trial)),
         found,
       ]
         .sort((a, b) => b.score - a.score || a.index - b.index)
@@ -145,7 +336,14 @@ export function record(
         ...state.unbeaten.filter((item) => !beats(draft, values, item.values)),
         { index, values },
       ];
-  return { ...state, tried: index, ranked: state.ranked + 1, best, unbeaten };
+  return {
+    ...state,
+    tried: index,
+    ranked: state.ranked + 1,
+    best,
+    unbeaten,
+    feasible: [...state.feasible, found],
+  };
 }
 
 export const seedOf = (draft: Draft): number => {
@@ -157,7 +355,8 @@ export const seedOf = (draft: Draft): number => {
 function* sweep(
   draft: Draft,
   variables: Variable[],
-  baseline: number[]
+  baseline: number[],
+  reference: Reference
 ): Generator<Trial, void> {
   const random = randomFrom(seedOf(draft));
   for (;;)
@@ -165,7 +364,8 @@ function* sweep(
       draft,
       variables,
       baseline,
-      variables.map(() => random())
+      variables.map(() => random()),
+      reference
     );
 }
 
@@ -192,7 +392,8 @@ const replaces = (next: Trial, current: Trial): boolean =>
 function* evolve(
   draft: Draft,
   variables: Variable[],
-  baseline: number[]
+  baseline: number[],
+  reference: Reference
 ): Generator<Trial, void> {
   const random = randomFrom(seedOf(draft));
   const members: Trial[] = [];
@@ -202,7 +403,8 @@ function* evolve(
       draft,
       variables,
       baseline,
-      variables.map(() => random())
+      variables.map(() => random()),
+      reference
     );
     members.push(trial);
     yield trial;
@@ -226,7 +428,7 @@ function* evolve(
           )
         : own;
     });
-    const trial = tryPoint(draft, variables, baseline, point);
+    const trial = tryPoint(draft, variables, baseline, point, reference);
     if (replaces(trial, members[target])) members[target] = trial;
     yield trial;
   }
@@ -242,7 +444,7 @@ export function* runSearch({
   budget,
 }: SearchSpec): Generator<SearchState, void> {
   const current = judge(draft);
-  if (!current.values) return;
+  if (!current.values || current.result.status !== "ok") return;
   let state: SearchState = {
     tried: 0,
     refused: {},
@@ -250,11 +452,17 @@ export function* runSearch({
     baseline: { values: current.values, refusal: current.refusal },
     best: [],
     unbeaten: [],
+    feasible: [],
   };
   yield state;
   const variables = variablesOf(draft);
   const method = readChoice(draft, METHOD) === "evolution" ? evolve : sweep;
-  const trials = method(draft, variables, current.values);
+  const trials = method(
+    draft,
+    variables,
+    current.values,
+    referenceFor(draft, variables, current.result)
+  );
   while (state.tried < budget) {
     const { value } = trials.next();
     if (!value) return;
@@ -262,23 +470,3 @@ export function* runSearch({
     yield state;
   }
 }
-
-const keyWithout = (draft: Draft, skip: string[]): string =>
-  JSON.stringify([
-    Object.entries(draft.choices)
-      .filter(([id]) => !skip.includes(id))
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
-    [...draft.locked].sort(),
-    [...draft.provisional].sort(),
-  ]);
-
-/**
- * What a result depends on. The searched dimensions are left out, so entering
- * a candidate does not turn its own result out of date.
- */
-export const searchKey = (draft: Draft): string =>
-  keyWithout(draft, [METHOD.id, ...variablesOf(draft).map(({ id }) => id)]);
-
-/** Two searches started from the same design, bounds and repeat number. */
-export const sameStart = (a: Draft, b: Draft): boolean =>
-  keyWithout(a, [METHOD.id]) === keyWithout(b, [METHOD.id]);

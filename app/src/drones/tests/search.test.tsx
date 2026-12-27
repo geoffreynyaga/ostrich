@@ -1,10 +1,19 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import handLaunched from "../model/designs/hand-launched-survey.json";
+import { AIRFOIL_KEY } from "../model/airfoil";
 import { toggleLock, writeChoices } from "../model/fields";
 import { judge, score as scoreOf } from "../model/objectives";
 import { runSearch, sameStart, searchKey, type SearchState } from "../model/search";
-import { variablesOf } from "../model/searchFields";
+import {
+  AIRFOIL_GROUP,
+  groupProblem,
+  HARDWARE_ID,
+  POWER_GROUP,
+  TAIL_GROUP,
+  variablesOf,
+} from "../model/searchFields";
 import type { Draft } from "../model/study";
 import { searchLoop, type SearchReport } from "../state/searchLoop";
 import { setStudyStore } from "../storage/studyStore";
@@ -192,3 +201,114 @@ test("a find can be pinned without changing the current design", async () => {
   );
   expect(rows.get(study.id)?.draft.choices.span).toBe("4");
 });
+
+const SURVEY = {
+  ...handLaunched,
+  [AIRFOIL_KEY]: "4415",
+};
+const surveyWith = (changes: Record<string, string> = {}): Draft =>
+  testStudy({ ...SURVEY, ...changes }).draft;
+const ids = (draft: Draft) => variablesOf(draft).map(({ id }) => id);
+
+test("only the wing moves until another group is turned on", () => {
+  expect(ids(surveyWith())).toEqual(["span", "rootChord", "tipChord"]);
+  expect(
+    ids(surveyWith({ searchGroupWing: "off", searchGroupTail: "on" }))
+  ).toEqual([
+    "tailplanePosition",
+    "tailplaneSpan",
+    "tailplaneRoot",
+    "tailplaneTip",
+  ]);
+  expect(
+    ids(
+      surveyWith({
+        searchGroupPropulsion: "on",
+        searchGroupAirfoil: "on",
+      })
+    )
+  ).toEqual(["span", "rootChord", "tipChord", HARDWARE_ID, AIRFOIL_KEY]);
+});
+
+test("a group that cannot vary says what it needs", () => {
+  const wingOnly = draftWith({ searchGroupTail: "on" });
+  expect(groupProblem(wingOnly, TAIL_GROUP)?.reason).toBe(
+    "This layout has no tailplane"
+  );
+  expect(ids(wingOnly)).not.toContain("tailplaneSpan");
+  expect(groupProblem(surveyWith({ [AIRFOIL_KEY]: "" }), AIRFOIL_GROUP)).toEqual(
+    { reason: "Choose an airfoil first", step: "design" }
+  );
+  expect(groupProblem(surveyWith({ hardwareId: "" }), POWER_GROUP)?.step).toBe(
+    "equipment"
+  );
+});
+
+test("a tailless wing is not offered a section that pitches down more", () => {
+  const options = variablesOf(
+    draftWith({ [AIRFOIL_KEY]: "23112", searchGroupAirfoil: "on" })
+  ).find(({ id }) => id === AIRFOIL_KEY)?.options;
+  expect(options).toEqual(["23112", "0012"]);
+});
+
+test("another airfoil carries its thickness, friction and lift", () => {
+  const draft = surveyWith({
+    searchGroupWing: "off",
+    searchGroupAirfoil: "on",
+    searchMethod: "random",
+  });
+  const { feasible } = finish(draft, 12);
+  const same = feasible.find(({ choices }) => choices[AIRFOIL_KEY] === "4415");
+  expect(same?.choices).toEqual({ [AIRFOIL_KEY]: "4415" });
+  const other = feasible.find(({ choices }) => choices[AIRFOIL_KEY] !== "4415");
+  expect(other?.choices.thickness).toBe("12");
+  expect(other?.choices.friction).not.toBe(draft.choices.friction);
+  expect(other?.choices.maxLift).not.toBe(draft.choices.maxLift);
+  feasible.forEach(({ choices, values }) => {
+    expect(judge(writeChoices(draft, choices)).values).toEqual(values);
+    expect(searchKey(writeChoices(draft, choices))).toBe(searchKey(draft));
+  });
+}, 30_000);
+
+test("the tail keeps the tail volume of the current design", () => {
+  const { refused, feasible } = finish(
+    surveyWith({ searchGroupWing: "off", searchGroupTail: "on" }),
+    30
+  );
+  expect(refused["Tail volume below the current design"]).toBeGreaterThan(0);
+  expect(feasible.length).toBeGreaterThan(0);
+}, 30_000);
+
+test("a point on the chart selects a design and only Apply changes the study", async () => {
+  class InlineWorker {
+    onmessage: ((event: { data: SearchReport }) => void) | null = null;
+
+    private handle = searchLoop((data) => this.onmessage?.({ data }));
+
+    postMessage(request: Parameters<typeof this.handle>[0]) {
+      this.handle(request);
+    }
+
+    terminate() {
+      this.onmessage = null;
+    }
+  }
+  vi.stubGlobal("Worker", InlineWorker);
+  const user = userEvent.setup();
+  const study = testStudy(CHOICES);
+  const { rows } = renderDrones("/search", study);
+
+  expect(
+    await screen.findByRole("checkbox", { name: "Tailplane" })
+  ).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Start search" }));
+  const [point] = await screen.findAllByRole("button", { name: /best design:/ });
+  await user.click(point);
+  expect(screen.getByRole("columnheader", { name: "Change" })).toBeVisible();
+  expect(rows.get(study.id)?.draft.choices.span).toBe("4");
+
+  await user.click(screen.getByRole("button", { name: /^Apply design/ }));
+  await vi.waitFor(() =>
+    expect(rows.get(study.id)?.draft.choices.span).not.toBe("4")
+  );
+}, 30_000);
