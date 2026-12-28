@@ -29,6 +29,7 @@ function example(): CadInput {
     ...FLYING_WING,
     layout: "conventional",
     referenceAirframe: "decode1",
+    airfoilDesignation: "clark-y",
   };
   for (const [field, entry] of referenceDimensions(draft)!)
     draft.choices[field.id] = String(entry.value);

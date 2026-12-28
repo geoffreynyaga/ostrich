@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { nacaSection } from "../../domain/naca";
+import { airfoilSection } from "../../domain/airfoil";
 import {
   AIRFOIL_KEY,
   selectedAirfoil,
@@ -69,7 +69,10 @@ export const SEED: NumberField = {
   label: "Repeat number",
   unit: "",
   step: "search",
-  schema: z.number().int("Enter a whole number.").nonnegative("Enter 0 or more."),
+  schema: z
+    .number()
+    .int("Enter a whole number.")
+    .nonnegative("Enter 0 or more."),
   optional: true,
   hint: "The same number on the same design always gives the same search. Change it to try other shapes. Blank counts as 0.",
 };
@@ -114,7 +117,7 @@ export const AIRFOIL_GROUP = group(
   "searchGroupAirfoil",
   "Airfoil",
   "off",
-  "The NACA sections offered on the design step, with drag and lift from NeuralFoil."
+  "The sections offered on the design step, with drag and lift from NeuralFoil."
 );
 export const SEARCH_GROUPS = [
   WING_GROUP,
@@ -141,13 +144,15 @@ export function groupProblem(
       return { reason: "The power system is locked", step: "equipment" };
   }
   if (id === AIRFOIL_GROUP.id) {
-    const { section, isDefault } = selectedAirfoil(draft, null);
-    if (!section || isDefault || draft.provisional.includes(AIRFOIL_KEY))
-      return { reason: "Choose an airfoil first", step: "design" };
+    if (!selectedAirfoil(draft).isConfirmed)
+      return { reason: "Choose an airfoil first", step: "airfoil" };
     if ([AIRFOIL_KEY, ...SECTION_FIELDS].some((item) => isLocked(draft, item)))
       return { reason: "The section thickness is locked", step: "design" };
     if (!wingReynolds(draft, geometryOf(draft)))
-      return { reason: "Enter the cruise speed and height first", step: "sizing" };
+      return {
+        reason: "Enter the cruise speed and height first",
+        step: "sizing",
+      };
   }
   return null;
 }
@@ -180,16 +185,17 @@ export interface Variable {
 
 /** A tailless wing trims itself, so its section may pitch down no further. */
 function airfoilOptions(draft: Draft): string[] {
-  const { designation } = selectedAirfoil(draft, null);
+  const { designation } = selectedAirfoil(draft);
   const moment = (name: string) =>
-    nacaSection(name).theory.momentCoefficientQuarterChord;
-  const tailless = !geometryOf(draft).surfaces.some(({ vertical }) => !vertical);
+    airfoilSection(name).theory.momentCoefficientQuarterChord;
+  const tailless = !geometryOf(draft).surfaces.some(
+    ({ vertical }) => !vertical
+  );
   const floor = Math.min(0, moment(designation));
   return [
     designation,
     ...UAV_AIRFOIL_PRESETS.map((preset) => preset.designation).filter(
-      (name) =>
-        name !== designation && (!tailless || moment(name) >= floor)
+      (name) => name !== designation && (!tailless || moment(name) >= floor)
     ),
   ];
 }
@@ -213,7 +219,9 @@ export function variablesOf(draft: Draft): Variable[] {
         high = Math.min(high, limit.value);
       if (field.id === BREAK_SHARE.id) high = Math.min(high, 99);
       const low = Math.min(now.value * (1 - reach.value / 100), high);
-      return [{ id: field.id, label: field.label, unit: field.unit, low, high }];
+      return [
+        { id: field.id, label: field.label, unit: field.unit, low, high },
+      ];
     });
   const choice = (id: string, label: string, options: string[]): Variable => ({
     id,

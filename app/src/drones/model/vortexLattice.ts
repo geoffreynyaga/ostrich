@@ -129,8 +129,8 @@ export function sectionAt({ stations }: Surface, y: number) {
  * Lift, stability and induced drag of the wing and level tail surfaces, by a
  * vortex lattice with one horseshoe on each panel. The flow is steady, without
  * friction or compression, and the angle of attack is small. The body, the
- * fin, propellers and stall are left out. Sections are symmetric because no
- * airfoil has been chosen, so there is no lift at zero angle.
+ * fin, propellers and stall are left out. Sections are taken without camber,
+ * so angles are measured from the angle of no lift.
  */
 export function solveLattice(
   { wing, surfaces, body, liftingM2, spanM }: Geometry,
@@ -157,7 +157,10 @@ export function solveLattice(
     for (let index = 0; index < ends.length - 1; index++) {
       const [start, end] = [ends[index], ends[index + 1]];
       if (end - start <= 1e-12) continue;
-      const count = Math.max(1, Math.round(((end - start) / maxTip) * spanwise));
+      const count = Math.max(
+        1,
+        Math.round(((end - start) / maxTip) * spanwise)
+      );
       if (edges.length === 1) {
         for (let i = 0; i < count; i++) {
           const edge = ((i + 1) * (Math.PI / 2)) / count;
@@ -298,6 +301,7 @@ export function solveLattice(
 }
 
 export interface CruiseLoad {
+  /** From the angle at which the wing makes no lift. */
   angleDeg: number;
   /** Lift on each metre of span at each strip, in newtons. */
   newtonsPerMetre: number[];

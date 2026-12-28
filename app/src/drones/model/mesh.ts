@@ -1,4 +1,3 @@
-import { nacaSection } from "../../domain/naca";
 import {
   bodyCentreAt,
   bodyCutAt,
@@ -7,6 +6,7 @@ import {
   cutRing,
 } from "./geometry";
 import type { Body, Geometry, Surface } from "./designFields";
+import { sectionLoop, SMOOTH_SECTION } from "./section";
 
 /** Aft, right and up, in metres. */
 export type Point = [number, number, number];
@@ -25,44 +25,11 @@ export interface Detail {
 const COARSE: Detail = { section: 8, span: 10, ring: 20, lengthwise: 18 };
 /** Enough faces for curves to look smooth on screen. */
 export const SMOOTH: Detail = {
-  section: 40,
+  section: SMOOTH_SECTION,
   span: 2,
   ring: 64,
   lengthwise: 64,
 };
-
-// Retain the thickest point when sampling the symmetric NACA section so
-// CAD, the front view and equipment checks all have the specified depth.
-const { upperX, upperY } = nacaSection("0010").coordinates;
-const peak = Math.max(...upperY);
-function profileOf(steps: number) {
-  const samples = Array.from({ length: steps + 1 }, (_, i) =>
-    Math.round((i * (upperX.length - 1)) / steps)
-  );
-  const indices = [...new Set([...samples, upperY.indexOf(peak)])].sort(
-    (a, b) => a - b
-  );
-  return indices.map((i) => [
-    upperX[i],
-    Math.max(0, upperY[i]) / (2 * peak),
-  ]);
-}
-const profile = profileOf(COARSE.section);
-
-export function sectionDepth(fraction: number) {
-  if (fraction <= 0 || fraction >= 1) return 0;
-  const index = profile.findIndex(([x]) => x >= fraction);
-  const [a, za] = profile[index - 1];
-  const [b, zb] = profile[index];
-  return 2 * (za + ((fraction - a) / (b - a)) * (zb - za));
-}
-
-/** A symmetric section, as x and z shares of the chord. */
-export function sectionLoop(thickness: number, steps: number): [number, number][] {
-  const upper = profileOf(steps).map(([x, z]): [number, number] => [x, z * thickness]);
-  const lower = upper.slice(1, -1).map(([x, z]) => [x, -z] as [number, number]);
-  return [...upper, ...lower.reverse()];
-}
 
 const subtract = (a: Point, b: Point): Point => [
   a[0] - b[0],
@@ -124,12 +91,12 @@ export function seatOf(
 }
 
 function surfaceFaces(
-  { id, stations, vertical, dihedralDeg }: Surface,
+  { id, airfoil, stations, vertical, dihedralDeg }: Surface,
   thickness: number,
   body: Body | null,
   detail: Detail
 ): Face[] {
-  const loop = sectionLoop(thickness, detail.section);
+  const loop = sectionLoop(airfoil, thickness, detail.section);
   const tip = stations[stations.length - 1];
   const [root] = stations;
   const slope = Math.tan((dihedralDeg * Math.PI) / 180);
@@ -177,8 +144,7 @@ const FLAT = 1e-9;
 /** Splits a face in two unless it is flat, and drops one without an area. */
 function flat(face: Face): Face[] {
   const corners = face.filter(
-    (point, index) =>
-      point.join() !== face[(index + 1) % face.length].join()
+    (point, index) => point.join() !== face[(index + 1) % face.length].join()
   );
   if (corners.length < 4) return corners.length < 3 ? [] : [corners];
   const [a, b, c, d] = corners;
@@ -222,10 +188,7 @@ export function partFaces(
   ];
 }
 
-/**
- * The outside of the aircraft as flat faces. Sections are drawn symmetric at
- * the entered thickness, because no airfoil has been chosen.
- */
+/** The outside of the aircraft as flat faces. */
 export const meshOf = (geometry: Geometry, thickness: number): Face[] =>
   partFaces(geometry, thickness).flatMap(({ faces }) => faces);
 

@@ -28,6 +28,7 @@ function example() {
     ...FLYING_WING,
     layout: "conventional",
     referenceAirframe: "decode1",
+    airfoilDesignation: "clark-y",
     motorCount: "3",
     hardwareId: HARDWARE[0].id,
     payloadLength: "100",
@@ -212,7 +213,19 @@ test("a controller fits near mid-chord but protrudes at a thin tip", () => {
   const study = example();
   const draft = writeChoices(study.draft, { tipChord: "0.08" });
   const geometry = geometryOf(draft);
-  const esc = equipment(draft, geometry, null).find((p) => p.kind === "esc")!;
+  const { choices } = draft;
+  const fresh = {
+    ...draft,
+    choices: Object.fromEntries(
+      Object.entries(choices).filter(
+        ([key]) => !key.startsWith("equipment.esc")
+      )
+    ),
+  };
+  const esc = {
+    ...equipment(fresh, geometry, null).find((p) => p.kind === "esc")!,
+    provisional: false,
+  };
   expect(clashes(draft, geometry, [esc])).toEqual([]);
   expect(
     clashes(draft, geometry, [{ ...esc, point: [0.04, 1.45, 0] }])[0]?.message

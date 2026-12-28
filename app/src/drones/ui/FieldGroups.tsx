@@ -52,12 +52,16 @@ export function FieldGroups({
               ) : null}
             </summary>
             {fields.map((field) => {
-              if (field.kind === "sections") return null;
+              if (field.kind === "sections" || field.kind === "airfoil")
+                return null;
               return field.kind === "choice" ? (
                 <ChoiceRows key={field.id} field={field} />
               ) : (
                 <div key={field.id} onChangeCapture={() => onEdit?.(field.id)}>
-                  <EntryRow field={field} lockable={LOCKABLE.includes(field.step)} />
+                  <EntryRow
+                    field={field}
+                    lockable={LOCKABLE.includes(field.step)}
+                  />
                 </div>
               );
             })}

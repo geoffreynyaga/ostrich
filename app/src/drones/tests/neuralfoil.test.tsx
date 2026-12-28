@@ -25,11 +25,11 @@ it.each([
     expect(wingReynolds(invalid, geometryOf(invalid))).toBeNull();
 });
 it("does not estimate a polar from the thickness preview and uses confirmed tip conditions", async () => {
-  const study = testStudy(FLYING_WING);
+  const study = testStudy({ ...FLYING_WING, airfoilDesignation: "" });
   renderDrones("/design", study);
   await userEvent.click(await screen.findByText("NeuralFoil section analysis"));
-  expect(await screen.findByText(/Select or enter a NACA/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText("NACA"), {
+  expect(await screen.findByText(/Select or enter a section/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Name or NACA number"), {
     target: { value: "2412" },
   });
   await userEvent.selectOptions(

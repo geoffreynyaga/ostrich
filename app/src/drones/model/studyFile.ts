@@ -9,6 +9,7 @@ import { exportStudy } from "./revisions";
 import { readRibs, ribPlan } from "./ribs";
 import { readSpar, sparLine } from "./spar";
 import { openStarts, roughMasses, type Starts } from "./starts";
+import { studyAirfoils } from "./studyAirfoils";
 import type { StudyRecord } from "./study";
 import { MM_PER_M } from "./tube";
 
@@ -94,9 +95,12 @@ function drawnAircraft(
       sections:
         "Body cross-sections. at is a share of the length, width of the widest point, height and rise of the tallest point, and corner of half the shorter side.",
       parts: "at is the centre. sizeMm is length, width and height.",
+      airfoils:
+        "coordinates are [x, z] fractions of chord, upper surface then lower, scaled to thickness.",
     },
     estimates: estimatesOf(study, starts),
     geometry,
+    airfoils: studyAirfoils(draft, geometry),
     spar:
       spar.status === "ok"
         ? {

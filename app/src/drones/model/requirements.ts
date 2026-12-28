@@ -17,6 +17,7 @@ import {
 } from "./altitudeFields";
 import { sectionsInvalid, sectionsProblem } from "./bodySections";
 import { configurationConflicts, type Conflict } from "./components";
+import { AIRFOIL, airfoilProblem, selectedAirfoil } from "./airfoil";
 import { designFields } from "./designFields";
 import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
@@ -88,6 +89,7 @@ export function problemWith(draft: Draft, field: FieldSpec): string | null {
   if (field.kind === "choice")
     return readChoice(draft, field) ? null : "Choose one.";
   if (field.kind === "sections") return sectionsProblem(draft);
+  if (field.kind === "airfoil") return airfoilProblem(draft);
   const reading = readNumber(draft, field);
   if (field.optional && reading.status === "missing") return null;
   return reading.status === "ok" ? null : reading.message;
@@ -137,6 +139,7 @@ export function missionConflicts(draft: Draft): Conflict[] {
 export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...requiredFields(draft),
   ...designFields(draft),
+  AIRFOIL,
   ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
   ...sparFields(draft),
   ...ribFields(draft),
@@ -158,10 +161,12 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
 ];
 
 /** Whether an entry breaks a limit, rather than being absent or unconfirmed. */
-const isInvalid = (draft: Draft, field: FieldSpec): boolean =>
-  field.kind === "number"
-    ? readNumber(draft, field).status === "invalid"
-    : field.kind === "sections" && sectionsInvalid(draft);
+const isInvalid = (draft: Draft, field: FieldSpec): boolean => {
+  if (field.kind === "number")
+    return readNumber(draft, field).status === "invalid";
+  if (field.kind === "airfoil") return selectedAirfoil(draft).error !== null;
+  return field.kind === "sections" && sectionsInvalid(draft);
+};
 
 export interface Attention {
   /** Entries to make or confirm. */
@@ -174,7 +179,9 @@ export interface Attention {
 export const waitingFields = (draft: Draft, step: string): FieldSpec[] =>
   fieldsOf(draft).filter(
     (field) =>
-      field.step === step && problemWith(draft, field) && !isInvalid(draft, field)
+      field.step === step &&
+      problemWith(draft, field) &&
+      !isInvalid(draft, field)
   );
 
 /** Steps with something to settle, and how much. */

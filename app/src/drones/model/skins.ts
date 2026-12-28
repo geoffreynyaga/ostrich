@@ -1,6 +1,7 @@
 import type { Body, Geometry, Surface } from "./designFields";
 import { bodyCutAt, bodyCuts, type BodyCut } from "./geometry";
-import { dot, normalOf, seatOf, sectionLoop, SMOOTH, type Point } from "./mesh";
+import { dot, normalOf, seatOf, type Point } from "./mesh";
+import { sectionLoop, SMOOTH_SECTION } from "./section";
 import { chordParameters } from "./spline";
 import { sectionAt } from "./vortexLattice";
 
@@ -39,8 +40,8 @@ function halfPatches(
   body: Body | null,
   side: 1 | -1
 ): Patch[] {
-  const { stations, vertical, dihedralDeg } = surface;
-  const loop = sectionLoop(thickness, SMOOTH.section);
+  const { airfoil, stations, vertical, dihedralDeg } = surface;
+  const loop = sectionLoop(airfoil, thickness, SMOOTH_SECTION);
   const tail = loop.findIndex(([along]) => along === 1);
   const sides = [
     loop.slice(0, tail + 1),
@@ -50,10 +51,11 @@ function halfPatches(
   const { base, centre } = seatOf(surface, body);
   return sides.flatMap((outline) => {
     const cuts = stations.map(({ x, y, chord }) =>
-      outline.map(([along, out]): Point =>
-        vertical
-          ? [x + along * chord, out * chord, base + y]
-          : [x + along * chord, side * y, centre + y * slope + out * chord]
+      outline.map(
+        ([along, out]): Point =>
+          vertical
+            ? [x + along * chord, out * chord, base + y]
+            : [x + along * chord, side * y, centre + y * slope + out * chord]
       )
     );
     // The fin carries on down into the body, where the body hides it.

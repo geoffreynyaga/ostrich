@@ -30,7 +30,10 @@ it("requires a deliberate choice and keeps predictions separate from applied dat
       <AirfoilPicker applied={null} onApply={onApply} />
     </QueryClientProvider>
   );
-  expect(screen.getByText("Pick an airfoil from the list.")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: /Clark Y Provisional/ })
+  ).toBeVisible();
+  expect(onApply).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Search or type a designation"), {
     target: { value: "0012" },
   });

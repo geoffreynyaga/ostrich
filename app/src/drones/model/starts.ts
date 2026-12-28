@@ -4,6 +4,8 @@ import {
   M_PER_FT,
   SECONDS_PER_HOUR,
 } from "../../domain/constants";
+import { DEFAULT_WING_AIRFOIL } from "../../domain/airfoil";
+import { AIRFOIL } from "./airfoil";
 import {
   altitudeUnit,
   CEILING,
@@ -92,12 +94,7 @@ import {
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
 import { fieldsOf } from "./requirements";
-import {
-  RIB_GAP_BODY,
-  RIB_GAP_TIP,
-  RIB_MATERIAL,
-  RIB_THICKNESS,
-} from "./ribs";
+import { RIB_GAP_BODY, RIB_GAP_TIP, RIB_MATERIAL, RIB_THICKNESS } from "./ribs";
 import { METHOD, REACH } from "./searchFields";
 import {
   AVIONICS_MASS,
@@ -110,12 +107,7 @@ import {
   SUBSYSTEMS_SHARE,
   USABLE_SHARE,
 } from "./sizingFields";
-import {
-  LOAD_FACTOR,
-  SPAR_MATERIAL,
-  SPAR_OUTER,
-  SPAR_WALL,
-} from "./spar";
+import { LOAD_FACTOR, SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL } from "./spar";
 import type { Draft } from "./study";
 import {
   asksStationTime,
@@ -176,7 +168,11 @@ class Filler {
   /** The number now in force: the entry when usable, otherwise the estimate. */
   put(field: NumberField, estimate: number, basis: string): number {
     const sample = this.reference?.get(field);
-    this.choose(field, sample ? toText(sample.value, 8) : toText(estimate), sample?.basis ?? basis);
+    this.choose(
+      field,
+      sample ? toText(sample.value, 8) : toText(estimate),
+      sample?.basis ?? basis
+    );
     const reading = readNumber(this.draft, field);
     return reading.status === "ok" ? reading.value : estimate;
   }
@@ -387,11 +383,7 @@ function startFlight(fill: Filler) {
     maxLift = 1;
     maxLiftBasis = `Lower because the foreplane must stall before the wing, ${GUNDLACH} section 4.4.2. Set for 1.3 on the foreplane at a 10% static margin`;
   }
-  fill.put(
-    MAX_LIFT,
-    maxLift,
-    maxLiftBasis
-  );
+  fill.put(MAX_LIFT, maxLift, maxLiftBasis);
 }
 
 /** Covers the rounding of the dimensions, so a check does not just miss. */
@@ -464,8 +456,7 @@ function startShape(fill: Filler, massKg: number) {
     threeFigures(startingArea / span / meanOfRoot),
     useAspect
       ? `Fixed span at aspect ratio 6, ${KEANE} section 3.1. This wing is too small for the estimated launch speed. Increase span or review launch speed.`
-      :
-    `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
+      : `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
   );
   const panels: { y: number; chord: number }[] = [];
   if (broken)
@@ -487,9 +478,7 @@ function startShape(fill: Filler, massKg: number) {
     SWEEP,
     tailless
       ? 30
-      : Number(
-          (Math.atan((root - tip) / 4 / (span / 2)) * DEGREES).toFixed(1)
-        ),
+      : Number((Math.atan((root - tip) / 4 / (span / 2)) * DEGREES).toFixed(1)),
     tailless
       ? `Balance without a tail, shape from ${GUNDLACH} problem 4.2`
       : "Straight quarter-chord line, for a straight spar"
@@ -503,6 +492,11 @@ function startShape(fill: Filler, massKg: number) {
     `${tailless ? "Swept mid wing" : "Unswept mid or high wing"}, ${RAYMER} Table 4.2`
   );
   fill.put(THICKNESS, 15, `Little gain below this, ${KEANE} section 3.1`);
+  fill.choose(
+    AIRFOIL,
+    DEFAULT_WING_AIRFOIL,
+    "Widely used and flat underneath, Gudmundsson section 8.2.10"
+  );
   fill.put(
     SPAN_LIMIT,
     threeFigures(1.2 * span),
@@ -527,13 +521,12 @@ function startShape(fill: Filler, massKg: number) {
         wingShare
     ),
     span,
-    area: 2 * (panels.reduce(
-      (sum, { y, chord }, index) => {
+    area:
+      2 *
+      panels.reduce((sum, { y, chord }, index) => {
         const inner = index ? panels[index - 1] : { y: 0, chord: root };
         return sum + ((inner.chord + chord) / 2) * (y - inner.y);
-      },
-      0
-    )),
+      }, 0),
     chord: mean.chord,
     quarterX: mean.x + mean.chord / 4,
   });

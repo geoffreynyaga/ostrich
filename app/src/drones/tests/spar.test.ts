@@ -54,6 +54,7 @@ test("the least depth of a tapered wing is at its tip", () => {
 test("inclined wings reduce the spar diameter that fits symmetrically for dihedral and anhedral", () => {
   const makeWing = (dihedralDeg: number) => ({
     ...wing!,
+    airfoil: "0012",
     dihedralDeg,
     stations: [
       { y: 0, x: 0, chord: 0.4 },

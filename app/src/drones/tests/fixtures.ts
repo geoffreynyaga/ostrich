@@ -30,6 +30,7 @@ export const FLYING_WING: Record<string, string> = {
   sweep: "0",
   dihedral: "0",
   thickness: "12",
+  airfoilDesignation: "clark-y",
   cruiseSpeed: "72",
   avionicsMass: "1",
   structureShare: "25",

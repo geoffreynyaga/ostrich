@@ -42,7 +42,7 @@ test("a lift rotor clears the wing until its tip reaches the leading edge", () =
 test("a lift rotor above the wing clears it, and a motor in it does not", () => {
   const middle = geometry.wing!.stations[0].x + 0.1;
   expect(hitsWith("lift", [middle, 0.8, 0.3])).toEqual([]);
-  expect(hitsWith("lift", [middle, 0.8, 0.045])).toEqual([
+  expect(hitsWith("lift", [middle, 0.8, 0.06])).toEqual([
     "Rotor touches the wing.",
   ]);
 });
@@ -65,6 +65,7 @@ test("a lift rotor near the curved leading edge matches the smooth displayed win
     thickness: 0.12,
     wing: {
       ...geometry.wing!,
+      airfoil: "0012",
       dihedralDeg: 0,
       stations: [
         { y: 0, x: 0, chord: 0.4 },
@@ -89,18 +90,21 @@ test("a lift rotor near the curved leading edge matches the smooth displayed win
   expect(check(7.0)).toEqual([]);
 });
 
-test.each(["h", "x"])("no suggested position puts a propeller of an %s layout into the airframe", (liftLayout) => {
-  for (const design of DESIGNS) {
-    const { preview } = startsOf(
-      createStudy("Any", { ...design.choices, liftLayout }).draft
-    );
-    const plan = geometryOf(preview);
-    const drawn = equipment(preview, plan, null).map((part) => ({
-      ...part,
-      sizeMm: drawnSize(part),
-      propDiameterMm:
-        part.propDiameterMm ?? part.estimate?.propDiameterMm ?? null,
-    }));
-    expect(airframeHits(plan, drawn), design.id).toEqual([]);
+test.each(["h", "x"])(
+  "no suggested position puts a propeller of an %s layout into the airframe",
+  (liftLayout) => {
+    for (const design of DESIGNS) {
+      const { preview } = startsOf(
+        createStudy("Any", { ...design.choices, liftLayout }).draft
+      );
+      const plan = geometryOf(preview);
+      const drawn = equipment(preview, plan, null).map((part) => ({
+        ...part,
+        sizeMm: drawnSize(part),
+        propDiameterMm:
+          part.propDiameterMm ?? part.estimate?.propDiameterMm ?? null,
+      }));
+      expect(airframeHits(plan, drawn), design.id).toEqual([]);
+    }
   }
-});
+);

@@ -1,9 +1,10 @@
 import { z } from "zod";
 
+import { airfoilSection } from "../../domain/airfoil";
 import { altitudeProfile } from "./altitudeFields";
 import {
   dynamicViscosityPaS,
-  selectedAirfoil,
+  airfoilProblem,
   speedOfSoundMps,
 } from "./airfoil";
 import { boomPairs, readBoom } from "./boom";
@@ -17,7 +18,6 @@ import {
   meanChord,
   sideArea,
   trueArea,
-  wettedFactor,
 } from "./geometry";
 import { LAUNCH } from "./launchFields";
 import {
@@ -27,6 +27,7 @@ import {
   selectedLift,
 } from "./liftSystem";
 import { envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
+import { perimeterOf } from "./section";
 import { CRUISE_SPEED, FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
 
@@ -109,6 +110,7 @@ export interface DragBuildup {
 export interface DragBlocked {
   status: "blocked";
   message: string;
+  step?: "airfoil";
 }
 
 /** Mixed laminar (Blasius) + turbulent (Prandtl-Schlichting) flat-plate Cf. */
@@ -132,8 +134,11 @@ export function surfaceFormFactor(
   sweepDeg: number
 ): number {
   const sweepRad = (sweepDeg * Math.PI) / 180;
-  const machTerm = mach > 0.05 ? 1.34 * mach ** 0.18 * Math.cos(sweepRad) ** 0.28 : 1;
-  return (1 + (0.6 / maxThicknessX) * tc + 100 * tc ** 4) * Math.max(1, machTerm);
+  const machTerm =
+    mach > 0.05 ? 1.34 * mach ** 0.18 * Math.cos(sweepRad) ** 0.28 : 1;
+  return (
+    (1 + (0.6 / maxThicknessX) * tc + 100 * tc ** 4) * Math.max(1, machTerm)
+  );
 }
 
 /** Raymer 6th ed., Eq. 12.31 fuselage form factor from fineness ratio f = L/D. */
@@ -155,6 +160,12 @@ function surfaceMidSweepDeg(surface: Surface): number {
  * (Raymer Ch. 12 & Gundlach Ch. 5). Excludes manned cockpit and piston cooling drag.
  */
 export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
+  if (airfoilProblem(draft))
+    return {
+      status: "blocked",
+      step: "airfoil",
+      message: "Confirm the wing airfoil to calculate component drag.",
+    };
   const geometry = geometryOf(draft);
   if (
     !geometry.wing ||
@@ -178,7 +189,10 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
   const { elevationM, phases } = altitudeProfile(draft);
   const altM = Math.min(
     11000,
-    Math.max(0, (elevationM ?? 0) + Math.max(0, ...phases.map((p) => p.heightM ?? 0)))
+    Math.max(
+      0,
+      (elevationM ?? 0) + Math.max(0, ...phases.map((p) => p.heightM ?? 0))
+    )
   );
   const speedMps = speed.value / 3.6;
   const rho = densityKgM3(altM);
@@ -188,21 +202,33 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
 
   const wingLam =
     (readNumber(draft, WING_LAMINAR_SHARE).status === "ok"
-      ? (readNumber(draft, WING_LAMINAR_SHARE) as { status: "ok"; value: number }).value
+      ? (
+          readNumber(draft, WING_LAMINAR_SHARE) as {
+            status: "ok";
+            value: number;
+          }
+        ).value
       : 25) / 100;
   const bodyLam =
     (readNumber(draft, BODY_LAMINAR_SHARE).status === "ok"
-      ? (readNumber(draft, BODY_LAMINAR_SHARE) as { status: "ok"; value: number }).value
+      ? (
+          readNumber(draft, BODY_LAMINAR_SHARE) as {
+            status: "ok";
+            value: number;
+          }
+        ).value
       : 10) / 100;
   const excShare =
     (readNumber(draft, EXCRESCENCE_SHARE).status === "ok"
-      ? (readNumber(draft, EXCRESCENCE_SHARE) as { status: "ok"; value: number }).value
+      ? (
+          readNumber(draft, EXCRESCENCE_SHARE) as {
+            status: "ok";
+            value: number;
+          }
+        ).value
       : 5) / 100;
 
-  const airfoil = selectedAirfoil(draft, geometry.thickness * 100);
-  const xcMax = airfoil.section?.maxThicknessPosition ?? 0.3;
   const tc = geometry.thickness;
-  const wetMult = wettedFactor(tc);
   const items: DragItem[] = [];
 
   const addSurface = (surface: Surface, interference: number) => {
@@ -215,10 +241,16 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
     const exposed = surface.vertical
       ? sideArea(surface.stations, 0)
       : trueArea(2 * sideArea(surface.stations, covered), surface.dihedralDeg);
-    const swet = wetMult * exposed;
+    const swet = perimeterOf(surface.airfoil, tc) * exposed;
     const re = (rho * speedMps * mac) / mu;
     const cf = mixedSkinFriction(re, mach, wingLam);
-    const ff = surfaceFormFactor(tc, xcMax, mach, surfaceMidSweepDeg(surface));
+    const { maxThicknessPosition } = airfoilSection(surface.airfoil);
+    const ff = surfaceFormFactor(
+      tc,
+      maxThicknessPosition,
+      mach,
+      surfaceMidSweepDeg(surface)
+    );
     const cd0 = (cf * ff * interference * swet) / sRef;
     items.push({
       id: surface.id,
@@ -274,7 +306,7 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
       const swet = Math.PI * d * boomLen;
       const re = (rho * speedMps * (boomLen / pairs.length)) / mu;
       const cf = mixedSkinFriction(re, mach, 0.1);
-      const ff = fuselageFormFactor((boomLen / pairs.length) / d);
+      const ff = fuselageFormFactor(boomLen / pairs.length / d);
       // Add modest frontal drag for boom ends + motor pods (Raymer Table 12.6).
       const podArea = LIFT_ROTORS * (Math.PI * (d * 1.5) ** 2);
       const cd0 = (cf * ff * 1.1 * swet + 0.35 * podArea) / sRef;

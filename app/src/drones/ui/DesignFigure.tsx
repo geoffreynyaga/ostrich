@@ -13,6 +13,7 @@ import {
 import { toText } from "../model/fields";
 import { bodyCutAt, bodyCuts, bodyLoop, cutRing } from "../model/geometry";
 import { seatOf } from "../model/mesh";
+import { sectionLoop, SMOOTH_SECTION } from "../model/section";
 
 const WIDTH = 900;
 const HEIGHT = 500;
@@ -23,6 +24,14 @@ const partsOf = ({ surfaces, wing }: Geometry) =>
   [...surfaces, wing].filter((part) => part !== null);
 
 const tipOf = ({ stations }: Surface) => stations[stations.length - 1];
+
+/** Lowest and highest point of a section from its chord line, over the chord. */
+function depthOf({ airfoil }: Surface, thickness: number): [number, number] {
+  const heights = sectionLoop(airfoil, thickness, SMOOTH_SECTION).map(
+    ([, z]) => z
+  );
+  return [Math.min(...heights), Math.max(...heights)];
+}
 
 const riseOf = (part: Surface) =>
   tipOf(part).y * Math.tan((part.dihedralDeg * Math.PI) / 180);
@@ -53,8 +62,9 @@ function extent(shape: Geometry, view: "plan" | "front") {
                 const up =
                   seatOf(part, body).centre +
                   s.y * Math.tan((part.dihedralDeg * Math.PI) / 180);
-                const radius = ((shape.thickness ?? 0) * s.chord) / 2;
-                return [-up - radius, -up + radius];
+                return depthOf(part, shape.thickness ?? 0).map(
+                  (height) => -up - height * s.chord
+                );
               })
         );
   if (body)
@@ -136,18 +146,15 @@ export function DesignFigure({
           .map((s) => ({ ...s, y: -s.y })),
         ...part.stations,
       ];
-      const side = (n: number) =>
+      const [bottom, top] = depthOf(part, shape.thickness);
+      const side = (height: number) =>
         sections.map(
           (s) =>
             across(s.y) +
             "," +
-            down(
-              -seat -
-                Math.abs(s.y) * angle +
-                (n * s.chord * shape.thickness!) / 2
-            )
+            down(-seat - Math.abs(s.y) * angle - height * s.chord)
         );
-      return "M" + [...side(-1), ...side(1).reverse()].join("L") + "Z";
+      return "M" + [...side(top), ...side(bottom).reverse()].join("L") + "Z";
     }
     const tip = down(-riseOf(part));
     return `M${across(-y)} ${tip}L${centre} ${down(0)}L${across(y)} ${tip}`;

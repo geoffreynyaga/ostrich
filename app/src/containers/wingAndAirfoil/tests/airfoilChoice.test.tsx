@@ -95,9 +95,9 @@ it("says which airfoil is in use and releases the sheet once one is applied", as
   use();
 
   expect(screen.getByText("The wing uses NACA 4412")).toBeVisible();
-  expect(screen.getByRole("button", { name: /^NACA 4412(?!\d)/ })).toHaveTextContent(
-    "In use"
-  );
+  expect(
+    screen.getByRole("button", { name: /^NACA 4412(?!\d)/ })
+  ).toHaveTextContent("In use");
   expect(screen.queryByText("The wing has no airfoil yet.")).toBeNull();
   expect(title()).toMatch(/^The wing stalls at/);
   expect(entry("thicknessToChord")).toHaveValue("0.12");
@@ -134,7 +134,9 @@ it("accepts airfoil values typed by hand", () => {
   // The same figure as the hidden placeholder still counts once it is typed.
   type("sectionMomentSlope", "-0.092");
 
-  expect(screen.getByText("The wing uses the values you entered")).toBeVisible();
+  expect(
+    screen.getByText("The wing uses the values you entered")
+  ).toBeVisible();
   expect(screen.queryByText("The wing has no airfoil yet.")).toBeNull();
 
   type("clmaxAtRe3M", "1.4");
@@ -152,7 +154,9 @@ it("keeps the other values when one of an applied airfoil is changed", async () 
   use();
   type("thicknessToChord", "0.13");
 
-  expect(screen.getByText("The wing uses the values you entered")).toBeVisible();
+  expect(
+    screen.getByText("The wing uses the values you entered")
+  ).toBeVisible();
   expect(confirmButton()).toBeVisible();
 });
 
@@ -162,7 +166,9 @@ it("leaves a sheet confirmed without an airfoil confirmed, and reminds", () => {
   renderSheet(store);
 
   expect(screen.getByText(/^Later sheets use these values/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Choose an airfoil" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Choose an airfoil" })
+  ).toBeVisible();
   expect(title()).toBe("Wing and airfoil");
   expect(store.get(committedStagesAtom).wingAndAirfoil).toBe(true);
 });
@@ -188,4 +194,24 @@ it("asks again after the entries are reset", async () => {
 
   expect(screen.getByText("The wing has no airfoil yet.")).toBeVisible();
   expect(confirmButton()).toBeNull();
+});
+
+it("offers Clark Y first as a provisional suggestion with 4412 second, and withholds CL max without tunnel data", () => {
+  const store = renderSheet();
+
+  const list = screen
+    .getByLabelText("Search or type a designation")
+    .parentElement!.querySelector("ul")!;
+  const items = within(list).getAllByRole("button");
+  expect(items[0]).toHaveTextContent(/Clark Y/);
+  expect(items[0]).toHaveTextContent(/Provisional/);
+  expect(items[1]).toHaveTextContent(/NACA 4412/);
+  expect(screen.getByText(/Clark Y is suggested/)).toBeVisible();
+
+  use();
+  expect(screen.getByText("The wing uses Clark Y")).toBeVisible();
+  expect(store.get(wingSectionNameAtom)).toBe("Clark Y");
+  expect(entry("clmaxAtRe3M")).toHaveValue("");
+  expect(screen.queryByText("Clean stall speed")).toBeNull();
+  expect(screen.getByText("Wing CL max is not available yet.")).toBeVisible();
 });

@@ -11,7 +11,8 @@ import {
   type NumberField,
 } from "./fields";
 import { bodyWidthAt, type Station } from "./geometry";
-import { sectionLoop, SMOOTH, type Face, type Point } from "./mesh";
+import type { Face, Point } from "./mesh";
+import { sectionLoop, SMOOTH_SECTION } from "./section";
 import { readSpar, sparFitsAt, sparPlaneAxes } from "./spar";
 import type { Draft } from "./study";
 import { MM_PER_M, TUBE_MATERIALS } from "./tube";
@@ -242,9 +243,10 @@ export function ribPlan(
   const armIntervals = edgesOf(parts, ["lift", "motor"]);
   const boxIntervals = edgesOf(parts, ["servo", "esc"]);
   const blocked = mergeIntervals(
-    [...armIntervals, ...boxIntervals].map(
-      ([a, b]): [number, number] => [a - half, b + half]
-    )
+    [...armIntervals, ...boxIntervals].map(([a, b]): [number, number] => [
+      a - half,
+      b + half,
+    ])
   );
   const inside = (y: number) => y > side + 2 * half && y < tip - 2 * half;
   const arms = armIntervals
@@ -352,11 +354,9 @@ function outlineAt(
 ): Face {
   const { x, chord } = sectionAt(wing, y);
   const z = y * Math.tan((wing.dihedralDeg * Math.PI) / 180);
-  return sectionLoop(thickness, SMOOTH.section).map(([along, up]): Point => [
-    x + along * chord,
-    side * y,
-    z + up * chord,
-  ]);
+  return sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION).map(
+    ([along, up]): Point => [x + along * chord, side * y, z + up * chord]
+  );
 }
 
 /** Every rib of both halves as flat faces, for drawing. */
@@ -422,7 +422,7 @@ export function ribsKg(
     spar.status === "ok" && plane
       ? (Math.PI / 4) * (spar.tube.outerMm / MM_PER_M) ** 2 * plane.stretch
       : 0;
-  const shape = areaOf(sectionLoop(thickness, SMOOTH.section));
+  const shape = areaOf(sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION));
   const area = places.reduce((sum, y) => {
     const cutout =
       spar.status === "ok" &&

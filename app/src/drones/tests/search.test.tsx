@@ -2,10 +2,16 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import handLaunched from "../model/designs/hand-launched-survey.json";
+import { airfoilSection } from "../../domain/airfoil";
 import { AIRFOIL_KEY } from "../model/airfoil";
-import { toggleLock, writeChoices } from "../model/fields";
+import { toText, toggleLock, writeChoices } from "../model/fields";
 import { judge, score as scoreOf } from "../model/objectives";
-import { runSearch, sameStart, searchKey, type SearchState } from "../model/search";
+import {
+  runSearch,
+  sameStart,
+  searchKey,
+  type SearchState,
+} from "../model/search";
 import {
   AIRFOIL_GROUP,
   groupProblem,
@@ -89,7 +95,9 @@ test("every shown design passes when judged again from its text", () => {
 test("no ranked design beats an unbeaten one", () => {
   const { unbeaten, best } = finish(draftWith());
   const worse = ([mass, , , , span]: number[], other: number[]) =>
-    other[0] <= mass && other[4] <= span && (other[0] < mass || other[4] < span);
+    other[0] <= mass &&
+    other[4] <= span &&
+    (other[0] < mass || other[4] < span);
   unbeaten.forEach(({ values }) =>
     best.forEach((item) => expect(worse(values, item.values)).toBe(false))
   );
@@ -105,16 +113,17 @@ test("using a find keeps its results, changing the mission does not", () => {
   const draft = draftWith();
   const [{ choices }] = finish(draft, 60).best;
   expect(searchKey(writeChoices(draft, choices))).toBe(searchKey(draft));
-  expect(searchKey(draftWith({ payloadMass: "6" }))).not.toBe(
-    searchKey(draft)
-  );
+  expect(searchKey(draftWith({ payloadMass: "6" }))).not.toBe(searchKey(draft));
   expect(searchKey(draftWith({ "weight.mass": "10" }))).not.toBe(
     searchKey(draft)
   );
 });
 
 test("evolution replays, keeps locks and starts from the random designs", () => {
-  const draft = toggleLock(draftWith({ searchMethod: "evolution" }), "tipChord");
+  const draft = toggleLock(
+    draftWith({ searchMethod: "evolution" }),
+    "tipChord"
+  );
   const first = finish(draft, 150);
   expect(first).toEqual(finish(draft, 150));
   first.best.forEach(({ choices }) =>
@@ -196,9 +205,7 @@ test("a find can be pinned without changing the current design", async () => {
   await user.click(first);
   expect(screen.getByRole("button", { name: "Resume" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Keep and pin" }));
-  await vi.waitFor(() =>
-    expect(rows.get(study.id)?.pins).toHaveLength(1)
-  );
+  await vi.waitFor(() => expect(rows.get(study.id)?.pins).toHaveLength(1));
   expect(rows.get(study.id)?.draft.choices.span).toBe("4");
 });
 
@@ -236,9 +243,9 @@ test("a group that cannot vary says what it needs", () => {
     "This layout has no tailplane"
   );
   expect(ids(wingOnly)).not.toContain("tailplaneSpan");
-  expect(groupProblem(surveyWith({ [AIRFOIL_KEY]: "" }), AIRFOIL_GROUP)).toEqual(
-    { reason: "Choose an airfoil first", step: "design" }
-  );
+  expect(
+    groupProblem(surveyWith({ [AIRFOIL_KEY]: "" }), AIRFOIL_GROUP)
+  ).toEqual({ reason: "Choose an airfoil first", step: "airfoil" });
   expect(groupProblem(surveyWith({ hardwareId: "" }), POWER_GROUP)?.step).toBe(
     "equipment"
   );
@@ -261,7 +268,12 @@ test("another airfoil carries its thickness, friction and lift", () => {
   const same = feasible.find(({ choices }) => choices[AIRFOIL_KEY] === "4415");
   expect(same?.choices).toEqual({ [AIRFOIL_KEY]: "4415" });
   const other = feasible.find(({ choices }) => choices[AIRFOIL_KEY] !== "4415");
-  expect(other?.choices.thickness).toBe("12");
+  expect(other?.choices.thickness).toBe(
+    toText(
+      airfoilSection(other!.choices[AIRFOIL_KEY]).thicknessToChord * 100,
+      1
+    )
+  );
   expect(other?.choices.friction).not.toBe(draft.choices.friction);
   expect(other?.choices.maxLift).not.toBe(draft.choices.maxLift);
   feasible.forEach(({ choices, values }) => {
@@ -302,7 +314,9 @@ test("a point on the chart selects a design and only Apply changes the study", a
     await screen.findByRole("checkbox", { name: "Tailplane" })
   ).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Start search" }));
-  const [point] = await screen.findAllByRole("button", { name: /best design:/ });
+  const [point] = await screen.findAllByRole("button", {
+    name: /best design:/,
+  });
   await user.click(point);
   expect(screen.getByRole("columnheader", { name: "Change" })).toBeVisible();
   expect(rows.get(study.id)?.draft.choices.span).toBe("4");

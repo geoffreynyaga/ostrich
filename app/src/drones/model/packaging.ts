@@ -1,4 +1,3 @@
-import { sectionDepth } from "./mesh";
 import { z } from "zod";
 import type { Geometry, Body } from "./designFields";
 import {
@@ -13,6 +12,7 @@ import { readChoice, readText } from "./fields";
 import { MOUNT } from "./payloadFields";
 import { stretchesHolding } from "./geometry";
 import { airframeHits, turns } from "./propellerClearance";
+import { sectionHeights } from "./section";
 import type { Draft } from "./study";
 import { readSpar, sparBox } from "./spar";
 
@@ -61,14 +61,17 @@ export function bodyRail(body: Body, part: Part): [number, number] | null {
 const inRails = (rails: [number, number][], xMm: number) =>
   rails.some(([low, high]) => xMm >= low && xMm <= high);
 
-// Test both chordwise ends at each panel boundary and both spanwise
-// ends of the box. In a straight tapered panel each section facet is planar.
+const CHORDWISE_CHECKS = 8;
+
+// Test along the chord at each panel boundary and both spanwise ends of the
+// box. In a straight tapered panel each section facet is planar.
 // This is an outer-envelope test, before skin, spar and wiring allowances.
 export function insideWing({ wing, thickness }: Geometry, part: Part) {
   if (!wing || !thickness || !part.sizeMm) return null;
   const [x, y, z] = part.point;
   const [dx, dy, dz] = part.sizeMm.map((n) => n / 2000);
   const { stations, dihedralDeg } = wing;
+  const heightsAt = sectionHeights(wing.airfoil, thickness);
   const inner = Math.max(0, Math.abs(y) - dy);
   const outer = Math.abs(y) + dy;
   const cuts = stations
@@ -82,10 +85,12 @@ export function insideWing({ wing, thickness }: Geometry, part: Part) {
     const t = (at - a.y) / (b.y - a.y);
     const chord = a.chord + t * (b.chord - a.chord);
     const edge = a.x + t * (b.x - a.x);
-    const need =
-      2 * (Math.abs(z - at * Math.tan((dihedralDeg * Math.PI) / 180)) + dz);
-    return [x - dx, x + dx].every(
-      (end) => sectionDepth((end - edge) / chord) * chord * thickness >= need
+    const up = z - at * Math.tan((dihedralDeg * Math.PI) / 180);
+    return Array.from({ length: CHORDWISE_CHECKS + 1 }, (_, i) => {
+      const along = x - dx + (2 * dx * i) / CHORDWISE_CHECKS;
+      return heightsAt((along - edge) / chord);
+    }).every(
+      ([bottom, top]) => top * chord >= up + dz && bottom * chord <= up - dz
     );
   });
 }

@@ -59,6 +59,7 @@ const volume = (faces: Face[]) =>
 const PLANE = {
   ...FLYING_WING,
   layout: "conventional",
+  airfoilDesignation: "clark-y",
   dihedral: "2",
   thickness: "12",
   bodyShape: "sections",
@@ -121,17 +122,14 @@ test("the shape passes through every section and never swells between them", () 
 test("a raised tail lifts the surfaces on it, not the wing", () => {
   const { draft, body } = planeBody();
   const geometry = geometryOf(draft);
-  const low = (id: string) =>
+  const low = (id: string, airframe = geometry) =>
     Math.min(
-      ...partFaces(geometry, 0.12)
+      ...partFaces(airframe, 0.12)
         .find((part) => part.id === id)!
         .faces.flat()
         .map(([, , z]) => z)
     );
-  expect(low("wing")).toBeCloseTo(
-    (-0.12 * Number(geometry.wing!.stations[0].chord)) / 2,
-    6
-  );
+  expect(low("wing")).toBeCloseTo(low("wing", { ...geometry, body: null }), 6);
   expect(low("tailplane")).toBeGreaterThan(0);
   expect(bodyTopAt(body, 0.9)).toBeGreaterThan(bodyCutAt(body, 1.4).centre);
 });

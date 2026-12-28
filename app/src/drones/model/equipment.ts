@@ -13,6 +13,7 @@ import { readChoice, readText, toText } from "./fields";
 import type { Point } from "./mesh";
 import { bodyCutAt } from "./geometry";
 import { ENVELOPE, envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
+import { camberAt, sectionLoop, SMOOTH_SECTION } from "./section";
 import type { Draft } from "./study";
 
 import {
@@ -334,9 +335,11 @@ export function equipment(
   const lift = selectedLift(draft);
   const liftShown =
     lift ?? drawnLift(kit, result?.loadedKg ?? roughKg.Loaded ?? null);
-  const products: Partial<
-    Record<Kind, { kg: number; sizeMm: Point } | null>
-  > = { ...(kit && { motor: kit.motor, esc: kit.esc, battery: kit.battery }), lift };
+  const products: Partial<Record<Kind, { kg: number; sizeMm: Point } | null>> =
+    {
+      ...(kit && { motor: kit.motor, esc: kit.esc, battery: kit.battery }),
+      lift,
+    };
   const liftBattery = selectedLiftBattery(draft);
   if (liftBattery) products.battery = liftBattery;
   const drives: Partial<
@@ -349,8 +352,7 @@ export function equipment(
     budgets.set("Fuel", result.energy.fuel.reserveKg);
   const boom = readBoom(preview);
   const boomMm = boom.status === "ok" ? boom.tube.outerMm : undefined;
-  const boomMaterial =
-    boom.status === "ok" ? boom.tube.material.id : undefined;
+  const boomMaterial = boom.status === "ok" ? boom.tube.material.id : undefined;
   const engineShown: SizeEstimate | null = engine && {
     name: `${engine.name} drawing`,
     sizeMm: engine.boxMm,
@@ -429,7 +431,11 @@ export function equipment(
       ...extra,
     });
   };
-  const centre = (fraction: number): Point => [nose + fraction * bay, 0, 0];
+  const centre = (fraction: number): Point => [
+    nose + fraction * bay,
+    0,
+    body ? 0 : camberAt(wing.airfoil, fraction) * root,
+  ];
   add(
     "battery",
     petrol ? "Lift and electronics battery" : "Main battery",
@@ -452,6 +458,12 @@ export function equipment(
       Math.abs(y) * Math.tan((wing.dihedralDeg * Math.PI) / 180),
     ];
   };
+  /** Midway between the upper and lower surface, where a part has most room. */
+  const inWingAt = (y: number, fraction: number): Point => {
+    const [x, , z] = wingAt(y, fraction);
+    const chord = wingAt(y, 1)[0] - wingAt(y, 0)[0];
+    return [x, y, z + camberAt(wing.airfoil, fraction) * chord];
+  };
   if (plan.carriesLoad) {
     const camera = draft.choices.payloadShape === "camera";
     const name = camera ? "Camera payload" : "Payload";
@@ -462,7 +474,12 @@ export function equipment(
       envelopeMm(draft) ??
       rough?.sizeMm ?? [0, 0, 0]
     ).map((mm) => mm / 1000);
-    const deep = geometry.thickness ?? 0;
+    /** Lowest point of the wing section below its chord line, over the chord. */
+    const below = Math.min(
+      ...sectionLoop(wing.airfoil, geometry.thickness ?? 0, SMOOTH_SECTION).map(
+        ([, z]) => z
+      )
+    );
     // Each mount has its own ID, so a position never carries over to another.
     if (mount === "wing")
       for (const side of [-1, 1]) {
@@ -481,8 +498,9 @@ export function equipment(
           [
             edge + Math.max(length / 2, chord / 4),
             side * y,
-            wingAt(Math.max(0, y - width / 4), 0)[2] -
-              (deep * chord + height) / 2,
+            wingAt(Math.max(0, y - width / 4), 0)[2] +
+              below * chord -
+              height / 2,
           ],
           1 / 2,
           {
@@ -496,7 +514,7 @@ export function equipment(
       }
     else {
       const [x] = centre(0.22);
-      const under = body ? underside(body, x, length) : (-deep * root) / 2;
+      const under = body ? underside(body, x, length) : below * root;
       add(
         mount === "belly" ? "payloadBelly" : "payload",
         name,
@@ -588,7 +606,7 @@ export function equipment(
       "ESC" + suffix,
       "esc",
       "Propulsion",
-      centreline ? centre(0.35) : wingAt(y, 0.4),
+      centreline ? centre(0.35) : inWingAt(y, 0.4),
       359 / 1201 / motors
     );
   }
@@ -598,7 +616,7 @@ export function equipment(
       side < 0 ? "Left servo" : "Right servo",
       "servo",
       "Subsystems",
-      wingAt(side * half * 0.7, 0.73),
+      inWingAt(side * half * 0.7, 0.73),
       58 / (116 + 300 + 42)
     );
   }
@@ -669,7 +687,9 @@ export function equipment(
     };
     const tail = geometry.surfaces.find(({ id }) => id === TAILPLANE.id);
     const tailTip = tail ? tail.stations[tail.stations.length - 1].y : 0;
-    const tailFront = tail ? Math.min(...tail.stations.map(({ x }) => x)) : Infinity;
+    const tailFront = tail
+      ? Math.min(...tail.stations.map(({ x }) => x))
+      : Infinity;
     const foreTip = foreplane
       ? foreplane.stations[foreplane.stations.length - 1].y
       : 0;
@@ -683,7 +703,8 @@ export function equipment(
           ...wingMotors
             .filter(
               (part) =>
-                part.point[0] > Math.min(...edgesAt(part.point[1], 0)) - 2 * reach &&
+                part.point[0] >
+                  Math.min(...edgesAt(part.point[1], 0)) - 2 * reach &&
                 Math.abs(part.point[1] - y) < reach + drawnRadius(part) - 1e-9
             )
             .map((part) => part.point[0] - (drawnSize(part)?.[0] ?? 0) / 2000)
@@ -796,7 +817,7 @@ export function equipment(
           "esc",
           "Propulsion",
           // Beside the boom, which runs through the wing.
-          wingAt(side * Math.min(half, beside + 0.05), 0.4),
+          inWingAt(side * Math.min(half, beside + 0.05), 0.4),
           359 / 1201 / motors
         );
         continue;
@@ -806,11 +827,7 @@ export function equipment(
         `Lift motor, ${inFront ? "front" : "rear"} ${sideName}`,
         "lift",
         "Lift rotors",
-        [
-          x,
-          y,
-          boomZ + ((boomMm ?? 0) + liftShown.sizeMm[2]) / 2000,
-        ],
+        [x, y, boomZ + ((boomMm ?? 0) + liftShown.sizeMm[2]) / 2000],
         1 / liftMotors(draft),
         { ...carried, benchKg: lift?.test.thrustKg ?? null }
       );

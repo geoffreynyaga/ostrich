@@ -11,7 +11,10 @@ import { CRUISE_SPEED } from "./sizingFields";
 import type { Draft } from "./study";
 import { solveLattice } from "./vortexLattice";
 
-const pct = z.number().positive("Enter a value above zero.").lt(100, "Must stay below 100%.");
+const pct = z
+  .number()
+  .positive("Enter a value above zero.")
+  .lt(100, "Must stay below 100%.");
 
 export const AILERON_INNER_PCT: NumberField = {
   id: "ctrlAileronInnerPct",
@@ -112,6 +115,8 @@ export interface ControlAnalysis {
   verticalTailVolume: number | null;
   cruiseTrimDeflectionDeg: number | null;
   trimWithinLimits: boolean | null;
+  /** The trim is held back until the airfoil is confirmed. */
+  trimNeedsAirfoil: boolean;
   notes: string[];
 }
 
@@ -149,7 +154,8 @@ export function controlAnalysis(
   if (ev.status !== "ok") {
     return {
       status: "blocked",
-      message: "Complete Sizing, Energy, and Evidence to evaluate roll and trim.",
+      message:
+        "Complete Sizing, Energy, and Evidence to evaluate roll and trim.",
     };
   }
 
@@ -200,7 +206,9 @@ export function controlAnalysis(
     rollMomentNm > 0 ? (ixx * steadyRollRateRadS) / rollMomentNm : 0;
   const bank45Rad = Math.PI / 4;
   const timeTo45DegS =
-    steadyRollRateRadS > 0 ? bank45Rad / steadyRollRateRadS + tauRoll : Infinity;
+    steadyRollRateRadS > 0
+      ? bank45Rad / steadyRollRateRadS + tauRoll
+      : Infinity;
   const rollTargetMet = timeTo45DegS <= 1.5;
 
   // Empennage volumes (Keane §4.9 / Raymer §6.5)
@@ -243,11 +251,10 @@ export function controlAnalysis(
 
   // Pitch trim estimate at cruise (Sadraey §12.4)
   const elevatorChordPct = numOr(draft, ELEVATOR_CHORD_PCT, 35);
-  const airfoil = selectedAirfoil(
-    draft,
-    geometry.thickness !== null ? geometry.thickness * 100 : 12
-  );
-  const cm0 = airfoil.section?.theory.momentCoefficientQuarterChord ?? 0;
+  const airfoil = selectedAirfoil(draft);
+  const cm0 = airfoil.isConfirmed
+    ? airfoil.section!.theory.momentCoefficientQuarterChord
+    : null;
   const vCruise = numOr(draft, CRUISE_SPEED, 72) / 3.6;
   const clCruise =
     (ev.takeoffKg * GRAVITY_MPS2) /
@@ -255,12 +262,18 @@ export function controlAnalysis(
 
   let cruiseTrimDeflectionDeg: number | null = null;
   let trimWithinLimits: boolean | null = null;
-  if (hTail && horizontalTailVolume && staticMarginLaunchPct !== null) {
+  if (
+    hTail &&
+    horizontalTailVolume &&
+    staticMarginLaunchPct !== null &&
+    cm0 !== null
+  ) {
     const tauE = flapEffectiveness(elevatorChordPct / 100);
     const tailAr =
       (2 * hTail.stations[hTail.stations.length - 1].y) ** 2 /
       Math.max(1e-4, surfaceArea(hTail));
-    const clAlphaTail = (2 * Math.PI * tailAr) / (2 + Math.sqrt(tailAr ** 2 + 4));
+    const clAlphaTail =
+      (2 * Math.PI * tailAr) / (2 + Math.sqrt(tailAr ** 2 + 4));
     const cmDeltaE = -clAlphaTail * 0.9 * horizontalTailVolume * tauE;
     const sm = staticMarginLaunchPct / 100;
     const cmReq = cm0 - clCruise * sm;
@@ -275,7 +288,11 @@ export function controlAnalysis(
       `Launch static margin (${staticMarginLaunchPct.toFixed(1)}% MAC) is below the 5–15% typical UAV range (Gundlach §4).`
     );
   }
-  if (horizontalTailVolume !== null && layout === "conventional" && horizontalTailVolume < 0.35) {
+  if (
+    horizontalTailVolume !== null &&
+    layout === "conventional" &&
+    horizontalTailVolume < 0.35
+  ) {
     notes.push(
       `Horizontal tail volume (${horizontalTailVolume.toFixed(2)}) is below the 0.40–0.60 range typical for conventional UAVs (Keane Ch. 4).`
     );
@@ -311,6 +328,7 @@ export function controlAnalysis(
     verticalTailVolume,
     cruiseTrimDeflectionDeg,
     trimWithinLimits,
+    trimNeedsAirfoil: Boolean(hTail) && cm0 === null,
     notes,
   };
 }

@@ -23,7 +23,7 @@ export function AerodynamicsStep() {
     showComparison: true,
   });
 
-  const { seed, missing, noAirfoil, cgMissing } = useAerodynamicsSeed();
+  const { seed, missing, cgMissing } = useAerodynamicsSeed();
   const lab = useAerodynamicsLab(`drone-${study.id}`, seed);
   const baseline = lab.result?.baseline ?? null;
 
@@ -32,9 +32,7 @@ export function AerodynamicsStep() {
     : "Aerodynamics";
   let bodyContent = (
     <Unavailable>
-      <p className="m-0 mb-3">
-        Waiting for:
-      </p>
+      <p className="m-0 mb-3">Waiting for:</p>
       <dl className="m-0 grid grid-cols-[minmax(100px,auto)_1fr] gap-x-6 gap-y-2.5 text-copy">
         {missing.map((gap) => (
           <div key={gap.stepPath} className="contents">
@@ -65,9 +63,7 @@ export function AerodynamicsStep() {
   } else if (seed && lab.error) {
     bodyContent = <Unavailable>{lab.error}</Unavailable>;
   } else if (seed) {
-    bodyContent = (
-      <Unavailable>Calculating…</Unavailable>
-    );
+    bodyContent = <Unavailable>Calculating…</Unavailable>;
   }
 
   return (
@@ -118,30 +114,17 @@ export function AerodynamicsStep() {
         ) : undefined
       }
       after={
-        seed && (cgMissing || noAirfoil) ? (
+        seed && cgMissing ? (
           <PanelSection>
-            {noAirfoil ? (
-              <p className="m-0 text-small text-ink-muted">
-                Symmetric section. Choose an airfoil in{" "}
-                <Link
-                  to={`/drones/${study.id}/design`}
-                  className="text-ink underline underline-offset-4"
-                >
-                  Design
-                </Link>
-              </p>
-            ) : null}
-            {cgMissing ? (
-              <p className="m-0 text-small text-ink-muted">
-                Balance not set. Place the parts in{" "}
-                <Link
-                  to={`/drones/${study.id}/equipment`}
-                  className="text-ink underline underline-offset-4"
-                >
-                  Equipment
-                </Link>
-              </p>
-            ) : null}
+            <p className="m-0 text-small text-ink-muted">
+              Balance not set. Place the parts in{" "}
+              <Link
+                to={`/drones/${study.id}/equipment`}
+                className="text-ink underline underline-offset-4"
+              >
+                Equipment
+              </Link>
+            </p>
           </PanelSection>
         ) : undefined
       }

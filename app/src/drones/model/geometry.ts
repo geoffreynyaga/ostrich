@@ -97,13 +97,6 @@ export function meanChord(stations: Station[]): { chord: number; x: number } {
   return { chord: chordSquared / area, x: moment / area };
 }
 
-/**
- * Wetted over exposed area. Raymer, 6th ed., Eqs. 7.11 and 7.12: a thin
- * section wets little more than its two sides, a thicker one adds curvature.
- */
-export const wettedFactor = (thickness: number): number =>
-  thickness < 0.05 ? 2.003 : 1.977 + 0.52 * thickness;
-
 /** The panel's own area is its plan view divided by the dihedral cosine. */
 export const trueArea = (planArea: number, dihedralDeg: number): number =>
   planArea / Math.cos(dihedralDeg * DEGREES);

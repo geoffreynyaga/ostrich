@@ -17,6 +17,7 @@ import {
   type SectionPoint,
   type SectionPolarSummary,
 } from "../../api/neuralfoil";
+import { airfoilName } from "../../domain/airfoil";
 import license from "../../../packages/neuralfoil/LICENSE.txt?raw";
 import { CHOICE_OPTION, CHOICE_TRACK } from "../choiceOption";
 import { Hint } from "../sheet/Hint";
@@ -25,7 +26,14 @@ import { SectionCurve } from "./SectionCurve";
 const source =
   "Peter Sharpe, NeuralFoil 0.4.3, small model. See Valid Range and Accuracy in the NeuralFoil documentation.";
 
-const COMPARE_PRESETS = ["0012", "2412", "4412", "23012", "23112"] as const;
+const COMPARE_PRESETS = [
+  "clark-y",
+  "4412",
+  "2412",
+  "0012",
+  "23012",
+  "23112",
+] as const;
 
 const fields = {
   reynolds: [
@@ -146,16 +154,14 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
     if (!compareParsed?.success) {
       compareError =
         compareParsed?.error.issues[0]?.message ??
-        "Choose a NACA 4- or 5-digit section.";
+        "Choose Clark Y or a NACA 4- or 5-digit section.";
     } else if (compareSameAsPrimary) {
-      compareError = "Choose a different NACA section to compare.";
+      compareError = "Choose a different section to compare.";
     }
   }
 
   const compareDesignation =
-    compareParsed?.success && !compareSameAsPrimary
-      ? compareParsed.data
-      : null;
+    compareParsed?.success && !compareSameAsPrimary ? compareParsed.data : null;
 
   const compareRequest =
     request && compareDesignation
@@ -209,7 +215,7 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
         <>
           {!designation ? (
             <p className="text-accent-dark">
-              Select or enter a NACA section above to run an analysis.
+              Select or enter a section above to run an analysis.
             </p>
           ) : (
             <>
@@ -382,12 +388,10 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                         key={code}
                         type="button"
                         aria-pressed={active}
-                        onClick={() =>
-                          setCompareInput(active ? "" : code)
-                        }
+                        onClick={() => setCompareInput(active ? "" : code)}
                         className={`min-h-8 rounded-md px-2 text-small transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${CHOICE_OPTION}`}
                       >
-                        NACA {code}
+                        {airfoilName(code)}
                       </button>
                     );
                   })}
@@ -435,13 +439,14 @@ export function SectionAnalysis({ designation, cruise, missingCruise }: Props) {
                   )}
                   {compareRequest && compareQuery.isPending && (
                     <p role="status" className="text-ink-muted">
-                      Calculating comparison NACA {compareRequest.designation}…
+                      Calculating comparison{" "}
+                      {airfoilName(compareRequest.designation)}…
                     </p>
                   )}
                   {compareRequest && compareQuery.isError && (
                     <p role="alert" className="text-accent-dark">
-                      Comparison calculation failed for NACA{" "}
-                      {compareRequest.designation}.{" "}
+                      Comparison calculation failed for{" "}
+                      {airfoilName(compareRequest.designation)}.{" "}
                       <button
                         type="button"
                         className="underline"
@@ -515,8 +520,7 @@ function PolarSummaryTable({
         : `${summary.alphaStallDeg.toFixed(1)}°`;
     const formatClMax = (summary: SectionPolarSummary) =>
       `${summary.stallAtBoundary ? "≥ " : ""}${summary.clMax.toFixed(3)}`;
-    const stallFound =
-      !primary.stallAtBoundary && !compare?.stallAtBoundary;
+    const stallFound = !primary.stallAtBoundary && !compare?.stallAtBoundary;
     const formatZeroLift = (summary: SectionPolarSummary) => {
       if (summary.alphaZeroLiftDeg === null) return "—";
       const val =
@@ -578,7 +582,9 @@ function PolarSummaryTable({
         primary: primary.maxLd.toFixed(1),
         primarySub: `at ${primary.alphaMaxLdDeg.toFixed(1)}°`,
         compare: compare ? compare.maxLd.toFixed(1) : undefined,
-        compareSub: compare ? `at ${compare.alphaMaxLdDeg.toFixed(1)}°` : undefined,
+        compareSub: compare
+          ? `at ${compare.alphaMaxLdDeg.toFixed(1)}°`
+          : undefined,
         delta: compare
           ? formatDelta(compare.maxLd - primary.maxLd, 1)
           : undefined,
@@ -604,7 +610,7 @@ function PolarSummaryTable({
         header: "Metric",
       }),
       summaryColumn.accessor("primary", {
-        header: `NACA ${primaryDesignation}`,
+        header: airfoilName(primaryDesignation),
         cell: ({ row, getValue }) => (
           <>
             <span
@@ -625,7 +631,7 @@ function PolarSummaryTable({
       ...(hasCompare
         ? [
             summaryColumn.accessor("compare", {
-              header: `NACA ${compareDesignation}`,
+              header: airfoilName(compareDesignation),
               cell: ({ row, getValue }) => (
                 <>
                   <span
@@ -668,8 +674,8 @@ function PolarSummaryTable({
       <table
         aria-label={
           hasCompare
-            ? `Polar comparison between NACA ${primaryDesignation} and NACA ${compareDesignation}`
-            : `Polar summary for NACA ${primaryDesignation}`
+            ? `Polar comparison between ${airfoilName(primaryDesignation)} and ${airfoilName(compareDesignation)}`
+            : `Polar summary for ${airfoilName(primaryDesignation)}`
         }
         className="w-full border-collapse text-right text-small tabular-nums [&_td:first-child]:text-left [&_th:first-child]:text-left"
       >
@@ -733,22 +739,23 @@ function Readout({
     [comparePoints]
   );
 
-  const showSummaryTable = summary !== null && (points.length > 1 || !!compareSummary);
+  const showSummaryTable =
+    summary !== null && (points.length > 1 || !!compareSummary);
   const low = [
     { name: designation, polar: summary },
     { name: compareDesignation, polar: compareSummary },
   ].flatMap(({ name, polar }) =>
     points.length > 1 && name && polar?.lowConfidenceCount
-      ? [`${polar.lowConfidenceCount} of ${points.length} angles for NACA ${name}`]
+      ? [
+          `${polar.lowConfidenceCount} of ${points.length} angles for ${airfoilName(name)}`,
+        ]
       : []
   );
   const cautions = [
     reynolds < 1e3 || reynolds > 1e8
       ? "Reynolds number outside 1,000 to 100 million"
       : null,
-    low.length > 0
-      ? `Low confidence at ${low.join(" and ")}`
-      : null,
+    low.length > 0 ? `Low confidence at ${low.join(" and ")}` : null,
   ].filter((caution) => caution !== null);
 
   return (

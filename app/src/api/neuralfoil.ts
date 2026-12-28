@@ -1,6 +1,8 @@
 import type { Prediction } from "../../packages/neuralfoil/src/neuralfoil";
 import { z } from "zod";
-import { isGeneratable, nacaSection } from "../domain/naca";
+import { airfoilSection, isAirfoil } from "../domain/airfoil";
+
+const CHOOSE_SECTION = "Choose Clark Y or a NACA 4- or 5-digit section.";
 
 export const NEURALFOIL_VERSION = "0.4.3 small";
 
@@ -31,10 +33,7 @@ const angle = numeric.pipe(
  * https://github.com/peterdsharpe/NeuralFoil/tree/v0.4.3#valid-range */
 export const sectionAnalysisSchema = z
   .object({
-    designation: z
-      .string()
-      .trim()
-      .refine(isGeneratable, "Choose a NACA 4- or 5-digit section."),
+    designation: z.string().trim().refine(isAirfoil, CHOOSE_SECTION),
     reynolds: numeric.pipe(
       z.number().positive("Reynolds number must be positive.")
     ),
@@ -45,6 +44,7 @@ export const sectionAnalysisSchema = z
         .max(0.7, "NeuralFoil supports Mach up to 0.7.")
     ),
     nCrit: numeric.pipe(z.number().nonnegative("Ncrit cannot be negative.")),
+    thickness: z.number().positive().lt(1).optional(),
     alphaDeg: angle,
     endDeg: angle.optional(),
   })
@@ -56,9 +56,9 @@ export const sectionAnalysisSchema = z
 export const compareDesignationSchema = z
   .string()
   .trim()
-  .min(1, "Enter a NACA 4- or 5-digit section.")
-  .refine(isGeneratable, "Choose a NACA 4- or 5-digit section.")
-  .transform((value) => nacaSection(value).designation);
+  .min(1, "Enter an airfoil.")
+  .refine(isAirfoil, CHOOSE_SECTION)
+  .transform((value) => airfoilSection(value).designation);
 
 export type SectionAnalysis = z.output<typeof sectionAnalysisSchema>;
 export interface SectionPoint extends Prediction {

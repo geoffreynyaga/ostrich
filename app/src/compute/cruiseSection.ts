@@ -1,4 +1,4 @@
-import { nacaSection } from "../domain/naca";
+import { airfoilSection } from "../domain/airfoil";
 import { evaluateSection } from "./neuralfoil";
 
 export interface CruiseSection {
@@ -32,6 +32,6 @@ export function cruiseSection(
     designation,
     cdCruise: low.cd + share * (high.cd - low.cd),
     clMax,
-    thicknessToChord: nacaSection(designation).thicknessToChord,
+    thicknessToChord: airfoilSection(designation).thicknessToChord,
   };
 }

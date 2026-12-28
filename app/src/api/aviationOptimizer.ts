@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { getEmptyWeightConstants } from "../data/aircraftTypes";
+import { CLARK_Y, isAirfoil } from "../domain/airfoil";
 import { MAX_ISA_ALTITUDE_FT } from "../domain/constants";
-import { isGeneratable } from "../domain/naca";
 
 const finite = (label: string) =>
   z.number().refine(Number.isFinite, `${label} must be a finite number.`);
@@ -14,8 +14,9 @@ const fraction = (label: string) =>
   positive(label).refine((v) => v <= 1, `${label} must be at most 1.`);
 
 export const DEFAULT_AVIATION_AIRFOILS = [
-  "2412",
+  CLARK_Y,
   "4412",
+  "2412",
   "23012",
   "2415",
   "4415",
@@ -80,7 +81,7 @@ export const aviationOptimizerRequestSchema = z.object({
     airfoil: z
       .string()
       .trim()
-      .refine(isGeneratable, "Choose a NACA 4- or 5-digit section."),
+      .refine(isAirfoil, "Choose Clark Y or a NACA 4- or 5-digit section."),
     clMax: positive("Maximum lift coefficient"),
     cd0: positive("Zero-lift drag coefficient"),
     oswaldEfficiency: fraction("Oswald efficiency"),
@@ -97,7 +98,10 @@ export const aviationOptimizerRequestSchema = z.object({
       z
         .string()
         .trim()
-        .refine(isGeneratable, "Airfoil candidates must be NACA 4- or 5-digit.")
+        .refine(
+          isAirfoil,
+          "Airfoil candidates must be Clark Y or NACA 4- or 5-digit."
+        )
     )
     .min(1)
     .optional(),

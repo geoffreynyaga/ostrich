@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 
 import { controlAnalysis, CONTROLS_FIELDS } from "../model/controls";
 import { toText } from "../model/fields";
@@ -9,7 +10,8 @@ import { StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 
 export function ControlsStep() {
-  const { draft } = useStudy().study;
+  const { study } = useStudy();
+  const { draft } = study;
   const result = useMemo(() => controlAnalysis(draft), [draft]);
   const ok = result.status === "ok" ? result : null;
 
@@ -17,9 +19,7 @@ export function ControlsStep() {
     <StepFrame
       step="controls"
       title={
-        ok
-          ? `It banks 45° in ${toText(ok.timeTo45DegS, 2)} s`
-          : "Controls"
+        ok ? `It banks 45° in ${toText(ok.timeTo45DegS, 2)} s` : "Controls"
       }
       alerts={
         ok && (!ok.rollTargetMet || ok.trimWithinLimits === false) ? (
@@ -88,13 +88,17 @@ export function ControlsStep() {
                 </dd>
               </div>
               <div>
-                <dt className="text-small text-ink-muted">Neutral point (VLM)</dt>
+                <dt className="text-small text-ink-muted">
+                  Neutral point (VLM)
+                </dt>
                 <dd className="m-0 font-semibold text-ink">
                   {Math.round(ok.neutralPointMm)} mm aft root LE
                 </dd>
               </div>
               <div>
-                <dt className="text-small text-ink-muted">Launch / landing CG</dt>
+                <dt className="text-small text-ink-muted">
+                  Launch / landing CG
+                </dt>
                 <dd className="m-0 font-semibold text-ink">
                   {ok.cgLaunchMm !== null && ok.cgLandingMm !== null
                     ? `${Math.round(ok.cgLaunchMm)} / ${Math.round(ok.cgLandingMm)} mm`
@@ -102,7 +106,9 @@ export function ControlsStep() {
                 </dd>
               </div>
               <div>
-                <dt className="text-small text-ink-muted">Horizontal tail VH</dt>
+                <dt className="text-small text-ink-muted">
+                  Horizontal tail VH
+                </dt>
                 <dd className="m-0 font-semibold text-ink">
                   {ok.horizontalTailVolume !== null
                     ? toText(ok.horizontalTailVolume, 2)
@@ -119,6 +125,19 @@ export function ControlsStep() {
               </div>
             </dl>
           </div>
+
+          {ok.trimNeedsAirfoil ? (
+            <p className="m-0 max-w-[720px] text-copy text-ink-muted">
+              The cruise pitch trim needs a confirmed airfoil from{" "}
+              <Link
+                to={`/drones/${study.id}/airfoil`}
+                className="text-ink underline underline-offset-4"
+              >
+                Airfoil
+              </Link>
+              .
+            </p>
+          ) : null}
 
           {ok.notes.length ? (
             <div className="flex max-w-[720px] flex-col gap-2">

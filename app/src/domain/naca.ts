@@ -59,7 +59,10 @@ export interface NacaCoordinates {
 const PANELS = 120;
 
 const cosineStations = (n: number) =>
-  Array.from({ length: n }, (_, i) => 0.5 * (1 - Math.cos((Math.PI * i) / (n - 1))));
+  Array.from(
+    { length: n },
+    (_, i) => 0.5 * (1 - Math.cos((Math.PI * i) / (n - 1)))
+  );
 
 /** NACA 4- and 5-digit thickness distribution, closed trailing edge. */
 export const thickness = (x: number, tc: number) =>
@@ -75,7 +78,10 @@ const SAMPLES = cosineStations(400);
 const maxOf = (f: (x: number) => number) =>
   SAMPLES.reduce((best, x) => Math.max(best, Math.abs(f(x))), 0);
 const argMaxOf = (f: (x: number) => number) =>
-  SAMPLES.reduce((best, x) => (Math.abs(f(x)) > Math.abs(f(best)) ? x : best), 0);
+  SAMPLES.reduce(
+    (best, x) => (Math.abs(f(x)) > Math.abs(f(best)) ? x : best),
+    0
+  );
 
 interface CamberLine {
   y: (x: number) => number;
@@ -90,13 +96,11 @@ function fourDigitCamber(m: number, p: number): CamberLine {
   }
   return {
     y: (x) =>
-      (x < p
+      x < p
         ? (m / p ** 2) * (2 * p * x - x ** 2)
-        : (m / (1 - p) ** 2) * (1 - 2 * p + 2 * p * x - x ** 2)),
+        : (m / (1 - p) ** 2) * (1 - 2 * p + 2 * p * x - x ** 2),
     slope: (x) =>
-      (x < p
-        ? ((2 * m) / p ** 2) * (p - x)
-        : ((2 * m) / (1 - p) ** 2) * (p - x)),
+      x < p ? ((2 * m) / p ** 2) * (p - x) : ((2 * m) / (1 - p) ** 2) * (p - x),
     maxCamber: m,
     maxCamberPosition: p,
   };
@@ -129,9 +133,7 @@ const FIVE_DIGIT_REFLEXED: Record<
 function fiveDigitCamber(m: number, k1: number, scale: number): CamberLine {
   const y = (x: number) =>
     ((scale * k1) / 6) *
-    (x < m
-      ? x ** 3 - 3 * m * x ** 2 + m ** 2 * (3 - m) * x
-      : m ** 3 * (1 - x));
+    (x < m ? x ** 3 - 3 * m * x ** 2 + m ** 2 * (3 - m) * x : m ** 3 * (1 - x));
   const slope = (x: number) =>
     ((scale * k1) / 6) *
     (x < m ? 3 * x ** 2 - 6 * m * x + m ** 2 * (3 - m) : -(m ** 3));
@@ -165,7 +167,7 @@ function fiveDigitReflexedCamber(
  * over the Glauert variable so the leading-edge singularity behaves. Simpson's
  * rule; 2000 intervals converges these well past the precision that matters.
  */
-function thinAirfoil(camber: CamberLine): NacaTheory {
+export function thinAirfoil(camber: Pick<CamberLine, "slope">): NacaTheory {
   const steps = 2000;
   const h = Math.PI / steps;
   const integrate = (f: (t: number) => number) => {
@@ -177,7 +179,8 @@ function thinAirfoil(camber: CamberLine): NacaTheory {
   };
   const slopeAt = (theta: number) => camber.slope(0.5 * (1 - Math.cos(theta)));
 
-  const alphaL0 = -(1 / Math.PI) * integrate((t) => slopeAt(t) * (Math.cos(t) - 1));
+  const alphaL0 =
+    -(1 / Math.PI) * integrate((t) => slopeAt(t) * (Math.cos(t) - 1));
   const a1 = (2 / Math.PI) * integrate((t) => slopeAt(t) * Math.cos(t));
   const a2 = (2 / Math.PI) * integrate((t) => slopeAt(t) * Math.cos(2 * t));
   const liftSlopePerRad = 2 * Math.PI;
@@ -254,7 +257,8 @@ export function nacaSection(input: string): NacaSection {
     const m = Number(digits[0]) / 100;
     const p = Number(digits[1]) / 10;
     const tc = Number(digits.slice(2)) / 100;
-    if (tc === 0) throw new NacaDesignationError("A section needs some thickness.");
+    if (tc === 0)
+      throw new NacaDesignationError("A section needs some thickness.");
     // A cambered section needs its camber somewhere; 4x00 is not a section.
     if (m > 0 && p === 0) {
       throw new NacaDesignationError(
@@ -269,7 +273,8 @@ export function nacaSection(input: string): NacaSection {
     const p = Number(digits[1]);
     const reflexed = digits[2] === "1";
     const tc = Number(digits.slice(3)) / 100;
-    if (tc === 0) throw new NacaDesignationError("A section needs some thickness.");
+    if (tc === 0)
+      throw new NacaDesignationError("A section needs some thickness.");
     if (digits[2] !== "0" && digits[2] !== "1") {
       throw new NacaDesignationError(
         "The third digit of a 5-digit section is 0 (simple) or 1 (reflexed)."

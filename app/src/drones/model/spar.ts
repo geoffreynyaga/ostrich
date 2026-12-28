@@ -8,7 +8,8 @@ import {
   type FieldSpec,
   type NumberField,
 } from "./fields";
-import { sectionDepth, type Point } from "./mesh";
+import type { Point } from "./mesh";
+import { camberAt, sectionHeights } from "./section";
 import type { Draft } from "./study";
 import {
   bendingMpa,
@@ -92,16 +93,24 @@ export const readSpar = (draft: Draft): TubeReading | { status: "none" } => {
 
 const QUARTER = 0.25;
 
-/** The right half of the spar, from the centreline to the tip, in metres. */
-export function sparLine({ stations, dihedralDeg }: Surface): [Point, Point] {
+/**
+ * The right half of the spar, from the centreline to the tip, in metres. It
+ * lies midway between the upper and lower surface at each end.
+ */
+export function sparLine({
+  airfoil,
+  stations,
+  dihedralDeg,
+}: Surface): [Point, Point] {
+  const up = camberAt(airfoil, QUARTER);
   const root = stations[0];
   const tip = stations[stations.length - 1];
   return [
-    [root.x + QUARTER * root.chord, 0, 0],
+    [root.x + QUARTER * root.chord, 0, up * root.chord],
     [
       tip.x + QUARTER * tip.chord,
       tip.y,
-      tip.y * Math.tan((dihedralDeg * Math.PI) / 180),
+      tip.y * Math.tan((dihedralDeg * Math.PI) / 180) + up * tip.chord,
     ],
   ];
 }
@@ -155,9 +164,17 @@ export function sparPlaneAxes(wing: Surface) {
   const ay = dy / len;
   const az = dz / len;
   const tilt = Math.hypot(ax, az);
-  const major: [number, number] = tilt > 1e-12 ? [ax / tilt, az / tilt] : [1, 0];
+  const major: [number, number] =
+    tilt > 1e-12 ? [ax / tilt, az / tilt] : [1, 0];
   const minor: [number, number] = [-major[1], major[0]];
-  return { from, to, axis: [ax, ay, az] as Point, major, minor, stretch: 1 / ay };
+  return {
+    from,
+    to,
+    axis: [ax, ay, az] as Point,
+    major,
+    minor,
+    stretch: 1 / ay,
+  };
 }
 
 /** Whether a round spar of `outerMm` fits inside the wing section at `y`. */
@@ -166,12 +183,16 @@ export function sparFitsAt(
   thickness: number,
   y: number,
   outerMm: number,
-  plane = sparPlaneAxes(wing)
+  plane = sparPlaneAxes(wing),
+  heightsAt = sectionHeights(wing.airfoil, thickness)
 ): boolean {
   const radius = outerMm / 2000;
   const { from, to, major, minor, stretch } = plane;
-  const xCenter = from[0] + ((to[0] - from[0]) * y) / to[1];
+  const [xCenter, zCenter] = [0, 2].map(
+    (axis) => from[axis] + ((to[axis] - from[axis]) * y) / to[1]
+  );
   const { x: front, chord } = sectionAt(wing, y);
+  const up = zCenter - y * Math.tan((wing.dihedralDeg * Math.PI) / 180);
   const peakAngle = Math.atan2(minor[1], major[1] * stretch);
   const angles = [
     ...Array.from(
@@ -188,8 +209,8 @@ export function sparFitsAt(
     const oz = radius * (c * major[1] + s * minor[1]);
     const frac = (xCenter + ox - front) / chord;
     if (frac <= 0 || frac >= 1) return false;
-    if (Math.abs(oz) > 0.5 * sectionDepth(frac) * thickness * chord)
-      return false;
+    const [bottom, top] = heightsAt(frac);
+    if (up + oz > top * chord || up + oz < bottom * chord) return false;
   }
   return true;
 }
@@ -201,6 +222,7 @@ export function sparFitsAt(
  */
 export function sparRoom(wing: Surface, thickness: number) {
   const plane = sparPlaneAxes(wing);
+  const heightsAt = sectionHeights(wing.airfoil, thickness);
   const { from, to } = plane;
   const stations = [
     ...new Set([
@@ -212,14 +234,14 @@ export function sparRoom(wing: Surface, thickness: number) {
     .map((y) => {
       const xCenter = from[0] + ((to[0] - from[0]) * y) / to[1];
       const { x: front, chord } = sectionAt(wing, y);
-      const localMm =
-        sectionDepth((xCenter - front) / chord) * thickness * chord * 1000;
+      const [bottom, top] = heightsAt((xCenter - front) / chord);
+      const localMm = (top - bottom) * chord * 1000;
       if (localMm <= 0) return { y, depthMm: 0 };
       let low = 0;
       let high = localMm;
       for (let step = 0; step < FIT_HALVINGS; step++) {
         const mid = (low + high) / 2;
-        if (sparFitsAt(wing, thickness, y, mid, plane)) low = mid;
+        if (sparFitsAt(wing, thickness, y, mid, plane, heightsAt)) low = mid;
         else high = mid;
       }
       return { y, depthMm: low };

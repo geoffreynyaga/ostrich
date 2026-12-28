@@ -18,12 +18,12 @@ test("airfoil selection supports reflexed 5-digit NACA sections and computes cru
     ...FLYING_WING,
     airfoilDesignation: "23112",
   });
-  const airfoil = selectedAirfoil(draft, 12);
+  const airfoil = selectedAirfoil(draft);
   expect(airfoil.error).toBeNull();
   expect(airfoil.section?.designation).toBe("23112");
-  expect(
-    airfoil.section?.theory.momentCoefficientQuarterChord
-  ).toBeGreaterThan(-0.02);
+  expect(airfoil.section?.theory.momentCoefficientQuarterChord).toBeGreaterThan(
+    -0.02
+  );
 
   const re = wingReynolds(draft, geometryOf(draft));
   expect(re).not.toBeNull();

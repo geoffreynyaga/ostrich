@@ -1,4 +1,5 @@
 import { powerConflict, powerFields } from "./powerSystem";
+import { AIRFOIL } from "./airfoil";
 import { geometryOf, type Geometry } from "./designFields";
 import { readNumber, type FieldSpec, type NumberField } from "./fields";
 import { payloadPlan } from "./payloadFields";
@@ -30,6 +31,7 @@ export function blockedBy(
   const missing = powerFields(draft, [
     ...requiredFields(draft),
     ...designFields(draft),
+    AIRFOIL,
     ...sizingFields,
     ...extra,
   ]).filter((field) => problemWith(draft, field));

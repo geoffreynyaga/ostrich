@@ -7,7 +7,10 @@ import {
   type SectionPoint,
   type SectionPolarSummary,
 } from "../api/neuralfoil";
-import { nacaSection } from "../domain/naca";
+import {
+  airfoilCoordinatesAtThickness,
+  airfoilSection,
+} from "../domain/airfoil";
 
 export {
   LOW_CONFIDENCE_THRESHOLD,
@@ -23,8 +26,14 @@ const forSection = loadSmall(
 );
 
 export function evaluateSection(input: SectionAnalysis): SectionPoint[] {
-  const { designation, alphaDeg, endDeg, reynolds, mach, nCrit } = input;
-  const predict = forSection(nacaSection(designation).coordinates);
+  const { designation, alphaDeg, endDeg, reynolds, mach, nCrit, thickness } =
+    input;
+  const section = airfoilSection(designation);
+  const predict = forSection(
+    thickness === undefined
+      ? section.coordinates
+      : airfoilCoordinatesAtThickness(section, thickness)
+  );
   const intervals = 40;
   const angles =
     endDeg === undefined

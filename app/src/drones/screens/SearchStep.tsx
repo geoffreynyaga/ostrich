@@ -13,23 +13,15 @@ import {
 } from "../../components/optimizer/ParetoChart";
 import { SearchEdge } from "../../components/optimizer/SearchEdge";
 import { Hint } from "../../components/sheet/Hint";
+import { airfoilName } from "../../domain/airfoil";
 import { AIRFOIL_KEY, selectedAirfoil } from "../model/airfoil";
 import { designFields, geometryOf, SPAN } from "../model/designFields";
-import {
-  optionLabel,
-  readChoice,
-  toText,
-  writeChoices,
-} from "../model/fields";
+import { optionLabel, readChoice, toText, writeChoices } from "../model/fields";
 import { MAX_LIFT } from "../model/evidenceFields";
 import { HARDWARE } from "../model/hardware";
 import { SPAN_LIMIT } from "../model/limitFields";
 import { judge, OBJECTIVES, usedObjectives } from "../model/objectives";
-import {
-  PIN_LIMIT,
-  saveRevision,
-  togglePin,
-} from "../model/revisions";
+import { PIN_LIMIT, saveRevision, togglePin } from "../model/revisions";
 import { problemWith } from "../model/requirements";
 import type { Candidate } from "../model/search";
 import {
@@ -71,10 +63,7 @@ const metricsOf = (values: number[]): Record<string, number> =>
 const decimalsIn = (text: string) => text.split(".")[1]?.length ?? 0;
 
 /** Every entry a candidate would change, beside the current one. */
-function changeRows(
-  draft: Draft,
-  choices: Candidate["choices"]
-): ChangeRow[] {
+function changeRows(draft: Draft, choices: Candidate["choices"]): ChangeRow[] {
   const fields = [...designFields(draft), FRICTION, MAX_LIFT];
   return Object.entries(choices).flatMap(([id, next]): ChangeRow[] => {
     const current = draft.choices[id];
@@ -84,8 +73,8 @@ function changeRows(
         {
           id,
           label: "Airfoil",
-          current: `NACA ${selectedAirfoil(draft, null).designation}`,
-          next: `NACA ${next}`,
+          current: airfoilName(selectedAirfoil(draft).designation),
+          next: airfoilName(next),
           change: null,
         },
       ];
@@ -192,7 +181,12 @@ function CandidateDetail({
       <CompareTable
         draft={draft}
         rows={[
-          { id: "start", label: "Current design", judged: judge(draft), score: 1 },
+          {
+            id: "start",
+            label: "Current design",
+            judged: judge(draft),
+            score: 1,
+          },
           {
             id: "found",
             label: `Design ${candidate.index}`,
@@ -340,7 +334,9 @@ export function SearchStep() {
 
   const ready = judge(draft);
   const variables = variablesOf(draft);
-  const entriesOpen = [METHOD, REACH, SEED].some((field) => problemWith(draft, field));
+  const entriesOpen = [METHOD, REACH, SEED].some((field) =>
+    problemWith(draft, field)
+  );
   const canStart =
     ready.values !== null &&
     used.length > 0 &&
@@ -383,15 +379,11 @@ export function SearchStep() {
       </Unavailable>
     );
   else if (entriesOpen)
-    waiting = (
-      <Unavailable>Fill in the search entries.</Unavailable>
-    );
+    waiting = <Unavailable>Fill in the search entries.</Unavailable>;
   else if (variables.length === 0)
     waiting = (
       <Unavailable>
-        <p className="m-0 mb-4">
-          Nothing is left to vary.
-        </p>
+        <p className="m-0 mb-4">Nothing is left to vary.</p>
         <ButtonLink to={`/drones/${study.id}/design`}>Unlock one</ButtonLink>
       </Unavailable>
     );
@@ -401,9 +393,7 @@ export function SearchStep() {
   if (status === "running") title = "Searching…";
   else if (best)
     title =
-      best.score > 1
-        ? "A better design was found"
-        : "No better design found";
+      best.score > 1 ? "A better design was found" : "No better design found";
   else if (status === "done") title = "No design passes every check";
 
   return (
@@ -503,7 +493,9 @@ export function SearchStep() {
             <Notice>The design changed since this search. Search again.</Notice>
           ) : null}
           {status === "done" && state?.best.length === 0 ? (
-            <Notice>Look further out, or ease the check most designs missed.</Notice>
+            <Notice>
+              Look further out, or ease the check most designs missed.
+            </Notice>
           ) : null}
           {run && state && points.length > 0 ? (
             <ParetoChart
@@ -524,11 +516,7 @@ export function SearchStep() {
             <CandidateDetail run={run} candidate={chosen} stale={stale} />
           ) : null}
           {run ? (
-            <CandidateGrid
-              run={run}
-              selected={selected}
-              onSelect={choose}
-            />
+            <CandidateGrid run={run} selected={selected} onSelect={choose} />
           ) : null}
           {status === "done" &&
           run &&

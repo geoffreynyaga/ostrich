@@ -36,16 +36,8 @@ const HINTS = {
 export function StabilityStep() {
   const { study } = useStudy();
   const { draft } = study;
-  const {
-    seed,
-    missing,
-    geometry,
-    massReady,
-    parts,
-    balance,
-    section,
-    noAirfoil,
-  } = useAerodynamicsSeed();
+  const { seed, missing, geometry, massReady, parts, balance, section } =
+    useAerodynamicsSeed();
 
   const { request, needs, elevatorNeeds } = useMemo(
     () =>
@@ -141,14 +133,10 @@ export function StabilityStep() {
       summary={
         result
           ? [
-              ...(noAirfoil
-                ? []
-                : [
-                    {
-                      label: "Angle of attack",
-                      value: `${toText(result.trim.alphaDeg, 1)}°`,
-                    },
-                  ]),
+              {
+                label: "Angle of attack",
+                value: `${toText(result.trim.alphaDeg, 1)}°`,
+              },
               {
                 label: "Lift / drag",
                 value: toText(result.trim.cl / result.trim.cd, 1),
@@ -163,11 +151,7 @@ export function StabilityStep() {
       }
       beforeRail={
         result && shown ? (
-          <MotionPicker
-            motions={motions}
-            shown={shown.id}
-            onChoose={choose}
-          />
+          <MotionPicker motions={motions} shown={shown.id} onChoose={choose} />
         ) : undefined
       }
     >

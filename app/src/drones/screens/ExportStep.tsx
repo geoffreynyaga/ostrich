@@ -110,7 +110,11 @@ export function ExportStep() {
               className="mx-2 font-medium text-ink"
               to={`/drones/${study.id}/${step}`}
             >
-              {step === "layout" ? "Go to Layout" : "Go to Design"}
+              {step === "layout"
+                ? "Go to Layout"
+                : step === "airfoil"
+                  ? "Go to Airfoil"
+                  : "Go to Design"}
             </Link>
           ))}
         </Unavailable>

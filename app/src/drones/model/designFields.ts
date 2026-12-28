@@ -14,12 +14,13 @@ import {
   sideArea,
   stationsOf,
   trueArea,
-  wettedFactor,
   type BodyLine,
   type Station,
 } from "./geometry";
+import { wingAirfoil } from "./airfoil";
 import { BODY_SECTIONS, readSections } from "./bodySections";
 import { LAYOUT } from "./layoutFields";
+import { perimeterOf, TAIL_AIRFOIL } from "./section";
 import type { Draft } from "./study";
 
 const number = (
@@ -99,7 +100,7 @@ export const THICKNESS = number(
     .number()
     .positive("Enter a thickness above zero.")
     .lt(100, "Thickness is a share of the chord, so it stays under 100."),
-  "Greatest thickness of the airfoil as a share of its chord. One value serves every wing and tail surface."
+  "Greatest thickness of the airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tail surfaces have a symmetric section of the same thickness."
 );
 
 export const OUTLINE: ChoiceField = {
@@ -155,8 +156,20 @@ export const BODY = {
       cite: "Raymer, Aircraft Design, 6th ed., section 6.5, fineness ratio",
     }
   ),
-  width: bodyNumber("bodyWidth", "Body width", "m", size, "At the widest point."),
-  height: bodyNumber("bodyHeight", "Body height", "m", size, "At the tallest point."),
+  width: bodyNumber(
+    "bodyWidth",
+    "Body width",
+    "m",
+    size,
+    "At the widest point."
+  ),
+  height: bodyNumber(
+    "bodyHeight",
+    "Body height",
+    "m",
+    size,
+    "At the tallest point."
+  ),
   nose: bodyNumber(
     "bodyNose",
     "Nose ahead of wing",
@@ -304,6 +317,8 @@ export interface Surface {
   id: string;
   label: string;
   vertical: boolean;
+  /** Name of its section, which has a thickness of its own. */
+  airfoil: string;
   /** Root to tip along one side, or up the fin. */
   stations: Station[];
   dihedralDeg: number;
@@ -366,6 +381,7 @@ export function geometryOf(draft: Draft): Geometry {
       id: "wing",
       label: "Wing",
       vertical: false,
+      airfoil: wingAirfoil(draft),
       dihedralDeg: dihedral ?? 0,
       stations: stationsOf(
         { x: 0, chord: root },
@@ -396,7 +412,13 @@ export function geometryOf(draft: Draft): Geometry {
 
   const wanted = extraSurfaces(draft);
   const surfaces = wanted.flatMap((part) => {
-    const values = all(part.span, part.root, part.tip, part.sweep, part.position);
+    const values = all(
+      part.span,
+      part.root,
+      part.tip,
+      part.sweep,
+      part.position
+    );
     if (!values) return [];
     const [span, root, tip, sweep, position] = values;
     return [
@@ -404,6 +426,7 @@ export function geometryOf(draft: Draft): Geometry {
         id: part.id,
         label: part.label,
         vertical: part.vertical,
+        airfoil: TAIL_AIRFOIL,
         dihedralDeg: 0,
         stations: stationsOf({ x: position * part.side, chord: root }, [
           { y: part.vertical ? span : span / 2, chord: tip, sweepDeg: sweep },
@@ -429,12 +452,11 @@ export function geometryOf(draft: Draft): Geometry {
     (body || !hasBody(draft))
   )
     wettedM2 =
-      wettedFactor(thickness) *
-        [wing, ...surfaces].reduce(
-          (sum, part) => sum + exposedArea(part, body),
-          0
-        ) +
-      (body ? bodyWettedArea(body) : 0);
+      [wing, ...surfaces].reduce(
+        (sum, part) =>
+          sum + perimeterOf(part.airfoil, thickness) * exposedArea(part, body),
+        0
+      ) + (body ? bodyWettedArea(body) : 0);
 
   const spanM = read(SPAN);
   return {

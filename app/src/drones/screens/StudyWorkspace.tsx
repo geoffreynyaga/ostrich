@@ -22,6 +22,7 @@ import { TimeStep } from "./TimeStep";
 import { PayloadStep } from "./PayloadStep";
 import { ReviewStep } from "./ReviewStep";
 import { CompareStep } from "./CompareStep";
+import { AirfoilStep } from "./AirfoilStep";
 import { DesignStep } from "./DesignStep";
 import { FuselageStep } from "./FuselageStep";
 import { EquipmentStep } from "./EquipmentStep";
@@ -107,6 +108,7 @@ function StudyScreens() {
         <Route path="payload" element={<PayloadStep />} />
         <Route path="review" element={<ReviewStep />} />
         <Route path="design" element={<DesignStep />} />
+        <Route path="airfoil" element={<AirfoilStep />} />
         <Route path="fuselage" element={<FuselageStep />} />
         <Route path="equipment" element={<EquipmentStep />} />
         <Route path="controls" element={<ControlsStep />} />
