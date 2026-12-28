@@ -264,7 +264,7 @@ function boomRibIndexesOf(
 ) {
   const halfRib = thicknessMm / 2 / MM_PER_M;
   const targets = boomPairs(parts).flatMap(([front]) => {
-    const { boomMm } = front;
+    const boomMm = front.jointMm ?? front.boomMm;
     if (!boomMm) return [];
     const y = Math.abs(front.point[1]);
     const halfBoom = boomMm / 2 / MM_PER_M;

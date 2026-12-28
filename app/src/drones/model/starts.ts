@@ -23,6 +23,7 @@ import {
   FIN,
   FOREPLANE,
   geometryOf,
+  hasBody,
   hasBreak,
   OUTER_SWEEP,
   OUTLINE,
@@ -92,12 +93,7 @@ import {
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
 import { fieldsOf } from "./requirements";
-import {
-  RIB_GAP_BODY,
-  RIB_GAP_TIP,
-  RIB_MATERIAL,
-  RIB_THICKNESS,
-} from "./ribs";
+import { RIB_GAP_BODY, RIB_GAP_TIP, RIB_MATERIAL, RIB_THICKNESS } from "./ribs";
 import { METHOD, REACH } from "./searchFields";
 import {
   AVIONICS_MASS,
@@ -110,12 +106,7 @@ import {
   SUBSYSTEMS_SHARE,
   USABLE_SHARE,
 } from "./sizingFields";
-import {
-  LOAD_FACTOR,
-  SPAR_MATERIAL,
-  SPAR_OUTER,
-  SPAR_WALL,
-} from "./spar";
+import { LOAD_FACTOR, SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL } from "./spar";
 import type { Draft } from "./study";
 import {
   asksStationTime,
@@ -124,6 +115,7 @@ import {
   TIME_MEASURE,
   timeUnit,
 } from "./timeFields";
+import { BOOM_MOUNT, WING_HOLD, WING_PARTS } from "./wingFields";
 
 /** A value to begin with, worked out from the rest of the study. */
 export interface Start {
@@ -176,7 +168,11 @@ class Filler {
   /** The number now in force: the entry when usable, otherwise the estimate. */
   put(field: NumberField, estimate: number, basis: string): number {
     const sample = this.reference?.get(field);
-    this.choose(field, sample ? toText(sample.value, 8) : toText(estimate), sample?.basis ?? basis);
+    this.choose(
+      field,
+      sample ? toText(sample.value, 8) : toText(estimate),
+      sample?.basis ?? basis
+    );
     const reading = readNumber(this.draft, field);
     return reading.status === "ok" ? reading.value : estimate;
   }
@@ -387,11 +383,7 @@ function startFlight(fill: Filler) {
     maxLift = 1;
     maxLiftBasis = `Lower because the foreplane must stall before the wing, ${GUNDLACH} section 4.4.2. Set for 1.3 on the foreplane at a 10% static margin`;
   }
-  fill.put(
-    MAX_LIFT,
-    maxLift,
-    maxLiftBasis
-  );
+  fill.put(MAX_LIFT, maxLift, maxLiftBasis);
 }
 
 /** Covers the rounding of the dimensions, so a check does not just miss. */
@@ -464,8 +456,7 @@ function startShape(fill: Filler, massKg: number) {
     threeFigures(startingArea / span / meanOfRoot),
     useAspect
       ? `Fixed span at aspect ratio 6, ${KEANE} section 3.1. This wing is too small for the estimated launch speed. Increase span or review launch speed.`
-      :
-    `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
+      : `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
   );
   const panels: { y: number; chord: number }[] = [];
   if (broken)
@@ -487,9 +478,7 @@ function startShape(fill: Filler, massKg: number) {
     SWEEP,
     tailless
       ? 30
-      : Number(
-          (Math.atan((root - tip) / 4 / (span / 2)) * DEGREES).toFixed(1)
-        ),
+      : Number((Math.atan((root - tip) / 4 / (span / 2)) * DEGREES).toFixed(1)),
     tailless
       ? `Balance without a tail, shape from ${GUNDLACH} problem 4.2`
       : "Straight quarter-chord line, for a straight spar"
@@ -527,13 +516,12 @@ function startShape(fill: Filler, massKg: number) {
         wingShare
     ),
     span,
-    area: 2 * (panels.reduce(
-      (sum, { y, chord }, index) => {
+    area:
+      2 *
+      panels.reduce((sum, { y, chord }, index) => {
         const inner = index ? panels[index - 1] : { y: 0, chord: root };
         return sum + ((inner.chord + chord) / 2) * (y - inner.y);
-      },
-      0
-    )),
+      }, 0),
     chord: mean.chord,
     quarterX: mean.x + mean.chord / 4,
   });
@@ -676,6 +664,32 @@ function startBodyAndTail(
   );
 }
 
+function startWingJoints(fill: Filler) {
+  const foam = coveringOf(fill.draft.choices[MATERIAL_ID]) === "foam";
+  const tube = readChoice(fill.draft, SPAR_MATERIAL) !== "none";
+  if (hasBody(fill.draft))
+    fill.choose(
+      WING_HOLD,
+      foam && tube ? "tubes" : "frames",
+      foam && tube
+        ? "As on foam aircraft such as the HeeWing T2 Cruza and Skywalker X8"
+        : `Leaves the body clear for equipment, ${RAYMER} section 8.3.2`
+    );
+  if (!hasLiftRotors(fill.draft)) return;
+  fill.choose(
+    WING_PARTS,
+    "two",
+    "Shorter to carry and to make. Check your transport case and mould or printer size"
+  );
+  fill.choose(
+    BOOM_MOUNT,
+    readChoice(fill.draft, WING_PARTS) === "one" ? "under" : "between",
+    readChoice(fill.draft, WING_PARTS) === "one"
+      ? "Leaves a wing in one part whole"
+      : `A joint piece holds both parts, the spar and the boom, ${KEANE} section 17.4.1`
+  );
+}
+
 function startRibs(fill: Filler) {
   const { spanM, mac } = geometryOf(fill.draft);
   if (!spanM || !mac) return;
@@ -745,6 +759,7 @@ export function startsOf(draft: Draft): Starts {
   }
   startPayload(mission);
   startFlight(mission);
+  startWingJoints(mission);
   mission.put(REACH, 20, `The usual study range in ${RAYMER} chapter 19`);
   mission.choose(METHOD, "evolution", "Finds better designs in the same tries");
 

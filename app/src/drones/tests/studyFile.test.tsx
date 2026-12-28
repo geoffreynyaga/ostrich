@@ -268,7 +268,9 @@ test("exports body, positions, propellers, motors, booms, balance, masses, produ
 
   // Spar and ribs
   expect(d.spar!.largestFitMm).toBeCloseTo(47.23, 1);
-  expect(d.spar!.kg).toBeCloseTo(0.534, 3);
+  // The spar stops at the body fitting on each side.
+  expect(d.spar!.rightHalf[0][1]).toBeCloseTo(0.07586, 4);
+  expect(d.spar!.kg).toBeCloseTo(0.50637, 4);
   expect(d.ribs!.outline).toBe("wing-section");
   expect(d.ribs!.skinAllowanceMm).toBe(0);
   expect(d.ribs!.sparHoleMm).toBe(20);
@@ -397,8 +399,8 @@ test("exports body, positions, propellers, motors, booms, balance, masses, produ
   expect(d.massKg!.takeoff).toBeCloseTo(8.126, 3);
   expect(d.massKg!.landing).toBeCloseTo(8.126, 3);
   expect(d.massKg!.groups.structure).toBeCloseTo(2.031, 3);
-  expect(d.massKg!.structureKnownKg).toBeCloseTo(1.223, 3);
-  expect(d.massKg!.structureLeftKg).toBeCloseTo(0.808, 3);
+  expect(d.massKg!.structureKnownKg).toBeCloseTo(1.196, 3);
+  expect(d.massKg!.structureLeftKg).toBeCloseTo(0.836, 3);
   expect(d.balance.cgMm.launch![0]).toBeCloseTo(68.96, 1);
   expect(d.balance.cgMm.launch![2]).toBeCloseTo(-7.51, 1);
   expect(d.balance.cgMm.landing![0]).toBeCloseTo(68.96, 1);
@@ -407,10 +409,10 @@ test("exports body, positions, propellers, motors, booms, balance, masses, produ
   expect(d.balance.staticMarginPct.launch).toBeCloseTo(27.3, 1);
   expect(d.balance.tailVolume.horizontal).toBeCloseTo(0.5, 2);
   expect(d.balance.tailVolume.vertical).toBeCloseTo(0.04, 3);
-  expect(d.inertiaKgM2!.roll).toBeCloseTo(1.0823, 3);
+  expect(d.inertiaKgM2!.roll).toBeCloseTo(1.1174, 3);
   expect(d.inertiaKgM2!.pitch).toBeCloseTo(1.4565, 3);
-  expect(d.inertiaKgM2!.yaw).toBeCloseTo(2.4881, 3);
-  expect(d.inertiaKgM2!.rollYaw).toBeCloseTo(0.0402, 3);
+  expect(d.inertiaKgM2!.yaw).toBeCloseTo(2.5232, 3);
+  expect(d.inertiaKgM2!.rollYaw).toBeCloseTo(0.0401, 3);
 
   // Unmodelled list and export-import round-trip
   expect(d.notModelled).toContain("body skin thickness");

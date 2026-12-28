@@ -1,8 +1,17 @@
 import type { Body, Geometry, Surface } from "./designFields";
-import { bodyCutAt, bodyCuts, type BodyCut } from "./geometry";
-import { dot, normalOf, seatOf, sectionLoop, SMOOTH, type Point } from "./mesh";
+import { bodyCutAt, bodyCuts, stationsBetween, type BodyCut } from "./geometry";
+import {
+  dot,
+  normalOf,
+  rootSide,
+  seatOf,
+  sectionLoop,
+  SMOOTH,
+  type Point,
+} from "./mesh";
 import { chordParameters } from "./spline";
 import { sectionAt } from "./vortexLattice";
+import { rootFace, wingPoint } from "./wingRoot";
 
 /** A four-sided piece of smooth surface through a grid of points, in metres. */
 export interface Patch {
@@ -95,6 +104,62 @@ export const wingSlice = (
     null,
     side
   );
+
+const ROOT_ROWS = 8;
+
+/**
+ * One half of the wing between two distances out, in metres. It ends on the
+ * curved skin of the body where `from` is null.
+ */
+export function wingLength(
+  wing: Surface,
+  thickness: number,
+  body: Body | null,
+  [from, to]: [number | null, number],
+  side: 1 | -1
+): Patch[] {
+  const loop = sectionLoop(thickness, SMOOTH.section);
+  const start = from ?? rootSide(wing, body, loop);
+  const onSide = (rows: Point[][]) =>
+    rows.map((row) => row.map(([x, y, z]): Point => [x, side * y, z]));
+  const root =
+    from === null && body
+      ? onSide(rootFace(wing, body, loop, ROOT_ROWS))
+      : null;
+  const tail = loop.length / 2;
+  const edges = [
+    loop.slice(0, tail + 1),
+    [loop[0], ...loop.slice(tail).reverse()],
+  ];
+  const cuts = edges.map((edge, lower) => {
+    const rows = onSide(
+      stationsBetween(wing.stations, start, to).map(({ y }) =>
+        edge.map((on) => wingPoint(wing, on, y))
+      )
+    );
+    if (root) rows[0] = root[lower ? ROOT_ROWS : 0];
+    return rows;
+  });
+  const columns = chordParameters(cuts.flat());
+  const middle = (row: Point[]) =>
+    row[0].map((n, axis) => (n + row[row.length - 1][axis]) / 2) as Point;
+  const sides = cuts.flatMap((rows) =>
+    rows
+      .slice(1)
+      .map((row, i) =>
+        facing({ points: [rows[i], row], rows: [0, 1], columns }, middle(row))
+      )
+  );
+  return root
+    ? [
+        ...sides,
+        facing(
+          { points: root, rows: root.map((_, i) => i / ROOT_ROWS), columns },
+          middle(cuts[0][cuts[0].length - 1])
+        ),
+      ]
+    : sides;
+}
 
 const CUTS = 120;
 const AROUND = 16;

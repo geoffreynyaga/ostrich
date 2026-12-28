@@ -175,19 +175,21 @@ const EPS = 1e-9;
  * reflected onto the positive half-span so both sides stay clear and symmetric.
  */
 const edgesOf = (parts: Part[], kinds: Part["kind"][]): [number, number][] =>
-  parts.flatMap(({ kind, point: [, y], sizeMm, estimate, boomMm, tilts }) => {
-    const width = liftsInHover({ kind, tilts })
-      ? boomMm
-      : (sizeMm ?? estimate?.sizeMm)?.[1];
-    if (!kinds.includes(kind) || !width) return [];
-    const halfWidth = width / 2 / MM_PER_M;
-    const low = y - halfWidth;
-    const high = y + halfWidth;
-    const reflected: [number, number][] = [];
-    if (high > 0) reflected.push([Math.max(0, low), high]);
-    if (low < 0) reflected.push([Math.max(0, -high), -low]);
-    return reflected;
-  });
+  parts.flatMap(
+    ({ kind, point: [, y], sizeMm, estimate, boomMm, jointMm, tilts }) => {
+      const width = liftsInHover({ kind, tilts })
+        ? (jointMm ?? boomMm)
+        : (sizeMm ?? estimate?.sizeMm)?.[1];
+      if (!kinds.includes(kind) || !width) return [];
+      const halfWidth = width / 2 / MM_PER_M;
+      const low = y - halfWidth;
+      const high = y + halfWidth;
+      const reflected: [number, number][] = [];
+      if (high > 0) reflected.push([Math.max(0, low), high]);
+      if (low < 0) reflected.push([Math.max(0, -high), -low]);
+      return reflected;
+    }
+  );
 
 /** Merge overlapping or touching intervals sorted ascending. */
 function mergeIntervals(intervals: [number, number][]): [number, number][] {
@@ -206,8 +208,7 @@ const blockedBy = (y: number, blocked: [number, number][]) =>
   blocked.find(([a, b]) => y > a + EPS && y < b - EPS);
 
 export type RibPlan =
-  | { status: "ok"; places: number[] }
-  | { status: "invalid"; message: string };
+  { status: "ok"; places: number[] } | { status: "invalid"; message: string };
 
 /**
  * Compute and validate rib centre stations for one half-wing before allocating
@@ -242,9 +243,10 @@ export function ribPlan(
   const armIntervals = edgesOf(parts, ["lift", "motor"]);
   const boxIntervals = edgesOf(parts, ["servo", "esc"]);
   const blocked = mergeIntervals(
-    [...armIntervals, ...boxIntervals].map(
-      ([a, b]): [number, number] => [a - half, b + half]
-    )
+    [...armIntervals, ...boxIntervals].map(([a, b]): [number, number] => [
+      a - half,
+      b + half,
+    ])
   );
   const inside = (y: number) => y > side + 2 * half && y < tip - 2 * half;
   const arms = armIntervals

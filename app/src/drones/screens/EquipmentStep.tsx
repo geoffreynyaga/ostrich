@@ -2,11 +2,7 @@ import { useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
-import {
-  geometryOf,
-  type Geometry,
-  type Surface,
-} from "../model/designFields";
+import { geometryOf, type Geometry } from "../model/designFields";
 import {
   axisKeys,
   enteredAxes,
@@ -42,7 +38,6 @@ import {
   tiltsFront,
 } from "../model/liftSystem";
 import { roughMasses } from "../model/starts";
-import type { Point } from "../model/mesh";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import { changeDriveCount, changeEngineMount } from "../model/powerSystem";
@@ -53,9 +48,9 @@ import {
   PROPULSION_TYPE,
   USABLE_SHARE,
 } from "../model/sizingFields";
-import { readSpar, sparLine } from "../model/spar";
+import { readSpar } from "../model/spar";
 import type { Draft } from "../model/study";
-import type { Tube } from "../model/tube";
+import { torquePegs, wingTubes } from "../model/wingBuild";
 import { hasChanges, saveRevision } from "../model/revisions";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -79,6 +74,7 @@ import { RibSize } from "../ui/RibSize";
 import { SparSize } from "../ui/SparSize";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
+import { WingJoints } from "../ui/WingJoints";
 import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
 
 /** Height of the section menu over the drawing, in pixels. */
@@ -132,6 +128,7 @@ type Section =
   | "payload"
   | "electronics"
   | "booms"
+  | "joints"
   | "spar"
   | "ribs"
   | "balance";
@@ -143,6 +140,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "payload", label: "Payload" },
   { id: "electronics", label: "Electronics" },
   { id: "booms", label: "Booms" },
+  { id: "joints", label: "Wing joints" },
   { id: "spar", label: "Spar" },
   { id: "ribs", label: "Ribs" },
   { id: "balance", label: "Balance" },
@@ -156,15 +154,20 @@ function sectionOf({ kind, group }: Part): Section {
   return group === "Payload" ? "payload" : "electronics";
 }
 
-const sparHalves = (wing: Surface, { outerMm, material }: Tube) => {
-  const [from, to] = sparLine(wing);
-  return [1, -1].map((side) => ({
-    from,
-    to: [to[0], side * to[1], to[2]] as Point,
-    outerMm,
-    material: material.id,
-  }));
-};
+/** The spars, a rear tube and the pegs as they are drawn, estimates included. */
+function wingTubing(draft: Draft, geometry: Geometry, parts: Part[]) {
+  if (!geometry.wing) return [];
+  const spar = readSpar(draft);
+  return [
+    ...(spar.status === "ok"
+      ? wingTubes(geometry, parts, spar.tube.outerMm).map((tube) => ({
+          ...tube,
+          material: spar.tube.material.id,
+        }))
+      : []),
+    ...torquePegs(geometry).map((peg) => ({ ...peg, material: "nylon" })),
+  ];
+}
 
 /** The ribs as they are drawn, estimates included. */
 function plates(draft: Draft, geometry: Geometry, parts: Part[]) {
@@ -272,7 +275,7 @@ export function EquipmentStep() {
   };
   const exact = useMemo(() => geometryOf(draft), [draft]);
   const cruise = useCruiseLift(exact);
-  const spar = readSpar(starts.preview);
+  const tubes = wingTubing(starts.preview, geometry, parts);
   const ribs = plates(starts.preview, geometry, parts);
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
@@ -616,7 +619,9 @@ export function EquipmentStep() {
     ) : (
       <PanelSection title="Payload">
         <p className="m-0 mb-2.5">This aircraft carries no payload.</p>
-        <ButtonLink to={`/drones/${study.id}/payload`}>Go to Payload</ButtonLink>
+        <ButtonLink to={`/drones/${study.id}/payload`}>
+          Go to Payload
+        </ButtonLink>
       </PanelSection>
     ),
     electronics: (
@@ -646,7 +651,8 @@ export function EquipmentStep() {
       </>
     ),
     booms: <BoomSize parts={parts} />,
-    spar: <SparSize geometry={exact} cruise={cruise} />,
+    joints: <WingJoints geometry={exact} parts={parts} cruise={cruise} />,
+    spar: <SparSize geometry={exact} parts={parts} cruise={cruise} />,
     ribs: <RibSize geometry={exact} parts={parts} />,
     balance: (
       <>
@@ -670,14 +676,18 @@ export function EquipmentStep() {
       title="Equipment"
       bleed={drawable}
       alerts={alerts.length ? alerts : null}
-      summary={section === "balance" ? [
-        {
-          label: landing ? "Mass at landing" : "Mass at launch",
-          value: total === null ? null : massLabel(total),
-        },
-        { label: "Balance at launch", value: aft(cgs[0]) },
-        { label: "Balance at landing", value: aft(cgs[1]) },
-      ] : []}
+      summary={
+        section === "balance"
+          ? [
+              {
+                label: landing ? "Mass at landing" : "Mass at launch",
+                value: total === null ? null : massLabel(total),
+              },
+              { label: "Balance at launch", value: aft(cgs[0]) },
+              { label: "Balance at landing", value: aft(cgs[1]) },
+            ]
+          : []
+      }
       rail={
         drawable && section === "balance" ? (
           <Segmented
@@ -695,7 +705,9 @@ export function EquipmentStep() {
             The equipment goes inside the airframe, so it needs the wing
             dimensions and section thickness first.
           </p>
-          <ButtonLink to={`/drones/${study.id}/design`}>Go to Design</ButtonLink>
+          <ButtonLink to={`/drones/${study.id}/design`}>
+            Go to Design
+          </ButtonLink>
         </Unavailable>
       ) : (
         <>
@@ -707,11 +719,7 @@ export function EquipmentStep() {
               {...shown}
               roomTop={ROOM_TOP}
               skin={skin}
-              tubes={
-                spar.status === "ok"
-                  ? sparHalves(geometry.wing, spar.tube)
-                  : undefined
-              }
+              tubes={tubes}
               ribs={ribs}
               material={draft.choices.material}
               selected={selected.id}
@@ -730,8 +738,8 @@ export function EquipmentStep() {
               fallback={
                 <div className="flex h-full items-center px-4 lg:pl-[252px] lg:pr-[352px]">
                   <Unavailable>
-                    This browser cannot draw in 3D. Choose a part in the list
-                    to place it by number.
+                    This browser cannot draw in 3D. Choose a part in the list to
+                    place it by number.
                   </Unavailable>
                 </div>
               }

@@ -316,6 +316,19 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.
         //   Needed when lift is separate (four rotors) or tilt (the rear two). Its voltage has to match the battery.
         "liftSystemId": "mn5008-340-18-6s",
+        // Wings held by. Needed when layout is conventional or canard. How each wing is fixed to the body, and so what carries its bending across. The wing itself always stops at the skin of the body. Frames leave the body clear for equipment but have to carry all of the bending, so they are usually heavier than a tube straight through. Lift area, span and mean chord still count the wing to the centreline, which is the usual convention.
+        //   frames: Fittings on body frames. Nothing passes through the body. Heavier.
+        //   tube: One tube through the body. The spar runs through, with a peg behind it.
+        //   tubes: Two tubes through the body. Common on small foam aircraft.
+        "wingHold": "frames",
+        // Parts in each wing. Needed when lift is separate or tilt. Two parts are shorter to carry, and to mould or print, and they meet at the lift boom. The joint adds mass and has to pass the bending on. No span is known above which a wing has to be split, so go by your transport case and the size of your mould or printer.
+        //   one: One part. Body to tip.
+        //   two: An inner and an outer part. They join at the lift boom.
+        "wingParts": "two",
+        // Boom meets the wing. Needed when lift is separate or tilt. A boom inside the wing takes the place of the spar there, so the spar stops on each side of it and a joint piece carries the load around. A boom under the wing leaves the spar whole, and the lift motors sit lower.
+        //   between: Between the two parts. Inside a wing-shaped joint piece.
+        //   under: Under the wing. Clamped in a saddle.
+        "boomMount": "between",
         // Boom material. Needed when lift is separate or tilt. What the two tubes that carry the lift motors are made of. It sets their stiffness, strength and mass.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
@@ -332,7 +345,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
         //   none: No tube spar. The wing is held by its skin or by another kind of spar, which is not checked here.
         "sparMaterial": "carbon",
-        // Spar outside diameter, mm (above 0). Needed when sparMaterial is not none. One straight tube in each half of the wing, from the centreline to the tip at a quarter of the chord. It has to fit inside the wing all the way.
+        // Spar outside diameter, mm (above 0). Needed when sparMaterial is not none. One straight tube in each wing, at a quarter of the chord out to the tip. It begins at the skin of the body when the wings are held by frames, and at the centreline when a tube runs through. It has to fit inside the wing all the way.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, sections 14.1 and 14.2.
         "sparOuter": "20",
         // Spar wall thickness, mm (above 0). Needed when sparMaterial is not none. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.

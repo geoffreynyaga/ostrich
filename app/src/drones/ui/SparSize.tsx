@@ -1,5 +1,6 @@
 import type { HintSpec } from "../../components/sheet/Hint";
 import type { Geometry } from "../model/designFields";
+import type { Part } from "../model/equipment";
 import { readNumber, toText } from "../model/fields";
 import {
   LOAD_FACTOR,
@@ -10,6 +11,9 @@ import {
   sparLoad,
   sparRoom,
 } from "../model/spar";
+import { tubeKg } from "../model/tube";
+import { waitingWing } from "../model/requirements";
+import { sparTubes } from "../model/wingBuild";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "./ChoiceRows";
 import type { useCruiseLift } from "./CruiseLift";
@@ -20,20 +24,23 @@ import { StrengthUsed } from "./StrengthUsed";
 
 const HINT: HintSpec = {
   label: "Wing spar",
-  body: "The lift of the first cruise leg, spread along the wing as the lift calculation gives it and multiplied by the design load factor, bends a tube held at the centreline. The skin, the mass of the wing, twisting and joints are left out. The skin and the body both help, so a real wing bends less. The mass is already part of the airframe share.",
+  body: "The lift of the first cruise leg, spread along the wing as the lift calculation gives it and multiplied by the design load factor, bends a tube held where it begins: at the skin of the body when frames hold the wings, and at the centreline otherwise. The skin, the mass of the wing and twisting are left out. A joint between two parts is taken to be as stiff as the spar. The skin and the body both help, so a real wing bends less. The mass is already part of the airframe share.",
   formula:
     "stress = M × d ÷ (2 × I), tip = Σ F × a² × (3 × L − a) ÷ (6 × E × I)",
   cite: "Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.2 and Table 14.1",
 };
 
 function Results({
-  geometry: { wing, thickness },
+  geometry,
+  parts,
   cruise: { lattice, load },
 }: {
   geometry: Geometry;
+  parts: Part[];
   cruise: ReturnType<typeof useCruiseLift>;
 }) {
   const { draft } = useStudy().study;
+  const { wing, thickness, body } = geometry;
   const spar = readSpar(draft);
   const factor = readNumber(draft, LOAD_FACTOR);
   if (spar.status === "none") return null;
@@ -44,13 +51,14 @@ function Results({
     factor.status !== "ok" ||
     !wing ||
     !thickness ||
+    waitingWing(draft).length > 0 ||
     !lattice ||
     !load
   )
     return (
       <p className="m-0 text-small text-ink-muted">
-        Needs a confirmed spar size, material and load factor, the wing, the
-        takeoff mass and the cruise speed.
+        Needs a confirmed spar size, material and load factor, the wing and its
+        joints, the takeoff mass and the cruise speed.
       </p>
     );
   const { tube } = spar;
@@ -63,12 +71,19 @@ function Results({
   );
   const room = sparRoom(wing, thickness);
   const tight = room.depthMm < tube.outerMm;
+  const kg = sparTubes(geometry, parts, tube.outerMm).reduce(
+    (sum, { from, to }) =>
+      sum + tubeKg(tube, Math.hypot(...from.map((n, i) => to[i] - n))),
+    0
+  );
+  const heldAt =
+    body && wing.hold?.by === "frames" ? "at the body" : "at the centreline";
   return (
     <>
       <StrengthUsed
         label={`Strength used at ${toText(factor.value, 1)} g`}
         share={bent.share}
-        detail={`${toText(bent.stressMpa, 1)} MPa, ${toText(bent.momentNm, 1)} N·m at the centreline`}
+        detail={`${toText(bent.stressMpa, 1)} MPa, ${toText(bent.momentNm, 1)} N·m ${heldAt}`}
       />
       <dl className="m-0 mt-3 flex flex-col gap-1.5 [&>div]:flex [&>div]:justify-between [&_dd]:m-0 [&_dd]:font-medium [&_dd]:text-ink">
         <div>
@@ -83,7 +98,7 @@ function Results({
         </div>
         <div>
           <dt>Mass of the spar</dt>
-          <dd>{massLabel(bent.kg)}</dd>
+          <dd>{massLabel(kg)}</dd>
         </div>
       </dl>
       {tight ? (

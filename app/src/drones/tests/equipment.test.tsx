@@ -66,7 +66,9 @@ test.each(["1", "2", "4"])("mass is conserved for %s motors", (motorCount) => {
 test("the equipment step confirms component stations and shows the CG", async () => {
   const user = userEvent.setup();
   renderDrones("/equipment", testStudy(FLYING_WING));
-  await user.click(await screen.findByRole("button", { name: /Confirm layout/ }));
+  await user.click(
+    await screen.findByRole("button", { name: /Confirm layout/ })
+  );
   expect(await screen.findByText("Centre of gravity")).toBeVisible();
   await user.click(screen.getByRole("button", { name: /Radio receiver/ }));
   expect(screen.getByLabelText("Aft mm")).toBeVisible();
@@ -165,7 +167,9 @@ test("the parts list selects parts, and reference sizes can be confirmed", async
   expect(
     within(list).getByRole("button", { name: /Companion computer/ })
   ).toHaveAttribute("aria-pressed", "true");
-  await user.click(within(list).getByRole("button", { name: /Motor \+ propeller 1/ }));
+  await user.click(
+    within(list).getByRole("button", { name: /Motor \+ propeller 1/ })
+  );
   expect(screen.getByText(/Choose a power system to fix it/)).toBeVisible();
   await user.click(
     screen.getByRole("button", { name: "Confirm reference sizes" })
@@ -187,10 +191,19 @@ test("a menu over the drawing shows one group of entries at a time", async () =>
   const user = userEvent.setup();
   renderDrones("/equipment", testStudy(FLYING_WING));
   const menu = await screen.findByRole("group", { name: "Equipment sections" });
-  const names = within(menu).getAllByRole("button").map((b) => b.textContent);
-  expect(names).toEqual(
-    ["Motors", "Battery", "Payload", "Electronics", "Spar", "Ribs", "Balance"]
-  );
+  const names = within(menu)
+    .getAllByRole("button")
+    .map((b) => b.textContent);
+  expect(names).toEqual([
+    "Motors",
+    "Battery",
+    "Payload",
+    "Electronics",
+    "Wing joints",
+    "Spar",
+    "Ribs",
+    "Balance",
+  ]);
   expect(screen.getByRole("radio", { name: "Twin" })).toBeChecked();
   await user.click(within(menu).getByRole("button", { name: "Ribs" }));
   expect(screen.getByRole("heading", { name: "Wing ribs" })).toBeVisible();
@@ -243,8 +256,8 @@ test("a load goes where it is carried, even after a layout was confirmed", () =>
 
 test("a study without an airframe points to Design", async () => {
   renderDrones("/equipment", testStudy());
+  expect(await screen.findByText(/goes inside the airframe/)).toBeVisible();
   expect(
-    await screen.findByText(/goes inside the airframe/)
+    screen.getAllByRole("link", { name: "Go to Design" })[0]
   ).toBeVisible();
-  expect(screen.getAllByRole("link", { name: "Go to Design" })[0]).toBeVisible();
 });
