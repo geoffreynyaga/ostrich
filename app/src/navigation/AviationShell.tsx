@@ -2,6 +2,7 @@ import { useAtomValue } from "jotai";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useParams } from "react-router-dom";
 
+import { DesignFileLinks } from "../components/DesignFile";
 import OstrichBrand from "../components/OstrichBrand";
 import { SheetShell } from "../components/sheet/SheetFrame";
 import {
@@ -11,6 +12,7 @@ import {
 } from "../domain/atoms";
 import { AIRCRAFT_TYPE_CATALOG } from "../data/aircraftTypes";
 import { aircraftTypeLabel } from "../domain/projects";
+import { useProjectFile } from "../hooks/useProjectFile";
 import { GROUPS, sheetPath, SHEETS, type Sheet } from "./sheets";
 
 const ROW =
@@ -34,6 +36,7 @@ function Dot() {
 
 /** Every sheet, reachable at any time, with one group open at once. */
 function SheetNav({ base, path }: { base: string; path: string }) {
+  const file = useProjectFile(useParams().id);
   const committed = useAtomValue(committedStagesAtom);
   const [menu, setMenu] = useState(false);
   const [chosen, setChosen] = useState<{ path: string; label: string }>();
@@ -115,9 +118,16 @@ function SheetNav({ base, path }: { base: string; path: string }) {
             )
           )}
         </nav>
-        <p className="studio-panel m-0 px-[18px] py-3 text-small text-ink-muted">
-          Saved in this browser
-        </p>
+        <div className="studio-panel px-[18px] py-3">
+          <p className="m-0 mb-1.5 text-small text-ink-muted">
+            Saved in this browser
+          </p>
+          <DesignFileLinks
+            {...file}
+            to={`${base}/json`}
+            onOpen={() => setMenu(false)}
+          />
+        </div>
       </div>
     </>
   );

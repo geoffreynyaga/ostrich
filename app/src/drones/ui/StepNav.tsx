@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
+import { DesignFileLinks } from "../../components/DesignFile";
 import { setupId } from "../model/equipment";
 import { openSteps, type Attention } from "../model/requirements";
+import { useStudyFile } from "../state/useStudyFile";
 import { useStudy } from "../state/StudyProvider";
 import { STEP_GROUPS, STEPS, TOOLS, type Step } from "../steps";
 import { RevisionBar } from "./RevisionBar";
@@ -59,6 +61,7 @@ function Dot({ problem }: { problem: boolean }) {
  */
 export function StepNav() {
   const { study } = useStudy();
+  const file = useStudyFile();
   const { pathname } = useLocation();
   const path = pathname.split("/")[3] ?? "";
   const [menu, setMenu] = useState(false);
@@ -150,6 +153,13 @@ export function StepNav() {
             <div className="mt-2 flex items-center justify-between text-small text-ink-muted">
               <SaveStatus />
               <UndoButton />
+            </div>
+            <div className="mt-2">
+              <DesignFileLinks
+                {...file}
+                to={`/drones/${study.id}/json`}
+                onOpen={() => setMenu(false)}
+              />
             </div>
           </div>
         </div>

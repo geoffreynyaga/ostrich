@@ -65,6 +65,7 @@ const TailArm = lazy(() => import("./control/tailArm/TailArm"));
 const Aileron = lazy(() => import("./control/aileron/Aileron"));
 const Elevator = lazy(() => import("./control/elevator/Elevator"));
 const Rudder = lazy(() => import("./control/rudder/Rudder"));
+const ProjectFile = lazy(() => import("./projectFile/ProjectFile"));
 
 /**
  * Takeoff weight depends on what is being designed. A crewed aircraft is sized by
@@ -192,6 +193,10 @@ const ProjectDetail = () => {
     {
       path: "control/rudder",
       component: Rudder,
+    },
+    {
+      path: "json",
+      component: ProjectFile,
     },
   ];
 

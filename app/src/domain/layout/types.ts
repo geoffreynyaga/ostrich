@@ -16,6 +16,14 @@ export interface Field {
   restore?: () => void;
   set: (raw: string) => void;
 }
+/** An estimate the drawing uses that has no entry on the layout sheet. */
+export interface StandIn {
+  label: string;
+  value: number | string;
+  unit: string;
+  basis: string;
+  cite?: string;
+}
 export interface Section {
   id: string;
   label: string;
@@ -31,6 +39,7 @@ export interface Section {
   }[];
   facts: { label: string; value: string; hint?: string }[];
   notes: string[];
+  standIns?: StandIn[];
   fields: Field[];
   actions?: { label: string; run: () => void }[];
   /** Saved values that fit the design worse than their estimates. */
