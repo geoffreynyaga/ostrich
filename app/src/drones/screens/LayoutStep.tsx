@@ -1,5 +1,5 @@
 import { configurationConflicts } from "../model/components";
-import { readChoice } from "../model/fields";
+import { readChoice, writeChoices } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, LIFT_LAYOUT } from "../model/layoutFields";
 import { hasLiftRotors, squaresLift, tiltsFront } from "../model/liftSystem";
@@ -9,13 +9,14 @@ import { ComponentTree } from "../ui/ComponentTree";
 import { ButtonLink, Notice } from "../ui/controls";
 import { LayoutDrawing } from "../ui/LayoutDrawing";
 import { MotorDrawing } from "../ui/MotorDrawing";
+import { Segmented } from "../ui/Segmented";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 
 export function LayoutStep() {
-  const { study } = useStudy();
+  const { study, update } = useStudy();
   const { draft } = study;
   const chosen = readChoice(draft, LAYOUT);
-  const isVtol = readChoice(draft, LAUNCH) === "vtol";
+  const launch = readChoice(draft, LAUNCH);
 
   const conflicts = configurationConflicts(draft);
 
@@ -61,12 +62,24 @@ export function LayoutStep() {
         </>
       }
     >
+      <div className="-ml-5 self-start">
+        <Segmented
+          field={LAUNCH}
+          value={launch}
+          onChange={(value) =>
+            update((current) => ({
+              ...current,
+              draft: writeChoices(current.draft, { [LAUNCH.id]: value }),
+            }))
+          }
+        />
+      </div>
       <ChoiceCards
         field={LAYOUT}
         drawing={(layout) => <LayoutDrawing layout={layout} />}
         className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3"
       />
-      {isVtol ? (
+      {launch === "vtol" ? (
         <ChoiceCards
           field={LIFT}
           drawing={(lift) => (
