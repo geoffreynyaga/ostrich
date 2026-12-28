@@ -68,7 +68,7 @@ test("no wing, rib, or spar geometry lies inside the body with frame attachment"
   // Ribs stay outside the body skin.
   const { ribs } = readRibs(draft) as { ribs: Ribs };
   const places = ribPlaces(wing!, body, parts, ribs);
-  for (const [x, y, z] of ribFaces(wing!, thickness!, places, ribs).flat())
+  for (const [x, y, z] of ribFaces(wing!, thickness!, places, ribs, body).flat())
     expect(Math.abs(y)).toBeGreaterThanOrEqual(
       skinHalfWidth(body!, x, z) - 1e-4
     );

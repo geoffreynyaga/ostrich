@@ -1,4 +1,5 @@
 import { usePlanDimensions } from "./PlanDimensions";
+import { controlPlan, type ControlSurface } from "../model/controlSurfaces";
 import {
   BODY,
   FOREPLANE,
@@ -158,9 +159,12 @@ export function DesignFigure({
   parent,
   cg,
   balance,
+  controls = [],
 }: {
   geometry: Geometry;
   view: "plan" | "front";
+  /** Drawn on the plan only. */
+  controls?: ControlSurface[];
   parent?: Geometry;
   /** Shown from above only. */
   cg?: Point | null;
@@ -316,6 +320,23 @@ export function DesignFigure({
                 pointerEvents="none"
               />
             )}
+            <path
+              data-controls=""
+              d={[
+                ...controlPlan(controls).map(
+                  (line) =>
+                    `M${line.map(([x, y]) => `${across(y)} ${down(x)}`).join("L")}`
+                ),
+                ...controls.flatMap(({ on, hinge }) =>
+                  on.vertical && hinge
+                    ? [`M${centre - 6} ${down(hinge[0][0])}h12`]
+                    : []
+                ),
+              ].join("")}
+              fill="none"
+              stroke="#14171a"
+              pointerEvents="none"
+            />
             {dimension(
               SPAN,
               tip.y * 2,

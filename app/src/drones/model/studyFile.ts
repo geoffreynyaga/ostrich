@@ -1,3 +1,6 @@
+import { exportControls, exportTailRibs } from "./controlExport";
+import { controlSurfaces } from "./controlSurfaces";
+import { readRibs, ribSets, ribsKg } from "./ribs";
 import { geometryOf } from "./designFields";
 import { equipment } from "./equipment";
 import type { Evaluation } from "./evaluate";
@@ -63,7 +66,26 @@ function drawnAircraft(
   const parts = equipment(draft, geometry, result, false, preview, rough);
   const landingParts = equipment(draft, geometry, result, true, preview, rough);
   const spar = sparExport(preview, wing, thickness);
-  const ribs = ribsExport(preview, wing, body, thickness, parts);
+  const controls = controlSurfaces(preview, geometry);
+  const reading = readRibs(preview);
+  const [main, ...tail] =
+    reading.status === "ok"
+      ? ribSets(preview, geometry, parts, reading.ribs, controls)
+      : [];
+  const ribs =
+    main && reading.status === "ok"
+      ? ribsExport(preview, main, thickness, parts, reading.ribs)
+      : null;
+  const tailKg =
+    reading.status === "ok"
+      ? tail.reduce(
+          (sum, { on, plan }) =>
+            plan.status === "ok"
+              ? sum + ribsKg(preview, on, thickness, plan.places, reading.ribs)
+              : sum,
+          0
+        )
+      : 0;
   const booms = boomsExport(preview, wing, body, thickness, parts);
   const boomsKg = booms.reduce((sum, { kg }) => sum + kg, 0);
   const surfaces = surfacesExport(draft, geometry);
@@ -83,6 +105,9 @@ function drawnAircraft(
         "Leading edge and chord from the root to one tip. The other side mirrors them. For a fin, y is the height.",
       sections:
         "Body cross-sections. at is a share of the length, width of the widest point, height and rise of the tallest point, and corner of half the shorter side.",
+      ribs: "Distance of the middle of each rib from the centreline, or up from the root of a fin. formula is what the rib count formula gives from root to tip.",
+      controls:
+        "One entry for each control surface, in neutral. bothSides means the left half mirrors it. Each pair runs from the inner to the outer end, or up the fin. hinge is null when the whole surface turns. estimated names each value nobody has entered and its source.",
       parts: "at is the centre. sizeMm is length, width and height.",
     },
     estimates: estimatesOf(study, starts),
@@ -91,6 +116,8 @@ function drawnAircraft(
     ...surfaces,
     spar,
     ribs,
+    tailRibs: reading.status === "ok" ? exportTailRibs(tail, reading.ribs) : [],
+    controls: exportControls(preview, controls),
     booms,
     parts: partsExport(draft, parts),
     products: productsExport(draft),
@@ -103,7 +130,7 @@ function drawnAircraft(
       draft,
       result,
       spar?.kg ?? null,
-      ribs?.kg ?? null,
+      ribs ? ribs.kg + tailKg : null,
       boomsKg
     ),
     balance,

@@ -2,21 +2,24 @@ import { expect, test } from "vitest";
 
 import { cadAssembly } from "../model/cad";
 import { cadStep } from "../model/cadStep";
+import { controlSurfaces } from "../model/controlSurfaces";
 import { geometryOf } from "../model/designFields";
 import { DESIGNS } from "../model/designs";
-import { equipment } from "../model/equipment";
+import { equipment, type Part } from "../model/equipment";
 import { writeChoices } from "../model/fields";
 import { bodyWidthAt } from "../model/geometry";
 import { fieldsOf } from "../model/requirements";
 import {
   MAX_RIBS_PER_HALF,
   readRibs,
+  ribCount,
   RIB_GAP_BODY,
   RIB_GAP_TIP,
   RIB_MATERIAL,
   RIB_THICKNESS,
   ribPlaces,
   ribPlan,
+  ribSets,
   ribsKg,
   type Ribs,
 } from "../model/ribs";
@@ -31,6 +34,9 @@ const wing = geometry.wing!;
 const parts = equipment(draft, geometry, null);
 const reading = readRibs(draft);
 const { ribs } = reading as { ribs: Ribs };
+const aileron = controlSurfaces(draft, geometry).find(
+  ({ id }) => id === "aileron"
+)!;
 
 /** The places of a pair of ribs that touch both sides of a part. */
 const besides = (y: number, widthMm: number, thicknessMm: number) =>
@@ -158,7 +164,7 @@ test("a wing without ribs asks for nothing more", () => {
   expect(asked).not.toContain(RIB_THICKNESS.id);
 });
 
-test("a built-up wing starts with gaps of half a chord and one chord", () => {
+test("a built-up wing starts with the even gap of the rib count formula", () => {
   const start = (material: string) => {
     const rest = Object.fromEntries(
       Object.entries(design.choices).filter(([id]) => !id.startsWith("rib"))
@@ -168,7 +174,8 @@ test("a built-up wing starts with gaps of half a chord and one chord", () => {
       ({ id }) => byId.get(id)!.value
     );
   };
-  expect(start("balsa and plywood")).toEqual(["birch", "164", "328"]);
+  // INT(2.948 / 0.3276) + 1 is 10 ribs, so nine gaps in half of the span.
+  expect(start("balsa and plywood")).toEqual(["birch", "164", "164"]);
   // Half of a 2.948 m span in four gaps.
   expect(start("EPO foam")).toEqual(["nylon", "369", "369"]);
 });
@@ -180,12 +187,12 @@ test("every rib leaves as a closed solid of its own with a spar cut-out", () => 
     parts,
     issues: [],
   });
-  const places = ribPlaces(wing, geometry.body, parts, ribs);
+  const places = ribPlaces(wing, geometry.body, parts, ribs, aileron);
   const ribSolids = bodies.filter(({ name }) => name.startsWith("Wing rib"));
   expect(ribSolids).toHaveLength(2 * places.length);
   expect(ribSolids.every((body) => body.hole?.radiusMm === 10)).toBe(true);
   expect(checks.join()).not.toContain("ribs");
-  const step = cadStep({ bodies, components: [], checks });
+  const step = cadStep({ bodies, components: [], controls: [], checks });
   expect(step).toContain("MANIFOLD_SOLID_BREP('Wing rib 1, left'");
   expect(step).toContain("ELLIPSE(");
   const uses = new Map<string, string>();
@@ -301,7 +308,7 @@ test("rib spar openings follow swept and inclined wings and match rib mass", () 
       const sparAxis = sparBody.tube!.along.map((n) => n / len);
       rib.hole!.axis.forEach((n, k) => expect(n).toBeCloseTo(sparAxis[k], 9));
     }
-    const step = cadStep({ bodies, components: [], checks });
+    const step = cadStep({ bodies, components: [], controls: [], checks });
     if (sweep === "0" && dihedral === "0") {
       expect(step).not.toContain("ELLIPSE(");
     } else {
@@ -358,4 +365,160 @@ test("CAD omits the rib set when the spar cannot pass through it", () => {
   });
   expect(checks.join()).toContain("spar does not fit through every rib");
   expect(bodies.some((body) => body.name.startsWith("Wing rib"))).toBe(false);
+});
+
+/** A rectangular surface of one half-span and one chord, in metres. */
+const plank = (halfM: number, chord: number) => ({
+  ...wing,
+  stations: [
+    { y: 0, x: 0, chord },
+    { y: halfM, x: 0, chord },
+  ],
+});
+
+test("the rib count matches Gudmundsson Example 6-4", () => {
+  // INT(45.6 / 2.85) + 1 = 17 ribs in each half.
+  expect(ribCount(plank(45.6 / 2, 2.85)).count).toBe(17);
+  expect(ribCount(plank(1, 0.3)).count).toBe(7);
+});
+
+test("a span ratio that rounding leaves just under a whole number counts as whole", () => {
+  // The survey wing has a ratio of 8.9997.
+  expect(ribCount(wing)).toEqual({
+    count: 10,
+    gapMm: expect.closeTo(163.8, 1),
+  });
+  expect(ribCount(plank(1.4, 0.3276)).count).toBe(9);
+});
+
+const half = ribs.thicknessMm / 2000;
+
+test("one rib stands just outside each end of the aileron", () => {
+  const before = ribPlaces(wing, geometry.body, parts, ribs);
+  const places = ribPlaces(wing, geometry.body, parts, ribs, aileron);
+  const [inner, outer] = aileron.ends;
+  const added = [inner - half, outer + half];
+  for (const y of added) {
+    expect(places.filter((at) => Math.abs(at - y) < 1e-9)).toHaveLength(1);
+    expect(before.some((at) => Math.abs(at - y) < 0.01)).toBe(false);
+  }
+  const boom = parts.find(({ id }) => id === "lift2")!;
+  for (const y of besides(
+    boom.point[1],
+    boom.jointMm ?? boom.boomMm!,
+    ribs.thicknessMm
+  ))
+    expect(places).toContainEqual(y);
+});
+
+test("a rib already beside the end of the aileron serves for it", () => {
+  const boom = parts.find(({ id }) => id === "lift2")!;
+  const [, outside] = [-1, 1].map(
+    (side) =>
+      boom.point[1] +
+      (side * ((boom.jointMm ?? boom.boomMm!) + ribs.thicknessMm)) / 2000
+  );
+  // The aileron starts 20 mm out from the outer boom rib.
+  const ends: [number, number] = [outside + 0.02, aileron.ends[1]];
+  const places = ribPlaces(wing, geometry.body, parts, ribs, { ends });
+  const near = places.filter((y) => y > boom.point[1] && y < ends[0] + 0.05);
+  expect(near).toEqual([expect.closeTo(outside, 9)]);
+});
+
+test("aileron ribs keep clear of parts, the aileron and each other", () => {
+  const boom = parts.find(({ id }) => id === "lift2")!;
+  const servo = parts.find(({ id }) => id === "right")!;
+  const cases: { ends: [number, number]; fitted: Part[] }[] = [];
+  for (let start = 0.08; start < 1.3; start += 0.013)
+    cases.push({ ends: [start, start + 0.11], fitted: parts });
+  // The servo covers the inner end of the aileron.
+  cases.push({
+    ends: [servo.point[1], 1.4],
+    fitted: [servo, boom],
+  });
+  for (const { ends, fitted } of cases) {
+    const places = ribPlaces(wing, geometry.body, fitted, ribs, { ends });
+    expect(places.length).toBeGreaterThan(0);
+    places.slice(1).forEach((y, i) => {
+      expect(y - places[i]).toBeGreaterThanOrEqual(2 * half - 1e-9);
+    });
+    const boxes = [
+      [boom.point[1], boom.jointMm ?? boom.boomMm!],
+      [servo.point[1], servo.sizeMm![1]],
+    ];
+    for (const [at, widthMm] of boxes)
+      expect(
+        places.some((y) => Math.abs(y - at) < widthMm / 2000 + half - 1e-9)
+      ).toBe(false);
+    const inboard = Math.max(...places.filter((y) => y <= ends[0]));
+    const outboard = Math.min(...places.filter((y) => y >= ends[1]));
+    expect(inboard).toBeLessThanOrEqual(ends[0] - half + 1e-9);
+    expect(outboard).toBeGreaterThanOrEqual(ends[1] + half - 1e-9);
+  }
+});
+
+const setsOf = (choices: Record<string, string>) => {
+  const study = writeChoices(draft, choices);
+  const drawn = geometryOf(study);
+  return ribSets(study, drawn, parts, ribs, controlSurfaces(study, drawn)).map(
+    ({ on, plan, formula }) => ({
+      id: on.id,
+      tip: on.stations[on.stations.length - 1].y,
+      places: plan.status === "ok" ? plan.places : [],
+      formula,
+    })
+  );
+};
+
+test("the tailplane and fin have ribs at both ends and gaps from the formula", () => {
+  const [, tailplane, fin] = setsOf({ material: "carbon fibre" });
+  expect([tailplane.id, fin.id]).toEqual(["tailplane", "fin"]);
+  // INT(0.7974 / 0.1993) + 1, and INT(2 x 0.586 / 0.1953) + 1 for the fin.
+  expect([tailplane.formula.count, fin.formula.count]).toEqual([5, 7]);
+  for (const { places, tip, formula } of [tailplane, fin]) {
+    expect(places).toHaveLength(formula.count);
+    expect(places[places.length - 1]).toBeCloseTo(tip - half, 9);
+    places
+      .slice(1)
+      .forEach((y, i) =>
+        expect((y - places[i]) * 1000).toBeLessThanOrEqual(formula.gapMm + 1e-6)
+      );
+  }
+  expect(fin.places[0]).toBeCloseTo(half, 9);
+});
+
+test("a short rudder has a rib at each of its ends", () => {
+  const rudder = { ctrlRudderLowerPct: "20", ctrlRudderUpperPct: "80" };
+  const { places, tip } = setsOf(rudder)[2];
+  expect(places).toContainEqual(expect.closeTo(0.2 * tip - half, 9));
+  expect(places).toContainEqual(expect.closeTo(0.8 * tip + half, 9));
+});
+
+test("a foam tail has ribs only where its control surfaces end", () => {
+  const [, tailplane, fin] = setsOf({ material: "EPO foam" });
+  expect(tailplane.places).toHaveLength(2);
+  expect(fin.places).toHaveLength(2);
+});
+
+test("tail ribs leave as closed solids seated on the fin and tailplane", () => {
+  const { bodies } = cadAssembly({ draft, geometry, parts, issues: [] });
+  const named = (start: string) =>
+    bodies.filter(({ name }) => name.startsWith(start));
+  expect(named("Tailplane rib")).toHaveLength(10);
+  expect(named("Fin rib")).toHaveLength(7);
+  const heights = named("Fin rib 1")[0].skin!.flatMap(({ points }) =>
+    points.flat().map(([, , z]) => z)
+  );
+  const skin = named("Fin")[0].skin!.flatMap(({ points }) =>
+    points.flat().map(([, , z]) => z)
+  );
+  expect(Math.max(...heights) - Math.min(...heights)).toBeCloseTo(3, 6);
+  expect(Math.max(...skin) - Math.min(...heights)).toBeCloseTo(586, 6);
+  const without = cadAssembly({
+    draft: writeChoices(draft, { [RIB_MATERIAL.id]: "none" }),
+    geometry,
+    parts,
+    issues: [],
+  });
+  expect(without.bodies.some(({ name }) => / rib /.test(name))).toBe(false);
 });

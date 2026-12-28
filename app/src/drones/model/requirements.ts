@@ -1,6 +1,6 @@
 import { BOOM_FIELDS } from "./boom";
 import { CONSTRAINT_FIELDS } from "./constraints";
-import { CONTROLS_FIELDS } from "./controls";
+import { controlFields } from "./controlFields";
 import { costFieldsFor } from "./cost";
 import { DRAG_FIELDS } from "./dragBuildup";
 import { ENVELOPE_FIELDS } from "./envelope";
@@ -152,7 +152,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...wingFieldsOf(draft),
   ...sparFields(draft),
   ...ribFields(draft),
-  ...CONTROLS_FIELDS,
+  ...controlFields(draft),
   ...activeSizingGroups(draft)
     .flatMap(({ fields }) => fields)
     .filter((field) => field.kind === "number"),

@@ -1,3 +1,4 @@
+import { controlSurfaces } from "../model/controlSurfaces";
 import { geometryOf } from "../model/designFields";
 import { useCompareRows } from "../state/useCompareRows";
 import { useStudy } from "../state/StudyProvider";
@@ -13,11 +14,10 @@ export function CompareStep() {
   const { study } = useStudy();
   const rows = useCompareRows();
   const { result } = rows[0].judged;
-  const shapes = rows.map(({ id, label, judged }) => ({
-    id,
-    label,
-    geometry: geometryOf(judged.draft),
-  }));
+  const shapes = rows.map(({ id, label, judged: { draft } }) => {
+    const geometry = geometryOf(draft);
+    return { id, label, geometry, controls: controlSurfaces(draft, geometry) };
+  });
   const reach = Math.max(
     ...shapes
       .filter(({ geometry }) => geometry.wing)
@@ -44,10 +44,11 @@ export function CompareStep() {
         aria-label="Plan views at one scale"
         className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-6 p-0 md:grid-cols-3"
       >
-        {shapes.map(({ id, label, geometry }) => (
+        {shapes.map(({ id, label, geometry, controls }) => (
           <li key={id}>
             <PlanView
               geometry={geometry}
+              controls={controls}
               reach={reach}
               label={`${label} from above`}
             />

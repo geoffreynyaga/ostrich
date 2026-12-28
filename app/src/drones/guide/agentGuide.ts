@@ -13,7 +13,7 @@ import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { CONSTRAINT_FIELDS } from "../model/constraints";
-import { CONTROLS_FIELDS } from "../model/controls";
+import { CONTROLS_FIELDS, RUDDER_FIELDS } from "../model/controlFields";
 import {
   COST_AIRFRAME,
   COST_ANNUAL_HOURS,
@@ -215,6 +215,10 @@ export const WHEN: Record<string, string> = {
   ),
   ...each([HOVER_TIME_S.id, HOVER_FM.id], "launch is vtol"),
   [COST_LIFT.id]: "lift is separate or tilt",
+  ...each(
+    RUDDER_FIELDS.map(({ id }) => id),
+    "layout is conventional or canard, and lift is not tail-sitter"
+  ),
 };
 
 const ALL_COST_FIELDS = [
@@ -277,6 +281,7 @@ interface Entry {
 }
 
 const needOf = (id: string) => {
+  if (WHEN[id] && OPTIONAL.has(id)) return ` Optional, used when ${WHEN[id]}.`;
   if (WHEN[id]) return ` Needed when ${WHEN[id]}.`;
   return OPTIONAL.has(id) ? " Optional." : "";
 };

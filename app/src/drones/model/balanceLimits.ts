@@ -11,7 +11,7 @@ import {
   AILERON_MAX_DEFLECTION,
   AILERON_OUTER_PCT,
   ELEVATOR_CHORD_PCT,
-} from "./controls";
+} from "./controlFields";
 import type { Geometry, Surface } from "./designFields";
 import { coordinate } from "./equipment";
 import { MAX_LIFT } from "./evidenceFields";

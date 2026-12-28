@@ -4,7 +4,7 @@ import type { AerodynamicsLabSeed } from "../../components/aerodynamics/useAerod
 import { densityKgM3 } from "../../domain/atmosphere";
 import { tauAtChordRatio } from "../../domain/controlEffectiveness";
 import type { NacaSection } from "../../domain/naca";
-import { ELEVATOR_CHORD_PCT } from "./controls";
+import { ELEVATOR_CHORD_PCT } from "./controlFields";
 import type { Geometry } from "./designFields";
 import { ENV_DIVE_RATIO } from "./envelope";
 import type { Part } from "./equipment";
@@ -47,12 +47,9 @@ function elevatorOf(
     };
   const needs: StepNeed[] = [];
   const chordPct = valueOf(draft, ELEVATOR_CHORD_PCT);
-  const effectiveness =
-    chordPct === null
-      ? null
-      : chordPct === 100
-        ? 1
-        : tauAtChordRatio(chordPct / 100);
+  let effectiveness: number | null = null;
+  if (chordPct === 100) effectiveness = 1;
+  else if (chordPct !== null) effectiveness = tauAtChordRatio(chordPct / 100);
   if (effectiveness === null)
     needs.push({
       path: "controls",
@@ -73,7 +70,11 @@ function elevatorOf(
     });
   const ratio = valueOf(draft, ENV_DIVE_RATIO);
   if (ratio === null)
-    needs.push({ path: "envelope", label: "Envelope", need: "dive speed ratio" });
+    needs.push({
+      path: "envelope",
+      label: "Envelope",
+      need: "dive speed ratio",
+    });
   if (
     effectiveness === null ||
     !section ||
@@ -138,7 +139,11 @@ export function stabilityInputs({
   const needs: StepNeed[] = [];
   const friction = valueOf(draft, FRICTION);
   if (friction === null)
-    needs.push({ path: "sizing", label: "Sizing", need: "friction coefficient" });
+    needs.push({
+      path: "sizing",
+      label: "Sizing",
+      need: "friction coefficient",
+    });
   const { thickness, wettedM2, liftingM2 } = geometry;
   if (thickness === null || wettedM2 === null)
     needs.push({

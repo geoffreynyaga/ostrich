@@ -275,7 +275,9 @@ test("exports body, positions, propellers, motors, booms, balance, masses, produ
   expect(d.ribs!.skinAllowanceMm).toBe(0);
   expect(d.ribs!.sparHoleMm).toBe(20);
   expect(d.ribs!.sparHoleClearanceMm).toBe(0);
-  expect(d.ribs!.kg).toBeCloseTo(0.4135, 3);
+  expect(d.ribs!.kg).toBeCloseTo(0.45941, 4);
+  expect(d.tailRibs).toHaveLength(2);
+  expect(d.controls.surfaces.length).toBeGreaterThan(0);
   expect(d.ribs!.boomRibIndexes).toEqual([2, 3]);
 
   // Booms
@@ -399,8 +401,8 @@ test("exports body, positions, propellers, motors, booms, balance, masses, produ
   expect(d.massKg!.takeoff).toBeCloseTo(8.126, 3);
   expect(d.massKg!.landing).toBeCloseTo(8.126, 3);
   expect(d.massKg!.groups.structure).toBeCloseTo(2.031, 3);
-  expect(d.massKg!.structureKnownKg).toBeCloseTo(1.196, 3);
-  expect(d.massKg!.structureLeftKg).toBeCloseTo(0.836, 3);
+  expect(d.massKg!.structureKnownKg).toBeCloseTo(1.388, 3);
+  expect(d.massKg!.structureLeftKg).toBeCloseTo(0.643, 3);
   expect(d.balance.cgMm.launch![0]).toBeCloseTo(68.96, 1);
   expect(d.balance.cgMm.launch![2]).toBeCloseTo(-7.51, 1);
   expect(d.balance.cgMm.landing![0]).toBeCloseTo(68.96, 1);

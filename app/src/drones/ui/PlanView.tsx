@@ -1,3 +1,4 @@
+import { controlPlan, type ControlSurface } from "../model/controlSurfaces";
 import type { Geometry } from "../model/designFields";
 import { boomPairs } from "../model/boom";
 import type { Part } from "../model/equipment";
@@ -44,10 +45,12 @@ export function planReach(geometry: Geometry, drives: Part[] = []): number {
 export function PlanView({
   geometry,
   drives = [],
+  controls = [],
   reach,
   label,
 }: {
   geometry: Geometry;
+  controls?: ControlSurface[];
   /** Motors with their propellers, drawn where they are placed. */
   drives?: Part[];
   reach: number;
@@ -85,6 +88,14 @@ export function PlanView({
             d={`M${loop.map(([x, y]) => `${y} ${x}`).join("L")}Z`}
           />
         ))}
+      <path
+        data-controls=""
+        fill="none"
+        vectorEffect="non-scaling-stroke"
+        d={controlPlan(controls)
+          .map((line) => `M${line.map(([x, y]) => `${y} ${x}`).join("L")}`)
+          .join("")}
+      />
       {body ? (
         <path
           vectorEffect="non-scaling-stroke"

@@ -58,6 +58,8 @@ type Props = {
   tubes?: { from: Point; to: Point; outerMm: number; material: string }[];
   /** Plates across the wing. */
   ribs?: { faces: Face[]; material: string };
+  /** Hinge and ends of each control surface, as lines over the skin. */
+  hinges?: Point[][];
   /** Pixels at the top that a menu covers. */
   roomTop?: number;
   /** Points named on the drawing. */
@@ -298,8 +300,9 @@ function createScene(host: HTMLDivElement, props: Props) {
     plates = new T.Group(),
     washes = new T.Group(),
     curves = new T.Group(),
+    hinges = new T.Group(),
     ruler = new T.Group();
-  scene.add(floor, shell, gear, tubes, plates, washes, curves, ruler);
+  scene.add(floor, shell, gear, tubes, plates, washes, curves, hinges, ruler);
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
@@ -708,6 +711,22 @@ function createScene(host: HTMLDivElement, props: Props) {
       plates.add(solid);
     }
   }
+  function layHinges() {
+    // The ink is shared, so only the shapes are let go.
+    hinges.children.forEach((line) =>
+      (line as LineSegments2).geometry.dispose()
+    );
+    hinges.clear();
+    for (const path of current.hinges ?? []) {
+      const line = path.map((point) => new T.Vector3(...point));
+      hinges.add(
+        ...strokes(
+          line.slice(1).flatMap((point, i) => [line[i], point]),
+          front
+        )
+      );
+    }
+  }
   function layTube(
     from: T.Vector3,
     to: T.Vector3,
@@ -990,6 +1009,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     }
     layTubes();
     layPlates();
+    layHinges();
     layWashes();
     layCurves();
     layGround();

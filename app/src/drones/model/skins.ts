@@ -45,7 +45,7 @@ function facing({ points, rows, columns }: Patch, inside: Point): Patch {
 function halfPatches(
   surface: Surface,
   thickness: number,
-  body: Body | null,
+  { base, centre }: ReturnType<typeof seatOf>,
   side: 1 | -1
 ): Patch[] {
   const { stations, vertical, dihedralDeg } = surface;
@@ -56,7 +56,6 @@ function halfPatches(
     [loop[0], ...loop.slice(tail).reverse()],
   ];
   const slope = Math.tan((dihedralDeg * Math.PI) / 180);
-  const { base, centre } = seatOf(surface, body);
   return sides.flatMap((outline) => {
     const cuts = stations.map(({ x, y, chord }) =>
       outline.map(([along, out]): Point =>
@@ -85,25 +84,29 @@ const surfacePatches = (
   body: Body | null
 ) =>
   (surface.vertical ? [1 as const] : [1 as const, -1 as const]).flatMap(
-    (side) => halfPatches(surface, thickness, body, side)
+    (side) => halfPatches(surface, thickness, seatOf(surface, body), side)
   );
 
-/** The slice of one half of the wing between two distances out, in metres. */
-export const wingSlice = (
-  wing: Surface,
+/** The slice of one half of a surface between two distances out, in metres. */
+export function surfaceSlice(
+  surface: Surface,
   thickness: number,
+  body: Body | null,
   [from, to]: [number, number],
   side: 1 | -1
-): Patch[] =>
-  halfPatches(
+): Patch[] {
+  const { base, centre } = seatOf(surface, body);
+  return halfPatches(
     {
-      ...wing,
-      stations: [from, to].map((y) => ({ y, ...sectionAt(wing, y) })),
+      ...surface,
+      stations: [from, to].map((y) => ({ y, ...sectionAt(surface, y) })),
     },
     thickness,
-    null,
+    // Seated at its own base, a slice of the fin does not reach into the body.
+    { base, centre: surface.vertical ? base : centre },
     side
   );
+}
 
 const ROOT_ROWS = 8;
 

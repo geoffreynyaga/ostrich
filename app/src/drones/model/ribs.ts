@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Body, Surface } from "./designFields";
+import type { Body, Geometry, Surface } from "./designFields";
 import type { Part } from "./equipment";
 import { liftsInHover } from "./hover";
 import {
@@ -10,8 +10,11 @@ import {
   type FieldSpec,
   type NumberField,
 } from "./fields";
-import { bodyWidthAt, type Station } from "./geometry";
-import { sectionLoop, SMOOTH, type Face, type Point } from "./mesh";
+import type { ControlSurface } from "./controlSurfaces";
+import { bodyWidthAt, sideArea, type Station } from "./geometry";
+import { coveringOf } from "./materials";
+import { MATERIAL_ID } from "./layoutFields";
+import { seatOf, sectionLoop, SMOOTH, type Face, type Point } from "./mesh";
 import { readSpar, sparFitsAt, sparPlaneAxes } from "./spar";
 import type { Draft } from "./study";
 import { MM_PER_M, TUBE_MATERIALS } from "./tube";
@@ -70,8 +73,10 @@ export const RIB_MATERIAL: ChoiceField = {
 };
 const positive = z.number().positive("Enter a value above zero.");
 const GAP_CITE =
-  "Gudmundsson, General Aviation Aircraft Design, section 6.5, and " +
+  "Gudmundsson, General Aviation Aircraft Design, section 6.5, p. 151, and Example 6-4, p. 153. " +
   `${KEANE}, section 3.4`;
+const GAP_TYPICAL =
+  "Half span / INT(span / mean chord) for a built-up wing, which is about half the mean chord. A foam wing needs only four or five ribs in each half";
 
 export const RIB_GAP_BODY: NumberField = {
   id: "ribGapBody",
@@ -81,8 +86,7 @@ export const RIB_GAP_BODY: NumberField = {
   unit: "mm",
   schema: positive,
   hint: "The widest gap allowed between ribs beside the body, where the wing bends and twists hardest. The gap grows evenly from here to the tip.",
-  typical:
-    "About half the mean chord for a built-up wing. A foam wing needs only four or five ribs in each half",
+  typical: GAP_TYPICAL,
   cite: GAP_CITE,
 };
 export const RIB_GAP_TIP: NumberField = {
@@ -93,8 +97,7 @@ export const RIB_GAP_TIP: NumberField = {
   unit: "mm",
   schema: positive,
   hint: "The widest gap allowed between ribs at the wing tip, where the loads are small.",
-  typical:
-    "About one mean chord for a built-up wing. A foam wing needs only four or five ribs in each half",
+  typical: GAP_TYPICAL,
   cite: GAP_CITE,
 };
 export const RIB_THICKNESS: NumberField = {
@@ -160,9 +163,25 @@ export function readRibs(draft: Draft): RibReading {
   };
 }
 
-/** Half the width of the body where it is widest along the root of the wing. */
-export function bodySide(body: Body, { chord }: Station): number {
-  const places = Array.from({ length: 21 }, (_, i) => (i / 20) * chord);
+/** Lets a ratio that is whole apart from rounding count as whole. */
+const RATIO_ROUNDING = 0.01;
+
+/**
+ * Ribs from root to tip of one half, and the even gap between them, from
+ * N = INT(b / C) + 1. Gudmundsson, General Aviation Aircraft Design, section
+ * 6.5, p. 151. Example 6-4 on p. 153 applies it to each half. A fin is one half
+ * of a surface with twice its height.
+ */
+export function ribCount({ stations }: Surface) {
+  const halfM = stations[stations.length - 1].y;
+  const ratio = (2 * halfM ** 2) / sideArea(stations);
+  const count = Math.max(2, Math.floor(ratio + RATIO_ROUNDING) + 1);
+  return { count, gapMm: (halfM / (count - 1)) * MM_PER_M };
+}
+
+/** Half the width of the body where it is widest along the root of a surface. */
+export function bodySide(body: Body, { x: front, chord }: Station): number {
+  const places = Array.from({ length: 21 }, (_, i) => front + (i / 20) * chord);
   return Math.max(...places.map((x) => bodyWidthAt(body, x))) / 2;
 }
 
@@ -207,6 +226,23 @@ function mergeIntervals(intervals: [number, number][]): [number, number][] {
 const blockedBy = (y: number, blocked: [number, number][]) =>
   blocked.find(([a, b]) => y > a + EPS && y < b - EPS);
 
+/** Moves a rib from `y` in one direction until it clears every part and rib. */
+function clearFrom(
+  y: number,
+  away: 1 | -1,
+  half: number,
+  blocked: [number, number][],
+  fixed: number[]
+): number {
+  const part = blockedBy(y, blocked);
+  if (part)
+    return clearFrom(part[away > 0 ? 1 : 0], away, half, blocked, fixed);
+  const rib = fixed.find((at) => Math.abs(at - y) < 2 * half - EPS);
+  return rib === undefined || Math.abs(rib - y) < EPS
+    ? y
+    : clearFrom(rib + away * 2 * half, away, half, blocked, fixed);
+}
+
 export type RibPlan =
   { status: "ok"; places: number[] } | { status: "invalid"; message: string };
 
@@ -215,12 +251,14 @@ export type RibPlan =
  * geometry. Rejects impossible thickness/spacing combinations or counts above
  * `MAX_RIBS_PER_HALF`, excludes occupied boom/motor/servo/ESC intervals from
  * both halves, and verifies every final rib clears all obstacles and neighbours.
+ * One rib stands against each end of `hinged`, unless one is already there.
  */
 export function ribPlan(
   { stations }: Surface,
   body: Body | null,
   parts: Part[],
-  { gapsMm, thicknessMm }: Ribs
+  { gapsMm, thicknessMm }: Ribs,
+  hinged?: Pick<ControlSurface, "ends">
 ): RibPlan {
   if (
     !(thicknessMm > 0) ||
@@ -256,6 +294,15 @@ export function ribPlan(
   // Front and rear motors share an arm, so their ribs coincide.
   for (const y of arms)
     if (fixed.every((at) => Math.abs(at - y) >= 2 * half - EPS)) fixed.push(y);
+  hinged?.ends.forEach((end, i) => {
+    const away = i ? 1 : -1;
+    const y = clearFrom(end + away * half, away, half, blocked, fixed);
+    const held = fixed.some((at) => {
+      const gap = away * (at - y);
+      return gap >= -EPS && gap < SAME_PLACE_M;
+    });
+    if (inside(y) && !held) fixed.push(y);
+  });
   for (const { y } of stations.slice(1, -1))
     if (
       inside(y) &&
@@ -339,40 +386,84 @@ export function ribPlaces(
   wing: Surface,
   body: Body | null,
   parts: Part[],
-  ribs: Ribs
+  ribs: Ribs,
+  hinged?: Pick<ControlSurface, "ends">
 ): number[] {
-  const plan = ribPlan(wing, body, parts, ribs);
+  const plan = ribPlan(wing, body, parts, ribs, hinged);
   return plan.status === "ok" ? plan.places : [];
 }
 
-/** The outline of a rib at `y`, as the wing surface itself. */
-function outlineAt(
-  wing: Surface,
-  thickness: number,
-  y: number,
-  side: 1 | -1
-): Face {
-  const { x, chord } = sectionAt(wing, y);
-  const z = y * Math.tan((wing.dihedralDeg * Math.PI) / 180);
-  return sectionLoop(thickness, SMOOTH.section).map(([along, up]): Point => [
-    x + along * chord,
-    side * y,
-    z + up * chord,
-  ]);
+export interface RibSet {
+  on: Surface;
+  plan: RibPlan;
+  /** What the rib count formula gives for this surface. */
+  formula: ReturnType<typeof ribCount>;
 }
 
-/** Every rib of both halves as flat faces, for drawing. */
+/**
+ * The ribs of the wing, then of the tail surfaces and the fin. The rib count
+ * formula sets the tail gaps. A foam tail has ribs only at its ends and at the
+ * ends of its control surfaces, as in Keane section 14.1.
+ */
+export function ribSets(
+  draft: Draft,
+  { wing, body, surfaces }: Geometry,
+  parts: Part[],
+  ribs: Ribs,
+  controls: ControlSurface[]
+): RibSet[] {
+  const foam = coveringOf(draft.choices[MATERIAL_ID]) === "foam";
+  return [wing, ...surfaces].flatMap((on) => {
+    if (!on) return [];
+    const formula = ribCount(on);
+    const hinged = controls.find((control) => control.on.id === on.id);
+    if (on.id === "wing")
+      return [{ on, formula, plan: ribPlan(on, body, parts, ribs, hinged) }];
+    const gapMm = foam
+      ? on.stations[on.stations.length - 1].y * MM_PER_M
+      : formula.gapMm;
+    const plan = ribPlan(
+      on,
+      on.vertical ? null : body,
+      [],
+      { ...ribs, gapsMm: [gapMm, gapMm] },
+      hinged
+    );
+    return [{ on, formula, plan }];
+  });
+}
+
+/** The outline of a rib at `y`, as the skin of the surface itself. */
+function outlineAt(
+  on: Surface,
+  thickness: number,
+  y: number,
+  side: 1 | -1,
+  body: Body | null
+): Face {
+  const { x, chord } = sectionAt(on, y);
+  const { base, centre } = seatOf(on, body);
+  const z = centre + y * Math.tan((on.dihedralDeg * Math.PI) / 180);
+  return sectionLoop(thickness, SMOOTH.section).map(([along, up]): Point =>
+    on.vertical
+      ? [x + along * chord, up * chord, base + y]
+      : [x + along * chord, side * y, z + up * chord]
+  );
+}
+
+/** Every rib of a fin, or of both halves of any other surface, as flat faces. */
 export function ribFaces(
-  wing: Surface,
+  on: Surface,
   thickness: number,
   places: number[],
-  { thicknessMm }: Ribs
+  { thicknessMm }: Ribs,
+  body: Body | null
 ): Face[] {
   const half = thicknessMm / 2 / MM_PER_M;
-  return ([1, -1] as const).flatMap((side) =>
+  return (on.vertical ? [1 as const] : ([1, -1] as const)).flatMap((side) =>
     places.flatMap((y) => {
       const [inner, outer] = [y - half, y + half].map((at) =>
-        outlineAt(wing, thickness, at, side)
+        outlineAt(on, thickness, at, side, body)
       );
       const rim = inner.map((a, i): Face => {
         const next = (i + 1) % inner.length;
@@ -408,18 +499,20 @@ export function ribHasSparHole(
 }
 
 /**
- * Mass of the ribs of both halves, each solid less the oblique cylindrical
- * volume removed for the spar opening where the spar fits inside the rib.
+ * Mass of the ribs of a fin, or of both halves of any other surface. Each is
+ * solid. A wing rib is less the oblique cylinder removed for the spar where
+ * the spar fits inside the rib.
  */
 export function ribsKg(
   draft: Draft,
-  wing: Surface,
+  on: Surface,
   thickness: number,
   places: number[],
   { material, thicknessMm }: Ribs
 ): number {
   const spar = readSpar(draft);
-  const plane = spar.status === "ok" ? sparPlaneAxes(wing) : null;
+  const plane =
+    spar.status === "ok" && on.id === "wing" ? sparPlaneAxes(on) : null;
   const hole =
     spar.status === "ok" && plane
       ? (Math.PI / 4) * (spar.tube.outerMm / MM_PER_M) ** 2 * plane.stretch
@@ -429,10 +522,11 @@ export function ribsKg(
     const cutout =
       spar.status === "ok" &&
       plane &&
-      ribHasSparHole(wing, thickness, y, thicknessMm, spar.tube.outerMm, plane)
+      ribHasSparHole(on, thickness, y, thicknessMm, spar.tube.outerMm, plane)
         ? hole
         : 0;
-    return sum + Math.max(0, shape * sectionAt(wing, y).chord ** 2 - cutout);
+    return sum + Math.max(0, shape * sectionAt(on, y).chord ** 2 - cutout);
   }, 0);
-  return (2 * area * material.density * thicknessMm) / MM_PER_M;
+  const sides = on.vertical ? 1 : 2;
+  return (sides * area * material.density * thicknessMm) / MM_PER_M;
 }

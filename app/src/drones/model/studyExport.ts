@@ -37,7 +37,14 @@ import { payloadPlan } from "./payloadFields";
 import { discsOf } from "./propellerClearance";
 import { referenceDimensions } from "./referenceAirframes";
 import { AVIONICS_PARTS } from "./referenceParts";
-import { bodySide, readRibs, ribHasSparHole, ribPlan, ribsKg } from "./ribs";
+import {
+  bodySide,
+  readRibs,
+  type Ribs,
+  type RibSet,
+  ribHasSparHole,
+  ribsKg,
+} from "./ribs";
 import { readSpar, sparLine, sparPlaneAxes, sparRoom } from "./spar";
 import type { Draft } from "./study";
 import { MM_PER_M, tubeKg } from "./tube";
@@ -279,14 +286,11 @@ function boomRibIndexesOf(
 /** Rib positions, outline rules, spar hole, mass and boom-supporting indexes. */
 export function ribsExport(
   preview: Draft,
-  wing: Surface,
-  body: Body | null,
+  { on: wing, plan, formula }: RibSet,
   thickness: number,
-  parts: Part[]
+  parts: Part[],
+  ribs: Ribs
 ) {
-  const ribs = readRibs(preview);
-  if (ribs.status !== "ok") return null;
-  const plan = ribPlan(wing, body, parts, ribs.ribs);
   if (plan.status !== "ok") return null;
   const spar = readSpar(preview);
   const plane = spar.status === "ok" ? sparPlaneAxes(wing) : null;
@@ -298,21 +302,22 @@ export function ribsExport(
         wing,
         thickness,
         y,
-        ribs.ribs.thicknessMm,
+        ribs.thicknessMm,
         spar.tube.outerMm,
         plane
       )
     );
   return {
+    formula,
     eachSideY: plan.places,
-    thicknessMm: ribs.ribs.thicknessMm,
-    material: ribs.ribs.material.id,
+    thicknessMm: ribs.thicknessMm,
+    material: ribs.material.id,
     outline: "wing-section" as const,
     skinAllowanceMm: 0,
     sparHoleMm: hasHole && spar.status === "ok" ? spar.tube.outerMm : null,
     sparHoleClearanceMm: hasHole ? 0 : null,
-    kg: ribsKg(preview, wing, thickness, plan.places, ribs.ribs),
-    boomRibIndexes: boomRibIndexesOf(plan.places, parts, ribs.ribs.thicknessMm),
+    kg: ribsKg(preview, wing, thickness, plan.places, ribs),
+    boomRibIndexes: boomRibIndexesOf(plan.places, parts, ribs.thicknessMm),
   };
 }
 

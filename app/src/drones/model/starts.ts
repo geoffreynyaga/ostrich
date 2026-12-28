@@ -93,7 +93,13 @@ import {
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
 import { fieldsOf } from "./requirements";
-import { RIB_GAP_BODY, RIB_GAP_TIP, RIB_MATERIAL, RIB_THICKNESS } from "./ribs";
+import {
+  RIB_GAP_BODY,
+  RIB_GAP_TIP,
+  RIB_MATERIAL,
+  RIB_THICKNESS,
+  ribCount,
+} from "./ribs";
 import { METHOD, REACH } from "./searchFields";
 import {
   AVIONICS_MASS,
@@ -691,8 +697,8 @@ function startWingJoints(fill: Filler) {
 }
 
 function startRibs(fill: Filler) {
-  const { spanM, mac } = geometryOf(fill.draft);
-  if (!spanM || !mac) return;
+  const { spanM, wing } = geometryOf(fill.draft);
+  if (!spanM || !wing) return;
   const foam = coveringOf(fill.draft.choices[MATERIAL_ID]) === "foam";
   const cut = `${KEANE} section 14.1`;
   fill.choose(
@@ -706,17 +712,11 @@ function startRibs(fill: Filler) {
     fill.put(RIB_GAP_BODY, gap, basis);
     fill.put(RIB_GAP_TIP, gap, basis);
   } else {
-    const chordMm = mac.chord * 1000;
-    fill.put(
-      RIB_GAP_BODY,
-      threeFigures(chordMm / 2),
-      "Half the mean chord. Gudmundsson section 6.5 spaces ribs by half the length of the wing box"
-    );
-    fill.put(
-      RIB_GAP_TIP,
-      threeFigures(chordMm),
-      "One mean chord, the average gap in the rib count of Gudmundsson section 6.5"
-    );
+    const { count, gapMm } = ribCount(wing);
+    const basis = `INT(span ÷ mean chord) + 1 gives ${count} ribs in each half, Gudmundsson section 6.5`;
+    const gap = threeFigures(gapMm);
+    fill.put(RIB_GAP_BODY, gap, basis);
+    fill.put(RIB_GAP_TIP, gap, basis);
   }
   fill.put(RIB_THICKNESS, 3, `Thinnest plywood used for ribs, ${cut}`);
 }

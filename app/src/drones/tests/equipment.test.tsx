@@ -206,7 +206,7 @@ test("a menu over the drawing shows one group of entries at a time", async () =>
   ]);
   expect(screen.getByRole("radio", { name: "Twin" })).toBeChecked();
   await user.click(within(menu).getByRole("button", { name: "Ribs" }));
-  expect(screen.getByRole("heading", { name: "Wing ribs" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Ribs" })).toBeVisible();
   expect(screen.queryByRole("radio", { name: "Twin" })).toBeNull();
   const list = screen.getByRole("list", { name: "Parts" });
   await user.click(within(list).getByRole("button", { name: /Main battery/ }));

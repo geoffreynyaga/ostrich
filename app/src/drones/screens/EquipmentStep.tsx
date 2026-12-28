@@ -2,6 +2,12 @@ import { useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
+import {
+  controlLines,
+  controlSurfaces,
+  servosOnHinge,
+  type ControlSurface,
+} from "../model/controlSurfaces";
 import { geometryOf, type Geometry } from "../model/designFields";
 import {
   axisKeys,
@@ -41,7 +47,7 @@ import { roughMasses } from "../model/starts";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import { changeDriveCount, changeEngineMount } from "../model/powerSystem";
-import { readRibs, ribFaces, ribPlan } from "../model/ribs";
+import { readRibs, ribFaces, ribSets } from "../model/ribs";
 import { firstEstimate } from "../model/sizing";
 import {
   BSFC_G_KWH,
@@ -171,17 +177,23 @@ function wingTubing(draft: Draft, geometry: Geometry, parts: Part[]) {
 }
 
 /** The ribs as they are drawn, estimates included. */
-function plates(draft: Draft, geometry: Geometry, parts: Part[]) {
-  const { wing, body, thickness } = geometry;
+function plates(
+  draft: Draft,
+  geometry: Geometry,
+  parts: Part[],
+  controls: ControlSurface[]
+) {
+  const { body, thickness } = geometry;
   const reading = readRibs(draft);
-  if (reading.status !== "ok" || !wing || !thickness) return undefined;
+  if (reading.status !== "ok" || !thickness) return undefined;
   const { ribs } = reading;
-  const plan = ribPlan(wing, body, parts, ribs);
-  if (plan.status !== "ok") return undefined;
-  return {
-    faces: ribFaces(wing, thickness, plan.places, ribs),
-    material: ribs.material.id,
-  };
+  const faces = ribSets(draft, geometry, parts, ribs, controls).flatMap(
+    ({ on, plan }) =>
+      plan.status === "ok"
+        ? ribFaces(on, thickness, plan.places, ribs, body)
+        : []
+  );
+  return faces.length ? { faces, material: ribs.material.id } : undefined;
 }
 
 /** Where everything inside the aircraft goes, what it weighs and where it balances. */
@@ -279,7 +291,9 @@ export function EquipmentStep() {
   const tubes = wingTubing(starts.preview, geometry, parts);
   const balanceAlerts = useBalanceAlerts({ motors: true });
   const { mark, shortfalls } = useBalanceMarks();
-  const ribs = plates(starts.preview, geometry, parts);
+  const controls = controlSurfaces(starts.preview, geometry);
+  const ribs = plates(starts.preview, geometry, parts, controls);
+  const onHinge = servosOnHinge(controls, parts);
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
   const pending = parts.filter((part) => part.provisional);
@@ -403,6 +417,16 @@ export function EquipmentStep() {
         }
       >
         Propellers overlap: {crossing[0].message}
+      </Todo>
+    );
+  if (onHinge.length > 0)
+    alerts.push(
+      <Todo key="hinge">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {onHinge.map(({ id: servo, message }) => (
+            <li key={servo}>{message}</li>
+          ))}
+        </ul>
       </Todo>
     );
   if (hits.length > 0)
@@ -724,6 +748,11 @@ export function EquipmentStep() {
               skin={skin}
               tubes={tubes}
               ribs={ribs}
+              hinges={controlLines(
+                controls,
+                geometry.thickness!,
+                geometry.body
+              )}
               material={draft.choices.material}
               selected={selected.id}
               tag={
@@ -764,7 +793,10 @@ export function EquipmentStep() {
             <PartsLegend
               parts={parts}
               selected={selected.id}
-              flagged={[...hits, ...crossing].flatMap(({ ids }) => ids)}
+              flagged={[
+                ...[...hits, ...crossing].flatMap(({ ids }) => ids),
+                ...onHinge.map(({ id: servo }) => servo),
+              ]}
               cg={cg !== null}
               onSelect={select}
             />
