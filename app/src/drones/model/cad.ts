@@ -1,4 +1,5 @@
 import { boomPairs, readBoom } from "./boom";
+import { controlSurfaces } from "./controlSurfaces";
 import { liftsInHover } from "./hover";
 import { type Geometry, type Surface, designFields } from "./designFields";
 import { aboveBoom, setupId, type Part } from "./equipment";
@@ -10,8 +11,14 @@ import { LAYOUT } from "./layoutFields";
 import type { Face, Point } from "./mesh";
 import { problemWith } from "./requirements";
 import { exportStudy } from "./revisions";
-import { partSkins, wingSlice, type Patch } from "./skins";
-import { readRibs, ribHasSparHole, ribPlan, type Ribs } from "./ribs";
+import { partSkins, surfaceSlice, type Patch } from "./skins";
+import {
+  readRibs,
+  ribHasSparHole,
+  ribSets,
+  type Ribs,
+  type RibSet,
+} from "./ribs";
 import { readSpar, sparLine, sparPlaneAxes } from "./spar";
 import type { Draft, StudyRecord } from "./study";
 import type { Tube } from "./tube";
@@ -151,15 +158,42 @@ const spars = (wing: Surface, { outerMm, wallMm }: Tube): CadBody[] => {
   });
 };
 
+/** Each rib of a tail surface or fin, numbered from the root outwards. */
+function tailRibBodies(
+  { body, thickness }: Geometry,
+  { on, plan }: RibSet,
+  { thicknessMm }: Ribs,
+  checks: string[]
+): CadBody[] {
+  if (plan.status !== "ok") {
+    checks.push(`${on.label} ribs omitted from CAD. ${plan.message}`);
+    return [];
+  }
+  const half = thicknessMm / 2000;
+  const halves = on.vertical
+    ? [{ side: 1 as const, name: "" }]
+    : [
+        { side: -1 as const, name: ", left" },
+        { side: 1 as const, name: ", right" },
+      ];
+  return halves.flatMap(({ side, name }) =>
+    plan.places.map((y, i) =>
+      skinBody(
+        `${on.label} rib ${i + 1}${name}`,
+        surfaceSlice(on, thickness!, body, [y - half, y + half], side)
+      )
+    )
+  );
+}
+
 /** Each rib as a slice of the wing, numbered from the body outwards. */
 function ribBodies(
   { wing, body, thickness }: Geometry,
-  parts: Part[],
+  { plan }: RibSet,
   ribs: Ribs,
   sparTube: Tube | null,
   checks: string[]
 ): CadBody[] {
-  const plan = ribPlan(wing!, body, parts, ribs);
   if (plan.status !== "ok") {
     checks.push(`Wing ribs omitted from CAD. ${plan.message}`);
     return [];
@@ -193,7 +227,7 @@ function ribBodies(
       }
       return skinBody(
         `Wing rib ${i + 1}, ${side < 0 ? "left" : "right"}`,
-        wingSlice(wing!, thickness!, [y - half, y + half], side),
+        surfaceSlice(wing!, thickness!, body, [y - half, y + half], side),
         hole
       );
     })
@@ -243,18 +277,27 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   if (spar.status === "ok") bodies.push(...spars(geometry.wing!, spar.tube));
   else if (spar.status !== "none")
     checks.push("Wing spar omitted from CAD. Spar size not confirmed.");
+  const controls = controlSurfaces(draft, geometry);
   const ribs = readRibs(draft);
-  if (ribs.status === "ok")
+  if (ribs.status === "ok") {
+    const [main, ...tail] = ribSets(
+      draft,
+      geometry,
+      parts,
+      ribs.ribs,
+      controls
+    );
     bodies.push(
       ...ribBodies(
         geometry,
-        parts,
+        main,
         ribs.ribs,
         spar.status === "ok" ? spar.tube : null,
         checks
-      )
+      ),
+      ...tail.flatMap((set) => tailRibBodies(geometry, set, ribs.ribs, checks))
     );
-  else if (ribs.status === "invalid")
+  } else if (ribs.status === "invalid")
     checks.push(`Wing ribs omitted from CAD. ${ribs.message}`);
   else if (ribs.status !== "none")
     checks.push("Wing ribs omitted from CAD. Rib entries not confirmed.");
@@ -264,7 +307,7 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       checks.push(`Lift booms omitted from CAD. ${tubes}.`);
     else bodies.push(...tubes);
   }
-  return { bodies, components, checks };
+  return { bodies, components, controls, checks };
 }
 
 export type CadAssembly = ReturnType<typeof cadAssembly>;

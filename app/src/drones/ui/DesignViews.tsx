@@ -1,6 +1,7 @@
 import { useAtomValue } from "jotai";
 import { lazy, Suspense, useMemo, useState } from "react";
 
+import { controlLines, controlSurfaces } from "../model/controlSurfaces";
 import type { Geometry } from "../model/designFields";
 import { equipment } from "../model/equipment";
 import type { Point } from "../model/mesh";
@@ -72,6 +73,10 @@ export function DesignViews({
     [study.draft, geometry, result, starts]
   );
   const { thickness } = geometry;
+  const controls = useMemo(
+    () => controlSurfaces(starts.preview, geometry),
+    [starts, geometry]
+  );
   const solid = isSolid(view.name);
 
   let figure = (
@@ -86,6 +91,7 @@ export function DesignViews({
         geometry={geometry}
         view={view.name === "Top" ? "plan" : "front"}
         parent={parent}
+        controls={controls}
       />
     );
   else if (thickness !== null)
@@ -98,6 +104,7 @@ export function DesignViews({
           lift={lifting && lift ? lift : undefined}
           marks={lifting ? marks : undefined}
           geometry={geometry}
+          hinges={controlLines(controls, thickness, geometry.body)}
           parent={parent}
           parts={motors}
           view={view}

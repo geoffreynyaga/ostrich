@@ -97,6 +97,7 @@ import {
   RIB_GAP_TIP,
   RIB_MATERIAL,
   RIB_THICKNESS,
+  ribCount,
 } from "./ribs";
 import { METHOD, REACH } from "./searchFields";
 import {
@@ -110,12 +111,7 @@ import {
   SUBSYSTEMS_SHARE,
   USABLE_SHARE,
 } from "./sizingFields";
-import {
-  LOAD_FACTOR,
-  SPAR_MATERIAL,
-  SPAR_OUTER,
-  SPAR_WALL,
-} from "./spar";
+import { LOAD_FACTOR, SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL } from "./spar";
 import type { Draft } from "./study";
 import {
   asksStationTime,
@@ -176,7 +172,11 @@ class Filler {
   /** The number now in force: the entry when usable, otherwise the estimate. */
   put(field: NumberField, estimate: number, basis: string): number {
     const sample = this.reference?.get(field);
-    this.choose(field, sample ? toText(sample.value, 8) : toText(estimate), sample?.basis ?? basis);
+    this.choose(
+      field,
+      sample ? toText(sample.value, 8) : toText(estimate),
+      sample?.basis ?? basis
+    );
     const reading = readNumber(this.draft, field);
     return reading.status === "ok" ? reading.value : estimate;
   }
@@ -387,11 +387,7 @@ function startFlight(fill: Filler) {
     maxLift = 1;
     maxLiftBasis = `Lower because the foreplane must stall before the wing, ${GUNDLACH} section 4.4.2. Set for 1.3 on the foreplane at a 10% static margin`;
   }
-  fill.put(
-    MAX_LIFT,
-    maxLift,
-    maxLiftBasis
-  );
+  fill.put(MAX_LIFT, maxLift, maxLiftBasis);
 }
 
 /** Covers the rounding of the dimensions, so a check does not just miss. */
@@ -464,8 +460,7 @@ function startShape(fill: Filler, massKg: number) {
     threeFigures(startingArea / span / meanOfRoot),
     useAspect
       ? `Fixed span at aspect ratio 6, ${KEANE} section 3.1. This wing is too small for the estimated launch speed. Increase span or review launch speed.`
-      :
-    `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
+      : `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
   );
   const panels: { y: number; chord: number }[] = [];
   if (broken)
@@ -487,9 +482,7 @@ function startShape(fill: Filler, massKg: number) {
     SWEEP,
     tailless
       ? 30
-      : Number(
-          (Math.atan((root - tip) / 4 / (span / 2)) * DEGREES).toFixed(1)
-        ),
+      : Number((Math.atan((root - tip) / 4 / (span / 2)) * DEGREES).toFixed(1)),
     tailless
       ? `Balance without a tail, shape from ${GUNDLACH} problem 4.2`
       : "Straight quarter-chord line, for a straight spar"
@@ -527,13 +520,12 @@ function startShape(fill: Filler, massKg: number) {
         wingShare
     ),
     span,
-    area: 2 * (panels.reduce(
-      (sum, { y, chord }, index) => {
+    area:
+      2 *
+      panels.reduce((sum, { y, chord }, index) => {
         const inner = index ? panels[index - 1] : { y: 0, chord: root };
         return sum + ((inner.chord + chord) / 2) * (y - inner.y);
-      },
-      0
-    )),
+      }, 0),
     chord: mean.chord,
     quarterX: mean.x + mean.chord / 4,
   });
@@ -677,8 +669,8 @@ function startBodyAndTail(
 }
 
 function startRibs(fill: Filler) {
-  const { spanM, mac } = geometryOf(fill.draft);
-  if (!spanM || !mac) return;
+  const { spanM, wing } = geometryOf(fill.draft);
+  if (!spanM || !wing) return;
   const foam = coveringOf(fill.draft.choices[MATERIAL_ID]) === "foam";
   const cut = `${KEANE} section 14.1`;
   fill.choose(
@@ -692,17 +684,11 @@ function startRibs(fill: Filler) {
     fill.put(RIB_GAP_BODY, gap, basis);
     fill.put(RIB_GAP_TIP, gap, basis);
   } else {
-    const chordMm = mac.chord * 1000;
-    fill.put(
-      RIB_GAP_BODY,
-      threeFigures(chordMm / 2),
-      "Half the mean chord. Gudmundsson section 6.5 spaces ribs by half the length of the wing box"
-    );
-    fill.put(
-      RIB_GAP_TIP,
-      threeFigures(chordMm),
-      "One mean chord, the average gap in the rib count of Gudmundsson section 6.5"
-    );
+    const { count, gapMm } = ribCount(wing);
+    const basis = `INT(span ÷ mean chord) + 1 gives ${count} ribs in each half, Gudmundsson section 6.5`;
+    const gap = threeFigures(gapMm);
+    fill.put(RIB_GAP_BODY, gap, basis);
+    fill.put(RIB_GAP_TIP, gap, basis);
   }
   fill.put(RIB_THICKNESS, 3, `Thinnest plywood used for ribs, ${cut}`);
 }

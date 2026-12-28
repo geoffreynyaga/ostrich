@@ -1,0 +1,288 @@
+import {
+  AILERON_CHORD_PCT,
+  AILERON_INNER_PCT,
+  AILERON_MAX_DEFLECTION,
+  AILERON_OUTER_PCT,
+  ELEVATOR_CHORD_PCT,
+  noRudder,
+  numOr,
+  RUDDER_CHORD_PCT,
+  RUDDER_LOWER_PCT,
+  RUDDER_MAX_DEFLECTION,
+  RUDDER_UPPER_PCT,
+} from "./controlFields";
+import type { Body, Geometry, Surface } from "./designFields";
+import { drawnSize, type Part } from "./equipment";
+import { readNumber, toText, type NumberField } from "./fields";
+import { seatOf, sectionLoop, SMOOTH, type Point } from "./mesh";
+import { bodySide } from "./ribs";
+import type { Draft } from "./study";
+import { MM_PER_M } from "./tube";
+import { sectionAt } from "./vortexLattice";
+
+/** One control surface in neutral. The left half mirrors a wing or level tail. */
+export interface ControlSurface {
+  id: "aileron" | "elevator" | "rudder";
+  label: string;
+  /** The surface that carries it. */
+  on: Surface;
+  /** Inner and outer ends out from the root of `on`, or up the fin, in metres. */
+  ends: [number, number];
+  /** Distance of each end from the aircraft centreline. Heights for a rudder. */
+  fromCentrelineMm: [number, number];
+  /** Distance of each end from the side of the body, or from its top. */
+  fromBodyMm: [number, number];
+  /** Share of the chord that moves. At 100% the whole surface does. */
+  chordPct: number;
+  /** Chord at the inner and the outer end. */
+  chordMm: [number, number];
+  /** The hinge line from the inner to the outer end. Null when all of it moves. */
+  hinge: [Point, Point] | null;
+  /** By the way it turns: up and down, or left and right. */
+  maxDeflectionDeg: Record<string, number>;
+  /** What no entry settles, with where its value comes from. */
+  estimated: Record<string, string>;
+}
+
+/** Elevator travel, Sadraey, Aircraft Design, Table 12.3, p. 637. */
+const ELEVATOR_TRAVEL = { up: 25, down: 20 };
+const ELEVATOR_BASIS = "Sadraey, Aircraft Design, Table 12.3, p. 637";
+/** The least span of a control surface, as a share of what carries it. */
+const LEAST_SPAN_PCT = 5;
+
+function surfaceOn(
+  on: Surface,
+  body: Body | null,
+  ends: [number, number],
+  chordPct: number
+) {
+  const { base, centre } = seatOf(on, body);
+  const slope = Math.tan((on.dihedralDeg * Math.PI) / 180);
+  const share = 1 - chordPct / 100;
+  const inset = on.vertical || !body ? 0 : bodySide(body, on.stations[0]);
+  const raise = on.vertical ? base - centre : 0;
+  const at = (y: number): Point => {
+    const { x, chord } = sectionAt(on, y);
+    const aft = x + share * chord;
+    return on.vertical ? [aft, 0, base + y] : [aft, y, centre + y * slope];
+  };
+  const inMm = (measure: (y: number) => number) =>
+    ends.map((y) => measure(y) * MM_PER_M) as [number, number];
+  return {
+    on,
+    ends,
+    fromCentrelineMm: inMm((y) => raise + y),
+    fromBodyMm: inMm((y) => y - inset),
+    chordPct,
+    chordMm: inMm((y) => (sectionAt(on, y).chord * chordPct) / 100),
+    hinge: chordPct < 100 ? (ends.map(at) as [Point, Point]) : null,
+  };
+}
+
+/**
+ * Where every control surface is, how large it is and how far it turns. The
+ * drawings, the ribs and the exported file all read this. A blank entry takes
+ * its usual value and is named in `estimated`.
+ */
+export function controlSurfaces(
+  draft: Draft,
+  { wing, body, surfaces }: Geometry
+): ControlSurface[] {
+  const blanks = (named: Record<string, NumberField>) =>
+    Object.fromEntries(
+      Object.entries(named)
+        .filter(([, field]) => readNumber(draft, field).status !== "ok")
+        .map(([key, field]) => [key, field.cite ?? ""])
+    );
+  const tail = surfaces.find(({ vertical }) => !vertical);
+  const fin = surfaces.find(({ vertical }) => vertical);
+  const found: ControlSurface[] = [];
+
+  if (wing) {
+    const half = wing.stations[wing.stations.length - 1].y;
+    const side = body ? bodySide(body, wing.stations[0]) : 0;
+    const inner = numOr(draft, AILERON_INNER_PCT, 60);
+    const outer = Math.min(
+      100,
+      Math.max(inner + LEAST_SPAN_PCT, numOr(draft, AILERON_OUTER_PCT, 95))
+    );
+    const travel = numOr(draft, AILERON_MAX_DEFLECTION, 20);
+    found.push({
+      id: "aileron",
+      label: tail ? "Aileron" : "Elevon",
+      ...surfaceOn(
+        wing,
+        body,
+        [Math.max(side, (inner / 100) * half), (outer / 100) * half],
+        numOr(draft, AILERON_CHORD_PCT, 25)
+      ),
+      maxDeflectionDeg: { up: travel, down: travel },
+      estimated: blanks({
+        inner: AILERON_INNER_PCT,
+        outer: AILERON_OUTER_PCT,
+        chord: AILERON_CHORD_PCT,
+        maxDeflection: AILERON_MAX_DEFLECTION,
+      }),
+    });
+  }
+  if (tail) {
+    const side = body ? bodySide(body, tail.stations[0]) : 0;
+    found.push({
+      id: "elevator",
+      label: "Elevator",
+      ...surfaceOn(
+        tail,
+        body,
+        [side, tail.stations[tail.stations.length - 1].y],
+        numOr(draft, ELEVATOR_CHORD_PCT, 35)
+      ),
+      maxDeflectionDeg: ELEVATOR_TRAVEL,
+      estimated: {
+        ...blanks({ chord: ELEVATOR_CHORD_PCT }),
+        span: "The full span outside the body. Keane et al., section 13.6.2",
+        maxDeflection: ELEVATOR_BASIS,
+      },
+    });
+  }
+  if (fin && !noRudder(draft)) {
+    const height = fin.stations[fin.stations.length - 1].y;
+    const lower = numOr(draft, RUDDER_LOWER_PCT, 0);
+    const upper = Math.max(
+      lower + LEAST_SPAN_PCT,
+      numOr(draft, RUDDER_UPPER_PCT, 100)
+    );
+    const travel = numOr(draft, RUDDER_MAX_DEFLECTION, 30);
+    found.push({
+      id: "rudder",
+      label: "Rudder",
+      ...surfaceOn(
+        fin,
+        body,
+        [(lower / 100) * height, (upper / 100) * height],
+        numOr(draft, RUDDER_CHORD_PCT, 30)
+      ),
+      maxDeflectionDeg: { left: travel, right: travel },
+      estimated: blanks({
+        lower: RUDDER_LOWER_PCT,
+        upper: RUDDER_UPPER_PCT,
+        chord: RUDDER_CHORD_PCT,
+        maxDeflection: RUDDER_MAX_DEFLECTION,
+      }),
+    });
+  }
+  return found;
+}
+
+/** How far a drawn line stands off the skin, so that it is not hidden by it. */
+const CLEAR_M = 0.0004;
+const STEPS = 8;
+
+/** Heights of the upper and lower skin at a share of the chord, over the chord. */
+function skinsAt(loop: [number, number][], share: number): [number, number] {
+  const tail = loop.findIndex(([along]) => along === 1);
+  const upper = loop.slice(0, tail + 1);
+  const lower = [loop[0], ...loop.slice(tail).reverse()];
+  return [upper, lower].map((side) => {
+    const next = Math.max(
+      1,
+      side.findIndex(([along]) => along >= share)
+    );
+    const [[x0, z0], [x1, z1]] = [side[next - 1], side[next]];
+    return z0 + ((share - x0) / (x1 - x0)) * (z1 - z0);
+  }) as [number, number];
+}
+
+/** The hinge and both ends of each control surface, as lines over the skin. */
+export function controlLines(
+  controls: ControlSurface[],
+  thickness: number,
+  body: Body | null
+): Point[][] {
+  const loop = sectionLoop(thickness, SMOOTH.section);
+  const steps = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS);
+  return controls.flatMap(({ on, ends: [inner, outer], hinge }) => {
+    if (!hinge) return [];
+    const { base, centre } = seatOf(on, body);
+    const slope = Math.tan((on.dihedralDeg * Math.PI) / 180);
+    const [from, to] = hinge.map(([x]) => x);
+    const hingeAt = (y: number) =>
+      from + ((y - inner) / (outer - inner)) * (to - from);
+    const end = (y: number) => {
+      const { x, chord } = sectionAt(on, y);
+      const start = hingeAt(y);
+      return steps.map((n) => [y, start + n * (x + chord - start)]);
+    };
+    const path = [
+      ...end(inner).reverse(),
+      ...steps.slice(1, -1).map((n) => {
+        const y = inner + n * (outer - inner);
+        return [y, hingeAt(y)];
+      }),
+      ...end(outer),
+    ];
+    return (on.vertical ? [1] : [1, -1]).flatMap((side) =>
+      [0, 1].map((skin) =>
+        path.map(([y, aft]): Point => {
+          const { x, chord } = sectionAt(on, y);
+          const share = Math.min(1, (aft - x) / chord);
+          const off =
+            skinsAt(loop, share)[skin] * chord + (skin ? -CLEAR_M : CLEAR_M);
+          return on.vertical
+            ? [aft, off, base + y]
+            : [aft, side * y, centre + y * slope + off];
+        })
+      )
+    );
+  });
+}
+
+/** Ailerons and elevators from above, as aft and right in metres. */
+export const controlPlan = (controls: ControlSurface[]): [number, number][][] =>
+  controls.flatMap(({ on, ends, hinge }) => {
+    if (!hinge || on.vertical) return [];
+    const [inner, outer] = ends.map((y): [number, number] => {
+      const { x, chord } = sectionAt(on, y);
+      return [x + chord, y];
+    });
+    const right = [
+      inner,
+      ...hinge.map(([x, y]): [number, number] => [x, y]),
+      outer,
+    ];
+    return [right, right.map(([x, y]): [number, number] => [x, -y])];
+  });
+
+/**
+ * Servos whose box, as drawn, reaches behind the hinge line of the aileron or
+ * elevon it drives.
+ */
+export function servosOnHinge(controls: ControlSurface[], parts: Part[]) {
+  const aileron = controls.find(({ id }) => id === "aileron");
+  if (!aileron?.hinge) return [];
+  const { ends, hinge, label } = aileron;
+  const [inner, outer] = hinge;
+  return parts.flatMap((part) => {
+    const size = drawnSize(part);
+    if (part.kind !== "servo" || part.invalid || !size) return [];
+    const [x, y] = part.point;
+    const halfWidth = size[1] / 2 / MM_PER_M;
+    const reach = [Math.abs(y) - halfWidth, Math.abs(y) + halfWidth];
+    if (reach[1] <= ends[0] || reach[0] >= ends[1]) return [];
+    const hingeX = Math.min(
+      ...reach.map((at) => {
+        const within = Math.min(ends[1], Math.max(ends[0], at));
+        const share = (within - ends[0]) / (ends[1] - ends[0]);
+        return inner[0] + share * (outer[0] - inner[0]);
+      })
+    );
+    const overMm = x * MM_PER_M + size[0] / 2 - hingeX * MM_PER_M;
+    if (overMm <= 0) return [];
+    return [
+      {
+        id: part.id,
+        overMm,
+        message: `${part.name} reaches ${toText(overMm, 1)} mm behind the ${label.toLowerCase()} hinge line. Move it forward, or make the ${label.toLowerCase()} chord smaller.`,
+      },
+    ];
+  });
+}

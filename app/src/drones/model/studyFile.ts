@@ -1,4 +1,6 @@
 import { boomPairs } from "./boom";
+import { exportControls, exportTailRibs } from "./controlExport";
+import { controlSurfaces } from "./controlSurfaces";
 import { geometryOf } from "./designFields";
 import { aboveBoom, drawnSize, equipment, type Part } from "./equipment";
 import type { Evaluation } from "./evaluate";
@@ -6,7 +8,7 @@ import { readChoice } from "./fields";
 import { LAYOUT } from "./layoutFields";
 import type { Point } from "./mesh";
 import { exportStudy } from "./revisions";
-import { readRibs, ribPlan } from "./ribs";
+import { readRibs, ribSets } from "./ribs";
 import { readSpar, sparLine } from "./spar";
 import { openStarts, roughMasses, type Starts } from "./starts";
 import type { StudyRecord } from "./study";
@@ -68,7 +70,7 @@ function drawnAircraft(
   const { draft } = study;
   const { preview } = starts;
   const geometry = geometryOf(preview);
-  const { wing, body, thickness } = geometry;
+  const { wing, thickness } = geometry;
   if (!readChoice(draft, LAYOUT) || !wing || thickness === null) return null;
 
   const parts = equipment(
@@ -81,8 +83,11 @@ function drawnAircraft(
   );
   const spar = readSpar(preview);
   const ribs = readRibs(preview);
-  const plan =
-    ribs.status === "ok" ? ribPlan(wing, body, parts, ribs.ribs) : null;
+  const controls = controlSurfaces(preview, geometry);
+  const [main, ...tail] =
+    ribs.status === "ok"
+      ? ribSets(preview, geometry, parts, ribs.ribs, controls)
+      : [];
   return {
     note: "Output only. Worked out from `study` when this file was made, and ignored when it is imported. Values nobody has confirmed are in `estimates`, or named in `estimated` on a part.",
     units:
@@ -93,6 +98,9 @@ function drawnAircraft(
         "Leading edge and chord from the root to one tip. The other side mirrors them. For a fin, y is the height.",
       sections:
         "Body cross-sections. at is a share of the length, width of the widest point, height and rise of the tallest point, and corner of half the shorter side.",
+      ribs: "Distance of the middle of each rib from the centreline, or up from the root of a fin. formula is what the rib count formula gives from root to tip.",
+      controls:
+        "One entry for each control surface, in neutral. bothSides means the left half mirrors it. Each pair runs from the inner to the outer end, or up the fin. hinge is null when the whole surface turns. estimated names each value nobody has entered and its source.",
       parts: "at is the centre. sizeMm is length, width and height.",
     },
     estimates: estimatesOf(study, starts),
@@ -108,13 +116,16 @@ function drawnAircraft(
           }
         : null,
     ribs:
-      ribs.status === "ok" && plan?.status === "ok"
+      ribs.status === "ok" && main.plan.status === "ok"
         ? {
-            eachSideY: plan.places,
+            eachSideY: main.plan.places,
             thicknessMm: ribs.ribs.thicknessMm,
             material: ribs.ribs.material.id,
+            formula: main.formula,
           }
         : null,
+    tailRibs: ribs.status === "ok" ? exportTailRibs(tail, ribs.ribs) : [],
+    controls: exportControls(preview, controls),
     booms: boomPairs(parts).flatMap((pair) => {
       const { boomMm, boomMaterial } = pair[0];
       if (!boomMm) return [];

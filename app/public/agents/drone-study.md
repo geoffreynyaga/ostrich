@@ -306,7 +306,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 426 to 608 g/(kW-h) for petrol two-stroke model engines, about 304 for four-strokes.
         //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Table 8.1 and section 8.3.4.
         // "bsfcGKwh": "g/(kW-h)",
-        // Engine position. Needed when propulsionType is reciprocating. Where the engine starts on the drawing. You can still move it.
+        // Engine position. Optional, used when propulsionType is reciprocating. Where the engine starts on the drawing. You can still move it.
         //   tractor: Nose (tractor). The propeller pulls.
         //   pusher: Tail (pusher). The propeller pushes.
         // "engineMount": "tractor | pusher",
@@ -351,12 +351,12 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   none: No ribs. The wing is solid foam or a moulded shell that holds its own shape.
         "ribMaterial": "birch",
         // Rib gap at the body, mm (above 0). Needed when ribMaterial is not none. The widest gap allowed between ribs beside the body, where the wing bends and twists hardest. The gap grows evenly from here to the tip.
-        //   Usual: About half the mean chord for a built-up wing. A foam wing needs only four or five ribs in each half.
-        //   Source: Gudmundsson, General Aviation Aircraft Design, section 6.5, and Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 3.4.
+        //   Usual: Half span / INT(span / mean chord) for a built-up wing, which is about half the mean chord. A foam wing needs only four or five ribs in each half.
+        //   Source: Gudmundsson, General Aviation Aircraft Design, section 6.5, p. 151, and Example 6-4, p. 153. Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 3.4.
         "ribGapBody": "160",
         // Rib gap at the tip, mm (above 0). Needed when ribMaterial is not none. The widest gap allowed between ribs at the wing tip, where the loads are small.
-        //   Usual: About one mean chord for a built-up wing. A foam wing needs only four or five ribs in each half.
-        //   Source: Gudmundsson, General Aviation Aircraft Design, section 6.5, and Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 3.4.
+        //   Usual: Half span / INT(span / mean chord) for a built-up wing, which is about half the mean chord. A foam wing needs only four or five ribs in each half.
+        //   Source: Gudmundsson, General Aviation Aircraft Design, section 6.5, p. 151, and Example 6-4, p. 153. Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 3.4.
         "ribGapTip": "320",
         // Rib thickness, mm (above 0). Needed when ribMaterial is not none. Thickness of the plate each rib is cut or printed from.
         //   Usual: 3 to 10 mm for laser-cut plywood and 1.5 to 8 mm for printed parts, on aircraft up to 30 kg.
@@ -408,6 +408,26 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 30 to 45% (or 100% all-moving).
         //   Source: Sadraey, Aircraft Design, section 12.4.
         // "ctrlElevatorChordPct": "%",
+        // Rudder lower end, % (0 or more, up to 95). Optional, used when layout is conventional or canard, and lift is not tail-sitter. Bottom of the rudder as a percentage of the fin height, from the body up. Leave blank for 0%.
+        //   Usual: The rudder covers 70 to 100% of the fin height.
+        //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637.
+        // "ctrlRudderLowerPct": "%",
+        // Rudder upper end, % (above 0, up to 100). Optional, used when layout is conventional or canard, and lift is not tail-sitter. Top of the rudder as a percentage of the fin height. Leave blank for 100%, a rudder as tall as the fin.
+        //   Usual: The rudder covers 70 to 100% of the fin height.
+        //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637. Full height for small drones: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 13.6.2.
+        // "ctrlRudderUpperPct": "%",
+        // Rudder chord ratio, % (5 or more, up to 65). Optional, used when layout is conventional or canard, and lift is not tail-sitter. Rudder chord over the fin chord at the same height. Leave blank for 30%.
+        //   Usual: 15 to 40% of the fin chord.
+        //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637. 30% for small drones: Keane et al., section 13.6.2.
+        // "ctrlRudderChordPct": "%",
+        // Max rudder deflection, degrees (above 0, up to 45). Optional, used when layout is conventional or canard, and lift is not tail-sitter. The furthest the rudder turns to either side. Leave blank for 30degrees.
+        //   Usual: Up to 30degrees each way.
+        //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637.
+        // "ctrlRudderMaxDeg": "degrees",
+        // Crosswind at landing, km/h (above 0, up to 200). Optional, used when layout is conventional or canard, and lift is not tail-sitter. The strongest wind from the side that the aircraft must land in. The rudder is checked against it. An aircraft that lands vertically needs this only for a landing on the wing. The approach is flown at 1.1 times the stall speed, and the rudder holds the body and fin against the whole sideslip, as in Sadraey Examples 12.2 and 12.6. The check takes K_f1 0.75, K_f2 1.35, side drag 0.6 and fin efficiency 0.96.
+        //   Usual: About 0.32 times the stall speed. EASA CS-VLA 233 asks for 10 knots, or 18.5 km/h.
+        //   Source: Gudmundsson, General Aviation Aircraft Design, Eq. 23-15, p. 965. Sadraey, section 12.6.2.3, p. 694.
+        // "ctrlCrosswindKmh": "km/h",
 
         // ----- Flight, mass and efficiency -----
         // Cruise airspeed, km/h (above 0). True airspeed held in level flight, on every phase. In still air it is also the speed over the ground.
@@ -496,9 +516,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "reserveShare": "10",
         // Battery power limit, W/kg (above 0). Needed when hardwareId is left out, unless liftBatteryId names a battery. The most power the pack can give continuously, per kilogram of pack. From the cell maker: rated continuous current times voltage, over pack mass.
         "packPower": "600",
-        // Hover time, s (0 or more). Needed when launch is vtol. Time spent in hover for each battery charge, takeoff and landing together. Enter 0 or clear it to leave hover out of the energy budget.
+        // Hover time, s (0 or more). Optional, used when launch is vtol. Time spent in hover for each battery charge, takeoff and landing together. Enter 0 or clear it to leave hover out of the energy budget.
         "hoverTimeS": "24",
-        // Hover figure of merit, % (above 0, up to 100). Needed when launch is vtol. Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors. Small propellers at full throttle on a bench come out lower than the typical range.
+        // Hover figure of merit, % (above 0, up to 100). Optional, used when launch is vtol. Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors. Small propellers at full throttle on a bench come out lower than the typical range.
         //   Usual: 70 to 80%.
         //   Source: Gundlach, Designing Unmanned Aircraft Systems, Eq. 8.10.
         "hoverFm": "60",
@@ -536,7 +556,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "costAirframeUsd": "USD",
         // Forward propulsion, USD (0 or more). Optional. Cruise motors, speed controllers and propellers, or the petrol engine, propeller and tank.
         // "costPropulsionUsd": "USD",
-        // VTOL lift system, USD (0 or more). Needed when lift is separate or tilt. Lift motors, controllers, propellers, and booms.
+        // VTOL lift system, USD (0 or more). Optional, used when lift is separate or tilt. Lift motors, controllers, propellers, and booms.
         // "costLiftUsd": "USD",
         // Avionics and links, USD (0 or more). Optional. Autopilot, GPS, telemetry radio, RC receiver, servos, and wiring.
         // "costAvionicsUsd": "USD",
@@ -546,7 +566,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "costBatteryUsd": "USD",
         // Battery cycle life, cycles (above 0). Optional. Useful charge cycles before pack capacity falls below mission reserve (typically 200-400 for LiPo).
         // "costBatteryCycles": "cycles",
-        // Petrol price, USD/L (0 or more). Needed when propulsionType is reciprocating. Price of a litre of petrol, with the oil mixed into it.
+        // Petrol price, USD/L (0 or more). Optional, used when propulsionType is reciprocating. Price of a litre of petrol, with the oil mixed into it.
         // "costFuelUsdL": "USD/L",
         // Maintenance and spares, USD/h (0 or more). Optional. Routine inspection, propeller replacement, and airframe upkeep per flight hour.
         // "costMaintenanceUsdHr": "USD/h",

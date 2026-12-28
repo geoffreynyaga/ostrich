@@ -1,6 +1,6 @@
 import { BOOM_FIELDS } from "./boom";
 import { CONSTRAINT_FIELDS } from "./constraints";
-import { CONTROLS_FIELDS } from "./controls";
+import { controlFields } from "./controlFields";
 import { costFieldsFor } from "./cost";
 import { DRAG_FIELDS } from "./dragBuildup";
 import { ENVELOPE_FIELDS } from "./envelope";
@@ -140,7 +140,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
   ...sparFields(draft),
   ...ribFields(draft),
-  ...CONTROLS_FIELDS,
+  ...controlFields(draft),
   ...activeSizingGroups(draft)
     .flatMap(({ fields }) => fields)
     .filter((field) => field.kind === "number"),
@@ -174,7 +174,9 @@ export interface Attention {
 export const waitingFields = (draft: Draft, step: string): FieldSpec[] =>
   fieldsOf(draft).filter(
     (field) =>
-      field.step === step && problemWith(draft, field) && !isInvalid(draft, field)
+      field.step === step &&
+      problemWith(draft, field) &&
+      !isInvalid(draft, field)
   );
 
 /** Steps with something to settle, and how much. */

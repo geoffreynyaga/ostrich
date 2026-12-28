@@ -1,90 +1,22 @@
-import { z } from "zod";
-
 import { GRAVITY_MPS2, SEA_LEVEL_DENSITY_KG_M3 } from "../../domain/constants";
 import { selectedAirfoil } from "./airfoil";
+import {
+  AILERON_CHORD_PCT,
+  AILERON_INNER_PCT,
+  AILERON_MAX_DEFLECTION,
+  AILERON_OUTER_PCT,
+  ELEVATOR_CHORD_PCT,
+  numOr,
+} from "./controlFields";
 import { geometryOf } from "./designFields";
 import { balance, equipment } from "./equipment";
 import { evaluate } from "./evaluate";
-import { readChoice, readNumber, type NumberField } from "./fields";
+import { readChoice } from "./fields";
 import { LAYOUT } from "./layoutFields";
+import { rudderCheck, type RudderCheck } from "./rudder";
 import { CRUISE_SPEED } from "./sizingFields";
 import type { Draft } from "./study";
 import { solveLattice } from "./vortexLattice";
-
-const pct = z.number().positive("Enter a value above zero.").lt(100, "Must stay below 100%.");
-
-export const AILERON_INNER_PCT: NumberField = {
-  id: "ctrlAileronInnerPct",
-  kind: "number",
-  step: "controls",
-  label: "Aileron inner span",
-  unit: "%",
-  optional: true,
-  schema: pct,
-  hint: "Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%.",
-  typical: "55 to 70% of half-span",
-  cite: "Sadraey, Aircraft Design, §12.3",
-};
-
-export const AILERON_OUTER_PCT: NumberField = {
-  id: "ctrlAileronOuterPct",
-  kind: "number",
-  step: "controls",
-  label: "Aileron outer span",
-  unit: "%",
-  optional: true,
-  schema: z.number().positive().max(100),
-  hint: "Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%.",
-  typical: "90 to 98% of half-span",
-  cite: "Sadraey, Aircraft Design, §12.3",
-};
-
-export const AILERON_CHORD_PCT: NumberField = {
-  id: "ctrlAileronChordPct",
-  kind: "number",
-  step: "controls",
-  label: "Aileron chord ratio",
-  unit: "%",
-  optional: true,
-  schema: z.number().min(5).max(50),
-  hint: "Hinged surface chord over local wing chord. Leave blank for 25%.",
-  typical: "20 to 30% of local chord",
-  cite: "Sadraey, Aircraft Design, Table 12.1",
-};
-
-export const AILERON_MAX_DEFLECTION: NumberField = {
-  id: "ctrlAileronMaxDeg",
-  kind: "number",
-  step: "controls",
-  label: "Max aileron deflection",
-  unit: "°",
-  optional: true,
-  schema: z.number().positive().max(45),
-  hint: "Maximum upward/downward aileron deflection angle. Leave blank for 20°.",
-  typical: "15 to 25°",
-  cite: "Sadraey, Aircraft Design, §12.3",
-};
-
-export const ELEVATOR_CHORD_PCT: NumberField = {
-  id: "ctrlElevatorChordPct",
-  kind: "number",
-  step: "controls",
-  label: "Elevator chord ratio",
-  unit: "%",
-  optional: true,
-  schema: z.number().min(10).max(100),
-  hint: "Hinged elevator or foreplane chord over surface chord (100% for all-moving). Leave blank for 35%.",
-  typical: "30 to 45% (or 100% all-moving)",
-  cite: "Sadraey, Aircraft Design, §12.4",
-};
-
-export const CONTROLS_FIELDS = [
-  AILERON_INNER_PCT,
-  AILERON_OUTER_PCT,
-  AILERON_CHORD_PCT,
-  AILERON_MAX_DEFLECTION,
-  ELEVATOR_CHORD_PCT,
-];
 
 /** Plain-flap effectiveness tau(c_f / c) fitted to Sadraey Fig. 12.12. */
 export function flapEffectiveness(chordRatio: number): number {
@@ -112,6 +44,7 @@ export interface ControlAnalysis {
   verticalTailVolume: number | null;
   cruiseTrimDeflectionDeg: number | null;
   trimWithinLimits: boolean | null;
+  rudder: RudderCheck;
   notes: string[];
 }
 
@@ -119,11 +52,6 @@ export interface ControlsBlocked {
   status: "blocked";
   message: string;
 }
-
-const numOr = (draft: Draft, field: NumberField, fallback: number) => {
-  const r = readNumber(draft, field);
-  return r.status === "ok" ? r.value : fallback;
-};
 
 /**
  * SI fixed-wing UAV control-surface sizing and longitudinal trim check
@@ -149,7 +77,8 @@ export function controlAnalysis(
   if (ev.status !== "ok") {
     return {
       status: "blocked",
-      message: "Complete Sizing, Energy, and Evidence to evaluate roll and trim.",
+      message:
+        "Complete Sizing, Energy, and Evidence to evaluate roll and trim.",
     };
   }
 
@@ -200,7 +129,9 @@ export function controlAnalysis(
     rollMomentNm > 0 ? (ixx * steadyRollRateRadS) / rollMomentNm : 0;
   const bank45Rad = Math.PI / 4;
   const timeTo45DegS =
-    steadyRollRateRadS > 0 ? bank45Rad / steadyRollRateRadS + tauRoll : Infinity;
+    steadyRollRateRadS > 0
+      ? bank45Rad / steadyRollRateRadS + tauRoll
+      : Infinity;
   const rollTargetMet = timeTo45DegS <= 1.5;
 
   // Empennage volumes (Keane §4.9 / Raymer §6.5)
@@ -260,7 +191,8 @@ export function controlAnalysis(
     const tailAr =
       (2 * hTail.stations[hTail.stations.length - 1].y) ** 2 /
       Math.max(1e-4, surfaceArea(hTail));
-    const clAlphaTail = (2 * Math.PI * tailAr) / (2 + Math.sqrt(tailAr ** 2 + 4));
+    const clAlphaTail =
+      (2 * Math.PI * tailAr) / (2 + Math.sqrt(tailAr ** 2 + 4));
     const cmDeltaE = -clAlphaTail * 0.9 * horizontalTailVolume * tauE;
     const sm = staticMarginLaunchPct / 100;
     const cmReq = cm0 - clCruise * sm;
@@ -275,7 +207,11 @@ export function controlAnalysis(
       `Launch static margin (${staticMarginLaunchPct.toFixed(1)}% MAC) is below the 5–15% typical UAV range (Gundlach §4).`
     );
   }
-  if (horizontalTailVolume !== null && layout === "conventional" && horizontalTailVolume < 0.35) {
+  if (
+    horizontalTailVolume !== null &&
+    layout === "conventional" &&
+    horizontalTailVolume < 0.35
+  ) {
     notes.push(
       `Horizontal tail volume (${horizontalTailVolume.toFixed(2)}) is below the 0.40–0.60 range typical for conventional UAVs (Keane Ch. 4).`
     );
@@ -311,6 +247,12 @@ export function controlAnalysis(
     verticalTailVolume,
     cruiseTrimDeflectionDeg,
     trimWithinLimits,
+    rudder: rudderCheck(
+      draft,
+      geometry,
+      ev.stallKmh / 3.6,
+      cgLanding ? cgLanding[0] : null
+    ),
     notes,
   };
 }

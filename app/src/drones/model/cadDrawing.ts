@@ -1,4 +1,5 @@
 import type { CadAssembly } from "./cad";
+import { controlPlan } from "./controlSurfaces";
 import type { Geometry } from "./designFields";
 import { toText } from "./fields";
 import { bodyLoop } from "./geometry";
@@ -7,7 +8,7 @@ import { outlinesOf, type Point } from "./mesh";
 /** Plan projection with unscaled annotations. All labelled values are mm. */
 export function cadDrawing(
   geometry: Geometry,
-  { bodies, components }: CadAssembly
+  { bodies, components, controls }: CadAssembly
 ) {
   const { body, wing } = geometry;
   if (!wing) throw Error("Complete the wing before exporting.");
@@ -59,7 +60,20 @@ export function cadDrawing(
         .map(([aft, right]) => xy([aft, right, 0]))
         .join(" ")}"/>`
     );
-  drawing.push("</g>");
+  drawing.push(
+    ...controlPlan(controls).map(
+      (line) =>
+        `<polyline data-control="" fill="none" points="${line
+          .map(([aft, right]) => xy([aft, right, 0]))
+          .join(" ")}"/>`
+    ),
+    ...controls.flatMap(({ on, hinge }) =>
+      on.vertical && hinge
+        ? [`<path data-control="" d="M494 ${y(hinge[0][0] * 1000)}h12"/>`]
+        : []
+    ),
+    "</g>"
+  );
   for (const { origin, tube } of bodies) {
     if (!tube) continue;
     const [front, rear] = [-0.5, 0.5].map((at) =>
@@ -102,7 +116,7 @@ export function cadDrawing(
     "</g>",
     `<text x="500" y="79" text-anchor="middle">Wing span ${toText(2000 * tip.y, 2)}</text>`,
     `<text transform="translate(1005 ${(front + rear) / 2}) rotate(-90)" text-anchor="middle">Airframe length ${toText(length, 2)}</text>`,
-    '<text x="30" y="715">Green boxes show confirmed equipment. Orange lines show known propeller diameters. Dark lines show spars and booms.</text>',
+    '<text x="30" y="715">Green boxes show confirmed equipment. Orange lines show known propeller diameters. Dark lines show spars, booms and hinge lines.</text>',
     '<text x="30" y="741">See the JSON manifest for missing parts and checks. This drawing is for layout only.</text>',
     "</g></svg>"
   );

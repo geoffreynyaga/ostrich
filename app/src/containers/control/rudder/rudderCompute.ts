@@ -12,7 +12,7 @@
  *
  * Sadraey solves the pair algebraically and prints the answer. The workbook
  * finds it by typing angles into a column until a total reads near zero. It is
- * bisected here.
+ * bisected in `domain/crosswind`.
  *
  * Method from Sadraey, chapter 12, §12.6.2.3.
  */
@@ -21,6 +21,7 @@ import {
   KNOT_TO_MPS,
   SEA_LEVEL_DENSITY_KG_M3,
 } from "../../../domain/constants";
+import { crosswindBalance, yawDerivatives } from "../../../domain/crosswind";
 import { rootChord } from "../../../domain/planform";
 import {
   CORRECT_VMC_USES_ENGINE_OFFSET,
@@ -29,7 +30,6 @@ import {
   RudderResult,
   RudderWarning,
   CRAB_POINT_COUNT,
-  CRAB_SEARCH_RAD,
   CRAB_WINDOW_RAD,
   CrabPoint,
   span,
@@ -52,35 +52,6 @@ const SIDE_AREA_ALLOWANCE = 1.02;
  * at half the total thrust — so a quarter of their product.
  */
 const ENGINE_OUT_MOMENT_FRACTION = 4;
-
-/**
- * Finds the crab angle where a residual changes sign, by bisection.
- *
- * The residual is smooth and crosses once inside the bracket, so this is all
- * that is needed. Returns NaN when it does not cross, rather than the nearest
- * edge dressed up as an answer.
- */
-function solveCrab(
-  residualAt: (crabRad: number) => number,
-  bracketRad: number
-): number {
-  let low = -bracketRad;
-  let high = bracketRad;
-  let atLow = residualAt(low);
-  if (atLow * residualAt(high) > 0) return NaN;
-
-  for (let step = 0; step < 200; step += 1) {
-    const middle = (low + high) / 2;
-    const atMiddle = residualAt(middle);
-    if (atLow * atMiddle <= 0) {
-      high = middle;
-    } else {
-      low = middle;
-      atLow = atMiddle;
-    }
-  }
-  return (low + high) / 2;
-}
 
 export function rudder(inputs: RudderInputs): RudderResult {
   const {
@@ -132,56 +103,45 @@ export function rudder(inputs: RudderInputs): RudderResult {
   );
   const crosswindSideslipRad = Math.atan(crosswindMps / approachSpeedMps);
 
-  const sideForcePerRudderRad =
-    (finLiftSlopePerRad *
-      inputs.finEfficiency *
-      inputs.tauEffectiveness *
-      inputs.spanFraction *
-      finArea) /
-    wingArea;
-  const yawMomentPerRudderRad =
-    -finLiftSlopePerRad *
-    finVolumeCoefficient *
-    inputs.finEfficiency *
-    inputs.tauEffectiveness *
-    inputs.spanFraction;
-
-  const yawStiffnessPerRad =
-    (inputs.yawInterferenceFactor *
-      finLiftSlopePerRad *
-      (1 - inputs.sidewashSlope) *
-      inputs.finEfficiency *
-      inputs.finArmM *
-      finArea) /
-    (wingArea * wingspan);
-  const sideForcePerSideslipRad =
-    (-inputs.sideForceInterferenceFactor *
-      finLiftSlopePerRad *
-      (1 - inputs.sidewashSlope) *
-      inputs.finEfficiency *
-      finArea) /
-    wingArea;
+  const {
+    sideForcePerRudderRad,
+    yawMomentPerRudderRad,
+    yawStiffnessPerRad,
+    sideForcePerSideslipRad,
+  } = yawDerivatives({
+    finLiftSlopePerRad,
+    finAreaM2: finArea,
+    finArmM: inputs.finArmM,
+    finEfficiency: inputs.finEfficiency,
+    sidewashSlope: inputs.sidewashSlope,
+    tau: inputs.tauEffectiveness,
+    spanFraction: inputs.spanFraction,
+    yawInterference: inputs.yawInterferenceFactor,
+    sideForceInterference: inputs.sideForceInterferenceFactor,
+    wingAreaM2: wingArea,
+    wingspanM: wingspan,
+  });
 
   const dynamicSide =
     0.5 * SEA_LEVEL_DENSITY_KG_M3 * resultantSpeedMps ** 2 * wingArea;
-  const dynamicYaw = dynamicSide * wingspan;
 
-  /** The rudder that closes the side-force equation at a given crab angle.
-   * Sadraey Eq. (12.115), solved for delta_R. */
-  const rudderAt = (crabRad: number) =>
-    crosswindForceN / (dynamicSide * sideForcePerRudderRad) -
-    (sideForcePerSideslipRad * crosswindSideslipRad) / sideForcePerRudderRad +
-    (sideForcePerSideslipRad * crabRad) / sideForcePerRudderRad;
-
-  /** What the yawing moment then fails to close by. Sadraey Eq. (12.114). */
-  const residualAt = (crabRad: number) =>
-    dynamicYaw *
-      (inputs.yawMomentAtZero +
-        yawStiffnessPerRad * (crosswindSideslipRad - crabRad) +
-        yawMomentPerRudderRad * rudderAt(crabRad)) +
-    crosswindForceN * crosswindArmM * Math.cos(crabRad);
-
-  const solvedCrabRad = solveCrab(residualAt, CRAB_SEARCH_RAD);
+  const {
+    crabRad: solvedCrabRad,
+    rudderAt,
+    residualAt,
+  } = crosswindBalance({
+    crosswindForceN,
+    dynamicSideN: dynamicSide,
+    wingspanM: wingspan,
+    sideslipRad: crosswindSideslipRad,
+    crosswindArmM,
+    yawMomentAtZero: inputs.yawMomentAtZero,
+    yawAngle: "relative",
+    sideForcePerRudderRad,
+    yawMomentPerRudderRad,
+    yawStiffnessPerRad,
+    sideForcePerSideslipRad,
+  });
 
   /*
    * The search bracket has to be wide enough to guarantee a sign change, but

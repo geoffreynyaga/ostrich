@@ -12,7 +12,7 @@ import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { CONSTRAINT_FIELDS } from "../model/constraints";
-import { CONTROLS_FIELDS } from "../model/controls";
+import { CONTROLS_FIELDS, RUDDER_FIELDS } from "../model/controlFields";
 import {
   COST_AIRFRAME,
   COST_ANNUAL_HOURS,
@@ -128,9 +128,13 @@ export const designFile = ({ id, name, choices }: ExistingDesign): string =>
   )}\n`;
 
 const ids = (surface: typeof FIN) =>
-  [surface.span, surface.root, surface.tip, surface.sweep, surface.position].map(
-    ({ id }) => id
-  );
+  [
+    surface.span,
+    surface.root,
+    surface.tip,
+    surface.sweep,
+    surface.position,
+  ].map(({ id }) => id);
 const each = (keys: string[], when: string) =>
   Object.fromEntries(keys.map((key) => [key, when]));
 
@@ -152,11 +156,13 @@ export const WHEN: Record<string, string> = {
   [CRUISE_ALTITUDES.outbound.id]: TO_SITE,
   [CRUISE_ALTITUDES.station.id]: STAYS,
   [CRUISE_ALTITUDES.return.id]: BACK,
-  [STATION_TIME.id]:
-    "profile is station-return and timeMeasure is not station",
+  [STATION_TIME.id]: "profile is station-return and timeMeasure is not station",
   [DELIVERED_MASS.id]: "payloadEvent is deliver or exchange",
   [COLLECTED_MASS.id]: "payloadEvent is collect or exchange",
-  ...each([...Object.values(ENVELOPE), MOUNT].map(({ id }) => id), LOADED),
+  ...each(
+    [...Object.values(ENVELOPE), MOUNT].map(({ id }) => id),
+    LOADED
+  ),
   [OUTLINE.id]: "layout is not bwb",
   ...each([BREAK_SHARE.id, BREAK_CHORD.id, OUTER_SWEEP.id], BROKEN),
   ...each(
@@ -202,6 +208,10 @@ export const WHEN: Record<string, string> = {
   ),
   ...each([HOVER_TIME_S.id, HOVER_FM.id], "launch is vtol"),
   [COST_LIFT.id]: "lift is separate or tilt",
+  ...each(
+    RUDDER_FIELDS.map(({ id }) => id),
+    "layout is conventional or canard, and lift is not tail-sitter"
+  ),
 };
 
 const ALL_COST_FIELDS = [
@@ -264,6 +274,7 @@ interface Entry {
 }
 
 const needOf = (id: string) => {
+  if (WHEN[id] && OPTIONAL.has(id)) return ` Optional, used when ${WHEN[id]}.`;
   if (WHEN[id]) return ` Needed when ${WHEN[id]}.`;
   return OPTIONAL.has(id) ? " Optional." : "";
 };
@@ -320,7 +331,8 @@ const surfaceFields = (surface: typeof FIN) => [
 /** Every entry the app reads, in the order it is worth settling them. */
 export const SECTIONS: { title: string; entries: Entry[] }[] = [
   {
-    title: "Launch and layout. Settle these first, they decide what else is asked",
+    title:
+      "Launch and layout. Settle these first, they decide what else is asked",
     entries: [
       ...[LAUNCH, LANDING, LAYOUT, LIFT, LIFT_LAYOUT].map(entryOf),
       other(
@@ -350,7 +362,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       ]),
       ...[ROLE, PROFILE, OUTBOUND_KM, RETURN_KM, PACK].map(entryOf),
       other("mapOrigin", [
-        'Where the map starts, as JSON text with name, latitude and longitude. Optional. It changes no result.',
+        "Where the map starts, as JSON text with name, latitude and longitude. Optional. It changes no result.",
       ]),
     ],
   },
@@ -367,7 +379,9 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
   },
   {
     title: "Time, all in timeUnit",
-    entries: [TIME_UNIT, TIME_MEASURE, REQUIRED_TIME, STATION_TIME].map(entryOf),
+    entries: [TIME_UNIT, TIME_MEASURE, REQUIRED_TIME, STATION_TIME].map(
+      entryOf
+    ),
   },
   {
     title: "Payload",
@@ -381,7 +395,8 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
     ].map(entryOf),
   },
   {
-    title: "Shape. The app can suggest all of these, so leave out what is not known",
+    title:
+      "Shape. The app can suggest all of these, so leave out what is not known",
     entries: [
       OUTLINE,
       SPAN,
@@ -492,7 +507,11 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         ],
         "mm"
       ),
-      other("cgAftMm", ["Rearmost balance point allowed, in the same way."], "mm"),
+      other(
+        "cgAftMm",
+        ["Rearmost balance point allowed, in the same way."],
+        "mm"
+      ),
     ],
   },
   { title: "Control surfaces", entries: CONTROLS_FIELDS.map(entryOf) },
@@ -585,7 +604,8 @@ function rulesOfThumb(): string {
     ({ lift, wingAreaM2 }) => lift === "separate" && wingAreaM2
   );
   const stalls = COMMERCIAL_AIRCRAFT.filter(
-    ({ lift, stallMps, cruiseMps }) => lift === "separate" && stallMps && cruiseMps
+    ({ lift, stallMps, cruiseMps }) =>
+      lift === "separate" && stallMps && cruiseMps
   );
   const lengths = COMMERCIAL_AIRCRAFT.filter(
     ({ lift, lengthM }) => lift === "separate" && lengthM
@@ -599,32 +619,50 @@ function rulesOfThumb(): string {
     [
       [
         "Takeoff mass over wing area, kg/m^2",
-        span(vtol.map((a) => a.takeoffKg / a.wingAreaM2!), 0),
+        span(
+          vtol.map((a) => a.takeoffKg / a.wingAreaM2!),
+          0
+        ),
         `${vtol.length} with a published wing area`,
       ],
       [
         "Aspect ratio, span^2 over wing area",
-        span(vtol.map((a) => a.spanM ** 2 / a.wingAreaM2!), 1),
+        span(
+          vtol.map((a) => a.spanM ** 2 / a.wingAreaM2!),
+          1
+        ),
         `${vtol.length} with a published wing area`,
       ],
       [
         "Overall length over span",
-        span(lengths.map((a) => a.lengthM! / a.spanM), 2),
+        span(
+          lengths.map((a) => a.lengthM! / a.spanM),
+          2
+        ),
         `${lengths.length} aircraft`,
       ],
       [
         "Slowest cruise over stall speed",
-        span(stalls.map((a) => a.cruiseMps![0] / a.stallMps!), 2),
+        span(
+          stalls.map((a) => a.cruiseMps![0] / a.stallMps!),
+          2
+        ),
         `${stalls.length} with both speeds`,
       ],
       [
         "Heaviest payload, % of takeoff mass",
-        span(loads.map((a) => (100 * a.payloadKg!) / a.takeoffKg), 0),
+        span(
+          loads.map((a) => (100 * a.payloadKg!) / a.takeoffKg),
+          0
+        ),
         `${loads.length} with a payload that excludes the battery`,
       ],
       [
         "Mass without battery or load, % of takeoff mass",
-        span(empties.map((a) => (100 * a.emptyKg!) / a.takeoffKg), 0),
+        span(
+          empties.map((a) => (100 * a.emptyKg!) / a.takeoffKg),
+          0
+        ),
         `${empties.length} with a published empty mass`,
       ],
     ]
@@ -788,7 +826,14 @@ ${rulesOfThumb()}
 For hardwareId. Thrust is on a test stand at full throttle, for one motor.
 
 ${table(
-  ["hardwareId", "Motor, propeller and battery", "Battery V", "Battery Wh", "Battery kg", "Thrust kg"],
+  [
+    "hardwareId",
+    "Motor, propeller and battery",
+    "Battery V",
+    "Battery Wh",
+    "Battery kg",
+    "Thrust kg",
+  ],
   HARDWARE.map(({ id, name, battery, motor }) => [
     id,
     name,
