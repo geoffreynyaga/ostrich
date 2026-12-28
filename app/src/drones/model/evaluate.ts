@@ -16,6 +16,7 @@ import {
   LIFT_ID,
   liftMotors,
   LIFT_SYSTEMS,
+  RECOMMENDED_HOVER_THRUST_RATIO,
   selectedLift,
   thrustToWeight,
   tiltsFront,
@@ -56,7 +57,7 @@ const MAX_ROUNDS = 500;
 /** Beyond this multiple of the fixed mass the loop is running away. */
 const RUNAWAY = 1e4;
 
-export type Finding = "met" | "not-met" | "not-checked";
+export type Finding = "met" | "warning" | "not-met" | "not-checked";
 
 export interface EvidenceItem {
   id: string;
@@ -430,14 +431,12 @@ export function evaluateFlight(
 
   const fit = payloadFit(draft);
   const evidence: EvidenceItem[] = [
-    ...energy.checks.map(
-      ({ id, label, passed, detail }): EvidenceItem => ({
-        id,
-        label,
-        detail,
-        finding: passed ? "met" : "not-met",
-      })
-    ),
+    ...energy.checks.map(({ id, label, passed, detail }): EvidenceItem => ({
+      id,
+      label,
+      detail,
+      finding: passed ? "met" : "not-met",
+    })),
     ...liftEvidence(draft, energy, stallKmh),
     ...(lift
       ? liftChecks(
@@ -446,11 +445,6 @@ export function evaluateFlight(
           takeoffKg,
           tiltsFront(draft),
           pack?.battery
-        ).map(
-          ({ passed, ...check }): EvidenceItem => ({
-            ...check,
-            finding: passed ? "met" : "not-met",
-          })
         )
       : []),
     ...(fit ? [fit] : []),
@@ -485,8 +479,9 @@ export function evaluateFlight(
 }
 
 /**
- * The lift motors that give the lightest aircraft, for a study where no mass
- * closes. Null when none closes and also passes the lift motor checks.
+ * The lift motors that give the lightest aircraft, preferring sets that meet
+ * the recommended hover thrust ratio, for a study where no mass closes. Null
+ * when none closes and also passes the lift motor checks.
  */
 export function liftThatCloses(draft: Draft) {
   const closing = LIFT_SYSTEMS.flatMap((system) => {
@@ -503,7 +498,11 @@ export function liftThatCloses(draft: Draft) {
     const { takeoffKg } = result;
     return [{ system, takeoffKg, ratio: thrustToWeight(system, takeoffKg) }];
   });
-  return closing.sort((a, b) => a.takeoffKg - b.takeoffKg)[0] ?? null;
+  const recommended = closing.filter(
+    ({ ratio }) => ratio >= RECOMMENDED_HOVER_THRUST_RATIO
+  );
+  const pool = recommended.length > 0 ? recommended : closing;
+  return pool.sort((a, b) => a.takeoffKg - b.takeoffKg)[0] ?? null;
 }
 
 function passes({ finding, blocksComparison }: EvidenceItem) {
@@ -544,7 +543,10 @@ export function checkAssembly(
     });
     const loads = [parts, equipment(draft, geometry, result, true)];
     const x = loads.map(balance);
-    if (selectedLift(draft) && draft.choices.equipmentSetup === setupId(draft)) {
+    if (
+      selectedLift(draft) &&
+      draft.choices.equipmentSetup === setupId(draft)
+    ) {
       const density = densityKgM3(altitudeProfile(draft).elevationM ?? 0);
       const infeasible = loads.some((load, i) => {
         const cg = x[i];
@@ -557,7 +559,8 @@ export function checkAssembly(
           id: "hover-balance",
           label: "Hover balance",
           finding: "not-met",
-          detail: "The lift rotors cannot balance the launch or landing load within their bench thrust limits.",
+          detail:
+            "The lift rotors cannot balance the launch or landing load within their bench thrust limits.",
         });
     }
     const limits = cgLimits(draft);
