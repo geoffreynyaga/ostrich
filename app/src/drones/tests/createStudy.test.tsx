@@ -35,6 +35,15 @@ test("a study begins from an existing design and opens on the drawing", async ()
   );
 });
 
+test("a study is named and created without clicking the name field", async () => {
+  const user = userEvent.setup();
+  const { rows } = renderDrones("/create");
+  await user.keyboard("Mapper{Enter}");
+
+  await waitFor(() => expect(rows.size).toBe(1));
+  expect([...rows.values()][0].name).toBe("Mapper");
+});
+
 test("the study list links to the agent instructions", async () => {
   renderDrones();
   expect(
