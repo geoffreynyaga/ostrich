@@ -38,12 +38,25 @@ const besides = (y: number, widthMm: number, thicknessMm: number) =>
     expect.closeTo(y + (side * (widthMm + thicknessMm)) / 2000, 6)
   );
 
-test("a lift boom is held between two ribs that touch it", () => {
+test("a lift boom is held between two ribs that touch its joint piece or boom", () => {
   const places = ribPlaces(wing, geometry.body, parts, ribs);
   const boom = parts.find(({ id }) => id === "lift2")!;
-  const [inner, outer] = besides(boom.point[1], boom.boomMm!, ribs.thicknessMm);
+  const [inner, outer] = besides(
+    boom.point[1],
+    boom.jointMm ?? boom.boomMm!,
+    ribs.thicknessMm
+  );
   const at = places.findIndex((y) => y > boom.point[1]);
   expect(places.slice(at - 1, at + 1)).toEqual([inner, outer]);
+
+  const single = writeChoices(draft, { wingParts: "one", boomMount: "under" });
+  const singleParts = equipment(single, geometryOf(single), null);
+  const singlePlaces = ribPlaces(wing, geometry.body, singleParts, ribs);
+  const singleBoom = singleParts.find(({ id }) => id === "lift2")!;
+  const singleAt = singlePlaces.findIndex((y) => y > singleBoom.point[1]);
+  expect(singlePlaces.slice(singleAt - 1, singleAt + 1)).toEqual(
+    besides(singleBoom.point[1], singleBoom.boomMm!, ribs.thicknessMm)
+  );
 });
 
 test("a motor on the leading edge is held between two ribs", () => {
@@ -211,8 +224,10 @@ test("ribs stay clear of narrow-spacing booms and left-wing equipment", () => {
     sizeMm: [23, 12, 24] as [number, number, number],
   };
   const cleared = ribPlaces(wing, geometry.body, [leftServo], ribs);
-  const leftInner = Math.abs(leftServo.point[1]) - 0.006 - ribs.thicknessMm / 2000;
-  const leftOuter = Math.abs(leftServo.point[1]) + 0.006 + ribs.thicknessMm / 2000;
+  const leftInner =
+    Math.abs(leftServo.point[1]) - 0.006 - ribs.thicknessMm / 2000;
+  const leftOuter =
+    Math.abs(leftServo.point[1]) + 0.006 + ribs.thicknessMm / 2000;
   expect(
     cleared.some((y) => y > leftInner + 1e-6 && y < leftOuter - 1e-6)
   ).toBe(false);
@@ -270,7 +285,9 @@ test("rib spar openings follow swept and inclined wings and match rib mass", () 
       issues: [],
     });
     const ribBodies = bodies.filter(({ name }) => name.startsWith("Wing rib"));
-    const sparBodies = bodies.filter(({ name }) => name.startsWith("Wing spar"));
+    const sparBodies = bodies.filter(({ name }) =>
+      name.startsWith("Wing spar")
+    );
     expect(ribBodies.length).toBeGreaterThan(0);
     expect(sparBodies).toHaveLength(2);
     for (const rib of ribBodies) {
@@ -296,22 +313,49 @@ test("rib spar openings follow swept and inclined wings and match rib mass", () 
     ))
       uses.set(id, (uses.get(id) ?? "") + way);
     expect(uses.size).toBe(step.match(/ EDGE_CURVE/g)!.length);
-    expect([...uses.values()].filter((ways) => !/^(TF|FT)$/.test(ways))).toEqual(
-      []
-    );
+    expect(
+      [...uses.values()].filter((ways) => !/^(TF|FT)$/.test(ways))
+    ).toEqual([]);
   }
 
   // Oblique spar cuts a larger elliptical hole, reducing rib mass accordingly.
-  const flatDraft = writeChoices(draft, { sweep: "0", dihedral: "0", sparOuter: "16", sparWall: "1.5" });
-  const sweptDraft = writeChoices(draft, { sweep: "30", dihedral: "0", sparOuter: "16", sparWall: "1.5" });
-  const flatMass = ribsKg(flatDraft, geometryOf(flatDraft).wing!, geometry.thickness!, [0.5], ribs);
-  const sweptMass = ribsKg(sweptDraft, geometryOf(sweptDraft).wing!, geometry.thickness!, [0.5], ribs);
+  const flatDraft = writeChoices(draft, {
+    sweep: "0",
+    dihedral: "0",
+    sparOuter: "16",
+    sparWall: "1.5",
+  });
+  const sweptDraft = writeChoices(draft, {
+    sweep: "30",
+    dihedral: "0",
+    sparOuter: "16",
+    sparWall: "1.5",
+  });
+  const flatMass = ribsKg(
+    flatDraft,
+    geometryOf(flatDraft).wing!,
+    geometry.thickness!,
+    [0.5],
+    ribs
+  );
+  const sweptMass = ribsKg(
+    sweptDraft,
+    geometryOf(sweptDraft).wing!,
+    geometry.thickness!,
+    [0.5],
+    ribs
+  );
   expect(sweptMass).toBeLessThan(flatMass);
 });
 
 test("CAD omits the rib set when the spar cannot pass through it", () => {
   const wide = writeChoices(draft, { sparOuter: "80" });
-  const { bodies, checks } = cadAssembly({ draft: wide, geometry, parts, issues: [] });
+  const { bodies, checks } = cadAssembly({
+    draft: wide,
+    geometry,
+    parts,
+    issues: [],
+  });
   expect(checks.join()).toContain("spar does not fit through every rib");
-  expect(bodies.some(body => body.name.startsWith("Wing rib"))).toBe(false);
+  expect(bodies.some((body) => body.name.startsWith("Wing rib"))).toBe(false);
 });

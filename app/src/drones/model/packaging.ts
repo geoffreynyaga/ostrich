@@ -14,7 +14,9 @@ import { MOUNT } from "./payloadFields";
 import { stretchesHolding } from "./geometry";
 import { airframeHits, turns } from "./propellerClearance";
 import type { Draft } from "./study";
-import { readSpar, sparBox } from "./spar";
+import { readSpar } from "./spar";
+import { wingClashes } from "./wingClashes";
+import { tubesBeside } from "./wingTubes";
 
 export const pointMass = (p: Part) =>
   p.kind === "structure" || p.kind === "systems";
@@ -154,15 +156,13 @@ export function clashes(
   );
   const spar = readSpar(draft);
   for (const [i, a] of known.entries()) {
-    const tube =
-      geometry.wing && spar.status === "ok"
-        ? sparBox(geometry.wing, spar.tube.outerMm, a)
-        : null;
-    if (tube && overlaps(a, tube))
-      issues.push({
-        ids: [a.id],
-        message: a.name + " is in the way of the wing spar.",
-      });
+    if (spar.status === "ok")
+      for (const { name, box } of tubesBeside(geometry, spar.tube.outerMm, a))
+        if (overlaps(a, box))
+          issues.push({
+            ids: [a.id],
+            message: `${a.name} is in the way of the ${name}.`,
+          });
     const internal =
       [
         "computer",
@@ -203,7 +203,10 @@ export function clashes(
       issues.push(...discClash(a, b));
     }
   }
-  issues.push(...airframeHits(geometry, known));
+  issues.push(
+    ...airframeHits(geometry, known),
+    ...wingClashes(draft, geometry, known)
+  );
   return issues;
 }
 
@@ -262,11 +265,11 @@ export function batteryTravel(
     return start <= end ? [[start, end]] : [];
   });
   const spar = readSpar(draft);
-  const tube =
-    geometry.wing &&
-    spar.status === "ok" &&
-    sparBox(geometry.wing, spar.tube.outerMm, battery);
-  for (const other of [...launch, ...(tube ? [tube] : [])]) {
+  const tubes =
+    spar.status === "ok"
+      ? tubesBeside(geometry, spar.tube.outerMm, battery).map(({ box }) => box)
+      : [];
+  for (const other of [...launch, ...tubes]) {
     if (
       other === battery ||
       !other.sizeMm ||
