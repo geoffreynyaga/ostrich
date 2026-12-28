@@ -5,10 +5,9 @@ import {
   normalOf,
   rootSide,
   seatOf,
-  sectionLoop,
-  SMOOTH,
   type Point,
 } from "./mesh";
+import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
 import { chordParameters } from "./spline";
 import { sectionAt } from "./vortexLattice";
 import { rootFace, wingPoint } from "./wingRoot";
@@ -48,8 +47,12 @@ function halfPatches(
   { base, centre }: ReturnType<typeof seatOf>,
   side: 1 | -1
 ): Patch[] {
-  const { stations, vertical, dihedralDeg } = surface;
-  const loop = sectionLoop(thickness, SMOOTH.section);
+  const { airfoil, stations, vertical, dihedralDeg } = surface;
+  const loop = sectionLoop(
+    airfoil,
+    surfaceThickness(surface, thickness),
+    SMOOTH_SECTION
+  );
   const tail = loop.findIndex(([along]) => along === 1);
   const sides = [
     loop.slice(0, tail + 1),
@@ -58,10 +61,11 @@ function halfPatches(
   const slope = Math.tan((dihedralDeg * Math.PI) / 180);
   return sides.flatMap((outline) => {
     const cuts = stations.map(({ x, y, chord }) =>
-      outline.map(([along, out]): Point =>
-        vertical
-          ? [x + along * chord, out * chord, base + y]
-          : [x + along * chord, side * y, centre + y * slope + out * chord]
+      outline.map(
+        ([along, out]): Point =>
+          vertical
+            ? [x + along * chord, out * chord, base + y]
+            : [x + along * chord, side * y, centre + y * slope + out * chord]
       )
     );
     // The fin carries on down into the body, where the body hides it.
@@ -121,7 +125,7 @@ export function wingLength(
   [from, to]: [number | null, number],
   side: 1 | -1
 ): Patch[] {
-  const loop = sectionLoop(thickness, SMOOTH.section);
+  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
   const start = from ?? rootSide(wing, body, loop);
   const onSide = (rows: Point[][]) =>
     rows.map((row) => row.map(([x, y, z]): Point => [x, side * y, z]));

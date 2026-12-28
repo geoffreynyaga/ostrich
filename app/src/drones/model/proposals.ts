@@ -1,13 +1,9 @@
+import { AIRFOIL_FORMAT } from "./airfoil";
 import { SECTIONS_FORMAT } from "./bodySections";
 import { counts, changeDriveCount, changeEngineMount } from "./powerSystem";
 import { ENGINE_MOUNT, isPetrol, ruledOut } from "./engine";
 import { HARDWARE } from "./hardware";
-import {
-  hasLiftRotors,
-  LIFT_ID,
-  LIFT_SYSTEMS,
-  tiltsFront,
-} from "./liftSystem";
+import { hasLiftRotors, LIFT_ID, LIFT_SYSTEMS, tiltsFront } from "./liftSystem";
 import { geometryOf } from "./designFields";
 import {
   enteredAxes,
@@ -58,7 +54,9 @@ const fieldUnit = (draft: Draft, field: FieldSpec): string =>
 function proposalFields(draft: Draft): FieldSpec[] {
   const positions = equipment(draft, geometryOf(draft), null).flatMap((part) =>
     enteredAxes(part)
-      .filter((axis) => keyFor(part.id, axis).startsWith(`equipment.${part.id}.`))
+      .filter((axis) =>
+        keyFor(part.id, axis).startsWith(`equipment.${part.id}.`)
+      )
       .map(
         (axis): FieldSpec => ({
           id: keyFor(part.id, axis),
@@ -160,6 +158,7 @@ export async function briefOf(draft: Draft) {
       locked: draft.locked.includes(field.id),
       ...(field.kind === "choice" && { options: field.options }),
       ...(field.kind === "sections" && { accepts: SECTIONS_FORMAT }),
+      ...(field.kind === "airfoil" && { accepts: AIRFOIL_FORMAT }),
       ...(field.kind === "number" && {
         unit: fieldUnit(draft, field),
         accepts: z.toJSONSchema(field.schema),

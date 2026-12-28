@@ -45,6 +45,8 @@ export interface ControlAnalysis {
   cruiseTrimDeflectionDeg: number | null;
   trimWithinLimits: boolean | null;
   rudder: RudderCheck;
+  /** The trim is held back until the airfoil is confirmed. */
+  trimNeedsAirfoil: boolean;
   notes: string[];
 }
 
@@ -174,11 +176,10 @@ export function controlAnalysis(
 
   // Pitch trim estimate at cruise (Sadraey §12.4)
   const elevatorChordPct = numOr(draft, ELEVATOR_CHORD_PCT, 35);
-  const airfoil = selectedAirfoil(
-    draft,
-    geometry.thickness !== null ? geometry.thickness * 100 : 12
-  );
-  const cm0 = airfoil.section?.theory.momentCoefficientQuarterChord ?? 0;
+  const airfoil = selectedAirfoil(draft);
+  const cm0 = airfoil.isConfirmed
+    ? airfoil.section!.theory.momentCoefficientQuarterChord
+    : null;
   const vCruise = numOr(draft, CRUISE_SPEED, 72) / 3.6;
   const clCruise =
     (ev.takeoffKg * GRAVITY_MPS2) /
@@ -186,7 +187,12 @@ export function controlAnalysis(
 
   let cruiseTrimDeflectionDeg: number | null = null;
   let trimWithinLimits: boolean | null = null;
-  if (hTail && horizontalTailVolume && staticMarginLaunchPct !== null) {
+  if (
+    hTail &&
+    horizontalTailVolume &&
+    staticMarginLaunchPct !== null &&
+    cm0 !== null
+  ) {
     const tauE = flapEffectiveness(elevatorChordPct / 100);
     const tailAr =
       (2 * hTail.stations[hTail.stations.length - 1].y) ** 2 /
@@ -253,6 +259,7 @@ export function controlAnalysis(
       ev.stallKmh / 3.6,
       cgLanding ? cgLanding[0] : null
     ),
+    trimNeedsAirfoil: Boolean(hTail) && cm0 === null,
     notes,
   };
 }

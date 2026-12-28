@@ -59,6 +59,7 @@ const volume = (faces: Face[]) =>
 const PLANE = {
   ...FLYING_WING,
   layout: "conventional",
+  airfoilDesignation: "clark-y",
   dihedral: "2",
   thickness: "12",
   bodyShape: "sections",
@@ -121,9 +122,9 @@ test("the shape passes through every section and never swells between them", () 
 test("a raised tail lifts the surfaces on it, not the wing", () => {
   const { draft, body } = planeBody();
   const geometry = geometryOf(draft);
-  const low = (id: string) =>
+  const low = (id: string, airframe = geometry) =>
     Math.min(
-      ...partFaces(geometry, 0.12)
+      ...partFaces(airframe, 0.12)
         .find((part) => part.id === id)!
         .faces.flat()
         .map(([, , z]) => z)
@@ -134,9 +135,7 @@ test("a raised tail lifts the surfaces on it, not the wing", () => {
   const wingMinY = Math.min(...wingFaces.flat().map(([, y]) => Math.abs(y)));
   // The wing begins on the body skin, so its lowest point is lifted by dihedral there.
   expect(wingMinY).toBeGreaterThan(0);
-  expect(low("wing")).toBeGreaterThan(
-    (-0.12 * Number(geometry.wing!.stations[0].chord)) / 2
-  );
+  expect(low("wing")).toBeGreaterThanOrEqual(low("wing", { ...geometry, body: null }));
   expect(low("wing")).toBeLessThan(0);
   expect(low("tailplane")).toBeGreaterThan(0);
   expect(bodyTopAt(body, 0.9)).toBeGreaterThan(bodyCutAt(body, 1.4).centre);

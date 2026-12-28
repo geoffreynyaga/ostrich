@@ -234,7 +234,10 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: Unswept: 5 to 7 for a low wing, 0 to 2 for a high one. Swept: 3 to 7 low, -5 to -2 high.
         //   Source: Raymer, Aircraft Design, 6th ed., Table 4.2.
         "dihedral": "2",
-        // Section thickness, % (above 0, below 100). Greatest thickness of the airfoil as a share of its chord. One value serves every wing and tail surface.
+        // Airfoil. Shape of the wing section. Section thickness makes it thicker or thinner and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
+        //   clark-y, or a NACA 4- or 5-digit number such as 4412 or 23112.
+        "airfoilDesignation": "clark-y",
+        // Section thickness, % (above 0, below 100). Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
         "thickness": "15",
         // Body shape. Needed when layout is conventional or canard. Cross-sections give the body a nose, flat sides and a tail, which packs square equipment better than an ellipse.
         //   sections: Cross-sections. Rounded boxes from nose to tail.
@@ -625,7 +628,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   on: On. The search may change it.
         //   off: Off. Kept as it is.
         // "searchGroupPropulsion": "on | off",
-        // Airfoil. Optional. The NACA sections offered on the design step, with drag and lift from NeuralFoil.
+        // Airfoil. Optional. The sections offered on the design step, with drag and lift from NeuralFoil.
         //   on: On. The search may change it.
         //   off: Off. Kept as it is.
         // "searchGroupAirfoil": "on | off",

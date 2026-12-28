@@ -4,6 +4,8 @@ import {
   M_PER_FT,
   SECONDS_PER_HOUR,
 } from "../../domain/constants";
+import { DEFAULT_WING_AIRFOIL } from "../../domain/airfoil";
+import { AIRFOIL } from "./airfoil";
 import {
   altitudeUnit,
   CEILING,
@@ -498,6 +500,11 @@ function startShape(fill: Filler, massKg: number) {
     `${tailless ? "Swept mid wing" : "Unswept mid or high wing"}, ${RAYMER} Table 4.2`
   );
   fill.put(THICKNESS, 15, `Little gain below this, ${KEANE} section 3.1`);
+  fill.choose(
+    AIRFOIL,
+    DEFAULT_WING_AIRFOIL,
+    "Widely used and flat underneath, Gudmundsson section 8.2.10"
+  );
   fill.put(
     SPAN_LIMIT,
     threeFigures(1.2 * span),

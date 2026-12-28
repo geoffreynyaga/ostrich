@@ -14,12 +14,18 @@ import {
   sideArea,
   stationsOf,
   trueArea,
-  wettedFactor,
   type BodyLine,
   type Station,
 } from "./geometry";
+import { wingAirfoil } from "./airfoil";
 import { BODY_SECTIONS, readSections } from "./bodySections";
 import { LAYOUT } from "./layoutFields";
+import {
+  camberAt,
+  perimeterOf,
+  surfaceThickness,
+  TAIL_AIRFOIL,
+} from "./section";
 import type { Draft } from "./study";
 import { WING_HOLD, type WingHold } from "./wingFields";
 import { sparStart, wingPoint } from "./wingRoot";
@@ -101,7 +107,7 @@ export const THICKNESS = number(
     .number()
     .positive("Enter a thickness above zero.")
     .lt(100, "Thickness is a share of the chord, so it stays under 100."),
-  "Greatest thickness of the airfoil as a share of its chord. One value serves every wing and tail surface."
+  "Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness)."
 );
 
 export const OUTLINE: ChoiceField = {
@@ -318,6 +324,8 @@ export interface Surface {
   id: string;
   label: string;
   vertical: boolean;
+  /** Name of its section, which has a thickness of its own. */
+  airfoil: string;
   /** Root to tip along one side, or up the fin. */
   stations: Station[];
   dihedralDeg: number;
@@ -373,9 +381,10 @@ function holdOf(
     by,
     get sparFrom() {
       const tip = wing.stations[wing.stations.length - 1].y;
+      const up = camberAt(wing.airfoil, QUARTER);
       from ??= sparStart(wing, body, thickness, [
-        wingPoint(wing, [QUARTER, 0], 0),
-        wingPoint(wing, [QUARTER, 0], tip),
+        wingPoint(wing, [QUARTER, up], 0),
+        wingPoint(wing, [QUARTER, up], tip),
       ]);
       return from;
     },
@@ -409,6 +418,7 @@ export function geometryOf(draft: Draft): Geometry {
       id: "wing",
       label: "Wing",
       vertical: false,
+      airfoil: wingAirfoil(draft),
       dihedralDeg: dihedral ?? 0,
       stations: stationsOf(
         { x: 0, chord: root },
@@ -453,6 +463,7 @@ export function geometryOf(draft: Draft): Geometry {
         id: part.id,
         label: part.label,
         vertical: part.vertical,
+        airfoil: TAIL_AIRFOIL,
         dihedralDeg: 0,
         stations: stationsOf({ x: position * part.side, chord: root }, [
           { y: part.vertical ? span : span / 2, chord: tip, sweepDeg: sweep },
@@ -481,12 +492,13 @@ export function geometryOf(draft: Draft): Geometry {
     (body || !hasBody(draft))
   )
     wettedM2 =
-      wettedFactor(thickness) *
-        [wing, ...surfaces].reduce(
-          (sum, part) => sum + exposedArea(part, body),
-          0
-        ) +
-      (body ? bodyWettedArea(body) : 0);
+      [wing, ...surfaces].reduce(
+        (sum, part) =>
+          sum +
+          perimeterOf(part.airfoil, surfaceThickness(part, thickness)) *
+            exposedArea(part, body),
+        0
+      ) + (body ? bodyWettedArea(body) : 0);
 
   const spanM = read(SPAN);
   return {

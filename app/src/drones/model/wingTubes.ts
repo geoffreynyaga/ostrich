@@ -1,6 +1,7 @@
 import type { Geometry, Surface } from "./designFields";
 import { stationAt } from "./geometry";
-import { sectionLoop, SMOOTH, type Point } from "./mesh";
+import type { Point } from "./mesh";
+import { sectionLoop, SMOOTH_SECTION } from "./section";
 import { sparLine, tubeBox, type Solid } from "./spar";
 import { MM_PER_M } from "./tube";
 import type { BoomMount } from "./wingFields";
@@ -42,15 +43,15 @@ export function boomDrop(
 ): number {
   const { chord } = stationAt(wing.stations, y);
   const lowest = Math.min(
-    ...sectionLoop(thickness, SMOOTH.section).map(([, up]) => up)
+    ...sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION).map(([, up]) => up)
   );
   return -lowest * chord + (PAD_MM + boomMm / 2) / MM_PER_M;
 }
 
 /** Depth of the wing where the rear tube or peg is, over the chord. */
-export function rearDepth(thickness: number) {
-  const loop = sectionLoop(thickness, SMOOTH.section);
-  const tail = loop.length / 2;
+export function rearDepth(wing: Surface, thickness: number) {
+  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const tail = loop.findIndex(([x]) => x === 1);
   const at = loop.slice(0, tail + 1).findIndex(([x]) => x >= REAR_SHARE);
   const [top, bottom] = [loop[at][1], loop[loop.length - at][1]];
   return { depth: top - bottom, middle: (top + bottom) / 2 };
@@ -63,7 +64,7 @@ export function rearLine(
 ): { line: [Point, Point]; outerMm: number } | null {
   if (!wing || !body || !thickness || wing.hold?.by !== "tubes") return null;
   const { chord } = wing.stations[0];
-  const { depth, middle } = rearDepth(thickness);
+  const { depth, middle } = rearDepth(wing, thickness);
   const end = Math.min(
     wing.stations[wing.stations.length - 1].y,
     body.width / 2 + REAR_REACH * chord

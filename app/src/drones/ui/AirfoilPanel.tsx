@@ -1,74 +1,64 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { SectionAnalysis } from "../../components/airfoils/SectionAnalysis";
+import { airfoilName } from "../../domain/airfoil";
 
 import {
+  AIRFOIL,
   AIRFOIL_KEY,
   selectedAirfoil,
   UAV_AIRFOIL_PRESETS,
   wingReynolds,
 } from "../model/airfoil";
 import { THICKNESS, type Geometry } from "../model/designFields";
-import { toText, writeChoices } from "../model/fields";
+import { clearChoice, toText, writeChoices } from "../model/fields";
+import { sectionLoop, SMOOTH_SECTION } from "../model/section";
 import { useStudy } from "../state/StudyProvider";
+import { EstimateNote, useEstimate } from "./Estimate";
 import { PanelSection } from "./StepFrame";
 
 const formatRe = (re: number) =>
   re >= 1e6 ? `${(re / 1e6).toFixed(2)}M` : `${Math.round(re / 1000)}k`;
 
-/** Analytic NACA 4-/5-digit airfoil picker and cruise Reynolds readout for Design. */
+/** Places a section on the drawing, which is 240 units to the chord. */
+const pathOf = (points: [number, number][]) =>
+  points
+    .map(
+      ([x, y], i) =>
+        `${i === 0 ? "M" : "L"}${(10 + x * 240).toFixed(1)},${(44 - y * 240).toFixed(1)}`
+    )
+    .join(" ");
+
+/** Airfoil of the wing, with its cruise Reynolds numbers, for Design. */
 export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
   const { study, update } = useStudy();
   const { draft } = study;
-  const thicknessPct = geometry.thickness !== null ? geometry.thickness * 100 : null;
-  const current = selectedAirfoil(draft, thicknessPct);
-  const [text, setText] = useState(draft.choices[AIRFOIL_KEY] ?? "");
+  const thicknessPct =
+    geometry.thickness !== null ? geometry.thickness * 100 : null;
+  const current = selectedAirfoil(draft);
+  const { start, confirm } = useEstimate(AIRFOIL);
   const reynolds = wingReynolds(draft, geometry);
 
   const write = (changes: Record<string, string>) =>
     update((prev) => ({ ...prev, draft: writeChoices(prev.draft, changes) }));
 
-  const apply = (designation: string) => {
-    setText(designation);
-    write({ [AIRFOIL_KEY]: designation });
-  };
-
   const { section } = current;
   const outlinePath = section
-    ? [
-        ...section.coordinates.upperX.map(
-          (x, i) =>
-            `${i === 0 ? "M" : "L"}${(10 + x * 240).toFixed(1)},${(
-              44 -
-              section.coordinates.upperY[i] * 240
-            ).toFixed(1)}`
-        ),
-        ...[...section.coordinates.lowerX]
-          .reverse()
-          .map(
-            (x, idx) =>
-              `L${(10 + x * 240).toFixed(1)},${(
-                44 -
-                section.coordinates.lowerY[
-                  section.coordinates.lowerY.length - 1 - idx
-                ] *
-                  240
-              ).toFixed(1)}`
-          ),
-        "Z",
-      ].join(" ")
+    ? `${pathOf(
+        sectionLoop(
+          section.designation,
+          geometry.thickness ?? section.thicknessToChord,
+          SMOOTH_SECTION
+        )
+      )} Z`
     : "";
   const camberPath = section
-    ? section.coordinates.camberX
-        .map(
-          (x, i) =>
-            `${i === 0 ? "M" : "L"}${(10 + x * 240).toFixed(1)},${(
-              44 -
-              section.coordinates.camberY[i] * 240
-            ).toFixed(1)}`
-        )
-        .join(" ")
+    ? pathOf(
+        section.coordinates.camberX.map((x, i) => [
+          x,
+          section.coordinates.camberY[i],
+        ])
+      )
     : "";
 
   const sectionTcPct = section
@@ -84,50 +74,71 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
       title="Airfoil section"
       hint={{
         label: "Airfoil section",
-        body: "Analytic NACA 4-digit, 5-digit standard, and 5-digit reflexed wing sections with thin-airfoil theory coefficients. Reflexed 5-digit sections (e.g. 23112) suit tailless flying wings.",
-        cite: "Abbott & von Doenhoff, Theory of Wing Sections; NACA Reports 460 & 610",
+        body: "The Clark Y, or any NACA 4- or 5-digit section by its number. The drawing is at the section thickness of the wing: a thicker or thinner entry changes the thickness and keeps the camber line. The zero-lift angle and pitching moment come from thin-airfoil theory, measured from the line between the leading and trailing edges. Reflexed sections such as 23112 suit tailless flying wings. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).",
+        cite: "UIUC Airfoil Coordinates Database, CLARK Y AIRFOIL; NACA Reports 460 and 610; Abbott and von Doenhoff, Theory of Wing Sections",
       }}
     >
       <div className="flex flex-wrap gap-1.5">
         {UAV_AIRFOIL_PRESETS.map((preset) => {
-          const active = !current.isDefault && current.designation === preset.designation;
+          const active =
+            current.isConfirmed && current.designation === preset.designation;
+          const suggested =
+            !current.isConfirmed &&
+            (start?.value === preset.designation ||
+              current.designation === preset.designation);
+          const plain = suggested
+            ? "bg-attention-wash text-ink hover:bg-studio-rule"
+            : "bg-studio-fill text-ink hover:bg-studio-rule";
           return (
             <button
               key={preset.designation}
               type="button"
               title={preset.note}
-              onClick={() => apply(preset.designation)}
+              aria-pressed={active}
+              onClick={() => write({ [AIRFOIL_KEY]: preset.designation })}
               className={`rounded-md px-2 py-1 text-small transition-colors ${
-                active
-                  ? "bg-ink font-medium text-white"
-                  : "bg-studio-fill text-ink hover:bg-studio-rule"
+                active ? "bg-ink font-medium text-white" : plain
               }`}
             >
-              {preset.designation}
+              {airfoilName(preset.designation).replace(/^NACA /, "")}
             </button>
           );
         })}
       </div>
 
       <div className="mt-2.5 flex items-center gap-2">
-        <label htmlFor="drone-naca-input" className="text-small text-ink-muted">
-          NACA
+        <label htmlFor={AIRFOIL_KEY} className="text-small text-ink-muted">
+          Name or NACA number
         </label>
         <input
-          id="drone-naca-input"
-          value={text}
-          placeholder={current.designation}
+          id={AIRFOIL_KEY}
+          value={draft.choices[AIRFOIL_KEY] ?? ""}
+          placeholder={start ? airfoilName(start.value) : "Not set"}
           onChange={(event) => {
             const next = event.target.value;
-            setText(next);
-            write({ [AIRFOIL_KEY]: next.trim() });
+            if (next.trim()) write({ [AIRFOIL_KEY]: next });
+            else
+              update((prev) => ({
+                ...prev,
+                draft: clearChoice(prev.draft, AIRFOIL_KEY),
+              }));
           }}
           className="min-w-0 flex-1 border-b border-dashed border-ink-faint bg-transparent pb-0.5 text-copy text-ink outline-none focus:border-ink"
         />
       </div>
 
+      {start || draft.provisional.includes(AIRFOIL_KEY) ? (
+        <EstimateNote
+          label={AIRFOIL.label}
+          basis={start?.basis}
+          onConfirm={confirm}
+        />
+      ) : null}
+
       {current.error ? (
-        <p className="mb-0 mt-1.5 text-small text-accent-dark">{current.error}</p>
+        <p className="mb-0 mt-1.5 text-small text-accent-dark">
+          {current.error}
+        </p>
       ) : null}
 
       {section ? (
@@ -135,7 +146,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
           <svg
             viewBox="0 0 260 88"
             role="img"
-            aria-label={`NACA ${current.designation} airfoil profile`}
+            aria-label={`${section.name} airfoil profile`}
             className="mt-3 block w-full"
           >
             <line
@@ -147,20 +158,32 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
               strokeOpacity={0.15}
               strokeDasharray="3 3"
             />
-            <path d={outlinePath} fill="#14171a" fillOpacity={0.08} stroke="#14171a" strokeWidth={1.5} />
-            <path d={camberPath} fill="none" stroke="#5a6068" strokeWidth={1} strokeDasharray="3 2" />
+            <path
+              d={outlinePath}
+              fill="#14171a"
+              fillOpacity={0.08}
+              stroke="#14171a"
+              strokeWidth={1.5}
+            />
+            <path
+              d={camberPath}
+              fill="none"
+              stroke="#5a6068"
+              strokeWidth={1}
+              strokeDasharray="3 2"
+            />
           </svg>
 
           <dl className="m-0 mt-2 flex flex-col gap-1 text-small">
             <div className="flex justify-between gap-2">
               <dt className="text-ink-muted">Section</dt>
               <dd className="m-0 font-semibold text-ink">
-                NACA {current.designation}
-                {current.isDefault ? " (default)" : ""}
+                {section.name}
+                {current.isConfirmed ? "" : ", not confirmed"}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-ink-muted">Max thickness / position</dt>
+              <dt className="text-ink-muted">Own thickness / position</dt>
               <dd className="m-0 text-ink">
                 {toText(section.thicknessToChord * 100, 1)}% at{" "}
                 {toText(section.maxThicknessPosition * 100, 0)}% c
@@ -189,6 +212,13 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
               Set wing thickness to {toText(sectionTcPct, 1)}%
             </button>
           ) : null}
+
+          <Link
+            to={`/drones/${study.id}/airfoil`}
+            className="mt-2 inline-block text-small text-ink underline underline-offset-4"
+          >
+            Open full airfoil view and graphs
+          </Link>
         </>
       ) : null}
 
@@ -220,9 +250,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
       ) : null}
       <SectionAnalysis
         designation={
-          current.isDefault || draft.provisional.includes(AIRFOIL_KEY)
-            ? null
-            : section?.designation ?? null
+          current.isConfirmed ? (section?.designation ?? null) : null
         }
         cruise={reynolds}
         missingCruise={

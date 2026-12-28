@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { analyzeFlightStability } from "../../compute/flightStability";
 import { tauAtChordRatio } from "../../domain/controlEffectiveness";
+import { balanceCheck } from "../model/balanceCheck";
 import {
   calculatedLimits,
   cgRange,
@@ -23,6 +24,7 @@ import {
   rotorMargins,
 } from "../model/rotorMargins";
 import { selectedAirfoil } from "../model/airfoil";
+import { startsOf } from "../model/starts";
 import type { Draft } from "../model/study";
 import { setStudyStore } from "../storage/studyStore";
 import { renderDrones, testStudy } from "./renderDrones";
@@ -90,7 +92,7 @@ test.each([
   (_, design) => {
     const draft = draftOf(design);
     const { geometry, range, result } = solved(draft);
-    const section = selectedAirfoil(draft, null).section!.theory;
+    const section = selectedAirfoil(draft).section!.theory;
     const maxLift = Number(draft.choices.maxLift);
     const wing = geometry.wing!;
     const tail = geometry.surfaces.find(({ vertical }) => !vertical)!;
@@ -158,19 +160,24 @@ test("launch and landing are both judged, and the label says which", () => {
 
 test("a missing airfoil is named and leaves no forward limit", () => {
   const draft = draftOf(survey, { airfoilDesignation: "" });
-  const { range, evidence } = solved(draft);
+  expect(evaluate(draft)).toMatchObject({
+    status: "blocked",
+    missing: [expect.objectContaining({ id: "airfoilDesignation" })],
+  });
+  const geometry = geometryOf(draft);
+  const range = cgRange(draft, geometry);
   expect(range.forwardMm).toBeNull();
   expect(range.aftMm).not.toBeNull();
   expect(range.calculated.needs).toEqual([
-    { path: "design", label: "Design", need: "airfoil" },
+    { path: "airfoil", label: "Airfoil", need: "airfoil" },
   ]);
-  expect(evidence("cg")).toMatchObject({
-    finding: "not-checked",
-    detail: expect.stringMatching(/Needs airfoil/),
-  });
+  const check = balanceCheck(draft, evaluate(draft), startsOf(draft))!;
+  expect(check.reading).toMatchObject({ status: "open" });
   // The side that is known still counts.
-  const behind = solved(writeChoices(draft, { [BATTERY]: "400" }));
-  expect(behind.evidence("cg")?.finding).toBe("not-met");
+  expect(cgReading(range, [range.aftMm! + 10, range.aftMm! + 10])).toMatchObject({
+    status: "outside",
+    label: expect.stringMatching(/too far aft/),
+  });
 });
 
 test("the pitching moment of the chosen section moves the forward limit", () => {
@@ -320,6 +327,6 @@ test("Balance offers the calculated limits and names what is missing", async () 
     "placeholder"
   );
   expect(screen.getByText(/forward limit needs/)).toHaveTextContent(
-    "airfoil (Design)"
+    "airfoil (Airfoil)"
   );
 });

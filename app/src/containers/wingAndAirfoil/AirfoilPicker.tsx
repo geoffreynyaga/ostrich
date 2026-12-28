@@ -1,9 +1,10 @@
 /*
  * Airfoil picker.
  *
- * Sections are *generated*, not fetched: the 4- and 5-digit families are closed
- * form, so any valid designation works and there is no catalogue ceiling. Type
- * a designation the list does not offer and it is built anyway.
+ * NACA sections are *generated*, not fetched: the 4- and 5-digit families are
+ * closed form, so any valid designation works and there is no catalogue
+ * ceiling. Type a designation the list does not offer and it is built anyway.
+ * The Clark Y has no equation, so it comes from a published table.
  *
  * The catalogue supplies tunnel data. The separate NeuralFoil analysis
  * predicts section coefficients locally and never changes the applied data.
@@ -31,11 +32,14 @@ import { Panel } from "../../components/sheet/Panel";
 import { QUIET_BUTTON } from "../../components/sheet/quietButton";
 import { ValueRow } from "../../components/sheet/ValueRow";
 import {
-  isGeneratable,
-  NacaSection,
-  nacaSection,
-  standardDesignations,
-} from "../../domain/naca";
+  airfoilName,
+  airfoilSection,
+  CLARK_Y,
+  DEFAULT_WING_AIRFOIL,
+  isAirfoil,
+  type AirfoilSection,
+} from "../../domain/airfoil";
+import { standardDesignations } from "../../domain/naca";
 
 const nf = (value: number, digits = 4) => {
   if (!Number.isFinite(value)) return "—";
@@ -45,8 +49,9 @@ const nf = (value: number, digits = 4) => {
   }).format(value);
 };
 
-function SectionPlot({ section }: { section: NacaSection }) {
-  const { upperX, upperY, lowerX, lowerY, camberX, camberY } = section.coordinates;
+function SectionPlot({ section }: { section: AirfoilSection }) {
+  const { upperX, upperY, lowerX, lowerY, camberX, camberY } =
+    section.coordinates;
 
   const outline = useMemo(() => {
     const pt = (x: number, y: number) =>
@@ -59,7 +64,9 @@ function SectionPlot({ section }: { section: NacaSection }) {
   const camber = useMemo(
     () =>
       `M ${camberX
-        .map((x, i) => `${(x * 100).toFixed(3)},${(-camberY[i] * 100).toFixed(3)}`)
+        .map(
+          (x, i) => `${(x * 100).toFixed(3)},${(-camberY[i] * 100).toFixed(3)}`
+        )
         .join(" L ")}`,
     [camberX, camberY]
   );
@@ -71,7 +78,13 @@ function SectionPlot({ section }: { section: NacaSection }) {
       role="img"
       viewBox="-2 -16 104 28"
     >
-      <path className="fill-studio-canvas" d={outline} stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      <path
+        className="fill-studio-canvas"
+        d={outline}
+        stroke="currentColor"
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
       <path
         className="text-ink-faint"
         d="M 0 0 H 100"
@@ -102,18 +115,31 @@ export interface AirfoilSelection {
   clmaxAtRe6M?: number;
 }
 
-const DESIGNATIONS = standardDesignations();
+/** The two most often wanted come first. */
+const FIRST = [CLARK_Y, "4412"];
+const DESIGNATIONS = [
+  ...FIRST,
+  ...standardDesignations().filter((name) => !FIRST.includes(name)),
+];
 
 const INK_BUTTON =
   "inline-flex min-h-[34px] items-center justify-center rounded-md bg-ink px-3.5 text-copy font-medium text-white hover:bg-ink-body active:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
+const SUGGESTED = airfoilName(DEFAULT_WING_AIRFOIL);
+
 /** The id of the search field, so the sheet can lead a person to it. */
 export const AIRFOIL_SEARCH_ID = "airfoil-search";
+
+/** The designation in the name of a section, or null without a name. */
+const designationOf = (name: string | null | undefined) => {
+  if (!name) return null;
+  return isAirfoil(name) ? airfoilSection(name).designation : name;
+};
 
 /** Why a designation cannot be drawn. */
 const reasonAgainst = (term: string) => {
   try {
-    nacaSection(term);
+    airfoilSection(term);
     return null;
   } catch (error) {
     return (error as Error).message;
@@ -141,7 +167,8 @@ export default function AirfoilPicker({
 }) {
   const [term, setTerm] = useState("");
   const [chosen, setChosen] = useState(
-    () => (requested ?? applied)?.replace(/^NACA\s*/i, "") ?? ""
+    () =>
+      designationOf(requested ?? applied) ?? (typed ? "" : DEFAULT_WING_AIRFOIL)
   );
   // The list is a few hundred rows, so keep typing responsive.
   const deferredTerm = useDeferredValue(term);
@@ -161,12 +188,20 @@ export default function AirfoilPicker({
   }, [catalog.data]);
 
   const matches = useMemo(() => {
-    const needle = deferredTerm.trim().replace(/^naca[\s-]*/i, "").toLowerCase();
-    const rows = needle === ""
-      ? DESIGNATIONS
-      : DESIGNATIONS.filter((d) => d.includes(needle));
+    const needle = deferredTerm
+      .trim()
+      .replace(/^naca[\s-]*/i, "")
+      .toLowerCase();
+    const rows =
+      needle === ""
+        ? DESIGNATIONS
+        : DESIGNATIONS.filter((d) =>
+            [d, airfoilName(d).toLowerCase()].some((name) =>
+              name.includes(needle)
+            )
+          );
     // A designation the list does not carry is still generatable.
-    if (needle !== "" && rows.length === 0 && isGeneratable(needle)) {
+    if (needle !== "" && rows.length === 0 && isAirfoil(needle)) {
       return [needle];
     }
     return rows.slice(0, 400);
@@ -174,7 +209,7 @@ export default function AirfoilPicker({
 
   const section = useMemo(() => {
     try {
-      return nacaSection(chosen);
+      return airfoilSection(chosen);
     } catch {
       return null;
     }
@@ -183,9 +218,9 @@ export default function AirfoilPicker({
   const tunnel = section ? measured.get(section.designation) : undefined;
 
   const typedButUnbuildable =
-    term.trim() !== "" && matches.length === 0 && !isGeneratable(term);
+    term.trim() !== "" && matches.length === 0 && !isAirfoil(term);
 
-  const apply = (section: NacaSection) => {
+  const apply = (section: AirfoilSection) => {
     const tunnel = measured.get(section.designation);
     // Measurements beat theory wherever the catalogue has them.
     const clMaxAt = (re: number) =>
@@ -206,13 +241,16 @@ export default function AirfoilPicker({
     );
   };
 
-  const takeOver = useEffectEvent((name: string) => apply(nacaSection(name)));
+  const takeOver = useEffectEvent((name: string) =>
+    apply(airfoilSection(name))
+  );
   useEffect(() => {
     if (requested && !catalog.isPending) takeOver(requested);
   }, [requested, catalog.isPending]);
 
   const byHand = typed ? "The wing uses the values you entered" : undefined;
   const inUse = section !== null && section.name === applied;
+  const unchosen = !applied && !requested && !typed;
 
   return (
     <Panel
@@ -220,18 +258,19 @@ export default function AirfoilPicker({
       title="Airfoil"
       aside={applied ? `The wing uses ${applied}` : byHand}
       hint={{
-        body: "Select an airfoil to see it, then use it on the wing. You can also type its values under Airfoil in the entries. Airfoils are drawn from their designation, so any valid 4- or 5-digit one works. The coefficients come from thin-airfoil theory, which has no stall and so gives no CL max.",
-        cite: "Abbott & von Doenhoff, Theory of Wing Sections",
+        body: "Select an airfoil to see it, then use it on the wing. You can also type its values under Airfoil in the entries. Airfoils are drawn from their designation, so any valid 4- or 5-digit one works. The Clark Y is drawn from a published table. The coefficients come from thin-airfoil theory, which has no stall and so gives no CL max.",
+        cite: `Abbott & von Doenhoff, Theory of Wing Sections; ${airfoilSection(CLARK_Y).source}`,
       }}
     >
-      {applied || requested || typed ? null : (
+      {unchosen ? (
         <p className="-mx-5 mb-3 mt-1 bg-attention-wash px-5 py-3 text-ink-body">
           <strong className="font-semibold text-ink">
             The wing has no airfoil yet.
           </strong>{" "}
-          Stall speed, lift and drag depend on it.
+          Stall speed, lift and drag depend on it. {SUGGESTED} is suggested. Use
+          it, or pick another.
         </p>
-      )}
+      ) : null}
       <div className="grid gap-x-8 gap-y-4 pt-1 md:grid-cols-[180px_minmax(0,1fr)]">
         <div className="min-w-0">
           <label className="sr-only" htmlFor={AIRFOIL_SEARCH_ID}>
@@ -248,7 +287,8 @@ export default function AirfoilPicker({
           />
           <ul className="m-0 mt-2 max-h-[300px] list-none overflow-y-auto p-0">
             {matches.map((designation) => {
-              const used = applied === `NACA ${designation}`;
+              const name = airfoilName(designation);
+              const used = applied === name;
               const shown =
                 designation === chosen
                   ? "bg-studio-fill font-medium text-ink"
@@ -263,10 +303,16 @@ export default function AirfoilPicker({
                     onClick={() => setChosen(designation)}
                     type="button"
                   >
-                    NACA {designation}
-                    {used || measured.has(designation) ? (
+                    {name}{" "}
+                    {used ||
+                    measured.has(designation) ||
+                    (unchosen && designation === DEFAULT_WING_AIRFOIL) ? (
                       <span className="text-small font-normal">
-                        {used ? "In use" : "Tested"}
+                        {used
+                          ? "In use"
+                          : unchosen && designation === DEFAULT_WING_AIRFOIL
+                            ? "Provisional"
+                            : "Tested"}
                       </span>
                     ) : null}
                   </button>
@@ -303,19 +349,25 @@ export default function AirfoilPicker({
             <SectionPlot section={section} />
             <dl className="m-0 mt-2 grid gap-x-8 xl:grid-cols-2">
               <ValueRow
-                hint={{ body: "Maximum thickness over chord, exact from the designation." }}
+                hint={{
+                  body: "Maximum thickness over chord. Exact from the designation of a NACA airfoil, and measured from the table of the Clark Y.",
+                }}
                 id="af-tc"
                 label="Thickness ratio"
                 value={nf(section.thicknessToChord, 3)}
               />
               <ValueRow
-                hint={{ body: "Where along the chord the airfoil is thickest. The drag form factor asks for it." }}
+                hint={{
+                  body: "Where along the chord the airfoil is thickest. The drag form factor asks for it.",
+                }}
                 id="af-xcm"
                 label="Thickest point"
                 value={nf(section.maxThicknessPosition, 3)}
               />
               <ValueRow
-                hint={{ body: "Maximum camber over chord, and where along the chord it sits." }}
+                hint={{
+                  body: "Maximum camber over chord, and where along the chord it sits.",
+                }}
                 id="af-camber"
                 label="Camber"
                 value={
@@ -326,7 +378,9 @@ export default function AirfoilPicker({
               />
               {section.designLiftCoefficient === null ? null : (
                 <ValueRow
-                  hint={{ body: "Design lift coefficient, from the first digit of a 5-digit designation." }}
+                  hint={{
+                    body: "Design lift coefficient, from the first digit of a 5-digit designation.",
+                  }}
                   id="af-designcl"
                   label="Design lift coefficient"
                   value={nf(section.designLiftCoefficient, 2)}
@@ -342,13 +396,17 @@ export default function AirfoilPicker({
                 value={`${nf(section.theory.zeroLiftAlphaDeg, 2)}°`}
               />
               <ValueRow
-                hint={{ body: "Pitching moment about the quarter chord. The 230 mean line is near zero, which is why it was used so widely." }}
+                hint={{
+                  body: "Pitching moment about the quarter chord. The 230 mean line is near zero, which is why it was used so widely.",
+                }}
                 id="af-cm"
                 label="Pitching moment"
                 value={nf(section.theory.momentCoefficientQuarterChord, 4)}
               />
               <ValueRow
-                hint={{ body: "Thin-airfoil theory gives 2π per radian for every airfoil." }}
+                hint={{
+                  body: "Thin-airfoil theory gives 2π per radian for every airfoil.",
+                }}
                 id="af-cla"
                 label="Lift slope"
                 value={`${nf(section.theory.liftSlopePerDeg, 4)} per degree`}

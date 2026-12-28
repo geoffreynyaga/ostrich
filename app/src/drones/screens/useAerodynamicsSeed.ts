@@ -6,7 +6,7 @@ import type {
   VerticalTailInput,
 } from "../../api/aerodynamicsLab";
 import type { AerodynamicsLabSeed } from "../../components/aerodynamics/useAerodynamicsLab";
-import { AIRFOIL_KEY, selectedAirfoil } from "../model/airfoil";
+import { selectedAirfoil } from "../model/airfoil";
 import { ALTITUDE_UNIT, altitudeProfile } from "../model/altitudeFields";
 import { DIHEDRAL, geometryOf } from "../model/designFields";
 import { balance, equipment, setupId } from "../model/equipment";
@@ -90,7 +90,8 @@ export function useAerodynamicsSeed() {
     if (altMissing.length === 0 && alt.elevationM !== null) {
       let maxHeight = 0;
       for (const phase of alt.phases) {
-        if (phase.heightM !== null) maxHeight = Math.max(maxHeight, phase.heightM);
+        if (phase.heightM !== null)
+          maxHeight = Math.max(maxHeight, phase.heightM);
       }
       cruiseAltitudeM = alt.elevationM + maxHeight;
       if (cruiseAltitudeM < 0 || cruiseAltitudeM > 11000) {
@@ -105,16 +106,14 @@ export function useAerodynamicsSeed() {
       });
     }
 
-    const thicknessPct =
-      geometry.thickness !== null ? geometry.thickness * 100 : null;
-    const foil = selectedAirfoil(draft, thicknessPct);
-    const hasConfirmedAirfoil =
-      !foil.isDefault &&
-      !draft.provisional.includes(AIRFOIL_KEY) &&
-      foil.section !== null;
-    const zeroLiftAlphaDeg = hasConfirmedAirfoil
-      ? foil.section!.theory.zeroLiftAlphaDeg
-      : 0;
+    const foil = selectedAirfoil(draft);
+    const section = foil.isConfirmed ? foil.section : null;
+    if (!section)
+      gaps.push({
+        stepPath: "airfoil",
+        stepLabel: "Airfoil",
+        items: ["confirmed wing airfoil"],
+      });
     const okEval = evaluation.status === "ok" ? evaluation : null;
     const placed =
       okEval && draft.choices.equipmentSetup === setupId(draft)
@@ -126,14 +125,19 @@ export function useAerodynamicsSeed() {
       massReady: okEval !== null,
       parts: cgPoint && placed,
       balance: cgPoint,
-      section: hasConfirmedAirfoil ? foil.section : null,
-      noAirfoil: !hasConfirmedAirfoil,
+      section,
       cgMissing: cgPoint === null,
     };
 
-    if (gaps.length > 0 || !geometry.wing || cruiseSpeedReading.status !== "ok") {
+    if (
+      gaps.length > 0 ||
+      !section ||
+      !geometry.wing ||
+      cruiseSpeedReading.status !== "ok"
+    ) {
       return { ...known, seed: null, missing: gaps };
     }
+    const { zeroLiftAlphaDeg } = section.theory;
 
     const surfaces: AeroSurfaceInput[] = [
       {

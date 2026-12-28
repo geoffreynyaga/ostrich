@@ -9,6 +9,7 @@ import {
   LAUNCH_ELEVATION,
 } from "../model/altitudeFields";
 import { CG_TARGET } from "../model/balanceLimits";
+import { AIRFOIL, AIRFOIL_FORMAT } from "../model/airfoil";
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
@@ -307,6 +308,15 @@ function entryOf(field: FieldSpec): Entry {
       ],
       blank: "0 30 30 60 0; 20 100 100 50 0; 70 100 100 50 0; 100 20 20 60 20",
     };
+  if (field.kind === "airfoil")
+    return {
+      id: field.id,
+      about: [
+        `${field.label}.${needOf(field.id)} ${field.hint}`,
+        `  ${AIRFOIL_FORMAT}`,
+      ],
+      blank: "clark-y | 4412",
+    };
   const unit = field.unit ? `, ${field.unit}` : "";
   const limits = limitsOf(field);
   return {
@@ -414,6 +424,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       SWEEP,
       OUTER_SWEEP,
       DIHEDRAL,
+      AIRFOIL,
       THICKNESS,
       BODY_SHAPE,
       ...Object.values(BODY),

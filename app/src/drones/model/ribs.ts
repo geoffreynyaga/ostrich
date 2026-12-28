@@ -14,7 +14,8 @@ import type { ControlSurface } from "./controlSurfaces";
 import { bodyWidthAt, sideArea, type Station } from "./geometry";
 import { coveringOf } from "./materials";
 import { MATERIAL_ID } from "./layoutFields";
-import { seatOf, sectionLoop, SMOOTH, type Face, type Point } from "./mesh";
+import { seatOf, type Face, type Point } from "./mesh";
+import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
 import { readSpar, sparFitsAt, sparPlaneAxes } from "./spar";
 import type { Draft } from "./study";
 import { MM_PER_M, TUBE_MATERIALS } from "./tube";
@@ -444,7 +445,11 @@ function outlineAt(
   const { x, chord } = sectionAt(on, y);
   const { base, centre } = seatOf(on, body);
   const z = centre + y * Math.tan((on.dihedralDeg * Math.PI) / 180);
-  return sectionLoop(thickness, SMOOTH.section).map(([along, up]): Point =>
+  return sectionLoop(
+    on.airfoil,
+    surfaceThickness(on, thickness),
+    SMOOTH_SECTION
+  ).map(([along, up]): Point =>
     on.vertical
       ? [x + along * chord, up * chord, base + y]
       : [x + along * chord, side * y, z + up * chord]
@@ -517,7 +522,9 @@ export function ribsKg(
     spar.status === "ok" && plane
       ? (Math.PI / 4) * (spar.tube.outerMm / MM_PER_M) ** 2 * plane.stretch
       : 0;
-  const shape = areaOf(sectionLoop(thickness, SMOOTH.section));
+  const shape = areaOf(
+    sectionLoop(on.airfoil, surfaceThickness(on, thickness), SMOOTH_SECTION)
+  );
   const area = places.reduce((sum, y) => {
     const cutout =
       spar.status === "ok" &&

@@ -4,9 +4,10 @@ import {
   LOW_CONFIDENCE_THRESHOLD,
   type SectionPoint,
 } from "../../api/neuralfoil";
+import { airfoilName } from "../../domain/airfoil";
 import { CHOICE_OPTION, CHOICE_TRACK } from "../choiceOption";
 
-export type PolarChartMode = "lift" | "drag" | "ld" | "moment";
+export type PolarChartMode = "lift" | "drag" | "drag-angle" | "ld" | "moment";
 
 interface ModeMeta {
   label: string;
@@ -24,6 +25,11 @@ const MODES: Record<PolarChartMode, ModeMeta> = {
     label: "Drag polar",
     xTitle: "Drag coefficient, CD",
     yTitle: "Lift coefficient, CL",
+  },
+  "drag-angle": {
+    label: "Drag",
+    xTitle: "Angle of attack [°]",
+    yTitle: "Drag coefficient, CD",
   },
   ld: {
     label: "Efficiency",
@@ -50,6 +56,8 @@ function pointXY(point: SectionPoint, mode: PolarChartMode): XY {
       return { x: point.alphaDeg, y: point.cl };
     case "drag":
       return { x: point.cd, y: point.cl };
+    case "drag-angle":
+      return { x: point.alphaDeg, y: point.cd };
     case "ld":
       return { x: point.alphaDeg, y: point.cl / point.cd };
     case "moment":
@@ -69,7 +77,11 @@ function niceStep(rawStep: number): number {
   return niceFraction * 10 ** exponent;
 }
 
-function niceAxis(rawMin: number, rawMax: number, targetTicks = 4): {
+function niceAxis(
+  rawMin: number,
+  rawMax: number,
+  targetTicks = 4
+): {
   min: number;
   max: number;
   ticks: number[];
@@ -91,7 +103,9 @@ function niceAxis(rawMin: number, rawMax: number, targetTicks = 4): {
   const count = Math.min(10, Math.round((max - min) / step));
   for (let i = 0; i <= count; i += 1) {
     const value = min + i * step;
-    ticks.push(Math.abs(value) < step * 1e-6 ? 0 : Number(value.toPrecision(10)));
+    ticks.push(
+      Math.abs(value) < step * 1e-6 ? 0 : Number(value.toPrecision(10))
+    );
   }
   return { min, max: ticks[ticks.length - 1] ?? max, ticks };
 }
@@ -99,7 +113,8 @@ function niceAxis(rawMin: number, rawMax: number, targetTicks = 4): {
 function formatTick(value: number, isDragX = false): string {
   if (value === 0) return "0";
   if (isDragX) {
-    if (Math.abs(value) < 0.01) return value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+    if (Math.abs(value) < 0.01)
+      return value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
     return value.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
   }
   if (Math.abs(value) >= 100) return value.toFixed(0);
@@ -126,6 +141,10 @@ export interface SectionCurveProps {
   compareDesignation?: string | null;
   index: number;
   onChange: (index: number) => void;
+  /** Lock the chart to a single mode without mode switcher tabs. */
+  fixedMode?: PolarChartMode;
+  /** Hide the per-chart angle slider when a parent coordinates multiple charts. */
+  hideSlider?: boolean;
 }
 
 /**
@@ -139,8 +158,11 @@ export function SectionCurve({
   compareDesignation,
   index,
   onChange,
+  fixedMode,
+  hideSlider = false,
 }: SectionCurveProps) {
-  const [mode, setMode] = useState<PolarChartMode>("lift");
+  const [selectedMode, setSelectedMode] = useState<PolarChartMode>("lift");
+  const mode = fixedMode ?? selectedMode;
   const safeIndex = Math.max(0, Math.min(points.length - 1, index));
 
   // One drawing unit is one pixel, so text keeps its size in a narrow panel.
@@ -263,14 +285,14 @@ export function SectionCurve({
   const ariaDescription = useMemo(() => {
     const compareSuffix =
       compareDesignation && compareXY
-        ? ` Compared against NACA ${compareDesignation}.`
+        ? ` Compared against ${airfoilName(compareDesignation)}.`
         : "";
     if (mode === "drag") {
       const cdMin = Math.min(...points.map((p) => p.cd));
       const clMax = Math.max(...points.map((p) => p.cl));
-      return `Drag polar for NACA ${designation}: minimum CD ${cdMin.toFixed(5)}, maximum CL ${clMax.toFixed(3)}.${compareSuffix}`;
+      return `Drag polar for ${airfoilName(designation)}: minimum CD ${cdMin.toFixed(5)}, maximum CL ${clMax.toFixed(3)}.${compareSuffix}`;
     }
-    return `${MODES[mode].label} for NACA ${designation} ranges from ${Number(yLow.toPrecision(4))} to ${Number(yHigh.toPrecision(4))} over ${formatAngle(points[0].alphaDeg)} to ${formatAngle(points[points.length - 1].alphaDeg)}.${compareSuffix}`;
+    return `${MODES[mode].label} for ${airfoilName(designation)} ranges from ${Number(yLow.toPrecision(4))} to ${Number(yHigh.toPrecision(4))} over ${formatAngle(points[0].alphaDeg)} to ${formatAngle(points[points.length - 1].alphaDeg)}.${compareSuffix}`;
   }, [compareDesignation, compareXY, designation, mode, points, yHigh, yLow]);
 
   const handleSvgClick = (event: MouseEvent<SVGSVGElement>) => {
@@ -293,24 +315,30 @@ export function SectionCurve({
   };
 
   return (
-    <figure className="my-3 w-full">
-      <div
-        role="group"
-        aria-label="Chart mode"
-        className={`flex flex-wrap gap-1 rounded-md p-1 ${CHOICE_TRACK}`}
-      >
-        {MODE_KEYS.map((key) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={key === mode}
-            className={`min-h-8 flex-1 whitespace-nowrap rounded-md px-2 text-small transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${CHOICE_OPTION}`}
-            onClick={() => setMode(key)}
-          >
-            {MODES[key].label}
-          </button>
-        ))}
-      </div>
+    <figure className={fixedMode ? "m-0 w-full" : "my-3 w-full"}>
+      {fixedMode ? (
+        <div className="text-copy font-semibold text-ink">
+          {MODES[mode].label}
+        </div>
+      ) : (
+        <div
+          role="group"
+          aria-label="Chart mode"
+          className={`flex flex-wrap gap-1 rounded-md p-1 ${CHOICE_TRACK}`}
+        >
+          {MODE_KEYS.map((key) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={key === mode}
+              className={`min-h-8 flex-1 whitespace-nowrap rounded-md px-2 text-small transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${CHOICE_OPTION}`}
+              onClick={() => setSelectedMode(key)}
+            >
+              {MODES[key].label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div ref={frame} className="mt-2">
         <p aria-hidden className="m-0 mb-1 text-small text-ink-muted">
@@ -433,7 +461,7 @@ export function SectionCurve({
             fontSize={TEXT_PX}
             fontWeight={600}
           >
-            NACA {designation}
+            {airfoilName(designation)}
           </text>
           {compareDesignation && compareLabelY !== null ? (
             <text
@@ -443,7 +471,7 @@ export function SectionCurve({
               fontSize={TEXT_PX}
               fontWeight={500}
             >
-              NACA {compareDesignation}
+              {airfoilName(compareDesignation)}
             </text>
           ) : null}
           {selectedCompareXY ? (
@@ -467,47 +495,51 @@ export function SectionCurve({
         </svg>
       </div>
 
-      <figcaption className="mt-2">
-        <div className="text-small font-medium text-ink tabular-nums">
-          Angle of attack {formatAngle(selectedPoint.alphaDeg)}
-        </div>
+      {hideSlider ? null : (
+        <figcaption className="mt-2">
+          <div className="text-small font-medium text-ink tabular-nums">
+            Angle of attack {formatAngle(selectedPoint.alphaDeg)}
+          </div>
 
-        <div className="mt-1 flex items-center gap-2">
-          <button
-            type="button"
-            aria-label="Previous angle"
-            disabled={safeIndex <= 0}
-            onClick={() => onChange(Math.max(0, safeIndex - 1))}
-            className="min-h-8 rounded-md bg-studio-fill px-2.5 text-small font-medium text-ink hover:bg-studio-rule disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
-          >
-            ←
-          </button>
-          <input
-            type="range"
-            min={0}
-            max={points.length - 1}
-            value={safeIndex}
-            aria-label="Inspect angle of attack"
-            aria-valuetext={formatAngle(selectedPoint.alphaDeg)}
-            className="block min-h-8 flex-1 accent-ink focus-visible:outline-2"
-            onChange={(e) => onChange(Number(e.target.value))}
-          />
-          <button
-            type="button"
-            aria-label="Next angle"
-            disabled={safeIndex >= points.length - 1}
-            onClick={() => onChange(Math.min(points.length - 1, safeIndex + 1))}
-            className="min-h-8 rounded-md bg-studio-fill px-2.5 text-small font-medium text-ink hover:bg-studio-rule disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
-          >
-            →
-          </button>
-        </div>
+          <div className="mt-1 flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Previous angle"
+              disabled={safeIndex <= 0}
+              onClick={() => onChange(Math.max(0, safeIndex - 1))}
+              className="min-h-8 rounded-md bg-studio-fill px-2.5 text-small font-medium text-ink hover:bg-studio-rule disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+            >
+              ←
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={points.length - 1}
+              value={safeIndex}
+              aria-label="Inspect angle of attack"
+              aria-valuetext={formatAngle(selectedPoint.alphaDeg)}
+              className="block min-h-8 flex-1 accent-ink focus-visible:outline-2"
+              onChange={(e) => onChange(Number(e.target.value))}
+            />
+            <button
+              type="button"
+              aria-label="Next angle"
+              disabled={safeIndex >= points.length - 1}
+              onClick={() =>
+                onChange(Math.min(points.length - 1, safeIndex + 1))
+              }
+              className="min-h-8 rounded-md bg-studio-fill px-2.5 text-small font-medium text-ink hover:bg-studio-rule disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+            >
+              →
+            </button>
+          </div>
 
-        <div className="flex justify-between text-small text-ink-muted tabular-nums">
-          <span>{formatAngle(points[0].alphaDeg)}</span>
-          <span>{formatAngle(points[points.length - 1].alphaDeg)}</span>
-        </div>
-      </figcaption>
+          <div className="flex justify-between text-small text-ink-muted tabular-nums">
+            <span>{formatAngle(points[0].alphaDeg)}</span>
+            <span>{formatAngle(points[points.length - 1].alphaDeg)}</span>
+          </div>
+        </figcaption>
+      )}
     </figure>
   );
 }

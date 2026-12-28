@@ -1,5 +1,5 @@
 import { cruiseSection, type CruiseSection } from "../../compute/cruiseSection";
-import { nacaSection } from "../../domain/naca";
+import { airfoilSection } from "../../domain/airfoil";
 import { AIRFOIL_KEY, selectedAirfoil, wingReynolds } from "./airfoil";
 import {
   BREAK_CHORD,
@@ -147,8 +147,7 @@ function referenceFor(
   { energy }: Evaluation
 ): Reference {
   const geometry = geometryOf(draft);
-  const options =
-    variables.find(({ id }) => id === AIRFOIL_KEY)?.options ?? [];
+  const options = variables.find(({ id }) => id === AIRFOIL_KEY)?.options ?? [];
   const flow = wingReynolds(draft, geometry);
   const phases = energy.packs.flatMap((pack) => pack.phases);
   const minutes = phases.reduce((sum, phase) => sum + phase.minutes, 0);
@@ -174,7 +173,7 @@ function referenceFor(
           ])
         : []
     ),
-    section: selectedAirfoil(draft, null).designation,
+    section: selectedAirfoil(draft).designation,
     friction: read(FRICTION),
     maxLift: read(MAX_LIFT),
     tail: varies(draft, TAIL_GROUP) ? tailReference(geometry) : null,
@@ -204,7 +203,7 @@ function sectionChoices(
   if (!from || !to) return null;
   if (name === section) return {};
   const thickness = {
-    [THICKNESS.id]: toText(nacaSection(name).thicknessToChord * 100, 1),
+    [THICKNESS.id]: toText(airfoilSection(name).thicknessToChord * 100, 1),
   };
   const geometry = geometryOf(writeChoices(draft, thickness));
   if (!geometry.wing || !geometry.areaM2 || !geometry.wettedM2) return null;
@@ -321,10 +320,7 @@ export function record(
   );
   const best = rival
     ? state.best
-    : [
-        ...state.best.filter((item) => !alike(item, trial)),
-        found,
-      ]
+    : [...state.best.filter((item) => !alike(item, trial)), found]
         .sort((a, b) => b.score - a.score || a.index - b.index)
         .slice(0, SHOWN);
   const beaten = state.unbeaten.some((item) =>
@@ -382,7 +378,8 @@ const reflect = (value: number): number => {
 
 /** A design that passes every check always replaces one that does not. */
 const replaces = (next: Trial, current: Trial): boolean =>
-  current.score === null || (next.score !== null && next.score >= current.score);
+  current.score === null ||
+  (next.score !== null && next.score >= current.score);
 
 /**
  * Differential evolution (Storn and Price 1997, DE/rand/1/bin). Each new design

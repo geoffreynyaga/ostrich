@@ -8,6 +8,7 @@ import { readChoice } from "./fields";
 import { LAYOUT } from "./layoutFields";
 import { exportStudy } from "./revisions";
 import { openStarts, roughMasses, type Starts } from "./starts";
+import { studyAirfoils } from "./studyAirfoils";
 import type { StudyRecord } from "./study";
 import {
   balanceAndInertiaExport,
@@ -109,9 +110,12 @@ function drawnAircraft(
       controls:
         "One entry for each control surface, in neutral. bothSides means the left half mirrors it. Each pair runs from the inner to the outer end, or up the fin. hinge is null when the whole surface turns. estimated names each value nobody has entered and its source.",
       parts: "at is the centre. sizeMm is length, width and height.",
+      airfoils:
+        "coordinates are [x, z] fractions of chord, upper surface then lower, scaled to thickness.",
     },
     estimates: estimatesOf(study, starts),
     geometry,
+    airfoils: studyAirfoils(draft, geometry),
     body: bodyExport(body),
     ...surfaces,
     spar,

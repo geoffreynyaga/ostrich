@@ -22,6 +22,7 @@ export const STEP_GROUPS: { title: string; steps: Step[] }[] = [
     title: "Airframe",
     steps: [
       { path: "design", label: "Design" },
+      { path: "airfoil", label: "Airfoil" },
       { path: "fuselage", label: "Fuselage" },
       { path: "equipment", label: "Equipment" },
       { path: "controls", label: "Controls" },

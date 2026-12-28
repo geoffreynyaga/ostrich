@@ -1,4 +1,10 @@
-import { evaluate, settle, stallSpeed, type Evaluation } from "../model/evaluate";
+import {
+  evaluate,
+  settle,
+  stallSpeed,
+  type Evaluation,
+} from "../model/evaluate";
+import { geometryOf } from "../model/designFields";
 import { FLYING_WING } from "./fixtures";
 import { testStudy } from "./renderDrones";
 
@@ -30,7 +36,8 @@ test("the mass matches a separate bisection of the same balance", () => {
   // Closed form for power: level drag is a + b·m², so energy is quadratic in m.
   const rho = 1.225 * (1 - (0.0065 * 100) / 288.15) ** 4.2559;
   const qs = 0.5 * rho * 400 * 2;
-  const cd0 = 0.005 * (1.977 + 0.52 * 0.12);
+  const { wettedM2 } = geometryOf(testStudy(FLYING_WING).draft);
+  const cd0 = (0.005 * wettedM2!) / 2;
   const k = 1 / (Math.PI * 8 * 0.8);
   const level = (m: number) =>
     ((qs * cd0 + (k * (m * 9.80665) ** 2) / qs) * 20) / 0.8;
@@ -54,9 +61,7 @@ test("the mass matches a separate bisection of the same balance", () => {
 
 test("a low power limit sizes the battery instead of energy", () => {
   const { energy, batteryKg } = solved({ packPower: "100" });
-  const peak = Math.max(
-    ...energy.packs[0].phases.map((phase) => phase.peakW)
-  );
+  const peak = Math.max(...energy.packs[0].phases.map((phase) => phase.peakW));
   expect(batteryKg).toBeCloseTo(peak / 100, 6);
 });
 

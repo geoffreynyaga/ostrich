@@ -2,9 +2,9 @@ import { z } from "zod";
 
 import type { AeroSurfaceInput } from "../../api/aerodynamicsLab";
 import { analyzeAerodynamicsLab } from "../../compute/aerodynamicsLab";
+import type { AirfoilSection } from "../../domain/airfoil";
 import { tauAtChordRatio } from "../../domain/controlEffectiveness";
-import type { NacaSection } from "../../domain/naca";
-import { AIRFOIL_KEY, selectedAirfoil } from "./airfoil";
+import { selectedAirfoil } from "./airfoil";
 import {
   AILERON_CHORD_PCT,
   AILERON_INNER_PCT,
@@ -201,17 +201,9 @@ function solveOnce(input: Case) {
 }
 
 /** The section a person chose, whose moment and zero-lift angle set the trim. */
-function chosenSection(
-  draft: Draft,
-  { thickness }: Geometry
-): NacaSection | null {
-  const foil = selectedAirfoil(
-    draft,
-    thickness === null ? null : thickness * 100
-  );
-  return foil.isDefault || draft.provisional.includes(AIRFOIL_KEY)
-    ? null
-    : foil.section;
+function chosenSection(draft: Draft): AirfoilSection | null {
+  const foil = selectedAirfoil(draft);
+  return foil.isConfirmed ? foil.section : null;
 }
 
 /** The surface that trims the aircraft, moved to its limit. */
@@ -314,13 +306,13 @@ export function calculatedLimits(
       ],
     };
 
-  const section = chosenSection(draft, geometry);
+  const section = chosenSection(draft);
   const { trim, name } = trimOf(draft, wing, surfaces);
   const lift = readNumber(draft, MAX_LIFT);
   const maxLift = lift.status === "ok" ? lift.value : null;
   const needs: StepNeed[] = [];
   if (!section)
-    needs.push({ path: "design", label: "Design", need: "airfoil" });
+    needs.push({ path: "airfoil", label: "Airfoil", need: "airfoil" });
   if (!trim)
     needs.push({
       path: "controls",

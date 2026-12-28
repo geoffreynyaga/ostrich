@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { batteryDistanceKm } from "../model/inputs";
+import { geometryOf } from "../model/designFields";
 import { firstEstimate } from "../model/sizing";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
@@ -22,7 +23,8 @@ const solved = (changes: Record<string, string> = {}) => {
 
 test("the estimate matches the electric sizing equation worked by hand", () => {
   // Raymer Eqs. 20.8 and 20.11 for the same aircraft, in metric units.
-  const cd0 = 0.005 * (1.977 + 0.52 * 0.12);
+  const { wettedM2 } = geometryOf(testStudy(FLYING_WING).draft);
+  const cd0 = (0.005 * wettedM2!) / 2;
   const liftToDrag = 0.5 * Math.sqrt((Math.PI * 8 * 0.8) / cd0);
   const battery = (120 * 9.80665) / (3.6 * 200 * 0.8 * 0.8 * liftToDrag);
   const takeoff = (5 + 1) / (1 - battery - 0.4);
@@ -33,7 +35,12 @@ test("the estimate matches the electric sizing equation worked by hand", () => {
 });
 
 test("the parts add up to the loaded mass", () => {
-  const { items, loadedKg } = solved({ layout: "bwb", breakShare: "30", breakChord: "0.5", outerSweep: "0" });
+  const { items, loadedKg } = solved({
+    layout: "bwb",
+    breakShare: "30",
+    breakChord: "0.5",
+    outerSweep: "0",
+  });
   expect(items.reduce((sum, { kg }) => sum + kg, 0)).toBeCloseTo(loadedKg, 10);
 });
 

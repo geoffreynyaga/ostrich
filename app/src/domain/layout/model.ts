@@ -1,4 +1,5 @@
-import { thickness, nacaSection, isGeneratable } from "../naca";
+import { airfoilSection, isAirfoil } from "../airfoil";
+import { thickness } from "../naca";
 import type { Finish } from "./types";
 
 import {
@@ -199,7 +200,11 @@ export function propExclusionGuides(
   const planAnchor: Point =
     hz !== 0
       ? [hx - 0.55, hy, (halfWidth + Math.abs(hz)) / 2]
-      : [hx - 0.35, hy, Math.max(halfWidth + margin, (prop?.diameter ?? 0) / 2)];
+      : [
+          hx - 0.35,
+          hy,
+          Math.max(halfWidth + margin, (prop?.diameter ?? 0) / 2),
+        ];
   const sideAnchor: Point = [hx, yTop + 0.1, 0];
   return {
     planLines,
@@ -211,8 +216,8 @@ export function propExclusionGuides(
   };
 }
 export function sectionPoints(s: Surface) {
-  if (s.section && isGeneratable(s.section)) {
-    const { coordinates: c } = nacaSection(s.section);
+  if (s.section && isAirfoil(s.section)) {
+    const { coordinates: c } = airfoilSection(s.section);
     return [
       ...c.upperX.map((x, i) => [x, c.upperY[i]]),
       ...c.lowerX

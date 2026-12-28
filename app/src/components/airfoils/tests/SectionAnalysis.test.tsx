@@ -73,13 +73,19 @@ it("lets a reviewer inspect a sampled angle and switch polar modes without solvi
 
   // Switch across all 4 chart modes without triggering another calculation
   await userEvent.click(screen.getByRole("button", { name: "Drag polar" }));
-  expect(screen.getByRole("img", { name: /Drag polar for NACA 2412/ })).toBeVisible();
+  expect(
+    screen.getByRole("img", { name: /Drag polar for NACA 2412/ })
+  ).toBeVisible();
 
   await userEvent.click(screen.getByRole("button", { name: "Efficiency" }));
-  expect(screen.getByRole("img", { name: /Efficiency for NACA 2412/ })).toBeVisible();
+  expect(
+    screen.getByRole("img", { name: /Efficiency for NACA 2412/ })
+  ).toBeVisible();
 
   await userEvent.click(screen.getByRole("button", { name: "Moment" }));
-  expect(screen.getByRole("img", { name: /Moment for NACA 2412/ })).toBeVisible();
+  expect(
+    screen.getByRole("img", { name: /Moment for NACA 2412/ })
+  ).toBeVisible();
 
   expect(calculate).toHaveBeenCalledTimes(count);
 
@@ -98,9 +104,11 @@ it("compares against a second NACA section with matched flow, chart overlay, and
 
   // Reject invalid designation and self-comparison
   enter("Compare with", "9999X");
-  expect(screen.getByText(/Choose a NACA 4- or 5-digit section/)).toBeVisible();
+  expect(
+    screen.getByText(/Choose Clark Y or a NACA 4- or 5-digit section/)
+  ).toBeVisible();
   enter("Compare with", "2412");
-  expect(screen.getByText(/Choose a different NACA section/)).toBeVisible();
+  expect(screen.getByText(/Choose a different section/)).toBeVisible();
 
   // Enter valid comparison section
   enter("Compare with", "0012");

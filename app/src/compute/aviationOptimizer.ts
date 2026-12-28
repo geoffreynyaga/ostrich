@@ -31,7 +31,7 @@ import {
   SEA_LEVEL_DENSITY_SLUG_FT3,
   densityAt,
 } from "../domain/constants";
-import { nacaSection } from "../domain/naca";
+import { airfoilName, airfoilSection } from "../domain/airfoil";
 import {
   leastUltimateLoadFactor,
   raymerWingWeightLb,
@@ -302,7 +302,8 @@ function evaluateDesign(
   const { mission, requirements, baseline } = req;
   const section = reference.airfoils.get(design.airfoil)!;
   // Raymer, 6th ed., Eq. (12.15): a wing keeps 0.9 of its section's lift.
-  const clMax = baseline.clMax + 0.9 * (section.clMax - reference.section.clMax);
+  const clMax =
+    baseline.clMax + 0.9 * (section.clMax - reference.section.clMax);
   const oswald = oswaldFor(baseline, design.aspectRatio, design.taperRatio);
 
   // Weight sets the wing area, which dilutes the fixed drag area, which sets
@@ -415,31 +416,45 @@ function evaluateDesign(
 
   if (stallMarginLbPerFt2 < -1e-6) {
     violations.push("Stall speed too high");
-    violationMagnitude += Math.abs(stallMarginLbPerFt2) / Math.max(srefResult.stall_limit_wing_loading, 1);
+    violationMagnitude +=
+      Math.abs(stallMarginLbPerFt2) /
+      Math.max(srefResult.stall_limit_wing_loading, 1);
   }
-  if (!Number.isFinite(wpTakeoff) || wpTakeoff <= 0 || takeoffMarginWp < -1e-6) {
+  if (
+    !Number.isFinite(wpTakeoff) ||
+    wpTakeoff <= 0 ||
+    takeoffMarginWp < -1e-6
+  ) {
     violations.push("Takeoff run too long");
-    violationMagnitude += !Number.isFinite(wpTakeoff) || wpTakeoff <= 0
-      ? Infinity
-      : Math.abs(takeoffMarginWp) / Math.max(wpTakeoff, 1);
+    violationMagnitude +=
+      !Number.isFinite(wpTakeoff) || wpTakeoff <= 0
+        ? Infinity
+        : Math.abs(takeoffMarginWp) / Math.max(wpTakeoff, 1);
   }
   if (!Number.isFinite(wpClimb) || wpClimb <= 0 || climbMarginWp < -1e-6) {
     violations.push("Climb rate too low");
-    violationMagnitude += !Number.isFinite(wpClimb) || wpClimb <= 0
-      ? Infinity
-      : Math.abs(climbMarginWp) / Math.max(wpClimb, 1);
+    violationMagnitude +=
+      !Number.isFinite(wpClimb) || wpClimb <= 0
+        ? Infinity
+        : Math.abs(climbMarginWp) / Math.max(wpClimb, 1);
   }
-  if (!Number.isFinite(wpCeiling) || wpCeiling <= 0 || ceilingMarginWp < -1e-6) {
+  if (
+    !Number.isFinite(wpCeiling) ||
+    wpCeiling <= 0 ||
+    ceilingMarginWp < -1e-6
+  ) {
     violations.push("Service ceiling too low");
-    violationMagnitude += !Number.isFinite(wpCeiling) || wpCeiling <= 0
-      ? Infinity
-      : Math.abs(ceilingMarginWp) / Math.max(wpCeiling, 1);
+    violationMagnitude +=
+      !Number.isFinite(wpCeiling) || wpCeiling <= 0
+        ? Infinity
+        : Math.abs(ceilingMarginWp) / Math.max(wpCeiling, 1);
   }
   if (!Number.isFinite(wpVmax) || wpVmax <= 0 || vmaxMarginWp < -1e-6) {
     violations.push("Top speed too low");
-    violationMagnitude += !Number.isFinite(wpVmax) || wpVmax <= 0
-      ? Infinity
-      : Math.abs(vmaxMarginWp) / Math.max(wpVmax, 1);
+    violationMagnitude +=
+      !Number.isFinite(wpVmax) || wpVmax <= 0
+        ? Infinity
+        : Math.abs(vmaxMarginWp) / Math.max(wpVmax, 1);
   }
   if (srefResult.sizing.cruise_cl > clMax) {
     violations.push("Cruise is below the stall speed");
@@ -487,7 +502,10 @@ function evaluateDesign(
 }
 
 /** Whether `a` is at least as good on every objective and better on one. */
-function dominates(a: AviationObjectiveMetrics, b: AviationObjectiveMetrics): boolean {
+function dominates(
+  a: AviationObjectiveMetrics,
+  b: AviationObjectiveMetrics
+): boolean {
   const diffs = [
     b.mtowLb - a.mtowLb,
     b.requiredPowerHp - a.requiredPowerHp,
@@ -614,11 +632,11 @@ export function optimizeAviationDesign(
       (midCruiseShare * baseline.wingLoadingLbPerFt2) /
       (0.5 * density * speedFps ** 2),
   };
-  const baseSection = nacaSection(baseline.airfoil).designation;
+  const baseSection = airfoilSection(baseline.airfoil).designation;
   const section = cruiseSection(baseSection, flow);
   if (!section)
     throw new AviationOptimizerError(
-      `NACA ${baseSection} cannot hold the cruise lift. Choose another section on Wing and airfoil.`
+      `${airfoilName(baseSection)} cannot hold the cruise lift. Choose another section on Wing and airfoil.`
     );
   if (section.cdCruise >= baseline.cd0)
     throw new AviationOptimizerError(
@@ -626,8 +644,9 @@ export function optimizeAviationDesign(
     );
   const airfoilMap = new Map([[baseSection, section]]);
   if (req.varyAirfoil)
-    for (const candidate of req.airfoilCandidates ?? DEFAULT_AVIATION_AIRFOILS) {
-      const { designation } = nacaSection(candidate);
+    for (const candidate of req.airfoilCandidates ??
+      DEFAULT_AVIATION_AIRFOILS) {
+      const { designation } = airfoilSection(candidate);
       const found =
         airfoilMap.get(designation) ?? cruiseSection(designation, flow);
       if (found) airfoilMap.set(designation, found);
@@ -745,7 +764,8 @@ export function optimizeAviationDesign(
     if (trialEval.feasible && !incumbent.eval.feasible) {
       replace = true;
     } else if (!trialEval.feasible && !incumbent.eval.feasible) {
-      replace = trialEval.violationMagnitude < incumbent.eval.violationMagnitude;
+      replace =
+        trialEval.violationMagnitude < incumbent.eval.violationMagnitude;
     } else if (
       trialEval.feasible &&
       incumbent.eval.feasible &&

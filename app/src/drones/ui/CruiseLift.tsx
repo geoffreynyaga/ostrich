@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import { Hint, type HintSpec } from "../../components/sheet/Hint";
 import { GRAVITY_MPS2 } from "../../domain/constants";
+import { selectedAirfoil } from "../model/airfoil";
 import type { Geometry } from "../model/designFields";
 import { balance, equipment, setupId } from "../model/equipment";
 import { toText } from "../model/fields";
@@ -64,9 +65,14 @@ export function useCruiseLift(geometry: Geometry) {
     if (lattice)
       marks.push({ at: [lattice.neutralX, 0, 0], text: "Neutral point" });
     if (cg) marks.push({ at: cg, text: "Balance" });
+    const airfoil = selectedAirfoil(draft);
     return {
       lattice,
       load,
+      angleDeg:
+        load && airfoil.isConfirmed
+          ? load.angleDeg + airfoil.section!.theory.zeroLiftAlphaDeg
+          : null,
       margin:
         lattice && cg && geometry.mac
           ? (lattice.neutralX - cg[0]) / geometry.mac.chord
@@ -101,8 +107,8 @@ const ROWS: Record<
   },
   angle: {
     label: "Angle in cruise",
-    body: "Angle of attack that carries the weight at the first cruise leg. Sections are taken as symmetric, so a cambered section needs less.",
-    formula: "Lift coefficient ÷ lift slope",
+    body: "Angle of attack that carries the weight at the first cruise leg. It is measured from the line between the leading and trailing edges of the wing. A cambered airfoil lifts at zero angle, so it needs less.",
+    formula: "Lift coefficient ÷ lift slope + zero-lift angle of the airfoil",
     cite: METHOD,
   },
   bending: {
@@ -115,7 +121,7 @@ const ROWS: Record<
 
 /** What the lattice says about the settled dimensions. */
 export function CruiseLift({
-  cruise: { lattice, load, margin },
+  cruise: { lattice, load, margin, angleDeg },
 }: {
   cruise: ReturnType<typeof useCruiseLift>;
 }) {
@@ -124,7 +130,7 @@ export function CruiseLift({
     ["neutral", `${toText(lattice.neutralX * 1000, 0)} mm`],
     ["margin", margin === null ? null : `${toText(margin * 100, 1)}%`],
     ["efficiency", toText(lattice.spanEfficiency, 3)],
-    ["angle", load && `${toText(load.angleDeg, 1)}°`],
+    ["angle", angleDeg === null ? null : `${toText(angleDeg, 1)}°`],
     ["bending", load && `${toText(load.rootBendingNm, 1)} N·m`],
   ];
   return (
@@ -150,6 +156,11 @@ export function CruiseLift({
           The angle and bending need the takeoff mass and cruise speed.
         </p>
       )}
+      {load && angleDeg === null ? (
+        <p className="m-0 mt-2 text-small text-ink-muted">
+          The angle needs a confirmed airfoil.
+        </p>
+      ) : null}
     </PanelSection>
   );
 }

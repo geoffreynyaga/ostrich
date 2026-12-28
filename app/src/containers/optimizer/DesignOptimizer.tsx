@@ -81,7 +81,7 @@ import {
   wingMaxThicknessStationAtom,
   wingSectionNameAtom,
 } from "../../domain/atoms";
-import { isGeneratable, nacaSection } from "../../domain/naca";
+import { airfoilName, airfoilSection, isAirfoil } from "../../domain/airfoil";
 import {
   PERFORMANCE_TARGET_DEFAULTS,
   PERFORMANCE_TARGETS_KEY,
@@ -92,7 +92,13 @@ import { usePersistentState } from "../../hooks/usePersistentState";
 const OPTIMIZER_METRICS: readonly (ParetoMetric & {
   id: keyof AviationObjectiveMetrics;
 })[] = [
-  { id: "mtowLb", label: "Takeoff weight", unit: "lb", better: -1, decimals: 0 },
+  {
+    id: "mtowLb",
+    label: "Takeoff weight",
+    unit: "lb",
+    better: -1,
+    decimals: 0,
+  },
   {
     id: "requiredPowerHp",
     label: "Required power",
@@ -100,7 +106,13 @@ const OPTIMIZER_METRICS: readonly (ParetoMetric & {
     better: -1,
     decimals: 0,
   },
-  { id: "fuelWeightLb", label: "Fuel weight", unit: "lb", better: -1, decimals: 0 },
+  {
+    id: "fuelWeightLb",
+    label: "Fuel weight",
+    unit: "lb",
+    better: -1,
+    decimals: 0,
+  },
   { id: "ldMax", label: "Best lift to drag", unit: "", better: 1, decimals: 1 },
   { id: "wingspanFt", label: "Wingspan", unit: "ft", better: -1, decimals: 1 },
 ];
@@ -147,9 +159,7 @@ const REQUIRED_QUANTITIES: readonly (readonly [string, string])[] = [
 ];
 
 const chartMetrics = (metrics: AviationObjectiveMetrics) =>
-  Object.fromEntries(
-    OPTIMIZER_METRICS.map(({ id }) => [id, metrics[id]])
-  );
+  Object.fromEntries(OPTIMIZER_METRICS.map(({ id }) => [id, metrics[id]]));
 
 function Problem({ children }: { children: ReactNode }) {
   return (
@@ -217,7 +227,7 @@ function applyDesign(store: Store, { design, metrics }: AviationCandidate) {
   store.set(cd0Atom, metrics.cd0);
   store.set(clMaxAtom, metrics.clMax);
   store.set(oswaldEfficiencyAtom, metrics.oswaldEfficiency);
-  const section = nacaSection(design.airfoil);
+  const section = airfoilSection(design.airfoil);
   store.set(wingSectionNameAtom, section.name);
   store.set(thicknessToChordAtom, section.thicknessToChord);
   store.set(
@@ -263,7 +273,7 @@ function ParetoCandidatesTable({
       columnHelper.accessor((row) => row.design.airfoil, {
         id: "airfoil",
         header: "Airfoil",
-        cell: (info) => `NACA ${info.getValue()}`,
+        cell: (info) => airfoilName(info.getValue()),
       }),
       columnHelper.accessor((row) => row.design.aspectRatio, {
         id: "aspectRatio",
@@ -350,27 +360,30 @@ function ParetoCandidatesTable({
             ))}
           </thead>
           <tbody className={TABLE.body}>
-            {table.getRowModel().rows.slice(0, TABLE_ROWS).map((row) => {
-              const isSelected = row.original.id === selectedId;
-              return (
-                <tr
-                  key={row.id}
-                  onClick={() => onSelect(row.original.id)}
-                  className={`cursor-pointer transition-colors hover:bg-studio-fill/70 ${
-                    isSelected ? TABLE.chosen : ""
-                  }`}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext()
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
+            {table
+              .getRowModel()
+              .rows.slice(0, TABLE_ROWS)
+              .map((row) => {
+                const isSelected = row.original.id === selectedId;
+                return (
+                  <tr
+                    key={row.id}
+                    onClick={() => onSelect(row.original.id)}
+                    className={`cursor-pointer transition-colors hover:bg-studio-fill/70 ${
+                      isSelected ? TABLE.chosen : ""
+                    }`}
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <td key={cell.id}>
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext()
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
           </tbody>
         </table>
       </div>
@@ -403,15 +416,27 @@ function changesBetween(
   const [a, b] = [base.design, found.design];
   const [m, n] = [base.metrics, found.metrics];
   return [
-    number("Wing loading", a.wingLoadingLbPerFt2, b.wingLoadingLbPerFt2, 1, "lb/ft²"),
+    number(
+      "Wing loading",
+      a.wingLoadingLbPerFt2,
+      b.wingLoadingLbPerFt2,
+      1,
+      "lb/ft²"
+    ),
     number("Aspect ratio", a.aspectRatio, b.aspectRatio, 1),
     number("Taper ratio", a.taperRatio, b.taperRatio, 2),
-    number("Power loading", a.powerLoadingLbPerHp, b.powerLoadingLbPerHp, 1, "lb/hp"),
+    number(
+      "Power loading",
+      a.powerLoadingLbPerHp,
+      b.powerLoadingLbPerHp,
+      1,
+      "lb/hp"
+    ),
     {
       id: "airfoil",
       label: "Airfoil",
-      current: `NACA ${a.airfoil}`,
-      next: `NACA ${b.airfoil}`,
+      current: airfoilName(a.airfoil),
+      next: airfoilName(b.airfoil),
       change: a.airfoil === b.airfoil ? "None" : null,
     },
     number("Takeoff weight", m.mtowLb, n.mtowLb, 0, "lb"),
@@ -429,7 +454,11 @@ const searchedRanges = (
   bounds: AviationSearchBounds,
   { design }: AviationCandidate
 ): SearchedRange[] => {
-  const range = (label: string, value: number, [low, high]: [number, number]) => ({
+  const range = (
+    label: string,
+    value: number,
+    [low, high]: [number, number]
+  ) => ({
     label,
     value,
     low,
@@ -445,11 +474,7 @@ const searchedRanges = (
       ...range("Taper ratio", design.taperRatio, bounds.taperRatio),
       realLimit: bounds.taperRatio[1] === 1 ? "high" : undefined,
     },
-    range(
-      "Power to weight",
-      design.powerToWeightHpPerLb,
-      bounds.powerToWeight
-    ),
+    range("Power to weight", design.powerToWeightHpPerLb, bounds.powerToWeight),
   ];
 };
 
@@ -525,12 +550,12 @@ export default function DesignOptimizer() {
       stages: ["mtow", "sref"],
       statuses,
     }).filter(({ need }) => need !== "engine"),
-    ...(isGeneratable(airfoil)
+    ...(isAirfoil(airfoil)
       ? []
       : [
           {
             path: "wing-and-airfoil",
-            need: "a NACA 4- or 5-digit airfoil",
+            need: "a Clark Y or NACA 4- or 5-digit airfoil",
           },
         ]),
   ];
@@ -616,7 +641,7 @@ export default function DesignOptimizer() {
       (data?.candidates ?? []).map(({ id, index, design, metrics }) => ({
         id,
         label: `Design ${index}`,
-        summary: `NACA ${design.airfoil}, aspect ratio ${design.aspectRatio.toFixed(1)}`,
+        summary: `${airfoilName(design.airfoil)}, aspect ratio ${design.aspectRatio.toFixed(1)}`,
         metrics: chartMetrics(metrics),
       })),
     [data]
@@ -739,8 +764,7 @@ export default function DesignOptimizer() {
           Math.abs(data.baseline.metrics.mtowLb - request.baseline.mtowLb) >
             1 ? (
             <p className="m-0 rounded-lg bg-attention-wash px-5 py-3 text-ink-body">
-              Later sheets still use {formatInt(request.baseline.mtowLb)}{" "}
-              lb.{" "}
+              Later sheets still use {formatInt(request.baseline.mtowLb)} lb.{" "}
               {href ? (
                 <Link className="text-ink underline" to={href("mtow")}>
                   Update takeoff weight
@@ -794,7 +818,8 @@ export default function DesignOptimizer() {
                   className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3"
                 >
                   <span>
-                    Design {data.candidates.find(({ id }) => id === applied.id)?.index}{" "}
+                    Design{" "}
+                    {data.candidates.find(({ id }) => id === applied.id)?.index}{" "}
                     is now in use.
                   </span>
                   <span className="flex gap-2">

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import {
   createColumnHelper,
   flexRender,
@@ -6,11 +7,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 
-import {
-  DRAG_FIELDS,
-  dragBuildup,
-  type DragItem,
-} from "../model/dragBuildup";
+import { DRAG_FIELDS, dragBuildup, type DragItem } from "../model/dragBuildup";
 import { toText, writeChoices } from "../model/fields";
 import { FRICTION } from "../model/sizingFields";
 import { useStudy } from "../state/StudyProvider";
@@ -35,7 +32,9 @@ export function DragStep() {
     () => [
       column.accessor("label", {
         header: "Component",
-        cell: (info) => <span className="font-medium text-ink">{info.getValue()}</span>,
+        cell: (info) => (
+          <span className="font-medium text-ink">{info.getValue()}</span>
+        ),
       }),
       column.accessor("reynolds", {
         header: "Re",
@@ -61,7 +60,9 @@ export function DragStep() {
       }),
       column.accessor("note", {
         header: "Basis",
-        cell: (info) => <span className="text-ink-muted">{info.getValue()}</span>,
+        cell: (info) => (
+          <span className="text-ink-muted">{info.getValue()}</span>
+        ),
       }),
     ],
     []
@@ -100,7 +101,8 @@ export function DragStep() {
         },
         {
           label: "Friction entered in Sizing",
-          value: ok?.enteredCfe !== null && ok ? toText(ok.enteredCfe, 5) : null,
+          value:
+            ok?.enteredCfe !== null && ok ? toText(ok.enteredCfe, 5) : null,
         },
         {
           label: "Wing Reynolds number",
@@ -147,7 +149,10 @@ export function DragStep() {
               <table className="w-full max-w-[920px] border-collapse text-copy">
                 <thead>
                   {table.getHeaderGroups().map((group) => (
-                    <tr key={group.id} className="border-b border-studio-fill text-left text-small text-ink-muted">
+                    <tr
+                      key={group.id}
+                      className="border-b border-studio-fill text-left text-small text-ink-muted"
+                    >
                       {group.headers.map((header) => (
                         <th key={header.id} className="py-2 pr-4 font-medium">
                           {header.isPlaceholder
@@ -186,7 +191,10 @@ export function DragStep() {
                     </td>
                   </tr>
                   <tr>
-                    <td colSpan={4} className="py-2.5 pr-4 font-semibold text-ink">
+                    <td
+                      colSpan={4}
+                      className="py-2.5 pr-4 font-semibold text-ink"
+                    >
                       Total CD0
                     </td>
                     <td className="py-2.5 pr-4 font-semibold text-ink">
@@ -235,6 +243,13 @@ export function DragStep() {
       ) : (
         <Unavailable>
           {result.status === "blocked" ? result.message : ""}
+          {result.status === "blocked" && result.step === "airfoil" ? (
+            <p className="mb-0">
+              <Link className="underline" to={`/drones/${study.id}/airfoil`}>
+                Go to Airfoil
+              </Link>
+            </p>
+          ) : null}
         </Unavailable>
       )}
     </StepFrame>

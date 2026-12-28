@@ -7,9 +7,9 @@ import {
   meanChord,
   sideArea,
   stationsOf,
-  wettedFactor,
 } from "../model/geometry";
 import { meshOf, normalOf } from "../model/mesh";
+import { perimeterOf, TAIL_AIRFOIL } from "../model/section";
 import { setStudyStore } from "../storage/studyStore";
 import { renderDrones, testStudy } from "./renderDrones";
 
@@ -33,7 +33,8 @@ test("a full 2 m by 0.25 m rectangle has half a square metre", () => {
   expect(areaM2).toBeCloseTo(0.5, 12);
   expect(aspectRatio).toBeCloseTo(8, 12);
   expect(mac?.chord).toBeCloseTo(0.25, 12);
-  expect(wettedM2).toBeCloseTo(0.5 * (1.977 + 0.52 * 0.12), 12);
+  // Raymer, 6th ed., Eq. 7.12 gives the wetted area of a usual section.
+  expect(wettedM2! / (0.5 * (1.977 + 0.52 * 0.12))).toBeCloseTo(1, 2);
 });
 
 test("the mean chord matches the closed form for one tapered panel", () => {
@@ -90,14 +91,14 @@ test("the wing hidden by a body is not wetted", () => {
     finPosition: "2",
   };
   // The body is centred on the wing root, so it covers its full width there.
-  const surfaces = 0.25 * (2 - 0.2) + 0.6 * 0.1 + 0.2 * 0.1;
+  const wing = 0.25 * (2 - 0.2) * perimeterOf("clark-y", 0.12);
+  const tail = (0.6 * 0.1 + 0.2 * 0.1) * perimeterOf(TAIL_AIRFOIL, 0.12);
   const body = (3.4 * (Math.PI / 4) * 1.25 * 0.4) / 2;
-  expect(geometry(plane).wettedM2).toBeCloseTo(
-    surfaces * wettedFactor(0.12) + body,
-    10
-  );
+  expect(geometry(plane).wettedM2).toBeCloseTo(wing + tail + body, 10);
   expect(geometry({ ...plane, finTip: "" }).wettedM2).toBeNull();
-  expect(bodyWidthAt({ noseX: 0, length: 1, width: 0.2, height: 0.2 }, 1.2)).toBe(0);
+  expect(
+    bodyWidthAt({ noseX: 0, length: 1, width: 0.2, height: 0.2 }, 1.2)
+  ).toBe(0);
 });
 
 test("a blended wing body always asks for its centre body edge", () => {

@@ -2,7 +2,8 @@ import { readBoom } from "./boom";
 import type { Geometry } from "./designFields";
 import type { Part } from "./equipment";
 import { readChoice } from "./fields";
-import { sectionLoop, SMOOTH, type Point } from "./mesh";
+import type { Point } from "./mesh";
+import { sectionLoop, SMOOTH_SECTION } from "./section";
 import { readSpar } from "./spar";
 import { stationAt } from "./geometry";
 import type { Draft } from "./study";
@@ -53,9 +54,10 @@ export function wingClashes(draft: Draft, geometry: Geometry, parts: Part[]) {
   const spar = readSpar(draft);
   const spars =
     spar.status === "ok" ? sparTubes(geometry, parts, spar.tube.outerMm) : [];
-  const loop = sectionLoop(thickness, SMOOTH.section);
-  const upper = loop.slice(0, loop.length / 2 + 1);
-  const lower = [loop[0], ...loop.slice(loop.length / 2).reverse()];
+  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const tail = loop.findIndex(([x]) => x === 1);
+  const upper = loop.slice(0, tail + 1);
+  const lower = [loop[0], ...loop.slice(tail).reverse()];
 
   return jointsOf(geometry, parts).flatMap((joint) => {
     const { ids, side, y, span, mount, boomMm } = joint;

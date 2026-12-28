@@ -46,6 +46,7 @@ import {
   ribsKg,
 } from "./ribs";
 import { readSpar, sparLine, sparPlaneAxes, sparRoom } from "./spar";
+import { sectionHeights, surfaceThickness } from "./section";
 import type { Draft } from "./study";
 import { MM_PER_M, tubeKg } from "./tube";
 import { sectionAt, solveLattice } from "./vortexLattice";
@@ -172,10 +173,11 @@ function wingMountOf(wing: Surface, body: Body | null) {
 function horizontalSurfaceExport(
   surface: Surface,
   body: Body | null,
-  thickness: number
+  wingThickness: number
 ) {
   const [root] = surface.stations;
   const { centre } = seatOf(surface, body);
+  const thickness = surfaceThickness(surface, wingThickness);
   return {
     rootLeadingEdgeMm: [root.x * MM_PER_M, 0, centre * MM_PER_M] as Point,
     rootZMm: centre * MM_PER_M,
@@ -210,13 +212,14 @@ export function surfacesExport(draft: Draft, geometry: Geometry) {
     const [finRoot] = fin.stations;
     const tip = fin.stations[fin.stations.length - 1];
     const { base, centre } = seatOf(fin, body);
+    const finThickness = surfaceThickness(fin, thickness);
     return {
       rootLeadingEdgeMm: [finRoot.x * MM_PER_M, 0, base * MM_PER_M] as Point,
       baseZMm: base * MM_PER_M,
       tipZMm: (base + tip.y) * MM_PER_M,
       footZMm: (base > centre ? centre : base) * MM_PER_M,
-      thicknessShare: thickness,
-      thicknessMm: thickness * finRoot.chord * MM_PER_M,
+      thicknessShare: finThickness,
+      thicknessMm: finThickness * finRoot.chord * MM_PER_M,
       tipShape: "flat" as const,
       basis: finBasisOf(draft, fin),
     };
@@ -335,7 +338,16 @@ function boomThroughWing(
   if (maxX <= le || minX >= le + chord) return false;
   const wingZ = absY * Math.tan((wing.dihedralDeg * Math.PI) / 180);
   const z = (from[2] + to[2]) / 2;
-  return Math.abs(z - wingZ) <= 0.5 * thickness * chord + EPS;
+  const heightsAt = sectionHeights(wing.airfoil, thickness);
+  const sample = (at: number) => heightsAt(at);
+  const [bottom, top] = [0.25, 0.35, 0.5].reduce(
+    ([lo, hi], at) => {
+      const [b, t] = sample(at);
+      return [Math.min(lo, b), Math.max(hi, t)];
+    },
+    [Infinity, -Infinity]
+  );
+  return z >= wingZ + bottom * chord - EPS && z <= wingZ + top * chord + EPS;
 }
 
 /** Lift boom endpoints, wall, offsets, route through the wing, overhang and mass. */

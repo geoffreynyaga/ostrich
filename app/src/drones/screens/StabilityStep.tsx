@@ -47,7 +47,6 @@ export function StabilityStep() {
     parts,
     balance,
     section,
-    noAirfoil,
   } = useAerodynamicsSeed();
 
   const { request, needs, elevatorNeeds } = useMemo(
@@ -146,14 +145,10 @@ export function StabilityStep() {
       summary={
         result
           ? [
-              ...(noAirfoil
-                ? []
-                : [
-                    {
-                      label: "Angle of attack",
-                      value: `${toText(result.trim.alphaDeg, 1)}°`,
-                    },
-                  ]),
+              {
+                label: "Angle of attack",
+                value: `${toText(result.trim.alphaDeg, 1)}°`,
+              },
               {
                 label: "Lift / drag",
                 value: toText(result.trim.cl / result.trim.cd, 1),

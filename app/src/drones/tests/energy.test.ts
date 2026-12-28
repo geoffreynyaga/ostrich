@@ -1,4 +1,5 @@
 import { flightModel, powerPolar, type EnergyResult } from "../model/energy";
+import { geometryOf } from "../model/designFields";
 import { FLYING_WING } from "./fixtures";
 import { testStudy } from "./renderDrones";
 
@@ -22,8 +23,8 @@ function byHand(massKg: number, densityKgM3: number) {
   const q = 0.5 * densityKgM3 * 400;
   const weight = massKg * 9.80665;
   const cl = weight / (q * 2);
-  const cd =
-    0.005 * (1.977 + 0.52 * 0.12) + cl ** 2 / (Math.PI * 8 * 0.8);
+  const { wettedM2 } = geometryOf(testStudy(FLYING_WING).draft);
+  const cd = (0.005 * wettedM2!) / 2 + cl ** 2 / (Math.PI * 8 * 0.8);
   return { weight, levelW: (q * 2 * cd * 20) / 0.8 };
 }
 const DENSITY_100_M = 1.225 * (1 - (0.0065 * 100) / 288.15) ** 4.2559;

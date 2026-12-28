@@ -3,7 +3,7 @@ import type { AeroPoint } from "../../api/aerodynamicsLab";
 import type { AerodynamicsLabSeed } from "../../components/aerodynamics/useAerodynamicsLab";
 import { densityKgM3 } from "../../domain/atmosphere";
 import { tauAtChordRatio } from "../../domain/controlEffectiveness";
-import type { NacaSection } from "../../domain/naca";
+import type { AirfoilSection } from "../../domain/airfoil";
 import { ELEVATOR_CHORD_PCT } from "./controlFields";
 import type { Geometry } from "./designFields";
 import { ENV_DIVE_RATIO } from "./envelope";
@@ -34,7 +34,7 @@ function elevatorOf(
   geometry: Geometry,
   seed: AerodynamicsLabSeed,
   massKg: number,
-  section: NacaSection | null
+  section: AirfoilSection | null
 ): { elevator?: FlightStabilityRequest["elevator"]; needs: StepNeed[] } {
   const surface =
     seed.surfaces.find(({ role }) => role === "tail") ??
@@ -130,7 +130,7 @@ export function stabilityInputs({
   massReady: boolean;
   parts: Part[] | null;
   balance: AeroPoint | null;
-  section: NacaSection | null;
+  section: AirfoilSection | null;
 }): {
   request: FlightStabilityRequest | null;
   needs: StepNeed[];

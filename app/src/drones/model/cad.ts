@@ -1,3 +1,4 @@
+import { AIRFOIL } from "./airfoil";
 import { boomPairs, readBoom } from "./boom";
 import { controlSurfaces } from "./controlSurfaces";
 import { liftsInHover } from "./hover";
@@ -70,7 +71,9 @@ export interface CadInput {
 }
 
 export const cadMissing = (draft: Draft) =>
-  [LAYOUT, ...designFields(draft)].filter((field) => problemWith(draft, field));
+  [LAYOUT, ...designFields(draft), AIRFOIL].filter((field) =>
+    problemWith(draft, field)
+  );
 
 const mm = (p: Point): Point => p.map((n) => 1000 * n) as Point;
 
@@ -405,7 +408,7 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     units: "mm",
     datum: "Wing root leading edge. X aft, Y right, Z up.",
     limitations:
-      "Smooth airframe surfaces with a symmetric wing section and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs, joint pieces and lift booms still overlap the wing skin, and lift booms do not cut the joint pieces, ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
+      "Smooth airframe surfaces with the selected wing section scaled to the wing thickness and symmetric NACA 0012 tail sections and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs, joint pieces and lift booms still overlap the wing skin, and lift booms do not cut the joint pieces, ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
     engine: selectedEngine(study.draft),

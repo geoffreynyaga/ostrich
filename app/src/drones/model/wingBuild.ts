@@ -2,7 +2,8 @@ import { boomPairs } from "./boom";
 import type { Body, Geometry, Surface } from "./designFields";
 import { aboveBoom, type Part } from "./equipment";
 import { bodyCutAt, cutRing, stationAt } from "./geometry";
-import { sectionLoop, SMOOTH, type Face, type Point } from "./mesh";
+import type { Face, Point } from "./mesh";
+import { sectionLoop, SMOOTH_SECTION } from "./section";
 import { sparAt, sparLine } from "./spar";
 import type { BoomMount } from "./wingFields";
 import { MM_PER_M } from "./tube";
@@ -152,7 +153,7 @@ export function wingTubes(
 /** Pegs behind the spar that stop each wing from turning on it. */
 export function torquePegs({ wing, body, thickness }: Geometry): WingTube[] {
   if (!wing?.hold || wing.hold.by === "tubes" || !body || !thickness) return [];
-  const { depth, middle } = rearDepth(thickness);
+  const { depth, middle } = rearDepth(wing, thickness);
   const from = meetsSkin(wing, body, [REAR_SHARE, middle]);
   const { chord } = wing.stations[0];
   const to = wingPoint(wing, [REAR_SHARE, middle], from[1] + PEG_CHORD * chord);
@@ -238,7 +239,7 @@ function sliceFaces(
   span: [number, number],
   side: 1 | -1
 ): Face[] {
-  const loop = sectionLoop(thickness, SMOOTH.section);
+  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
   const [inner, outer] = span.map((y) =>
     loop.map((on) => onSide(wingPoint(wing, on, y), side))
   );
@@ -257,8 +258,9 @@ function saddleFaces(
   thickness: number,
   { side, y, boomMm, boom: [front, rear] }: Joint
 ): Face[] | null {
-  const loop = sectionLoop(thickness, SMOOTH.section);
-  const lower = [loop[0], ...loop.slice(loop.length / 2).reverse()];
+  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const tail = loop.findIndex(([x]) => x === 1);
+  const lower = [loop[0], ...loop.slice(tail).reverse()];
   const radius = boomMm / 2 / MM_PER_M;
   const { x: edge, chord } = stationAt(wing.stations, y);
   const xs = Array.from(

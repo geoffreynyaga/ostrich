@@ -43,14 +43,26 @@ export interface SectionsField extends FieldBase {
   kind: "sections";
 }
 
-export type FieldSpec = ChoiceField | NumberField | SectionsField;
+/** The shape of the wing section, by name. */
+export interface AirfoilField extends FieldBase {
+  kind: "airfoil";
+}
+
+export type FieldSpec =
+  | ChoiceField
+  | NumberField
+  | SectionsField
+  | AirfoilField;
 
 export type Reading =
   | { status: "ok"; value: number }
   | { status: "missing" | "provisional" | "invalid"; message: string };
 
 /** Checks typed text. Blank is missing, never zero. */
-export function readText(text: string, schema: z.ZodType<number, number>): Reading {
+export function readText(
+  text: string,
+  schema: z.ZodType<number, number>
+): Reading {
   const trimmed = text.trim();
   if (trimmed === "") return { status: "missing", message: "Enter a value." };
   const parsed = z.coerce

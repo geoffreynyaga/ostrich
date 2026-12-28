@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai";
 import { useMemo, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 import { controlFields, noRudder } from "../model/controlFields";
 import { controlAnalysis } from "../model/controls";
@@ -271,6 +272,19 @@ export function ControlsStep() {
               </div>
             </dl>
           </div>
+
+          {ok.trimNeedsAirfoil ? (
+            <p className="m-0 max-w-[720px] text-copy text-ink-muted">
+              The cruise pitch trim needs a confirmed airfoil from{" "}
+              <Link
+                to={`/drones/${study.id}/airfoil`}
+                className="text-ink underline underline-offset-4"
+              >
+                Airfoil
+              </Link>
+              .
+            </p>
+          ) : null}
 
           {ok.notes.length ? (
             <div className="flex max-w-[720px] flex-col gap-2">

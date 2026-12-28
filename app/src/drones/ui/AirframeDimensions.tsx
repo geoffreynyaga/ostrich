@@ -41,7 +41,7 @@ export function AirframeDimensions({ hasBody }: { hasBody: boolean }) {
             inputId="wing-depth"
             spec={{
               label: "Wing thickness",
-              body: "Maximum outside depth at each chord. Section thickness applies to all lifting surfaces. Skin and spars reduce the space inside.",
+              body: "Maximum outside depth at each wing chord. The tailplane, foreplane and fin use NACA 0012 at 12% thickness. Skin and spars reduce the space inside.",
               formula: "Chord [m] × section thickness [%] × 10 = depth [mm]",
               cite: "NACA Report 460, thickness-to-chord ratio",
             }}

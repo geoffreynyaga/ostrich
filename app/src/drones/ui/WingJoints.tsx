@@ -120,8 +120,7 @@ function Results({
     );
 
   const sectionMoment =
-    selectedAirfoil(draft, thickness * 100).section?.theory
-      .momentCoefficientQuarterChord ?? 0;
+    selectedAirfoil(draft).section?.theory.momentCoefficientQuarterChord ?? 0;
   const tube = spar.status === "ok" ? spar.tube : null;
   const loads = wingLoads(
     geometry,

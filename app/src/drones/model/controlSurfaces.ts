@@ -14,8 +14,9 @@ import {
 import type { Body, Geometry, Surface } from "./designFields";
 import { drawnSize, type Part } from "./equipment";
 import { readNumber, toText, type NumberField } from "./fields";
-import { seatOf, sectionLoop, SMOOTH, type Point } from "./mesh";
+import { seatOf, type Point } from "./mesh";
 import { bodySide } from "./ribs";
+import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
 import type { Draft } from "./study";
 import { MM_PER_M } from "./tube";
 import { sectionAt } from "./vortexLattice";
@@ -198,10 +199,14 @@ export function controlLines(
   thickness: number,
   body: Body | null
 ): Point[][] {
-  const loop = sectionLoop(thickness, SMOOTH.section);
   const steps = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS);
   return controls.flatMap(({ on, ends: [inner, outer], hinge }) => {
     if (!hinge) return [];
+    const loop = sectionLoop(
+      on.airfoil,
+      surfaceThickness(on, thickness),
+      SMOOTH_SECTION
+    );
     const { base, centre } = seatOf(on, body);
     const slope = Math.tan((on.dihedralDeg * Math.PI) / 180);
     const [from, to] = hinge.map(([x]) => x);
