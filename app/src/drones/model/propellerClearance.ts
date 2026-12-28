@@ -12,7 +12,7 @@ export const turns = ({ kind, tilts }: Part): ("level" | "upright")[] => {
 };
 
 /** The flat discs that the blades of a part sweep, in metres. */
-function discsOf(part: Part) {
+export function discsOf(part: Part) {
   const { kind, point, sizeMm, propDiameterMm, pusher } = part;
   if (!sizeMm || !propDiameterMm) return [];
   return turns(part).map((turn) => {
