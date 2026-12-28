@@ -53,7 +53,7 @@ With the default battery. No design closes for: Mugin EV350, Mugin EV460, Yangda
 | Takeoff mass | 5 | +32% | 33% |
 | Battery | 4 | -25% | 28% |
 | Span | 5 | +53% | 53% |
-| Wing area | 1 | +322% | 322% |
+| Wing area | 1 | +321% | 321% |
 | Length | 4 | +82% | 82% |
 | Stall speed | 1 | -10% | 10% |
 
@@ -100,8 +100,8 @@ The product page gives 3 h beside the 2 kg payload. The maker's 2023 guide gives
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
-| Endurance (min) | 180 | 161 | -10% |
-| Range (km) | 160 | 203 | +27% |
+| Endurance (min) | 180 | 162 | -10% |
+| Range (km) | 160 | 204 | +27% |
 
 ### Mugin EV460
 
@@ -114,7 +114,7 @@ The shorter end of 1.5 to 2 h, taken as the one with the heaviest payload.
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
 | Takeoff mass (kg) | 42.0 | none |  | 24.7 | -41% |
-| Battery (Wh) | 2930 | none |  | 1100 | -62% |
+| Battery (Wh) | 2930 | none |  | 1099 | -62% |
 | Span (m) | 4.60 | none |  | 3.62 | -21% |
 | Wing area (m²) | 1.60 | none |  | 1.45 | -9% |
 | Length (m) | 2.18 | none |  | 2.68 | +23% |
@@ -178,7 +178,7 @@ The shorter end of 1.2 to 2.6 h, taken as the one with the heaviest payload.
 | --- | --- | --- | --- | --- | --- |
 | Empty mass (kg) | 12.0 | 11.9 | -1% | 8.11 | -32% |
 | Takeoff mass (kg) | 23.0 | 22.6 | -2% | 15.1 | -34% |
-| Battery (Wh) | 1465 | 747 | -49% | 546 | -63% |
+| Battery (Wh) | 1465 | 746 | -49% | 546 | -63% |
 | Span (m) | 3.20 | 3.46 | +8% | 2.83 | -12% |
 | Length (m) | 1.20 | 2.62 | +118% | 2.39 | +99% |
 | Stall speed (m/s) | 16.0 | 14.5 | -10% | 14.5 | -10% |
@@ -222,8 +222,8 @@ Flight: 0.6 kg payload for 136 min at 19 m/s. [Source](https://www.3dxr.co.uk/pr
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
-| Endurance (min) | 136 | 142 | +4% |
-| Range (km) | 144 | 162 | +12% |
+| Endurance (min) | 136 | 142 | +5% |
+| Range (km) | 144 | 162 | +13% |
 
 ### MakeFlyEasy Striver Mini VTOL
 
@@ -254,11 +254,11 @@ The time is the published 90 km at the published cruise speed.
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Takeoff mass (kg) | 5.00 | 8.57 | +71% | 3.26 | -35% |
-| Battery (Wh) | 488 | 523 | +7% | 230 | -53% |
-| Span (m) | 1.96 | 4.41 | +125% | 2.72 | +39% |
-| Wing area (m²) | 0.51 | 2.15 | +322% | 0.82 | +61% |
-| Length (m) | 1.07 | 2.10 | +96% | 1.68 | +57% |
+| Takeoff mass (kg) | 5.00 | 8.53 | +71% | 3.26 | -35% |
+| Battery (Wh) | 488 | 520 | +6% | 230 | -53% |
+| Span (m) | 1.96 | 4.40 | +124% | 2.72 | +39% |
+| Wing area (m²) | 0.51 | 2.15 | +321% | 0.82 | +61% |
+| Length (m) | 1.07 | 2.09 | +95% | 1.68 | +57% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
@@ -395,6 +395,6 @@ The maker gives this time for its standard sensor and does not give the mass of 
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Takeoff mass (kg) | 7.10 | 12.4 | +75% | 5.97 | -16% |
+| Takeoff mass (kg) | 7.10 | 12.4 | +75% | 5.96 | -16% |
 | Span (m) | 2.80 | 5.31 | +90% | 3.68 | +31% |
 | Length (m) | 1.40 | 2.28 | +63% | 1.93 | +38% |
