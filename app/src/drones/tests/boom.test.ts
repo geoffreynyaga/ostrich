@@ -1,7 +1,17 @@
-import { boomLoad, readBoom } from "../model/boom";
-import type { Part } from "../model/equipment";
+import {
+  boomChecks,
+  boomEntries,
+  boomLoad,
+  boomNeeds,
+  readBoom,
+  suggestBooms,
+  wingDepthMm,
+} from "../model/boom";
+import { geometryOf } from "../model/designFields";
+import { DESIGNS } from "../model/designs";
+import { equipment, type Part } from "../model/equipment";
 import { writeChoices } from "../model/fields";
-import type { RotorArm } from "../model/hover";
+import { rotorArms, type RotorArm } from "../model/hover";
 import {
   bendingMpa,
   endLoad,
@@ -9,6 +19,7 @@ import {
   TUBE_MATERIALS,
   tubeKg,
 } from "../model/tube";
+import { sizeLabel, SOLD_TUBES } from "../model/tubeCatalogue";
 import { testStudy } from "./renderDrones";
 
 const [carbon, aluminium] = TUBE_MATERIALS;
@@ -76,4 +87,173 @@ test("an unsettled or impossible tube gives no size", () => {
   expect(readBoom(writeChoices(draft, { boomWall: "12" })).status).toBe(
     "invalid"
   );
+});
+
+const survey = DESIGNS.find(({ id }) => id === "vtol-survey")!;
+const surveyParts = (changes: Record<string, string> = {}) => {
+  const { draft } = testStudy({ ...survey.choices, ...changes });
+  const geometry = geometryOf(draft);
+  const { wing, thickness } = geometry;
+  return {
+    draft,
+    wing: wing!,
+    thickness: thickness!,
+    parts: equipment(draft, geometry, null),
+  };
+};
+const labels = ({ parts, wing, thickness }: ReturnType<typeof surveyParts>) =>
+  suggestBooms(parts, wing, thickness).map(({ tube }) => sizeLabel(tube));
+
+// By hand: 4.215 kg on a 251.46 mm arm is 41.335 N and 10.394 N·m. A 25 mm tube
+// with a 22.2 mm hole has I = 7251.7 mm⁴, so 17.92 MPa and 0.4315 mm, against
+// 570 ÷ 1.5 MPa and 251.46 ÷ 150 mm.
+test("the survey aircraft's boom passes and movement decides", () => {
+  const { draft, parts, wing } = surveyParts();
+  const boom = readBoom(draft);
+  if (boom.status !== "ok") throw new Error("The example has a boom.");
+  const check = boomChecks(boom.tube, rotorArms(parts, wing), parts);
+  expect(check.stressMpa).toBeCloseTo(17.92, 1);
+  expect(check.movesMm).toBeCloseTo(0.4315, 3);
+  expect(check.used.strength).toBeCloseTo((17.92 * 1.5) / 570, 3);
+  expect(check.used.movement).toBeCloseTo(0.4315 / 1.6764, 2);
+  expect(check).toMatchObject({ passes: true, decides: "movement" });
+});
+
+test("each limit is judged on the motor that uses most of it", () => {
+  const { draft, parts, wing } = surveyParts();
+  const boom = readBoom(draft);
+  if (boom.status !== "ok") throw new Error("The example has a boom.");
+  const lifts = parts.map((part) => ({
+    ...part,
+    benchKg: part.id === "lift0" ? 4 : 2.9,
+  }));
+  const arms = rotorArms(parts, wing).map((arm) => ({
+    ...arm,
+    armM: arm.id === "lift0" ? 0.25 : 0.33,
+  }));
+  const check = boomChecks(boom.tube, arms, lifts);
+  expect(check.armM).toBe(0.25);
+  expect(check.allowedMm).toBeCloseTo(330 / 150, 6);
+  expect(check.movesMm).toBeCloseTo(
+    endLoad(boom.tube, 2.9 * 9.80665, 0.33).movesMm,
+    4
+  );
+});
+
+test("the survey aircraft gets the lightest tube that passes, then others", () => {
+  expect(labels(surveyParts())).toEqual([
+    "20.6 × 0.76 mm (0.81 × 0.03 in)",
+    "18 × 1 mm (0.71 × 0.039 in)",
+    "23.7 × 0.76 mm (0.94 × 0.03 in)",
+    "25.4 × 0.89 mm (1 × 0.035 in)",
+  ]);
+  const { parts, wing, thickness } = surveyParts();
+  const [best] = suggestBooms(parts, wing, thickness);
+  const arms = rotorArms(parts, wing);
+  for (const tube of SOLD_TUBES)
+    if (tubeKg(tube, 1) < tubeKg(best.tube, 1))
+      expect(boomChecks(tube, arms, parts).passes).toBe(false);
+});
+
+test("a heavier motor or a longer arm never gives a weaker tube", () => {
+  const { parts, wing, thickness } = surveyParts();
+  const at = (benchKg: number, further: number) =>
+    parts.map((part) =>
+      part.kind === "lift"
+        ? {
+            ...part,
+            benchKg,
+            point: [
+              part.point[0] + (part.point[0] < 0 ? -further : further),
+              part.point[1],
+              part.point[2],
+            ] as Part["point"],
+          }
+        : part
+    );
+  const thrusts = [1, 2, 4, 6, 9, 13, 20, 30, 40];
+  const reaches = [0, 0.05, 0.1, 0.2, 0.3];
+  let sized = 0;
+  const grows = (steps: Part[][]) => {
+    let last = 0;
+    steps.forEach((step, i) => {
+      const [best] = suggestBooms(step, wing, thickness);
+      if (!best) {
+        last = Infinity;
+        return;
+      }
+      sized++;
+      const kg = tubeKg(best.tube, 1);
+      expect(kg).toBeGreaterThanOrEqual(last);
+      last = kg;
+      for (const easier of steps.slice(0, i))
+        expect(
+          boomChecks(best.tube, rotorArms(easier, wing), easier).passes
+        ).toBe(true);
+    });
+  };
+  for (const reach of reaches) grows(thrusts.map((kg) => at(kg, reach)));
+  for (const kg of thrusts) grows(reaches.map((reach) => at(kg, reach)));
+  expect(sized).toBeGreaterThan(60);
+});
+
+test.each([
+  [{ liftSystemId: "" }, "the motors that lift"],
+  [{ "equipment.lift1.x": "" }, "the positions of those motors"],
+  [{ span: "" }, "the wing dimensions"],
+  [{ thickness: "" }, "the wing section thickness"],
+])("%o missing gives no suggestion", (changes, need) => {
+  const { draft } = testStudy({ ...survey.choices, ...changes });
+  const { wing, thickness } = geometryOf(draft);
+  const { parts } = surveyParts("span" in changes ? {} : changes);
+  expect(boomNeeds(parts, wing, thickness)).toContain(need);
+  expect(suggestBooms(parts, wing, thickness)).toEqual([]);
+});
+
+test("an unconfirmed motor position gives no suggestion", () => {
+  const { draft, wing, thickness } = surveyParts();
+  const waiting = { ...draft, provisional: ["equipment.lift3.y"] };
+  const parts = equipment(waiting, geometryOf(waiting), null);
+  expect(suggestBooms(parts, wing, thickness)).toEqual([]);
+});
+
+test("motors over the wing give no suggestion", () => {
+  const { parts, wing, thickness } = surveyParts({
+    "equipment.lift0.x": "10",
+    "equipment.lift1.x": "300",
+    "equipment.lift2.x": "10",
+    "equipment.lift3.x": "300",
+  });
+  expect(boomNeeds(parts, wing, thickness)).toHaveLength(1);
+  expect(suggestBooms(parts, wing, thickness)).toEqual([]);
+});
+
+test("a chosen tube fills entries that read back as the same tube", () => {
+  const { draft, parts, wing, thickness } = surveyParts();
+  const [{ tube }] = suggestBooms(parts, wing, thickness);
+  const boom = readBoom(writeChoices(draft, boomEntries(tube)));
+  if (boom.status !== "ok") throw new Error("The entries should be settled.");
+  expect(boom.tube.outerMm).toBeCloseTo(tube.outerMm, 3);
+  expect(boom.tube.wallMm).toBeCloseTo(tube.wallMm, 3);
+  expect(boom.tube.material).toBe(tube.material);
+});
+
+test("the wing depth at a boom is the section thickness there", () => {
+  const { parts, wing, thickness } = surveyParts({ tipChord: "0.1638" });
+  const share = 0.32646 / (2.9483 / 2);
+  expect(wingDepthMm(parts, wing, thickness)).toBeCloseTo(
+    0.15 * 327.6 * (1 - share / 2),
+    2
+  );
+});
+
+// Weight in a foot of tube, from each Aircraft Spruce part page.
+test.each([
+  ["36200", 0.1288],
+  ["36610", 0.1754],
+  ["37400", 0.2907],
+])("aluminium part 03-%s weighs what the shop states", (part, lbPerFoot) => {
+  const tube = SOLD_TUBES.find(({ source }) => source.includes(part))!;
+  const kg = lbPerFoot * 0.45359237;
+  expect(Math.abs(tubeKg(tube, 0.3048) / kg - 1)).toBeLessThan(0.03);
 });
