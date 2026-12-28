@@ -25,6 +25,7 @@ import {
 import {
   VortexLatticeScene,
   type AircraftPose,
+  type BalanceLimitMark,
   type LatticeDisplayOptions,
 } from "./VortexLatticeScene";
 
@@ -97,7 +98,8 @@ export function stabilityTitle(
   const growing = motions.find(({ grows }) => grows);
   if (growing)
     return `${MOTION_NAMES[growing.id].plain} ${change(growing).toLowerCase()}`;
-  const missed = piloted && motions.find((one) => pilotedLimit(one)?.met === false);
+  const missed =
+    piloted && motions.find((one) => pilotedLimit(one)?.met === false);
   if (missed)
     return `${MOTION_NAMES[missed.id].plain} is outside its handling limit`;
   if (result.sideways) return `All ${COUNTS[motions.length]} motions settle`;
@@ -211,12 +213,14 @@ function MotionPlayer({
   result,
   motion,
   about,
+  limits,
   shell,
   starts,
 }: {
   result: FlightStabilityResult;
   motion: ShownMotion;
   about: AeroPoint;
+  limits?: BalanceLimitMark | null;
   shell: AeroPoint[][];
   /** Plays as soon as it is shown. */
   starts: boolean;
@@ -261,13 +265,11 @@ function MotionPlayer({
   }, [about, history, riseScale, timeS]);
 
   const { series, y } = useMemo(() => {
-    const lines = LINES[axis].map(
-      ({ label: name, of }, index): Series => ({
-        label: name,
-        points: history.map((sample) => [sample.timeS, sample[of]] as const),
-        main: index === 0,
-      })
-    );
+    const lines = LINES[axis].map(({ label: name, of }, index): Series => ({
+      label: name,
+      points: history.map((sample) => [sample.timeS, sample[of]] as const),
+      main: index === 0,
+    }));
     const values = lines.flatMap(({ points }) => points.map(([, at]) => at));
     return {
       series: lines,
@@ -287,6 +289,8 @@ function MotionPlayer({
           solution={result.solution}
           options={SCENE}
           shell={shell}
+          cgX={limits ? about[0] : undefined}
+          balance={limits}
           pose={pose}
         />
         <div className="flex items-center gap-3">
@@ -371,16 +375,18 @@ function MotionTable({
             name: (
               <>
                 <span className="font-medium text-ink">{plain}</span>
-                {term ? <span className="text-ink-muted"> ({term})</span> : null}
+                {term ? (
+                  <span className="text-ink-muted"> ({term})</span>
+                ) : null}
               </>
             ),
             period: motion.periodS === null ? "None" : seconds(motion.periodS),
             damping:
-              motion.dampingRatio === null ? "None" : figure(motion.dampingRatio),
+              motion.dampingRatio === null
+                ? "None"
+                : figure(motion.dampingRatio),
             change: (
-              <span
-                className={fails ? "font-semibold text-accent-dark" : ""}
-              >
+              <span className={fails ? "font-semibold text-accent-dark" : ""}>
                 {change(motion)}
               </span>
             ),
@@ -421,7 +427,11 @@ function TrimGraph({
   const after = points.findIndex(([speed]) => speed >= cruise);
   const [a, b] = [points[after - 1], points[after]];
   return (
-    <Figure id="stability-trim" title="Elevator to hold steady flight" {...hint}>
+    <Figure
+      id="stability-trim"
+      title="Elevator to hold steady flight"
+      {...hint}
+    >
       <LineChart
         label={`Elevator angle against airspeed, from ${figure(angles[0])}° at the stall speed to ${figure(angles[angles.length - 1])}° at the top speed`}
         x={[points[0][0], points[points.length - 1][0]]}
@@ -479,6 +489,7 @@ export function StabilityCanvas({
   motion,
   picked,
   about,
+  limits,
   shell,
   inertia,
   cruiseMps,
@@ -493,6 +504,8 @@ export function StabilityCanvas({
   picked: boolean;
   /** The balance point. */
   about: AeroPoint;
+  /** Allowed range of the balance point, and what is wrong with it. */
+  limits?: BalanceLimitMark | null;
   shell: AeroPoint[][];
   inertia: Inertia;
   cruiseMps: number;
@@ -514,6 +527,7 @@ export function StabilityCanvas({
         result={result}
         motion={motion}
         about={about}
+        limits={limits}
         shell={shell}
         starts={picked}
       />

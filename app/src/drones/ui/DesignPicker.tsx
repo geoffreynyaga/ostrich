@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 
+import { controlSurfaces, type ControlSurface } from "../model/controlSurfaces";
 import { geometryOf, type Geometry } from "../model/designFields";
 import { designsFor, type ExistingDesign } from "../model/designs";
 import { equipment, type Part } from "../model/equipment";
@@ -15,6 +16,7 @@ import { Segmented } from "./Segmented";
 interface Sketch {
   geometry: Geometry;
   drives: Part[];
+  controls: ControlSurface[];
 }
 
 /**
@@ -23,11 +25,12 @@ interface Sketch {
  */
 function sketchOf({ name, choices }: ExistingDesign): Sketch {
   const { draft } = createStudy(name, choices);
-  const geometry = geometryOf(startsOf(draft).preview);
+  const { preview } = startsOf(draft);
+  const geometry = geometryOf(preview);
   const drives = equipment(draft, geometry, null).filter(
     ({ propDiameterMm, provisional }) => propDiameterMm && !provisional
   );
-  return { geometry, drives };
+  return { geometry, drives, controls: controlSurfaces(preview, geometry) };
 }
 
 /** Existing designs for one launch method, each shown by its photo or drawn from above. */

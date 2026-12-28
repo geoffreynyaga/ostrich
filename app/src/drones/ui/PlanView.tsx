@@ -1,7 +1,9 @@
+import { controlPlan, type ControlSurface } from "../model/controlSurfaces";
 import type { Geometry } from "../model/designFields";
 import { boomPairs } from "../model/boom";
 import type { Part } from "../model/equipment";
 import { bodyLoop } from "../model/geometry";
+import { outlinesOf } from "../model/mesh";
 
 const PADDING = 1.06;
 /** Height of the drawing over its width. */
@@ -33,13 +35,7 @@ export function planReach(geometry: Geometry, drives: Part[] = []): number {
     .filter(({ vertical }) => !vertical)
     .flatMap(({ stations }) => stations.map(({ y }) => y));
   drives.forEach((part) => ys.push(Math.abs(part.point[1]) + propRadius(part)));
-  return (
-    Math.max(
-      ...ys,
-      (back - front) / 2 / PROPORTION,
-      0
-    ) * PADDING
-  );
+  return Math.max(...ys, (back - front) / 2 / PROPORTION, 0) * PADDING;
 }
 
 /**
@@ -49,10 +45,12 @@ export function planReach(geometry: Geometry, drives: Part[] = []): number {
 export function PlanView({
   geometry,
   drives = [],
+  controls = [],
   reach,
   label,
 }: {
   geometry: Geometry;
+  controls?: ControlSurface[];
   /** Motors with their propellers, drawn where they are placed. */
   drives?: Part[];
   reach: number;
@@ -65,7 +63,7 @@ export function PlanView({
         No dimensions yet
       </div>
     );
-  const parts = [...surfaces, wing].filter(({ vertical }) => !vertical);
+  const level = surfaces.filter(({ vertical }) => !vertical);
   const [front, back] = lengthwise(geometry, drives);
   const middle = (front + back) / 2;
   const height = reach * PROPORTION;
@@ -81,20 +79,23 @@ export function PlanView({
       strokeLinejoin="round"
     >
       <Booms drives={drives} />
-      {parts.map(({ id, stations }) => {
-        const right = [
-          ...stations.map(({ x, y }) => [y, x]),
-          ...stations.map(({ x, y, chord }) => [y, x + chord]).reverse(),
-        ];
-        const left = right.map(([y, x]) => [-y, x]).reverse();
-        return (
+      {outlinesOf({ ...geometry, surfaces: level })
+        .reverse()
+        .map((loop) => (
           <path
-            key={id}
+            key={loop[0].join()}
             vectorEffect="non-scaling-stroke"
-            d={`M${[...right, ...left].map((point) => point.join(" ")).join("L")}Z`}
+            d={`M${loop.map(([x, y]) => `${y} ${x}`).join("L")}Z`}
           />
-        );
-      })}
+        ))}
+      <path
+        data-controls=""
+        fill="none"
+        vectorEffect="non-scaling-stroke"
+        d={controlPlan(controls)
+          .map((line) => `M${line.map(([x, y]) => `${y} ${x}`).join("L")}`)
+          .join("")}
+      />
       {body ? (
         <path
           vectorEffect="non-scaling-stroke"

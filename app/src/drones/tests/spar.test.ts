@@ -21,15 +21,16 @@ const { wing, thickness, areaM2, ...rest } = geometryOf(draft);
 const lattice = solveLattice({ wing, thickness, areaM2, ...rest })!;
 
 // Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.2. The
-// VTOL survey template has the wing of that aircraft, whose spar bends by
-// 0.292 m and reaches 420.7 MPa at 4 g on 48.77 N·m in level flight.
+// VTOL survey template has the wing of that aircraft, whose centreline-held
+// spar bends by 0.292 m and reaches 420.7 MPa at 4 g on 48.77 N·m in level flight.
 test("the spar bends as the published wing does", () => {
   const tube = { outerMm: 20, wallMm: 2, material: TUBE_MATERIALS[0] };
+  const through = geometryOf(writeChoices(draft, { wingHold: "tube" })).wing!;
   const load = loadIn(lattice, areaM2!, 100, 0.5);
   const scale = 48.77 / load.rootBendingNm;
   const found = sparLoad(
     tube,
-    wing!,
+    through,
     lattice.strips,
     load.newtonsPerMetre.map((n) => n * scale),
     4
@@ -88,17 +89,21 @@ test("a cranked wing checks panel breaks where a straight spar leaves the quarte
   expect(room.depthMm).toBeLessThan(20);
 });
 
-test("a part in the way of the spar is named, and a lower one is clear", () => {
-  const clashOf = (z: string) => {
-    const moved = writeChoices(draft, { "equipment.battery.z": z });
+test("a part inside the body clears frame-held wings, and hits a through-tube spar", () => {
+  const clashOf = (hold: string, z: string) => {
+    const moved = writeChoices(draft, {
+      wingHold: hold,
+      "equipment.battery.z": z,
+    });
     const geometry = geometryOf(moved);
     const parts = equipment(moved, geometry, null);
     return clashes(moved, geometry, parts).map(({ message }) => message);
   };
-  expect(clashOf("0")).toEqual([
+  expect(clashOf("frames", "0")).toEqual([]);
+  expect(clashOf("tube", "0")).toEqual([
     "Main battery is in the way of the wing spar.",
   ]);
-  expect(clashOf("-48")).toEqual([]);
+  expect(clashOf("tube", "-48")).toEqual([]);
 });
 
 test("a wing without a tube spar asks for no size", () => {

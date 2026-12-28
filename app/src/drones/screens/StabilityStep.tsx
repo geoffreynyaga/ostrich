@@ -12,6 +12,7 @@ import { toText } from "../model/fields";
 import { partFaces, SMOOTH } from "../model/mesh";
 import { stabilityInputs, type StepNeed } from "../model/stability";
 import { useStudy } from "../state/StudyProvider";
+import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { useAerodynamicsSeed } from "./useAerodynamicsSeed";
@@ -36,8 +37,17 @@ const HINTS = {
 export function StabilityStep() {
   const { study } = useStudy();
   const { draft } = study;
-  const { seed, missing, geometry, massReady, parts, balance, section } =
-    useAerodynamicsSeed();
+  const alerts = useBalanceAlerts();
+  const { mark } = useBalanceMarks();
+  const {
+    seed,
+    missing,
+    geometry,
+    massReady,
+    parts,
+    balance,
+    section,
+  } = useAerodynamicsSeed();
 
   const { request, needs, elevatorNeeds } = useMemo(
     () =>
@@ -112,6 +122,7 @@ export function StabilityStep() {
         motion={shown}
         picked={picked}
         about={balance}
+        limits={mark}
         shell={shell}
         inertia={request.inertia}
         cruiseMps={request.aerodynamics.airspeedMps}
@@ -129,6 +140,7 @@ export function StabilityStep() {
   return (
     <StepFrame
       step="stability"
+      alerts={alerts}
       title={result ? stabilityTitle(result, false) : "Stability"}
       summary={
         result

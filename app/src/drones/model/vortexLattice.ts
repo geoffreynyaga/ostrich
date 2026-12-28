@@ -1,4 +1,5 @@
 import type { Geometry, Surface } from "./designFields";
+import { stationAt } from "./geometry";
 import { seatOf, type Point } from "./mesh";
 
 /** One strip along the span of a surface, on the right side. */
@@ -113,16 +114,8 @@ export function solve(rows: Float64Array[], right: Float64Array) {
 
 /** Leading edge and chord of a surface `y` metres out. */
 export function sectionAt({ stations }: Surface, y: number) {
-  const index = Math.max(
-    1,
-    stations.findIndex((station) => station.y >= y - 1e-9)
-  );
-  const [a, b] = [stations[index - 1], stations[index]];
-  const share = (y - a.y) / (b.y - a.y);
-  return {
-    x: a.x + share * (b.x - a.x),
-    chord: a.chord + share * (b.chord - a.chord),
-  };
+  const { x, chord } = stationAt(stations, y);
+  return { x, chord };
 }
 
 /**
@@ -303,6 +296,8 @@ export function solveLattice(
 export interface CruiseLoad {
   /** From the angle at which the wing makes no lift. */
   angleDeg: number;
+  /** Dynamic pressure of the flight, in pascals. */
+  pressurePa: number;
   /** Lift on each metre of span at each strip, in newtons. */
   newtonsPerMetre: number[];
   /** Bending of one half of the wing about its root, by lift alone. */
@@ -323,6 +318,7 @@ export function loadIn(
   );
   return {
     angleDeg: (angle * 180) / Math.PI,
+    pressurePa: pressure,
     newtonsPerMetre,
     rootBendingNm: lattice.strips.reduce(
       (sum, { surface, y, width }, index) =>

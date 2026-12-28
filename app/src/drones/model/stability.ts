@@ -4,7 +4,7 @@ import type { AerodynamicsLabSeed } from "../../components/aerodynamics/useAerod
 import { densityKgM3 } from "../../domain/atmosphere";
 import { tauAtChordRatio } from "../../domain/controlEffectiveness";
 import type { AirfoilSection } from "../../domain/airfoil";
-import { ELEVATOR_CHORD_PCT } from "./controls";
+import { ELEVATOR_CHORD_PCT } from "./controlFields";
 import type { Geometry } from "./designFields";
 import { ENV_DIVE_RATIO } from "./envelope";
 import type { Part } from "./equipment";
@@ -47,12 +47,9 @@ function elevatorOf(
     };
   const needs: StepNeed[] = [];
   const chordPct = valueOf(draft, ELEVATOR_CHORD_PCT);
-  const effectiveness =
-    chordPct === null
-      ? null
-      : chordPct === 100
-        ? 1
-        : tauAtChordRatio(chordPct / 100);
+  let effectiveness: number | null = null;
+  if (chordPct === 100) effectiveness = 1;
+  else if (chordPct !== null) effectiveness = tauAtChordRatio(chordPct / 100);
   if (effectiveness === null)
     needs.push({
       path: "controls",

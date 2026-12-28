@@ -129,7 +129,14 @@ test("a raised tail lifts the surfaces on it, not the wing", () => {
         .faces.flat()
         .map(([, , z]) => z)
     );
-  expect(low("wing")).toBeCloseTo(low("wing", { ...geometry, body: null }), 6);
+  const wingFaces = partFaces(geometry, 0.12).find(
+    (part) => part.id === "wing"
+  )!.faces;
+  const wingMinY = Math.min(...wingFaces.flat().map(([, y]) => Math.abs(y)));
+  // The wing begins on the body skin, so its lowest point is lifted by dihedral there.
+  expect(wingMinY).toBeGreaterThan(0);
+  expect(low("wing")).toBeGreaterThanOrEqual(low("wing", { ...geometry, body: null }));
+  expect(low("wing")).toBeLessThan(0);
   expect(low("tailplane")).toBeGreaterThan(0);
   expect(bodyTopAt(body, 0.9)).toBeGreaterThan(bodyCutAt(body, 1.4).centre);
 });
@@ -144,7 +151,8 @@ test("the drawn body encloses its volume and exports as closed solids", () => {
   const assembly = cadAssembly({ draft, geometry, parts: [], issues: [] });
   expect(assembly.bodies.map(({ name }) => name)).toEqual([
     "Fuselage",
-    "Wing",
+    "Wing, left",
+    "Wing, right",
     "Tailplane",
     "Fin",
   ]);

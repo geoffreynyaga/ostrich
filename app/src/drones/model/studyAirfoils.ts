@@ -1,7 +1,11 @@
 import { airfoilSection } from "../../domain/airfoil";
 import { selectedAirfoil } from "./airfoil";
 import type { Geometry, Surface } from "./designFields";
-import { sectionLoop, SMOOTH_SECTION, TAIL_AIRFOIL } from "./section";
+import {
+  sectionLoop,
+  SMOOTH_SECTION,
+  surfaceThickness,
+} from "./section";
 import type { Draft } from "./study";
 
 export interface ExportedAirfoil {
@@ -22,19 +26,18 @@ export interface ExportedAirfoil {
 
 function surfaceAirfoil(
   surface: Surface,
-  thickness: number,
+  wingThickness: number,
   chosen: boolean,
   isDefault: boolean
 ): ExportedAirfoil {
   const section = airfoilSection(surface.airfoil);
-  const symmetricTail =
-    surface.id !== "wing" && surface.airfoil === TAIL_AIRFOIL;
+  const thickness = surfaceThickness(surface, wingThickness);
   return {
-    name: symmetricTail ? "Symmetric NACA 4-digit" : section.name,
-    ...(symmetricTail ? {} : { designation: section.designation }),
+    name: section.name,
+    designation: section.designation,
     source: section.source,
     thickness,
-    ...(symmetricTail ? {} : { ownThickness: section.thicknessToChord }),
+    ownThickness: section.thicknessToChord,
     chosen,
     default: isDefault,
     coordinates: sectionLoop(surface.airfoil, thickness, SMOOTH_SECTION),

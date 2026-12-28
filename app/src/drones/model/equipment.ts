@@ -43,7 +43,9 @@ import {
   type SizeEstimate,
 } from "./referenceParts";
 import { motorCount } from "./powerSystem";
-import { readSpar, sparBox } from "./spar";
+import { readSpar } from "./spar";
+import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
+import { boomDrop, jointWidthMm, tubesBeside } from "./wingTubes";
 export { motorCount } from "./powerSystem";
 
 export const dimensions = ["length", "width", "height"] as const;
@@ -117,6 +119,10 @@ export interface Part {
   boomMm?: number;
   /** The material of that tube. */
   boomMaterial?: string;
+  /** How that tube meets the wing. */
+  boomMount?: BoomMount;
+  /** Width of the joint piece there, when the wing is in two parts. */
+  jointMm?: number;
   provisional: boolean;
   invalid: boolean;
 }
@@ -202,7 +208,7 @@ function spread(
   parts: Part[],
   axis: 0 | 1,
   /** What else is in the way of a part. */
-  obstacle: (part: Solid) => Solid | null
+  obstacles: (part: Solid) => Solid[]
 ) {
   const drawn = (part: Part) => ({ ...part, sizeMm: drawnSize(part) });
   const settled = parts.filter((part) => !part.provisional).map(drawn);
@@ -214,9 +220,8 @@ function spread(
       for (let i = 0; i < SPREAD_TRIES; i++) {
         trial.point = [...part.point];
         trial.point[axis] += (i % 2 ? 1 : -1) * Math.ceil(i / 2) * SPREAD_STEP;
-        const fixed = obstacle(trial);
         if (
-          !(fixed && overlaps(trial, fixed)) &&
+          !obstacles(trial).some((fixed) => overlaps(trial, fixed)) &&
           !settled.some((other) => overlaps(trial, other))
         ) {
           part.point = trial.point;
@@ -646,8 +651,12 @@ export function equipment(
   ]);
   const spar = readSpar(preview);
   spread(parts, body ? 0 : 1, (part) =>
-    spar.status === "ok" ? sparBox(wing, spar.tube.outerMm, part) : null
+    spar.status === "ok"
+      ? tubesBeside(geometry, spar.tube.outerMm, part).map(({ box }) => box)
+      : []
   );
+  const mounted = readChoice(preview, BOOM_MOUNT) as BoomMount | null;
+  const sparMm = spar.status === "ok" ? spar.tube.outerMm : 0;
   if (hasLiftRotors(draft)) {
     const launchPayloadKg = plan.phases[0]?.massKg;
     const structurePart = parts.find(({ kind }) => kind === "structure");
@@ -783,7 +792,17 @@ export function equipment(
     const forward = [0, 2].map((i) => entered(frontId(i), "x", suggestedFront));
     const squareY =
       Math.abs(rearward[0] + rearward[1] - forward[0] - forward[1]) / 4;
-    const carried = { boomMm, boomMaterial, square };
+    const jointMm =
+      mounted && readChoice(preview, WING_PARTS) === "two"
+        ? jointWidthMm(mounted, boomMm ?? 0, sparMm)
+        : undefined;
+    const carried = {
+      boomMm,
+      boomMaterial,
+      boomMount: mounted ?? undefined,
+      jointMm,
+      square,
+    };
     for (let i = 0; i < LIFT_ROTORS; i++) {
       const side = i < 2 ? -1 : 1;
       const inFront = i % 2 === 0;
@@ -796,7 +815,11 @@ export function equipment(
         ? [suggestedFront, suggestedRear]
         : boomSpanAt(beside);
       const x = inFront ? frontX : rearX;
-      const boomZ = wingAt(beside, 0)[2];
+      const boomZ =
+        wingAt(beside, 0)[2] -
+        (mounted === "under" && geometry.thickness
+          ? boomDrop(wing, geometry.thickness, beside, boomMm ?? 0)
+          : 0);
       if (tilts && inFront) {
         add(
           frontId(i),
@@ -816,8 +839,15 @@ export function equipment(
           `ESC, front ${sideName}`,
           "esc",
           "Propulsion",
-          // Beside the boom, which runs through the wing.
-          inWingAt(side * Math.min(half, beside + 0.05), 0.4),
+          // Beside the boom and its joint piece.
+          inWingAt(
+            side *
+              Math.min(
+                half,
+                beside + Math.max(0.05, (jointMm ?? 0) / 2000 + 0.02)
+              ),
+            0.4
+          ),
           359 / 1201 / motors
         );
         continue;

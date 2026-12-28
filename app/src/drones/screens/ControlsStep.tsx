@@ -1,19 +1,127 @@
-import { useMemo } from "react";
+import { useAtomValue } from "jotai";
+import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { controlAnalysis, CONTROLS_FIELDS } from "../model/controls";
+import { controlFields, noRudder } from "../model/controlFields";
+import { controlAnalysis } from "../model/controls";
+import {
+  controlSurfaces,
+  servosOnHinge,
+  type ControlSurface,
+} from "../model/controlSurfaces";
+import { geometryOf } from "../model/designFields";
+import { equipment } from "../model/equipment";
 import { toText } from "../model/fields";
+import { roughMasses } from "../model/starts";
+import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
-import { Notice } from "../ui/controls";
+import { Notice, Todo } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
+import { PlanView, planReach } from "../ui/PlanView";
 import { StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 
+const range = ([from, to]: [number, number]) =>
+  Math.round(from) === Math.round(to)
+    ? toText(from, 0)
+    : `${toText(from, 0)} to ${toText(to, 0)}`;
+
+/** A figure, on yellow while any of `keys` is a usual value nobody entered. */
+function Figure({
+  control: { estimated },
+  keys,
+  children,
+}: {
+  control: ControlSurface;
+  keys: string[];
+  children: ReactNode;
+}) {
+  const bases = keys.flatMap((key) => estimated[key] ?? []);
+  if (!bases.length) return <td>{children}</td>;
+  return (
+    <td>
+      <span
+        className="rounded bg-attention-wash px-1.5 py-0.5"
+        title={[...new Set(bases)].join(". ")}
+      >
+        {children}
+        <span className="sr-only"> (estimate)</span>
+      </span>
+    </td>
+  );
+}
+
+const ENDS = ["inner", "outer", "lower", "upper", "span"];
+
+/** Where each control surface is, its chord and how far it turns. */
+function SurfaceTable({ controls }: { controls: ControlSurface[] }) {
+  return (
+    <table className="w-full max-w-[860px] border-collapse text-copy [&_td]:py-1.5 [&_td]:text-right [&_td]:text-ink [&_th]:py-1.5 [&_th]:text-right [&_th]:font-medium [&_th:first-child]:text-left [&_thead_th]:text-small [&_thead_th]:font-normal [&_thead_th]:text-ink-muted">
+      <thead>
+        <tr>
+          <th scope="col">Surface</th>
+          <th scope="col">From centreline, mm</th>
+          <th scope="col">From body, mm</th>
+          <th scope="col">Chord, mm</th>
+          <th scope="col">Greatest deflection</th>
+        </tr>
+      </thead>
+      <tbody>
+        {controls.map((control) => (
+          <tr key={control.id}>
+            <th scope="row">{control.label}</th>
+            <Figure control={control} keys={ENDS}>
+              {range(control.fromCentrelineMm)}
+            </Figure>
+            <Figure control={control} keys={ENDS}>
+              {range(control.fromBodyMm)}
+            </Figure>
+            <Figure control={control} keys={["chord"]}>
+              {range(control.chordMm)}
+            </Figure>
+            <Figure control={control} keys={["maxDeflection"]}>
+              {Object.entries(control.maxDeflectionDeg)
+                .map(([way, degrees]) => `${toText(degrees, 0)}° ${way}`)
+                .join(", ")}
+            </Figure>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function ControlsStep() {
-  const { study } = useStudy();
+  const { study, starts } = useStudy();
   const { draft } = study;
+  const assembly = useAtomValue(assemblyAtom);
   const result = useMemo(() => controlAnalysis(draft), [draft]);
   const ok = result.status === "ok" ? result : null;
+  const rudder = ok?.rudder.status === "ok" ? ok.rudder : null;
+  const rudderNote =
+    ok && ok.rudder.status !== "ok" ? ok.rudder.message : noRudder(draft);
+  const { geometry, controls, onHinge } = useMemo(() => {
+    const drawn = geometryOf(starts.preview);
+    const found = controlSurfaces(starts.preview, drawn);
+    const parts = equipment(
+      draft,
+      drawn,
+      assembly.status === "ok" ? assembly : null,
+      false,
+      starts.preview,
+      roughMasses(starts)
+    );
+    return {
+      geometry: drawn,
+      controls: found,
+      onHinge: servosOnHinge(found, parts),
+    };
+  }, [draft, starts, assembly]);
+  const troubled =
+    onHinge.length > 0 ||
+    rudder?.holds === false ||
+    ok?.rollTargetMet === false ||
+    ok?.trimWithinLimits === false;
 
   return (
     <StepFrame
@@ -22,15 +130,25 @@ export function ControlsStep() {
         ok ? `It banks 45° in ${toText(ok.timeTo45DegS, 2)} s` : "Controls"
       }
       alerts={
-        ok && (!ok.rollTargetMet || ok.trimWithinLimits === false) ? (
+        troubled ? (
           <>
-            {!ok.rollTargetMet ? (
+            {onHinge.map(({ id, message }) => (
+              <Todo key={id}>{message}</Todo>
+            ))}
+            {rudder && !rudder.holds ? (
+              <Notice>
+                A {toText(rudder.crosswindKmh, 1)} km/h crosswind needs{" "}
+                {toText(Math.abs(rudder.rudderDeg), 1)}° of rudder and it turns{" "}
+                {toText(rudder.maxDeg, 0)}°. Enlarge the rudder or the fin.
+              </Notice>
+            ) : null}
+            {ok && !ok.rollTargetMet ? (
               <Notice>
                 Time to bank 45° ({toText(ok.timeTo45DegS, 2)} s) exceeds the
                 1.5 s target. Widen the aileron span or chord ratio.
               </Notice>
             ) : null}
-            {ok.trimWithinLimits === false ? (
+            {ok?.trimWithinLimits === false ? (
               <Notice>
                 Cruise trim elevator deflection (
                 {toText(ok.cruiseTrimDeflectionDeg ?? 0, 1)}°) exceeds ±15°.
@@ -63,11 +181,40 @@ export function ControlsStep() {
               ? `${toText(ok.cruiseTrimDeflectionDeg, 1)}°`
               : null,
         },
+        ...(rudder
+          ? [
+              {
+                label: "Rudder in the crosswind",
+                value: `${toText(Math.abs(rudder.rudderDeg), 1)}°`,
+                over: !rudder.holds,
+              },
+              {
+                label: "Crab angle in the crosswind",
+                value: `${toText(Math.abs(rudder.crabDeg), 1)}°`,
+              },
+            ]
+          : []),
       ]}
-      rail={CONTROLS_FIELDS.map((field) => (
+      rail={controlFields(draft).map((field) => (
         <EntryRow key={field.id} field={field} />
       ))}
     >
+      {geometry.wing ? (
+        <div className="flex flex-col gap-4">
+          <div className="max-w-[520px]">
+            <PlanView
+              geometry={geometry}
+              controls={controls}
+              reach={planReach(geometry)}
+              label="Control surfaces from above"
+            />
+          </div>
+          <SurfaceTable controls={controls} />
+          {rudderNote ? (
+            <p className="m-0 text-copy text-ink-muted">{rudderNote}</p>
+          ) : null}
+        </div>
+      ) : null}
       {ok ? (
         <div className="flex flex-col gap-7">
           <div>

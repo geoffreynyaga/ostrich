@@ -1,7 +1,8 @@
 import { AIRFOIL } from "./airfoil";
 import { boomPairs, readBoom } from "./boom";
+import { controlSurfaces } from "./controlSurfaces";
 import { liftsInHover } from "./hover";
-import { type Geometry, type Surface, designFields } from "./designFields";
+import { type Geometry, designFields } from "./designFields";
 import { aboveBoom, setupId, type Part } from "./equipment";
 import { selectedEngine } from "./engine";
 import { selectedHardware } from "./hardware";
@@ -9,13 +10,28 @@ import { pointMass } from "./packaging";
 import { powerConflict } from "./powerSystem";
 import { LAYOUT } from "./layoutFields";
 import type { Face, Point } from "./mesh";
-import { problemWith } from "./requirements";
+import { problemWith, waitingWing } from "./requirements";
 import { exportStudy } from "./revisions";
-import { partSkins, wingSlice, type Patch } from "./skins";
-import { readRibs, ribHasSparHole, ribPlan, type Ribs } from "./ribs";
-import { readSpar, sparLine, sparPlaneAxes } from "./spar";
+import { partSkins, wingLength, surfaceSlice, type Patch } from "./skins";
+import {
+  readRibs,
+  ribHasSparHole,
+  ribSets,
+  type Ribs,
+  type RibSet,
+} from "./ribs";
+import { readSpar, sparFitsAt, sparLine, sparPlaneAxes } from "./spar";
 import type { Draft, StudyRecord } from "./study";
 import type { Tube } from "./tube";
+import {
+  bodyFrames,
+  jointFittings,
+  jointsOf,
+  torquePegs,
+  wingPieces,
+  wingTubes,
+  type WingTube,
+} from "./wingBuild";
 
 /** STEP child geometry is in local mm. Its origin is expressed in aircraft mm. */
 export interface CadBody {
@@ -87,12 +103,22 @@ const skinBody = (name: string, patches: Patch[], hole?: CadHole): CadBody => ({
   ...(hole ? { hole } : {}),
 });
 
-function airframe(geometry: Geometry): CadBody[] {
-  const { wing, thickness } = geometry;
+function airframe(geometry: Geometry, parts: Part[]): CadBody[] {
+  const { wing, thickness, body } = geometry;
   if (!wing || !thickness || geometry.wettedM2 === null)
     throw Error("Complete the airframe dimensions before exporting.");
-  return partSkins(geometry, thickness).map(({ name, patches }) =>
-    skinBody(name, patches)
+  const wings = wingPieces(geometry, parts).map(({ name, side, span }) =>
+    skinBody(
+      name,
+      side
+        ? wingLength(wing, thickness, body, span, side)
+        : ([1, -1] as const).flatMap((half) =>
+            wingLength(wing, thickness, body, span, half)
+          )
+    )
+  );
+  return partSkins(geometry, thickness).flatMap(({ name, patches }) =>
+    name === wing.label ? wings : [skinBody(name, patches)]
   );
 }
 
@@ -136,33 +162,99 @@ function booms(draft: Draft, parts: Part[]): CadBody[] | string {
   });
 }
 
-/** Half a spar on each side of the centreline. */
-const spars = (wing: Surface, { outerMm, wallMm }: Tube): CadBody[] => {
-  const [from, to] = sparLine(wing).map(mm);
-  return [-1, 1].map((side) => {
-    const ends = [from, to].map(([x, y, z]) => [x, side * y, z]);
-    return {
-      name: `Wing spar, ${side < 0 ? "left" : "right"}`,
-      origin: ends[0].map((n, i) => (n + ends[1][i]) / 2) as Point,
-      faces: [],
-      tube: {
-        outerMm,
-        innerMm: outerMm - 2 * wallMm,
-        along: ends[0].map((n, i) => ends[1][i] - n) as Point,
-      },
-    };
-  });
+const roundBody = (
+  { name, from, to, outerMm }: WingTube,
+  innerMm = 0
+): CadBody => {
+  const [a, b] = [from, to].map(mm);
+  return {
+    name,
+    origin: a.map((n, i) => (n + b[i]) / 2) as Point,
+    faces: [],
+    tube: { outerMm, innerMm, along: a.map((n, i) => b[i] - n) as Point },
+  };
 };
+
+/** Joint pieces, saddles, frames and pegs, each as a part of its own. */
+function fittings(
+  geometry: Geometry,
+  parts: Part[],
+  spar: Tube | null
+): CadBody[] {
+  const { wing, thickness } = geometry;
+  const plane = spar ? sparPlaneAxes(wing!) : null;
+  const pieces = jointsOf(geometry, parts)
+    .filter(({ fits, span: [from, to] }) => fits && to > from)
+    .map(({ side, span }) => {
+      const bored =
+        spar &&
+        plane &&
+        span.every((y) =>
+          sparFitsAt(wing!, thickness!, y, spar.outerMm, plane)
+        );
+      return skinBody(
+        `Wing joint piece, ${side < 0 ? "left" : "right"}`,
+        wingLength(wing!, thickness!, null, span, side),
+        bored
+          ? {
+              point: mm(plane.from),
+              axis: [plane.axis[0], side * plane.axis[1], plane.axis[2]],
+              radiusMm: spar.outerMm / 2,
+            }
+          : undefined
+      );
+    });
+  const solids = [
+    ...jointFittings(geometry, parts).filter(({ kind }) => kind === "saddle"),
+    ...bodyFrames(geometry),
+  ].map(({ name, faces }): CadBody => ({
+    name,
+    origin: [0, 0, 0],
+    faces: faces.map((face) => face.map(mm)),
+  }));
+  return [
+    ...pieces,
+    ...solids,
+    ...torquePegs(geometry).map((peg) => roundBody(peg)),
+  ];
+}
+
+/** Each rib of a tail surface or fin, numbered from the root outwards. */
+function tailRibBodies(
+  { body, thickness }: Geometry,
+  { on, plan }: RibSet,
+  { thicknessMm }: Ribs,
+  checks: string[]
+): CadBody[] {
+  if (plan.status !== "ok") {
+    checks.push(`${on.label} ribs omitted from CAD. ${plan.message}`);
+    return [];
+  }
+  const half = thicknessMm / 2000;
+  const halves = on.vertical
+    ? [{ side: 1 as const, name: "" }]
+    : [
+        { side: -1 as const, name: ", left" },
+        { side: 1 as const, name: ", right" },
+      ];
+  return halves.flatMap(({ side, name }) =>
+    plan.places.map((y, i) =>
+      skinBody(
+        `${on.label} rib ${i + 1}${name}`,
+        surfaceSlice(on, thickness!, body, [y - half, y + half], side)
+      )
+    )
+  );
+}
 
 /** Each rib as a slice of the wing, numbered from the body outwards. */
 function ribBodies(
   { wing, body, thickness }: Geometry,
-  parts: Part[],
+  { plan }: RibSet,
   ribs: Ribs,
   sparTube: Tube | null,
   checks: string[]
 ): CadBody[] {
-  const plan = ribPlan(wing!, body, parts, ribs);
   if (plan.status !== "ok") {
     checks.push(`Wing ribs omitted from CAD. ${plan.message}`);
     return [];
@@ -196,7 +288,7 @@ function ribBodies(
       }
       return skinBody(
         `Wing rib ${i + 1}, ${side < 0 ? "left" : "right"}`,
-        wingSlice(wing!, thickness!, [y - half, y + half], side),
+        surfaceSlice(wing!, thickness!, body, [y - half, y + half], side),
         hole
       );
     })
@@ -210,11 +302,27 @@ function ribBodies(
   return bodies;
 }
 
+const NOMINAL = "drawn at a nominal size. Their strength is not calculated.";
+
+/** What a reader of the wing joints in the file has to know. */
+const wingChecks = (geometry: Geometry, parts: Part[]) => [
+  ...(bodyFrames(geometry).length ? [`Wing frames are ${NOMINAL}`] : []),
+  ...(jointFittings(geometry, parts).length
+    ? [`Wing joint pieces and boom saddles are ${NOMINAL}`]
+    : []),
+];
+
 export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   const missing = cadMissing(draft);
   if (missing.length)
     throw Error("Confirm " + missing.map((f) => f.label).join(", ") + ".");
-  const bodies = airframe(geometry);
+  const open = waitingWing(draft);
+  const placed = parts
+    .filter((part) => !cadOmission(draft, part))
+    .map((part) =>
+      open.length ? { ...part, boomMount: undefined, jointMm: undefined } : part
+    );
+  const bodies = airframe(geometry, placed);
   const checks = [...issues];
   const components = parts.map((p) => {
     const { id, name, kind, sizeMm, propDiameterMm, pusher, kg } = p;
@@ -243,21 +351,42 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
     };
   });
   const spar = readSpar(draft);
-  if (spar.status === "ok") bodies.push(...spars(geometry.wing!, spar.tube));
+  const tube = spar.status === "ok" ? spar.tube : null;
+  if (tube && !open.length)
+    bodies.push(
+      ...wingTubes(geometry, placed, tube.outerMm).map((part) =>
+        roundBody(part, part.outerMm - 2 * tube.wallMm)
+      )
+    );
   else if (spar.status !== "none")
-    checks.push("Wing spar omitted from CAD. Spar size not confirmed.");
+    checks.push(
+      `Wing spar omitted from CAD. ${
+        tube ? "How it meets the body and booms is" : "Spar size"
+      } not confirmed.`
+    );
+  bodies.push(...fittings(geometry, placed, tube));
+  checks.push(...wingChecks(geometry, placed));
+  const controls = controlSurfaces(draft, geometry);
   const ribs = readRibs(draft);
-  if (ribs.status === "ok")
+  if (ribs.status === "ok") {
+    const [main, ...tail] = ribSets(
+      draft,
+      geometry,
+      parts,
+      ribs.ribs,
+      controls
+    );
     bodies.push(
       ...ribBodies(
         geometry,
-        parts,
+        main,
         ribs.ribs,
         spar.status === "ok" ? spar.tube : null,
         checks
-      )
+      ),
+      ...tail.flatMap((set) => tailRibBodies(geometry, set, ribs.ribs, checks))
     );
-  else if (ribs.status === "invalid")
+  } else if (ribs.status === "invalid")
     checks.push(`Wing ribs omitted from CAD. ${ribs.message}`);
   else if (ribs.status !== "none")
     checks.push("Wing ribs omitted from CAD. Rib entries not confirmed.");
@@ -267,7 +396,7 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       checks.push(`Lift booms omitted from CAD. ${tubes}.`);
     else bodies.push(...tubes);
   }
-  return { bodies, components, checks };
+  return { bodies, components, controls, checks };
 }
 
 export type CadAssembly = ReturnType<typeof cadAssembly>;
@@ -279,7 +408,7 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     units: "mm",
     datum: "Wing root leading edge. X aft, Y right, Z up.",
     limitations:
-      "Smooth airframe surfaces with the wing airfoil made as thick as the section thickness entry, symmetric tail sections and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs and lift booms still overlap the wing skin and lift booms do not cut the ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
+      "Smooth airframe surfaces with the selected wing section scaled to the wing thickness and symmetric NACA 0012 tail sections and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs, joint pieces and lift booms still overlap the wing skin, and lift booms do not cut the joint pieces, ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
     engine: selectedEngine(study.draft),

@@ -20,8 +20,15 @@ import {
 import { wingAirfoil } from "./airfoil";
 import { BODY_SECTIONS, readSections } from "./bodySections";
 import { LAYOUT } from "./layoutFields";
-import { perimeterOf, TAIL_AIRFOIL } from "./section";
+import {
+  camberAt,
+  perimeterOf,
+  surfaceThickness,
+  TAIL_AIRFOIL,
+} from "./section";
 import type { Draft } from "./study";
+import { WING_HOLD, type WingHold } from "./wingFields";
+import { sparStart, wingPoint } from "./wingRoot";
 
 const number = (
   id: string,
@@ -100,7 +107,7 @@ export const THICKNESS = number(
     .number()
     .positive("Enter a thickness above zero.")
     .lt(100, "Thickness is a share of the chord, so it stays under 100."),
-  "Greatest thickness of the airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tail surfaces have a symmetric section of the same thickness."
+  "Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness)."
 );
 
 export const OUTLINE: ChoiceField = {
@@ -260,7 +267,7 @@ const EXTRA_SURFACES: Record<string, SurfaceFields[]> = {
 const extraSurfaces = (draft: Draft): SurfaceFields[] =>
   EXTRA_SURFACES[readChoice(draft, LAYOUT) ?? ""] ?? [];
 
-const hasBody = (draft: Draft) => extraSurfaces(draft).length > 0;
+export const hasBody = (draft: Draft) => extraSurfaces(draft).length > 0;
 
 export const hasSections = (draft: Draft): boolean =>
   hasBody(draft) && readChoice(draft, BODY_SHAPE) === "sections";
@@ -322,6 +329,12 @@ export interface Surface {
   /** Root to tip along one side, or up the fin. */
   stations: Station[];
   dihedralDeg: number;
+  /** How a wing is fixed to the body. Left out without a body to fix it to. */
+  hold?: {
+    by: WingHold;
+    /** How far out its spar begins, in metres. Zero on the centreline. */
+    readonly sparFrom: number;
+  };
 }
 
 export type Body = BodyLine;
@@ -352,6 +365,30 @@ export function exposedArea(part: Surface, body: Body | null): number {
   const [root] = part.stations;
   const covered = body ? bodyWidthAt(body, root.x + root.chord / 2) / 2 : 0;
   return 2 * trueArea(sideArea(part.stations, covered), part.dihedralDeg);
+}
+
+const QUARTER = 0.25;
+
+/** Worked out on first use, since a search builds many wings it never draws. */
+function holdOf(
+  by: WingHold,
+  wing: Surface,
+  body: Body,
+  thickness: number
+): NonNullable<Surface["hold"]> {
+  let from: number | null = by === "frames" ? null : 0;
+  return {
+    by,
+    get sparFrom() {
+      const tip = wing.stations[wing.stations.length - 1].y;
+      const up = camberAt(wing.airfoil, QUARTER);
+      from ??= sparStart(wing, body, thickness, [
+        wingPoint(wing, [QUARTER, up], 0),
+        wingPoint(wing, [QUARTER, up], tip),
+      ]);
+      return from;
+    },
+  };
 }
 
 /** Everything that follows from the dimensions entered so far. */
@@ -442,6 +479,9 @@ export function geometryOf(draft: Draft): Geometry {
     liftingM2 = foreplane ? areaM2 + 2 * sideArea(foreplane.stations) : null;
   const percent = read(THICKNESS);
   const thickness = percent === null ? null : percent / 100;
+  const held = readChoice(draft, WING_HOLD) as WingHold | null;
+  if (wing && body && thickness && held)
+    wing.hold = holdOf(held, wing, body, thickness);
   let wettedM2: number | null = null;
   if (
     readChoice(draft, LAYOUT) &&
@@ -454,7 +494,9 @@ export function geometryOf(draft: Draft): Geometry {
     wettedM2 =
       [wing, ...surfaces].reduce(
         (sum, part) =>
-          sum + perimeterOf(part.airfoil, thickness) * exposedArea(part, body),
+          sum +
+          perimeterOf(part.airfoil, surfaceThickness(part, thickness)) *
+            exposedArea(part, body),
         0
       ) + (body ? bodyWettedArea(body) : 0);
 

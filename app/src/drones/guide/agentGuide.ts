@@ -8,12 +8,13 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "../model/altitudeFields";
+import { CG_TARGET } from "../model/balanceLimits";
 import { AIRFOIL, AIRFOIL_FORMAT } from "../model/airfoil";
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { CONSTRAINT_FIELDS } from "../model/constraints";
-import { CONTROLS_FIELDS } from "../model/controls";
+import { CONTROLS_FIELDS, RUDDER_FIELDS } from "../model/controlFields";
 import {
   COST_AIRFRAME,
   COST_ANNUAL_HOURS,
@@ -114,6 +115,7 @@ import {
   TIME_MEASURE,
   TIME_UNIT,
 } from "../model/timeFields";
+import { BOOM_MOUNT, WING_HOLD, WING_PARTS } from "../model/wingFields";
 import { FUSELAGES_PATH } from "./fuselageFile";
 
 const designPath = (id: string) => `/agents/designs/${id}.json`;
@@ -167,7 +169,12 @@ export const WHEN: Record<string, string> = {
   [OUTLINE.id]: "layout is not bwb",
   ...each([BREAK_SHARE.id, BREAK_CHORD.id, OUTER_SWEEP.id], BROKEN),
   ...each(
-    [BODY_SHAPE.id, ...Object.values(BODY).map(({ id }) => id), ...ids(FIN)],
+    [
+      BODY_SHAPE.id,
+      ...Object.values(BODY).map(({ id }) => id),
+      ...ids(FIN),
+      WING_HOLD.id,
+    ],
     "layout is conventional or canard"
   ),
   [BODY_SECTIONS.id]: "bodyShape is sections",
@@ -196,7 +203,7 @@ export const WHEN: Record<string, string> = {
   ),
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
-    [LIFT_LAYOUT, ...BOOM_FIELDS].map(({ id }) => id),
+    [LIFT_LAYOUT, WING_PARTS, BOOM_MOUNT, ...BOOM_FIELDS].map(({ id }) => id),
     "lift is separate or tilt"
   ),
   ...each(
@@ -209,6 +216,10 @@ export const WHEN: Record<string, string> = {
   ),
   ...each([HOVER_TIME_S.id, HOVER_FM.id], "launch is vtol"),
   [COST_LIFT.id]: "lift is separate or tilt",
+  ...each(
+    RUDDER_FIELDS.map(({ id }) => id),
+    "layout is conventional or canard, and lift is not tail-sitter"
+  ),
 };
 
 const ALL_COST_FIELDS = [
@@ -271,6 +282,7 @@ interface Entry {
 }
 
 const needOf = (id: string) => {
+  if (WHEN[id] && OPTIONAL.has(id)) return ` Optional, used when ${WHEN[id]}.`;
   if (WHEN[id]) return ` Needed when ${WHEN[id]}.`;
   return OPTIONAL.has(id) ? " Optional." : "";
 };
@@ -475,6 +487,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         ],
         "id"
       ),
+      ...[WING_HOLD, WING_PARTS, BOOM_MOUNT].map(entryOf),
       ...BOOM_FIELDS.map(entryOf),
       ...[SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(entryOf),
       ...[RIB_MATERIAL, RIB_GAP_BODY, RIB_GAP_TIP, RIB_THICKNESS].map(entryOf),
@@ -509,7 +522,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "cgForwardMm",
         [
           "Foremost balance point allowed, mm behind the leading edge of the wing root. Optional.",
-          "  Only from a stability analysis. Never estimate it.",
+          "  Leave out for the limit the app works out. Set it only from a stability analysis. Never estimate it.",
         ],
         "mm"
       ),
@@ -518,6 +531,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         ["Rearmost balance point allowed, in the same way."],
         "mm"
       ),
+      entryOf(CG_TARGET),
     ],
   },
   { title: "Control surfaces", entries: CONTROLS_FIELDS.map(entryOf) },
@@ -768,7 +782,7 @@ Links here are relative to the site that served this file.
 - Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
-- Stability of the whole aircraft. The static margin counts the wing and tail alone, and balance limits have to come from the person.
+- Stability of the whole aircraft. The static margin counts the wing and tail alone, and the balance limits are worked out from the same two surfaces unless the person gives their own.
 
 ## Smallest useful file
 

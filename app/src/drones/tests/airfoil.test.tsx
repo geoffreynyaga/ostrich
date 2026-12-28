@@ -104,24 +104,28 @@ test("chosen NACA 4412 produces a cambered wing in 3D mesh and STEP while keepin
     parts: equipment(draft, geometry, null),
     issues: [],
   });
-  const wingBody = assembly.bodies.find(({ name }) => name === "Wing")!;
+  const wingBodies = assembly.bodies.filter(
+    ({ name, skin }) =>
+      Boolean(skin) && /wing/i.test(name) && !/rib|spar|joint|tube/i.test(name)
+  );
+  expect(wingBodies.length).toBeGreaterThan(0);
   const tailBody = assembly.bodies.find(({ name }) => name === "Tailplane")!;
-  const skinZBounds = (skin: NonNullable<typeof wingBody.skin>) => {
-    const zs = skin.flatMap(({ points }) => points.flat().map(([, , z]) => z));
+  const skinZBounds = (skins: NonNullable<(typeof tailBody)["skin"]>) => {
+    const zs = skins.flatMap(({ points }) => points.flat().map(([, , z]) => z));
     return { min: Math.min(...zs), max: Math.max(...zs) };
   };
-  const stepWingZ = skinZBounds(wingBody.skin!);
+  const stepWingZ = skinZBounds(wingBodies.flatMap(({ skin }) => skin!));
   const stepTailZ = skinZBounds(tailBody.skin!);
   expect(stepWingZ.max).toBeGreaterThan(Math.abs(stepWingZ.min) * 2);
   expect((stepTailZ.max + stepTailZ.min) / 2).toBeCloseTo(tailSeat * 1000, 4);
 
   const step = cadStep(assembly);
   expect(step).toContain("B_SPLINE_SURFACE");
-  // Parse the Wing solid's CARTESIAN_POINTs directly from the STEP text and confirm upward camber.
-  const wingBlock = step.slice(
-    step.indexOf("MANIFOLD_SOLID_BREP('Fuselage'"),
-    step.indexOf("MANIFOLD_SOLID_BREP('Wing'")
-  );
+  // Parse the first Wing skin solid's CARTESIAN_POINTs directly from the STEP text and confirm upward camber.
+  const firstWingName = wingBodies[0].name;
+  const wingEnd = step.indexOf(`MANIFOLD_SOLID_BREP('${firstWingName}'`);
+  const wingStart = step.lastIndexOf("MANIFOLD_SOLID_BREP('", wingEnd - 1);
+  const wingBlock = step.slice(wingStart, wingEnd);
   const stepZs = [
     ...wingBlock.matchAll(/CARTESIAN_POINT\('',\([^,]+,[^,]+,([^)]+)\)\)/g),
   ].map(([, z]) => Number(z));
@@ -152,12 +156,18 @@ test("study file exports wing, tailplane, and fin airfoils with source, status, 
   const tailDefault = defaultFile.derived!.airfoils!.tailplane;
   const finDefault = defaultFile.derived!.airfoils!.fin;
   expect(tailDefault).toMatchObject({
-    name: "Symmetric NACA 4-digit",
+    name: "NACA 0012",
+    designation: "0012",
+    thickness: 0.12,
+    ownThickness: 0.12,
     chosen: false,
     default: true,
   });
   expect(finDefault).toMatchObject({
-    name: "Symmetric NACA 4-digit",
+    name: "NACA 0012",
+    designation: "0012",
+    thickness: 0.12,
+    ownThickness: 0.12,
     chosen: false,
     default: true,
   });
@@ -183,6 +193,22 @@ test("study file exports wing, tailplane, and fin airfoils with source, status, 
     ownThickness: 0.12,
     chosen: true,
     default: false,
+  });
+  expect(chosenFile.derived!.airfoils!.tailplane).toMatchObject({
+    name: "NACA 0012",
+    designation: "0012",
+    thickness: 0.12,
+    ownThickness: 0.12,
+    chosen: false,
+    default: true,
+  });
+  expect(chosenFile.derived!.airfoils!.fin).toMatchObject({
+    name: "NACA 0012",
+    designation: "0012",
+    thickness: 0.12,
+    ownThickness: 0.12,
+    chosen: false,
+    default: true,
   });
 });
 

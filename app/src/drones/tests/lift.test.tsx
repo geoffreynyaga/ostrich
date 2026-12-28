@@ -4,16 +4,18 @@ import userEvent from "@testing-library/user-event";
 
 import { geometryOf } from "../model/designFields";
 import { boomPairs } from "../model/boom";
-import {
-  equipment,
-  placement,
-  setupId,
-  type Part,
-} from "../model/equipment";
+import { equipment, placement, setupId, type Part } from "../model/equipment";
 import { evaluate, type Evaluation } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
 import { HARDWARE } from "../model/hardware";
-import { LIFT_ID, LIFT_SYSTEMS, thrustToWeight } from "../model/liftSystem";
+import {
+  drawnLift,
+  LIFT_ID,
+  LIFT_SYSTEMS,
+  liftChecks,
+  RECOMMENDED_HOVER_THRUST_RATIO,
+  thrustToWeight,
+} from "../model/liftSystem";
 import { clashes, drawnDiscClashes } from "../model/packaging";
 import type { Draft } from "../model/study";
 import { setStudyStore } from "../storage/studyStore";
@@ -148,7 +150,9 @@ test("both motors of a boom stay the same distance out", () => {
     [-0.9, -0.9],
     [0.9, 0.9],
   ];
-  expect(across(draftOf({ ...VTOL, hardwareId: KIT, ...moved }))).toEqual(saved);
+  expect(across(draftOf({ ...VTOL, hardwareId: KIT, ...moved }))).toEqual(
+    saved
+  );
   expect(across(draftOf({ ...TILT, ...moved }))).toEqual(saved);
   // A front position saved on its own by an older study.
   expect(
@@ -178,7 +182,10 @@ test.each(["1", "2", "3"])(
         const [front, rear] = left.map(({ point }) => point);
         expect(rear[0] - front[0]).toBeCloseTo(-2 * front[1], 8);
         expect(rear[1]).toBe(front[1]);
-        expect(right.map(({ point }) => point[1])).toEqual([-front[1], -front[1]]);
+        expect(right.map(({ point }) => point[1])).toEqual([
+          -front[1],
+          -front[1],
+        ]);
         expect(drawnDiscClashes(parts)).toEqual([]);
         const settled = parts.map((part) => ({ ...part, provisional: false }));
         const hits = clashes(draft, geometry, settled).filter(({ ids }) =>
@@ -212,10 +219,15 @@ test("moving a lift motor of an X layout moves all four out", () => {
     ...saved.map(({ id, point }) => placement(id, point, ["x", "z"]))
   );
   for (const id of ["lift1", "lift3"])
-    entries[`equipment.${id}.x`] = String(Number(entries[`equipment.${id}.x`]) + 200);
+    entries[`equipment.${id}.x`] = String(
+      Number(entries[`equipment.${id}.x`]) + 200
+    );
   const moved = lifts(draftOf({ ...x, ...entries }));
   moved.forEach(({ point, provisional }, i) => {
-    expect(Math.abs(point[1]) - Math.abs(saved[i].point[1])).toBeCloseTo(0.1, 4);
+    expect(Math.abs(point[1]) - Math.abs(saved[i].point[1])).toBeCloseTo(
+      0.1,
+      4
+    );
     expect(provisional).toBe(false);
   });
 });
@@ -253,7 +265,9 @@ test("the tilting pair is picked on Layout and only named on Equipment", async (
   expect(
     screen.getByRole("link", { name: "Tilting front rotors" })
   ).toHaveAttribute("href", `/drones/${study.id}/layout`);
-  expect(screen.queryByRole("radiogroup", { name: "Cruise motors" })).toBeNull();
+  expect(
+    screen.queryByRole("radiogroup", { name: "Cruise motors" })
+  ).toBeNull();
 });
 
 test("lift rotors start clear of the wing and of each other", () => {
@@ -295,15 +309,17 @@ test("the mass of the lift motors is counted once they are chosen", () => {
   expect(setupId(chosen)).not.toBe(setupId(without));
 });
 
-test("lift motors that are too weak or need another battery are not met", () => {
+test("lift motors that are too weak, below 2 or need another battery report the right finding", () => {
   const kit = HARDWARE.find(({ id }) => id === KIT)!;
   for (const system of LIFT_SYSTEMS) {
     const result = solved(
       draftOf({ ...VTOL, hardwareId: KIT, [LIFT_ID]: system.id })
     );
-    expect(found(result, "lift-thrust")).toBe(
-      thrustToWeight(system, result.takeoffKg) > 1 ? "met" : "not-met"
-    );
+    const ratio = thrustToWeight(system, result.takeoffKg);
+    let expected = "not-met";
+    if (ratio >= RECOMMENDED_HOVER_THRUST_RATIO) expected = "met";
+    else if (ratio > 1) expected = "warning";
+    expect(found(result, "lift-thrust")).toBe(expected);
     expect(found(result, "lift-supply")).toBe(
       system.volts === kit.battery.volts &&
         4 * system.test.amps <= (kit.battery.pulseA ?? kit.battery.maxA)
@@ -312,6 +328,193 @@ test("lift motors that are too weak or need another battery are not met", () => 
     );
     expect(result.comparable).toBe(false);
   }
+});
+
+test("liftChecks distinguishes ratios below 1, at 1, between 1 and 2, at 2 and above 2", () => {
+  const system = LIFT_SYSTEMS.find(({ id }) => id === LIFT)!;
+  const totalKg = 4 * system.test.thrustKg;
+  const check = (ratio: number) =>
+    liftChecks(system, null, totalKg / ratio).find(
+      ({ id }) => id === "lift-thrust"
+    )!;
+
+  expect(check(0.8).finding).toBe("not-met");
+  expect(check(1).finding).toBe("not-met");
+  expect(check(1.5).finding).toBe("warning");
+  expect(check(2).finding).toBe("met");
+  expect(check(2.5).finding).toBe("met");
+
+  // With tilting front motors, total thrust includes the front pair.
+  const kit = HARDWARE.find(({ id }) => id === KIT)!;
+  const tiltTotalKg = 2 * (system.test.thrustKg + kit.motor.testThrustG / 1000);
+  const tiltCheck = (ratio: number) =>
+    liftChecks(system, kit, tiltTotalKg / ratio, true).find(
+      ({ id }) => id === "lift-thrust"
+    )!;
+  expect(tiltCheck(0.9).finding).toBe("not-met");
+  expect(tiltCheck(1).finding).toBe("not-met");
+  expect(tiltCheck(1.6).finding).toBe("warning");
+  expect(tiltCheck(2).finding).toBe("met");
+  expect(tiltCheck(2.4).finding).toBe("met");
+});
+
+test("drawnLift prefers a set at 2 or more and falls back when none reaches 2", () => {
+  const kit12s = HARDWARE.find(({ battery }) => battery.volts === 44.4)!;
+  expect(drawnLift(kit12s, 20).id).toBe("vl6011-180-22-12s");
+
+  const kit6s = HARDWARE.find(({ id }) => id === KIT)!;
+  // At 10 kg, MN5008 6S gives 1.69× (only 6S set above 1, none reaches 2).
+  expect(drawnLift(kit6s, 10).id).toBe("mn5008-340-18-6s");
+  // At 30 kg, no 6S set lifts the aircraft, so it falls back to the largest 6S set.
+  expect(drawnLift(kit6s, 30).id).toBe("mn5008-340-18-6s");
+});
+
+test("a hover thrust warning appears under Warnings on Evidence without failing the check", async () => {
+  const study = testStudy({
+    ...FLYING_WING,
+    ...VTOL,
+    hardwareId: KIT,
+    [LIFT_ID]: LIFT,
+  });
+  const result = solved(study.draft);
+  const ratio = thrustToWeight(
+    LIFT_SYSTEMS.find(({ id }) => id === LIFT)!,
+    result.takeoffKg
+  );
+  expect(ratio).toBeGreaterThan(1);
+  expect(ratio).toBeLessThan(RECOMMENDED_HOVER_THRUST_RATIO);
+  expect(found(result, "lift-thrust")).toBe("warning");
+
+  renderDrones("/evidence", study);
+  const warningsHeading = await screen.findByRole("heading", {
+    name: "Warnings",
+  });
+  const section = warningsHeading.closest("section")!;
+  expect(within(section).getByText("Lift thrust above weight")).toBeVisible();
+});
+
+test("VTOL survey groups recommended 6S motors apart from other voltages", async () => {
+  const user = userEvent.setup();
+  renderDrones("/equipment", testStudy(survey));
+  const select = await screen.findByLabelText("Lift motors");
+  const groups = Array.from(select.querySelectorAll("optgroup")).map((g) => ({
+    label: g.label,
+    values: Array.from(g.querySelectorAll("option")).map((o) => o.value),
+  }));
+  expect(groups).toHaveLength(2);
+  expect(groups[0].label).toMatch(/^Recommended \(6S, 2× MTOW or more\)$/);
+  expect(groups[0].values).toEqual([LIFT]);
+  expect(groups[1].label).toBe("Other voltages (2× MTOW or more)");
+  expect(groups[1].values).not.toContain(LIFT);
+  expect(groups[1].label).not.toMatch(/Recommended/i);
+  // Total thrust meets the target, but the front pair carries more load.
+  expect(
+    screen.queryByText(/times the takeoff weight\. 2 is recommended\./)
+  ).toBeNull();
+  expect(screen.getByText(/The cause is motor position/)).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("checkbox", { name: /Show motors below MTOW/ })
+  );
+  const afterGroups = Array.from(select.querySelectorAll("optgroup")).map(
+    (g) => g.label
+  );
+  expect(afterGroups).toContain("Cannot lift MTOW");
+});
+
+test("choosing a motor between 1 and 2 warns without blocking, and 1 or less stays too weak", async () => {
+  const user = userEvent.setup();
+  const study = testStudy({ ...FLYING_WING, ...VTOL, hardwareId: KIT });
+  const { rows } = renderDrones("/equipment", study);
+  const select = await screen.findByLabelText("Lift motors");
+
+  // With 6S battery on FLYING_WING (~14 kg), MN5008 6S is between 1 and 2,
+  // while 12S/14S motors are at other voltages and must not be labelled Recommended.
+  const groups = Array.from(select.querySelectorAll("optgroup")).map((g) => ({
+    label: g.label,
+    values: Array.from(g.querySelectorAll("option")).map((o) => o.value),
+  }));
+  expect(groups.map((g) => g.label)).toEqual([
+    "Below recommendation (6S, 1–2× MTOW)",
+    "Other voltages (2× MTOW or more)",
+    "Other voltages (1–2× MTOW)",
+  ]);
+  expect(groups[0].values).toEqual([LIFT]);
+  expect(
+    screen.getByText(/No 6S lift motor set in the catalogue reaches 2 times/)
+  ).toBeVisible();
+
+  await user.selectOptions(select, LIFT);
+  expect(
+    await screen.findByText(/times the takeoff weight\. 2 is recommended\./)
+  ).toBeVisible();
+  await vi.waitFor(() =>
+    expect(rows.get(study.id)?.draft.choices[LIFT_ID]).toBe(LIFT)
+  );
+
+  // Help tooltip explains the recommendation without citing Gundlach or Raymer.
+  await user.hover(
+    screen.getByRole("button", { name: "Help for Lift motors" })
+  );
+  const tip = await screen.findByRole("tooltip");
+  expect(tip).toHaveTextContent(/2\.2 to 2\.8/);
+  expect(tip).toHaveTextContent(/sea level/i);
+  expect(tip).toHaveTextContent(/altitude and heat/i);
+  expect(tip).not.toHaveTextContent(/Gundlach|Raymer/i);
+
+  // Selecting a motor at or below 1 keeps the "too weak" message.
+  await user.click(
+    screen.getByRole("checkbox", { name: /Show motors below MTOW/ })
+  );
+  await user.selectOptions(select, "mn3508-380-15-6s");
+  expect(await screen.findByText(/too weak/)).toBeVisible();
+  expect(screen.queryByText(/2 is recommended\./)).toBeNull();
+});
+
+test("tilting front motors count towards hover thrust groups and warning in LiftPicker", async () => {
+  const user = userEvent.setup();
+  // With KIT (AT5220 6S, 4.98 kg bench thrust each) on the front and MN5008 6S
+  // (4.215 kg each) at the rear, total is 18.39 kg vs ~13.9 kg MTOW (~1.32×).
+  const study = testStudy({
+    ...FLYING_WING,
+    ...VTOL,
+    lift: "tilt",
+    hardwareId: KIT,
+  });
+  renderDrones("/equipment", study);
+  const select = await screen.findByLabelText("Rear lift motors");
+  await user.selectOptions(select, LIFT);
+  expect(
+    await screen.findByText(
+      /All 4 rotors lift 1\.\d+ times the takeoff weight\. 2 is recommended\./
+    )
+  ).toBeVisible();
+});
+
+test("when no lift motor set in the catalogue reaches 2, says so plainly and offers the others", async () => {
+  // Heavy payload pushes estimated MTOW past half of VL1040's 157.2 kg total thrust,
+  // leaving sets between 1 and 2 available while none reaches 2.
+  const study = testStudy({
+    ...FLYING_WING,
+    ...VTOL,
+    payloadMass: "50",
+    reserveShare: "",
+  });
+  renderDrones("/equipment", study);
+  const select = await screen.findByLabelText("Lift motors");
+  expect(
+    screen.getByText(
+      /No lift motor set in the catalogue reaches 2 times this estimated MTOW\./
+    )
+  ).toBeVisible();
+  const labels = Array.from(select.querySelectorAll("optgroup")).map(
+    (g) => g.label
+  );
+  expect(labels).toEqual(["Below recommendation (1–2× est. MTOW)"]);
+  const values = within(select)
+    .getAllByRole("option")
+    .map((o) => (o as HTMLOptionElement).value);
+  expect(values).toContain("vl1040-150-32-14s");
 });
 
 test("lift motors are chosen on Equipment", async () => {
@@ -355,9 +558,10 @@ test("lift motors below MTOW stay hidden until the user asks to show them", asyn
 
 test("a confirmed layout with all lift rotors aft of the CG fails hover balance", () => {
   const draft = draftOf(survey);
-  const fails = () => solved(draft).evidence.some(
-    item => item.id === "hover-balance" && item.finding === "not-met"
-  );
+  const fails = () =>
+    solved(draft).evidence.some(
+      (item) => item.id === "hover-balance" && item.finding === "not-met"
+    );
   expect(fails()).toBe(false);
   draft.choices["equipment.lift0.x"] = "450";
   draft.choices["equipment.lift2.x"] = "450";
@@ -367,11 +571,18 @@ test("a confirmed layout with all lift rotors aft of the CG fails hover balance"
 
 test("VTOL layout adjusts H/X layout and independent front, rear and boom dimensions", async () => {
   const user = userEvent.setup();
-  const study = testStudy({ ...FLYING_WING, ...VTOL, hardwareId: KIT, [LIFT_ID]: LIFT });
+  const study = testStudy({
+    ...FLYING_WING,
+    ...VTOL,
+    hardwareId: KIT,
+    [LIFT_ID]: LIFT,
+  });
   const { rows } = renderDrones("/equipment", study);
 
   await user.click(await screen.findByRole("button", { name: "VTOL layout" }));
-  expect(screen.getByRole("radiogroup", { name: "Cruise motors" })).toBeVisible();
+  expect(
+    screen.getByRole("radiogroup", { name: "Cruise motors" })
+  ).toBeVisible();
 
   const frontInput = screen.getByRole("textbox", { name: /^Front motors/ });
   const rearInput = screen.getByRole("textbox", { name: /^Rear motors/ });
@@ -419,7 +630,9 @@ test("Motors falls back to initial sizing estimated MTOW when mission weights ha
   renderDrones("/equipment", study);
   expect(await screen.findByText("Estimated MTOW")).toBeVisible();
   expect(
-    screen.getByText(/Initial sizing estimate\. Updates once detailed mission weights close\./)
+    screen.getByText(
+      /Initial sizing estimate\. Updates once detailed mission weights close\./
+    )
   ).toBeVisible();
   const select = screen.getByLabelText("Lift motors");
   const texts = within(select)

@@ -33,6 +33,32 @@ export function stationsOf(
   return stations;
 }
 
+/** Leading edge and chord at `y`, on the straight edges between stations. */
+export function stationAt(stations: Station[], y: number): Station {
+  const index = Math.max(
+    1,
+    stations.findIndex((station) => station.y >= y - 1e-9)
+  );
+  const [a, b] = [stations[index - 1], stations[index]];
+  const share = (y - a.y) / (b.y - a.y);
+  return {
+    y,
+    x: a.x + share * (b.x - a.x),
+    chord: a.chord + share * (b.chord - a.chord),
+  };
+}
+
+/** The part of a half wing from one distance out to another. */
+export const stationsBetween = (
+  stations: Station[],
+  from: number,
+  to: number
+): Station[] => [
+  stationAt(stations, from),
+  ...stations.filter(({ y }) => y > from + 1e-9 && y < to - 1e-9),
+  stationAt(stations, to),
+];
+
 /** Sums `part` over the panels lying outboard of `fromY`. */
 function overPanels(
   stations: Station[],

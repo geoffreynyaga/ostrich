@@ -86,12 +86,32 @@ function disposeObjectTree(root: T.Object3D) {
   });
 }
 
+/** The allowed range of the balance point, in metres aft of the datum. */
+export interface BalanceLimitMark {
+  forward: number | null;
+  aft: number | null;
+  /** What is wrong, in a few words. Null inside the limits. */
+  alert: string | null;
+}
+
 interface MarkerSpec {
   position: AeroPoint;
   label: string;
   color: number;
   accent?: boolean;
 }
+
+const markerBall = (
+  { position, color }: MarkerSpec,
+  { referenceSpanM }: VlmSolution
+) => {
+  const ball = new T.Mesh(
+    new T.SphereGeometry(Math.max(0.015, referenceSpanM * 0.012), 18, 14),
+    new T.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.1 })
+  );
+  ball.position.set(...position);
+  return ball;
+};
 
 /** The aircraft's outside in one plain colour, for showing how it moves. */
 function buildShellGroup(shell: AeroPoint[][]): T.Group {
@@ -118,7 +138,8 @@ function buildLatticeGroup(
   solution: VlmSolution,
   comparison: VlmSolution | null,
   options: LatticeDisplayOptions,
-  cgX?: number | null
+  cgX?: number | null,
+  alert?: string | null
 ): { group: T.Group; markers: MarkerSpec[] } {
   const group = new T.Group();
   const { panels } = solution;
@@ -149,16 +170,7 @@ function buildLatticeGroup(
       baseVertex + 3
     );
 
-    gridEdges.push(
-      ...c0,
-      ...c1,
-      ...c1,
-      ...c2,
-      ...c2,
-      ...c3,
-      ...c3,
-      ...c0
-    );
+    gridEdges.push(...c0, ...c1, ...c1, ...c2, ...c2, ...c3, ...c3, ...c0);
 
     const [a, bPt] = panel.boundVortex;
     vortexLines.push(...a, ...bPt);
@@ -253,7 +265,6 @@ function buildLatticeGroup(
     group.add(new T.LineSegments(compGeom, compMat));
   }
 
-  const markerRadius = Math.max(0.015, solution.referenceSpanM * 0.012);
   const markers: MarkerSpec[] = [
     {
       position: [solution.neutralX, 0, 0],
@@ -262,32 +273,23 @@ function buildLatticeGroup(
     },
   ];
   if (cgX !== undefined && cgX !== null && Number.isFinite(cgX)) {
+    const wrong =
+      Boolean(alert) ||
+      (solution.staticMargin !== null && solution.staticMargin < 0);
     markers.push({
       position: [cgX, 0, 0],
-      label: "Balance",
-      color:
-        solution.staticMargin !== null && solution.staticMargin < 0
-          ? 0xe8452b
-          : 0x2b5b84,
-      accent: solution.staticMargin !== null && solution.staticMargin < 0,
+      label: alert ?? "Balance",
+      color: wrong ? 0xe8452b : 0x2b5b84,
+      accent: wrong,
     });
   }
 
-  markers.forEach((marker) => {
-    const sphere = new T.Mesh(
-      new T.SphereGeometry(markerRadius, 18, 14),
-      new T.MeshStandardMaterial({
-        color: marker.color,
-        roughness: 0.35,
-        metalness: 0.1,
-      })
-    );
-    sphere.position.set(...marker.position);
-    group.add(sphere);
-  });
-
+  group.add(...markers.map((marker) => markerBall(marker, solution)));
   return { group, markers };
 }
+
+/** Half the length of a limit line, as a share of the span. */
+const LIMIT_REACH = 0.06;
 
 interface ViewerState {
   solution: VlmSolution;
@@ -295,6 +297,28 @@ interface ViewerState {
   options: LatticeDisplayOptions;
   cgX?: number | null;
   shell?: AeroPoint[][];
+  balance?: BalanceLimitMark | null;
+}
+
+/** The aircraft's outside, with the balance point seen through it when wrong. */
+function shellWithAlert({ shell, solution, cgX, balance }: ViewerState): {
+  group: T.Group;
+  markers: MarkerSpec[];
+} {
+  const group = buildShellGroup(shell!);
+  if (!balance?.alert || typeof cgX !== "number") return { group, markers: [] };
+  const marker: MarkerSpec = {
+    position: [cgX, 0, 0],
+    label: balance.alert,
+    color: 0xe8452b,
+    accent: true,
+  };
+  const ball = markerBall(marker, solution);
+  ball.material.depthTest = false;
+  ball.material.transparent = true;
+  ball.renderOrder = 20;
+  group.add(ball);
+  return { group, markers: [marker] };
 }
 
 function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
@@ -336,6 +360,7 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
 
   let model = new T.Group();
   let markers: MarkerSpec[] = [];
+  let limitLines: [AeroPoint, AeroPoint][] = [];
   let currentCamera: LatticeCamera | null = null;
   let extent = 1;
   let centre = new T.Vector3();
@@ -377,12 +402,27 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
     ctx.clearRect(0, 0, width, height);
 
     const project = ([x, y, z]: AeroPoint) => {
-      const v = new T.Vector3(x, y, z).project(camera);
+      const v = new T.Vector3(x, y, z)
+        .applyMatrix4(model.matrixWorld)
+        .project(camera);
       return {
         x: ((1 + v.x) * width) / 2,
         y: ((1 - v.y) * height) / 2,
       };
     };
+
+    ctx.strokeStyle = "#b7361f";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    limitLines.forEach(([from, to]) => {
+      const a = project(from);
+      const b = project(to);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
 
     markers.forEach((marker, idx) => {
       const pt = project(marker.position);
@@ -391,7 +431,10 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
       }
       const offsetY = idx === 0 ? -36 : 36;
       const offsetX = idx === 0 ? 22 : -22;
-      const lx = Math.max(66, Math.min(width - 66, pt.x + offsetX));
+      ctx.font = "600 13px Figtree, system-ui, sans-serif";
+      const textWidth = ctx.measureText(marker.label).width;
+      const room = textWidth / 2 + 20;
+      const lx = Math.max(room, Math.min(width - room, pt.x + offsetX));
       const ly = Math.max(24, Math.min(height - 24, pt.y + offsetY));
 
       ctx.beginPath();
@@ -401,8 +444,6 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
       ctx.lineTo(lx, ly);
       ctx.stroke();
 
-      ctx.font = "600 13px Figtree, system-ui, sans-serif";
-      const textWidth = ctx.measureText(marker.label).width;
       const padX = 8;
       const boxW = textWidth + padX * 2;
       const boxH = 22;
@@ -448,9 +489,11 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
     const point = new T.Vector3();
     const mat = new T.Matrix4();
     model.traverse((o) => {
-      if (
-        !(o instanceof T.Mesh || o instanceof T.Line || o instanceof T.LineSegments)
-      )
+      if (!(
+        o instanceof T.Mesh ||
+        o instanceof T.Line ||
+        o instanceof T.LineSegments
+      ))
         return;
       if (o.userData.isWake) return;
       mat.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld);
@@ -496,13 +539,25 @@ function createVlmViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
       scene.remove(model);
       disposeObjectTree(model);
 
+      const { balance, cgX } = next;
+      const reach = next.solution.referenceSpanM * LIMIT_REACH;
+      limitLines =
+        typeof cgX === "number" && balance && (!next.shell || balance.alert)
+          ? [balance.forward, balance.aft]
+              .filter((x) => x !== null)
+              .map((x) => [
+                [x, -reach, 0],
+                [x, reach, 0],
+              ])
+          : [];
       const built = next.shell
-        ? { group: buildShellGroup(next.shell), markers: [] }
+        ? shellWithAlert(next)
         : buildLatticeGroup(
             next.solution,
             next.comparison,
             next.options,
-            next.cgX
+            next.cgX,
+            next.balance?.alert
           );
       model = built.group;
       markers = built.markers;
@@ -578,11 +633,13 @@ function PlanformFallback({
   comparison,
   options,
   cgX,
+  alert,
 }: {
   solution: VlmSolution;
   comparison: VlmSolution | null;
   options: LatticeDisplayOptions;
   cgX?: number | null;
+  alert?: string | null;
 }) {
   const { viewBox, panels, wakeLines, compPanels } = useMemo(() => {
     const allPts: AeroPoint[] = [];
@@ -618,8 +675,7 @@ function PlanformFallback({
       }`,
       panels: solution.panels,
       wakeLines: options.showWake ? solution.wakeLines : [],
-      compPanels:
-        options.showComparison && comparison ? comparison.panels : [],
+      compPanels: options.showComparison && comparison ? comparison.panels : [],
     };
   }, [comparison, options.showComparison, options.showWake, solution]);
 
@@ -679,16 +735,21 @@ function PlanformFallback({
             strokeWidth={strokeW}
           />
         ))}
-        <circle
-          cx={0}
-          cy={solution.neutralX}
-          r={strokeW * 4}
-          fill="#14171a"
-        />
+        <circle cx={0} cy={solution.neutralX} r={strokeW * 4} fill="#14171a" />
         {cgX !== undefined && cgX !== null && Number.isFinite(cgX) ? (
-          <circle cx={0} cy={cgX} r={strokeW * 4} fill="#2b5b84" />
+          <circle
+            cx={0}
+            cy={cgX}
+            r={strokeW * 4}
+            fill={alert ? "#e8452b" : "#2b5b84"}
+          />
         ) : null}
       </svg>
+      {alert ? (
+        <p className="m-0 mt-1 text-copy font-semibold text-accent-dark">
+          {alert}
+        </p>
+      ) : null}
       <p className="m-0 mt-1 text-small text-ink-muted">
         3D is not available in this browser.
       </p>
@@ -702,6 +763,7 @@ export function VortexLatticeScene({
   comparison = null,
   options,
   cgX,
+  balance,
   shell,
   pose,
   heightClass = "h-[420px] lg:h-[480px]",
@@ -710,6 +772,7 @@ export function VortexLatticeScene({
   comparison?: VlmSolution | null;
   options: LatticeDisplayOptions;
   cgX?: number | null;
+  balance?: BalanceLimitMark | null;
   /** Faces of the aircraft, drawn plain in place of the lattice. */
   shell?: AeroPoint[][];
   pose?: AircraftPose;
@@ -734,8 +797,15 @@ export function VortexLatticeScene({
   }, []);
 
   useEffect(() => {
-    viewerRef.current?.update({ solution, comparison, options, cgX, shell });
-  }, [cgX, comparison, options, shell, solution]);
+    viewerRef.current?.update({
+      solution,
+      comparison,
+      options,
+      cgX,
+      shell,
+      balance,
+    });
+  }, [balance, cgX, comparison, options, shell, solution]);
 
   useEffect(() => {
     if (pose) viewerRef.current?.pose(pose);
@@ -763,6 +833,7 @@ export function VortexLatticeScene({
           comparison={comparison}
           options={options}
           cgX={cgX}
+          alert={balance?.alert}
         />
       ) : (
         <div ref={hostRef} className="relative h-full w-full">

@@ -1,6 +1,6 @@
 import { BOOM_FIELDS } from "./boom";
 import { CONSTRAINT_FIELDS } from "./constraints";
-import { CONTROLS_FIELDS } from "./controls";
+import { controlFields } from "./controlFields";
 import { costFieldsFor } from "./cost";
 import { DRAG_FIELDS } from "./dragBuildup";
 import { ENVELOPE_FIELDS } from "./envelope";
@@ -18,7 +18,7 @@ import {
 import { sectionsInvalid, sectionsProblem } from "./bodySections";
 import { configurationConflicts, type Conflict } from "./components";
 import { AIRFOIL, airfoilProblem, selectedAirfoil } from "./airfoil";
-import { designFields } from "./designFields";
+import { designFields, hasBody } from "./designFields";
 import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
@@ -51,6 +51,7 @@ import {
   timeRequirement,
   timeUnit,
 } from "./timeFields";
+import { BOOM_MOUNT, WING_HOLD, WING_PARTS } from "./wingFields";
 
 /** Every field this mission needs, given the choices made so far. */
 export function requiredFields(draft: Draft): FieldSpec[] {
@@ -135,15 +136,26 @@ export function missionConflicts(draft: Draft): Conflict[] {
   ];
 }
 
+/** How the wings are built and fixed, where there is a choice. */
+export const wingFieldsOf = (draft: Draft): FieldSpec[] => [
+  ...(hasBody(draft) ? [WING_HOLD] : []),
+  ...(hasLiftRotors(draft) ? [WING_PARTS, BOOM_MOUNT] : []),
+];
+
+/** Those of them that nobody has settled yet. */
+export const waitingWing = (draft: Draft): FieldSpec[] =>
+  wingFieldsOf(draft).filter((field) => problemWith(draft, field));
+
 /** Every entry this study has in use, given the choices made so far. */
 export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...requiredFields(draft),
   ...designFields(draft),
   AIRFOIL,
   ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
+  ...wingFieldsOf(draft),
   ...sparFields(draft),
   ...ribFields(draft),
-  ...CONTROLS_FIELDS,
+  ...controlFields(draft),
   ...activeSizingGroups(draft)
     .flatMap(({ fields }) => fields)
     .filter((field) => field.kind === "number"),

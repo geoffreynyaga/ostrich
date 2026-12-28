@@ -14,7 +14,6 @@ import type { Draft } from "./study";
 import {
   bendingMpa,
   stiffnessNm2,
-  tubeKg,
   tubeOf,
   tubeOptions,
   type Tube,
@@ -48,7 +47,7 @@ export const SPAR_OUTER: NumberField = {
   label: "Spar outside diameter",
   unit: "mm",
   schema: positive,
-  hint: "One straight tube in each half of the wing, from the centreline to the tip at a quarter of the chord. It has to fit inside the wing all the way.",
+  hint: "One straight tube in each wing, at a quarter of the chord out to the tip. It begins at the skin of the body when the wings are held by frames, and at the centreline when a tube runs through. It has to fit inside the wing all the way.",
   cite: `${KEANE}, sections 14.1 and 14.2`,
 };
 export const SPAR_WALL: NumberField = {
@@ -93,15 +92,8 @@ export const readSpar = (draft: Draft): TubeReading | { status: "none" } => {
 
 const QUARTER = 0.25;
 
-/**
- * The right half of the spar, from the centreline to the tip, in metres. It
- * lies midway between the upper and lower surface at each end.
- */
-export function sparLine({
-  airfoil,
-  stations,
-  dihedralDeg,
-}: Surface): [Point, Point] {
+/** The right spar axis, following the camber line at quarter chord at each end. */
+function sparAxis({ airfoil, stations, dihedralDeg }: Surface): [Point, Point] {
   const up = camberAt(airfoil, QUARTER);
   const root = stations[0];
   const tip = stations[stations.length - 1];
@@ -115,26 +107,39 @@ export function sparLine({
   ];
 }
 
+/** The point of the right spar `y` metres out. */
+export function sparAt(wing: Surface, y: number): Point {
+  const [from, to] = sparAxis(wing);
+  return from.map((n, i) => n + ((to[i] - n) * y) / to[1]) as Point;
+}
+
+/** The right spar, from where it begins to the tip, in metres. */
+export const sparLine = (wing: Surface): [Point, Point] => [
+  sparAt(wing, wing.hold?.sparFrom ?? 0),
+  sparAxis(wing)[1],
+];
+
 /** Something with a place in metres and a size in mm. */
-interface Solid {
+export interface Solid {
   point: Point;
   sizeMm: Point | null;
 }
 
-/** A box around the stretch of the spar that lies abreast of `part`. */
-export function sparBox(
-  wing: Surface,
+/** A box around the stretch of a right-hand tube that lies abreast of `part`. */
+export function tubeBox(
+  [from, to]: [Point, Point],
   outerMm: number,
   { point: [, y], sizeMm }: Solid
 ): Solid | null {
   if (!sizeMm) return null;
-  const [from, to] = sparLine(wing);
   const reach = sizeMm[1] / 2000;
-  const near = Math.max(0, Math.abs(y) - reach);
+  const near = Math.max(from[1], Math.abs(y) - reach);
   const far = Math.min(to[1], Math.abs(y) + reach);
   if (near >= far) return null;
   const [a, b] = [near, far].map((out) =>
-    from.map((n, axis) => n + ((to[axis] - n) * out) / to[1])
+    from.map(
+      (n, axis) => n + ((to[axis] - n) * (out - from[1])) / (to[1] - from[1])
+    )
   );
   return {
     point: [(a[0] + b[0]) / 2, y, (a[2] + b[2]) / 2],
@@ -146,6 +151,20 @@ export function sparBox(
   };
 }
 
+/** The strips of the wing outboard of `from`, the first one cut short there. */
+export function stripsBeyond(wing: Surface, strips: Strip[], from: number) {
+  let edge = 0;
+  return strips.flatMap(({ surface, y, width }, index) => {
+    if (surface !== wing.id) return [];
+    const inner = edge;
+    edge += width;
+    if (edge <= from) return [];
+    return inner >= from
+      ? [{ index, y, width }]
+      : [{ index, y: (from + edge) / 2, width: edge - from }];
+  });
+}
+
 const STEPS = 60;
 const ELLIPSE_SAMPLES = 72;
 const FIT_HALVINGS = 28;
@@ -155,7 +174,7 @@ const FIT_HALVINGS = 28;
  * `y = const`, as two orthogonal axes in (x, z) and their semi-lengths.
  */
 export function sparPlaneAxes(wing: Surface) {
-  const [from, to] = sparLine(wing);
+  const [from, to] = sparAxis(wing);
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   const dz = to[2] - from[2];
@@ -224,10 +243,14 @@ export function sparRoom(wing: Surface, thickness: number) {
   const plane = sparPlaneAxes(wing);
   const heightsAt = sectionHeights(wing.airfoil, thickness);
   const { from, to } = plane;
+  const start = sparLine(wing)[0][1];
   const stations = [
     ...new Set([
-      ...Array.from({ length: STEPS + 1 }, (_, step) => (to[1] * step) / STEPS),
-      ...wing.stations.map(({ y }) => y),
+      ...Array.from(
+        { length: STEPS + 1 },
+        (_, step) => start + ((to[1] - start) * step) / STEPS
+      ),
+      ...wing.stations.map(({ y }) => y).filter((y) => y > start),
     ]),
   ].sort((a, b) => a - b);
   return stations
@@ -250,8 +273,9 @@ export function sparRoom(wing: Surface, thickness: number) {
 }
 
 /**
- * Bending of a uniform spar held at the centreline. Each strip of lift is a
- * point force, and what the forces do adds up. Keane et al., Table 14.1.
+ * Bending of a uniform spar held where it begins, at the skin of the body or on
+ * the centreline. Each strip of lift is a point force, and what the forces do
+ * adds up. Keane et al., Table 14.1.
  */
 export function sparLoad(
   tube: Tube,
@@ -262,23 +286,21 @@ export function sparLoad(
 ) {
   const [from, to] = sparLine(wing);
   const lengthM = Math.hypot(...to.map((n, i) => n - from[i]));
-  const longer = lengthM / to[1];
+  const longer = lengthM / (to[1] - from[1]);
   const stiffness = stiffnessNm2(tube);
   let momentNm = 0;
   let tipM = 0;
-  strips.forEach(({ surface, y, width }, i) => {
-    if (surface !== wing.id) return;
-    const force = loadFactor * newtonsPerMetre[i] * width;
-    const out = y * longer;
+  for (const { index, y, width } of stripsBeyond(wing, strips, from[1])) {
+    const force = loadFactor * newtonsPerMetre[index] * width;
+    const out = (y - from[1]) * longer;
     momentNm += force * out;
     tipM += (force * out ** 2 * (3 * lengthM - out)) / (6 * stiffness);
-  });
+  }
+  return { momentNm, tipMm: tipM * 1000, ...strengthUsed(tube, momentNm) };
+}
+
+/** Stress in the tube at `momentNm`, and the share of its strength that takes. */
+export function strengthUsed(tube: Tube, momentNm: number) {
   const stressMpa = bendingMpa(tube, momentNm);
-  return {
-    momentNm,
-    stressMpa,
-    share: stressMpa / tube.material.strengthMpa,
-    tipMm: tipM * 1000,
-    kg: 2 * tubeKg(tube, lengthM),
-  };
+  return { stressMpa, share: stressMpa / tube.material.strengthMpa };
 }

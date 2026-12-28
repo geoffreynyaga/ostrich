@@ -74,7 +74,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
       title="Airfoil section"
       hint={{
         label: "Airfoil section",
-        body: "The Clark Y, or any NACA 4- or 5-digit section by its number. The drawing is at the section thickness of the wing: a thicker or thinner entry changes the thickness and keeps the camber line. The zero-lift angle and pitching moment come from thin-airfoil theory, measured from the line between the leading and trailing edges. Reflexed sections such as 23112 suit tailless flying wings. The tail surfaces have a symmetric section.",
+        body: "The Clark Y, or any NACA 4- or 5-digit section by its number. The drawing is at the section thickness of the wing: a thicker or thinner entry changes the thickness and keeps the camber line. The zero-lift angle and pitching moment come from thin-airfoil theory, measured from the line between the leading and trailing edges. Reflexed sections such as 23112 suit tailless flying wings. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).",
         cite: "UIUC Airfoil Coordinates Database, CLARK Y AIRFOIL; NACA Reports 460 and 610; Abbott and von Doenhoff, Theory of Wing Sections",
       }}
     >

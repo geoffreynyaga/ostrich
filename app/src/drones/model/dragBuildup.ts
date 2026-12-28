@@ -27,7 +27,7 @@ import {
   selectedLift,
 } from "./liftSystem";
 import { envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
-import { perimeterOf } from "./section";
+import { perimeterOf, surfaceThickness } from "./section";
 import { CRUISE_SPEED, FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
 
@@ -241,12 +241,13 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
     const exposed = surface.vertical
       ? sideArea(surface.stations, 0)
       : trueArea(2 * sideArea(surface.stations, covered), surface.dihedralDeg);
-    const swet = perimeterOf(surface.airfoil, tc) * exposed;
+    const surfaceTc = surfaceThickness(surface, tc);
+    const swet = perimeterOf(surface.airfoil, surfaceTc) * exposed;
     const re = (rho * speedMps * mac) / mu;
     const cf = mixedSkinFriction(re, mach, wingLam);
     const { maxThicknessPosition } = airfoilSection(surface.airfoil);
     const ff = surfaceFormFactor(
-      tc,
+      surfaceTc,
       maxThicknessPosition,
       mach,
       surfaceMidSweepDeg(surface)

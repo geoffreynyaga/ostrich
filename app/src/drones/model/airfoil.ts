@@ -28,7 +28,7 @@ export const AIRFOIL: AirfoilField = {
   kind: "airfoil",
   step: "airfoil",
   label: "Airfoil",
-  hint: "Shape of the wing section. Section thickness makes it thicker or thinner and keeps its camber. The tailplane, foreplane and fin have a symmetric section.",
+  hint: "Shape of the wing section. Section thickness makes it thicker or thinner and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).",
 };
 
 export interface AirfoilPreset {

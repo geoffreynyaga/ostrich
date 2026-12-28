@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
 import {
-  geometryOf,
-  type Geometry,
-  type Surface,
-} from "../model/designFields";
+  controlLines,
+  controlSurfaces,
+  servosOnHinge,
+  type ControlSurface,
+} from "../model/controlSurfaces";
+import { geometryOf, type Geometry } from "../model/designFields";
 import {
   axisKeys,
   enteredAxes,
@@ -42,26 +44,26 @@ import {
   tiltsFront,
 } from "../model/liftSystem";
 import { roughMasses } from "../model/starts";
-import type { Point } from "../model/mesh";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import { changeDriveCount, changeEngineMount } from "../model/powerSystem";
-import { readRibs, ribFaces, ribPlan } from "../model/ribs";
+import { readRibs, ribFaces, ribSets } from "../model/ribs";
 import { firstEstimate } from "../model/sizing";
 import {
   BSFC_G_KWH,
   PROPULSION_TYPE,
   USABLE_SHARE,
 } from "../model/sizingFields";
-import { readSpar, sparLine } from "../model/spar";
+import { readSpar } from "../model/spar";
 import type { Draft } from "../model/study";
-import type { Tube } from "../model/tube";
+import { torquePegs, wingTubes } from "../model/wingBuild";
 import { hasChanges, saveRevision } from "../model/revisions";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
+import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
 import { EnginePicker } from "../ui/EnginePicker";
@@ -79,6 +81,7 @@ import { RibSize } from "../ui/RibSize";
 import { SparSize } from "../ui/SparSize";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
+import { WingJoints } from "../ui/WingJoints";
 import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
 
 /** Height of the section menu over the drawing, in pixels. */
@@ -132,6 +135,7 @@ type Section =
   | "payload"
   | "electronics"
   | "booms"
+  | "joints"
   | "spar"
   | "ribs"
   | "balance";
@@ -143,6 +147,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "payload", label: "Payload" },
   { id: "electronics", label: "Electronics" },
   { id: "booms", label: "Booms" },
+  { id: "joints", label: "Wing joints" },
   { id: "spar", label: "Spar" },
   { id: "ribs", label: "Ribs" },
   { id: "balance", label: "Balance" },
@@ -156,28 +161,39 @@ function sectionOf({ kind, group }: Part): Section {
   return group === "Payload" ? "payload" : "electronics";
 }
 
-const sparHalves = (wing: Surface, { outerMm, material }: Tube) => {
-  const [from, to] = sparLine(wing);
-  return [1, -1].map((side) => ({
-    from,
-    to: [to[0], side * to[1], to[2]] as Point,
-    outerMm,
-    material: material.id,
-  }));
-};
+/** The spars, a rear tube and the pegs as they are drawn, estimates included. */
+function wingTubing(draft: Draft, geometry: Geometry, parts: Part[]) {
+  if (!geometry.wing) return [];
+  const spar = readSpar(draft);
+  return [
+    ...(spar.status === "ok"
+      ? wingTubes(geometry, parts, spar.tube.outerMm).map((tube) => ({
+          ...tube,
+          material: spar.tube.material.id,
+        }))
+      : []),
+    ...torquePegs(geometry).map((peg) => ({ ...peg, material: "nylon" })),
+  ];
+}
 
 /** The ribs as they are drawn, estimates included. */
-function plates(draft: Draft, geometry: Geometry, parts: Part[]) {
-  const { wing, body, thickness } = geometry;
+function plates(
+  draft: Draft,
+  geometry: Geometry,
+  parts: Part[],
+  controls: ControlSurface[]
+) {
+  const { body, thickness } = geometry;
   const reading = readRibs(draft);
-  if (reading.status !== "ok" || !wing || !thickness) return undefined;
+  if (reading.status !== "ok" || !thickness) return undefined;
   const { ribs } = reading;
-  const plan = ribPlan(wing, body, parts, ribs);
-  if (plan.status !== "ok") return undefined;
-  return {
-    faces: ribFaces(wing, thickness, plan.places, ribs),
-    material: ribs.material.id,
-  };
+  const faces = ribSets(draft, geometry, parts, ribs, controls).flatMap(
+    ({ on, plan }) =>
+      plan.status === "ok"
+        ? ribFaces(on, thickness, plan.places, ribs, body)
+        : []
+  );
+  return faces.length ? { faces, material: ribs.material.id } : undefined;
 }
 
 /** Where everything inside the aircraft goes, what it weighs and where it balances. */
@@ -272,8 +288,12 @@ export function EquipmentStep() {
   };
   const exact = useMemo(() => geometryOf(draft), [draft]);
   const cruise = useCruiseLift(exact);
-  const spar = readSpar(starts.preview);
-  const ribs = plates(starts.preview, geometry, parts);
+  const tubes = wingTubing(starts.preview, geometry, parts);
+  const balanceAlerts = useBalanceAlerts({ motors: true });
+  const { mark, shortfalls } = useBalanceMarks();
+  const controls = controlSurfaces(starts.preview, geometry);
+  const ribs = plates(starts.preview, geometry, parts, controls);
+  const onHinge = servosOnHinge(controls, parts);
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
   const pending = parts.filter((part) => part.provisional);
@@ -320,7 +340,7 @@ export function EquipmentStep() {
 
   const lifted = hasLiftRotors(draft);
   const petrol = isPetrol(draft);
-  const alerts: ReactNode[] = [];
+  const alerts: ReactNode[] = [...(balanceAlerts ?? [])];
   if (lifted && !selectedLift(draft))
     alerts.push(
       <Todo
@@ -397,6 +417,16 @@ export function EquipmentStep() {
         }
       >
         Propellers overlap: {crossing[0].message}
+      </Todo>
+    );
+  if (onHinge.length > 0)
+    alerts.push(
+      <Todo key="hinge">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {onHinge.map(({ id: servo, message }) => (
+            <li key={servo}>{message}</li>
+          ))}
+        </ul>
       </Todo>
     );
   if (hits.length > 0)
@@ -616,7 +646,9 @@ export function EquipmentStep() {
     ) : (
       <PanelSection title="Payload">
         <p className="m-0 mb-2.5">This aircraft carries no payload.</p>
-        <ButtonLink to={`/drones/${study.id}/payload`}>Go to Payload</ButtonLink>
+        <ButtonLink to={`/drones/${study.id}/payload`}>
+          Go to Payload
+        </ButtonLink>
       </PanelSection>
     ),
     electronics: (
@@ -646,7 +678,8 @@ export function EquipmentStep() {
       </>
     ),
     booms: <BoomSize parts={parts} />,
-    spar: <SparSize geometry={exact} cruise={cruise} />,
+    joints: <WingJoints geometry={exact} parts={parts} cruise={cruise} />,
+    spar: <SparSize geometry={exact} parts={parts} cruise={cruise} />,
     ribs: <RibSize geometry={exact} parts={parts} />,
     balance: (
       <>
@@ -670,14 +703,18 @@ export function EquipmentStep() {
       title="Equipment"
       bleed={drawable}
       alerts={alerts.length ? alerts : null}
-      summary={section === "balance" ? [
-        {
-          label: landing ? "Mass at landing" : "Mass at launch",
-          value: total === null ? null : massLabel(total),
-        },
-        { label: "Balance at launch", value: aft(cgs[0]) },
-        { label: "Balance at landing", value: aft(cgs[1]) },
-      ] : []}
+      summary={
+        section === "balance"
+          ? [
+              {
+                label: landing ? "Mass at landing" : "Mass at launch",
+                value: total === null ? null : massLabel(total),
+              },
+              { label: "Balance at launch", value: aft(cgs[0]) },
+              { label: "Balance at landing", value: aft(cgs[1]) },
+            ]
+          : []
+      }
       rail={
         drawable && section === "balance" ? (
           <Segmented
@@ -695,7 +732,9 @@ export function EquipmentStep() {
             The equipment goes inside the airframe, so it needs the wing
             dimensions and section thickness first.
           </p>
-          <ButtonLink to={`/drones/${study.id}/design`}>Go to Design</ButtonLink>
+          <ButtonLink to={`/drones/${study.id}/design`}>
+            Go to Design
+          </ButtonLink>
         </Unavailable>
       ) : (
         <>
@@ -707,12 +746,13 @@ export function EquipmentStep() {
               {...shown}
               roomTop={ROOM_TOP}
               skin={skin}
-              tubes={
-                spar.status === "ok"
-                  ? sparHalves(geometry.wing, spar.tube)
-                  : undefined
-              }
+              tubes={tubes}
               ribs={ribs}
+              hinges={controlLines(
+                controls,
+                geometry.thickness!,
+                geometry.body
+              )}
               material={draft.choices.material}
               selected={selected.id}
               tag={
@@ -721,6 +761,8 @@ export function EquipmentStep() {
                   : `${selected.name}, ${massLabel(selected.kg)}`
               }
               cg={cg}
+              balance={mark}
+              shortfalls={shortfalls}
               rail={rail}
               onSelect={select}
               onMove={(name, point) => {
@@ -730,8 +772,8 @@ export function EquipmentStep() {
               fallback={
                 <div className="flex h-full items-center px-4 lg:pl-[252px] lg:pr-[352px]">
                   <Unavailable>
-                    This browser cannot draw in 3D. Choose a part in the list
-                    to place it by number.
+                    This browser cannot draw in 3D. Choose a part in the list to
+                    place it by number.
                   </Unavailable>
                 </div>
               }
@@ -751,7 +793,10 @@ export function EquipmentStep() {
             <PartsLegend
               parts={parts}
               selected={selected.id}
-              flagged={[...hits, ...crossing].flatMap(({ ids }) => ids)}
+              flagged={[
+                ...[...hits, ...crossing].flatMap(({ ids }) => ids),
+                ...onHinge.map(({ id: servo }) => servo),
+              ]}
               cg={cg !== null}
               onSelect={select}
             />

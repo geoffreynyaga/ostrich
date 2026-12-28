@@ -9,6 +9,7 @@ import { useAerodynamicsLab } from "../../components/aerodynamics/useAerodynamic
 import type { LatticeDisplayOptions } from "../../components/aerodynamics/VortexLatticeScene";
 import { toText } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
+import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { useAerodynamicsSeed } from "./useAerodynamicsSeed";
@@ -23,6 +24,8 @@ export function AerodynamicsStep() {
     showComparison: true,
   });
 
+  const alerts = useBalanceAlerts();
+  const { mark } = useBalanceMarks();
   const { seed, missing, cgMissing } = useAerodynamicsSeed();
   const lab = useAerodynamicsLab(`drone-${study.id}`, seed);
   const baseline = lab.result?.baseline ?? null;
@@ -55,6 +58,7 @@ export function AerodynamicsStep() {
       <AerodynamicsLabCanvas
         result={lab.result}
         cgX={seed.cgX}
+        balance={mark}
         display={display}
         onDisplayChange={setDisplay}
         assumptions="Attached flow at small angles, without friction, stall or the body. The tail has a symmetric section at zero incidence."
@@ -70,6 +74,7 @@ export function AerodynamicsStep() {
     <StepFrame
       step="aerodynamics"
       title={title}
+      alerts={alerts}
       summary={
         baseline
           ? [

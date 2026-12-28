@@ -67,6 +67,7 @@
   "searchReach": "20",
   "searchMethod": "evolution",
   "spanLimit": "2.71",
+  "wingHold": "tubes",
   "sparMaterial": "carbon",
   "sparOuter": "14",
   "sparWall": "1",

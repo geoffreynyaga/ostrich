@@ -1,7 +1,16 @@
 import { airfoilSection } from "../../domain/airfoil";
 
 /** The tailplane, foreplane and fin, whichever airfoil the wing has. */
-export const TAIL_AIRFOIL = "0010";
+export const TAIL_AIRFOIL = "0012";
+
+/** Thickness-to-chord ratio of the symmetric NACA 0012 tail surfaces. */
+export const TAIL_THICKNESS = 0.12;
+
+/** Thickness-to-chord ratio drawn on `surface`: the wing uses `wingThickness`, tail surfaces use 12% (NACA 0012). */
+export const surfaceThickness = (
+  surface: { id: string },
+  wingThickness: number
+): number => (surface.id === "wing" ? wingThickness : TAIL_THICKNESS);
 
 /** Pieces along the chord that make a section look smooth on screen. */
 export const SMOOTH_SECTION = 40;

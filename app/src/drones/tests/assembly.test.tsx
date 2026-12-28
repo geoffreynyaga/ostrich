@@ -13,7 +13,8 @@ import { evaluate } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
 import { HARDWARE } from "../model/hardware";
 import { withAssemblyOf } from "../model/objectives";
-import { batteryTravel, bodyRail, clashes, cgLimits } from "../model/packaging";
+import { cgRange } from "../model/balanceLimits";
+import { batteryTravel, bodyRail, clashes } from "../model/packaging";
 import { changeDriveCount } from "../model/powerSystem";
 import { briefOf, reviewProposal } from "../model/proposals";
 import { referenceDimensions } from "../model/referenceAirframes";
@@ -136,9 +137,18 @@ test("battery travel intersects launch and landing moments and removes obstacles
     [-200, -100],
     [100, 200],
   ]);
-  expect(cgLimits(writeChoices(limits, { cgForwardMm: "250" }))).toBeNull();
   expect(
-    batteryTravel({ ...limits, provisional: ["cgAftMm"] }, geometry, loads)
+    cgRange(writeChoices(limits, { cgForwardMm: "250" }), geometry)
+  ).toMatchObject({ crossed: true });
+  expect(
+    cgRange({ ...limits, provisional: ["cgAftMm"] }, geometry)
+  ).toMatchObject({ typed: { forward: true, aft: false } });
+  expect(
+    batteryTravel(
+      { ...limits, provisional: ["cgAftMm"] },
+      { ...geometry, wing: null },
+      loads
+    )
   ).toBeNull();
 });
 

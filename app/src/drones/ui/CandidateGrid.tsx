@@ -1,3 +1,4 @@
+import { controlSurfaces } from "../model/controlSurfaces";
 import { geometryOf } from "../model/designFields";
 import { writeChoices } from "../model/fields";
 import type { SearchRun } from "../state/useSearch";
@@ -15,17 +16,18 @@ export function CandidateGrid({
   onSelect: (index: number) => void;
 }) {
   const { best, unbeaten } = run.state ?? { best: [], unbeaten: [] };
-  const shapes = best.map((candidate) => ({
-    candidate,
-    geometry: geometryOf(writeChoices(run.spec.draft, candidate.choices)),
-  }));
+  const shapes = best.map((candidate) => {
+    const draft = writeChoices(run.spec.draft, candidate.choices);
+    const geometry = geometryOf(draft);
+    return { candidate, geometry, controls: controlSurfaces(draft, geometry) };
+  });
   const reach = Math.max(
     ...shapes.map(({ geometry }) => planReach(geometry)),
     0
   );
   return (
     <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 xl:grid-cols-4">
-      {shapes.map(({ candidate, geometry }) => (
+      {shapes.map(({ candidate, geometry, controls }) => (
         <li key={candidate.index}>
           <button
             type="button"
@@ -35,6 +37,7 @@ export function CandidateGrid({
           >
             <PlanView
               geometry={geometry}
+              controls={controls}
               reach={reach}
               label={`Design ${candidate.index} from above`}
             />

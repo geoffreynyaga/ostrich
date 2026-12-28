@@ -1,6 +1,7 @@
 import { useAtomValue } from "jotai";
 import { lazy, Suspense, useMemo, useState } from "react";
 
+import { controlLines, controlSurfaces } from "../model/controlSurfaces";
 import type { Geometry } from "../model/designFields";
 import { equipment } from "../model/equipment";
 import type { Point } from "../model/mesh";
@@ -8,6 +9,7 @@ import { roughMasses } from "../model/starts";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "./AirframeView";
+import { useBalanceMarks } from "./BalanceAlerts";
 import type { LiftCurve } from "./AircraftScene";
 import { DesignFigure } from "./DesignFigure";
 import { Unavailable } from "./Unavailable";
@@ -71,7 +73,13 @@ export function DesignViews({
       ).filter(({ kind }) => kind === "motor" || kind === "lift"),
     [study.draft, geometry, result, starts]
   );
+  const { check, mark, shortfalls } = useBalanceMarks();
+  const cg = check?.cgs[0] ?? null;
   const { thickness } = geometry;
+  const controls = useMemo(
+    () => controlSurfaces(starts.preview, geometry),
+    [starts, geometry]
+  );
   const solid = isSolid(view.name);
 
   let figure = (
@@ -86,6 +94,9 @@ export function DesignViews({
         geometry={geometry}
         view={view.name === "Top" ? "plan" : "front"}
         parent={parent}
+        cg={cg}
+        balance={mark}
+        controls={controls}
       />
     );
   else if (thickness !== null)
@@ -96,8 +107,16 @@ export function DesignViews({
           skin="solid"
           material={study.draft.choices.material}
           lift={lifting && lift ? lift : undefined}
-          marks={lifting ? marks : undefined}
+          marks={
+            lifting
+              ? marks?.filter(({ text }) => !mark?.alert || text !== "Balance")
+              : undefined
+          }
+          cg={cg}
+          balance={mark}
+          shortfalls={shortfalls}
           geometry={geometry}
+          hinges={controlLines(controls, thickness, geometry.body)}
           parent={parent}
           parts={motors}
           view={view}

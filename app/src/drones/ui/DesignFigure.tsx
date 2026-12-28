@@ -1,4 +1,5 @@
 import { usePlanDimensions } from "./PlanDimensions";
+import { controlPlan, type ControlSurface } from "../model/controlSurfaces";
 import {
   BODY,
   FOREPLANE,
@@ -12,8 +13,13 @@ import {
 } from "../model/designFields";
 import { toText } from "../model/fields";
 import { bodyCutAt, bodyCuts, bodyLoop, cutRing } from "../model/geometry";
-import { seatOf } from "../model/mesh";
-import { sectionLoop, SMOOTH_SECTION } from "../model/section";
+import { seatOf, type Point } from "../model/mesh";
+import type { BalanceMark } from "./sceneBalance";
+import {
+  sectionLoop,
+  SMOOTH_SECTION,
+  surfaceThickness,
+} from "../model/section";
 
 const WIDTH = 900;
 const HEIGHT = 500;
@@ -26,10 +32,12 @@ const partsOf = ({ surfaces, wing }: Geometry) =>
 const tipOf = ({ stations }: Surface) => stations[stations.length - 1];
 
 /** Lowest and highest point of a section from its chord line, over the chord. */
-function depthOf({ airfoil }: Surface, thickness: number): [number, number] {
-  const heights = sectionLoop(airfoil, thickness, SMOOTH_SECTION).map(
-    ([, z]) => z
-  );
+function depthOf(part: Surface, thickness: number): [number, number] {
+  const heights = sectionLoop(
+    part.airfoil,
+    surfaceThickness(part, thickness),
+    SMOOTH_SECTION
+  ).map(([, z]) => z);
   return [Math.min(...heights), Math.max(...heights)];
 }
 
@@ -90,15 +98,93 @@ function frontLoops(body: Body): [number, number][][] {
   });
 }
 
+const CG_RADIUS = 7;
+/** Half the length of a limit line, in the units of the drawing. */
+const LIMIT_REACH = 26;
+
+/** The balance point from above, with its allowed range and any alert. */
+function PlanBalance({
+  x,
+  y,
+  mark,
+  down,
+}: {
+  x: number;
+  y: number;
+  mark: BalanceMark;
+  down: (metres: number) => number;
+}) {
+  const { forward, aft, alert } = mark;
+  const colour = alert ? "#e8452b" : "#14171a";
+  const r = CG_RADIUS;
+  const limits = [forward, aft].filter((limit) => limit !== null);
+  return (
+    <g pointerEvents="none">
+      {forward !== null && aft !== null && forward < aft ? (
+        <rect
+          x={x - LIMIT_REACH}
+          y={down(forward)}
+          width={2 * LIMIT_REACH}
+          height={down(aft) - down(forward)}
+          fill="#f1f0ec"
+        />
+      ) : null}
+      <path
+        d={limits
+          .map((at) => `M${x - LIMIT_REACH} ${down(at)}h${2 * LIMIT_REACH}`)
+          .join("")}
+        stroke="#b7361f"
+        strokeWidth="1.6"
+        strokeDasharray="5 3"
+      />
+      <circle
+        cx={x}
+        cy={y}
+        r={r}
+        fill="#fff"
+        stroke={colour}
+        strokeWidth="1.4"
+      />
+      <path
+        d={`M${x} ${y}V${y - r}A${r} ${r} 0 0 1 ${x + r} ${y}ZM${x} ${y}V${
+          y + r
+        }A${r} ${r} 0 0 1 ${x - r} ${y}Z`}
+        fill={colour}
+      />
+      {alert ? (
+        <text
+          x={x + LIMIT_REACH + 8}
+          y={y + 4}
+          fill="#b7361f"
+          fontWeight="600"
+          stroke="#fdfcfa"
+          strokeWidth="4"
+          paintOrder="stroke"
+        >
+          {alert}
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
 /** A dimensioned plan or front view. `parent` is drawn behind at one scale. */
 export function DesignFigure({
   geometry,
   view,
   parent,
+  cg,
+  balance,
+  controls = [],
 }: {
   geometry: Geometry;
   view: "plan" | "front";
+  /** Drawn on the plan only. */
+  controls?: ControlSurface[];
   parent?: Geometry;
+  /** Shown from above only. */
+  cg?: Point | null;
+  balance?: BalanceMark | null;
 }) {
   const { wing } = geometry;
   const { dimension, editor, gapMode } = usePlanDimensions(geometry);
@@ -247,6 +333,23 @@ export function DesignFigure({
                 pointerEvents="none"
               />
             )}
+            <path
+              data-controls=""
+              d={[
+                ...controlPlan(controls).map(
+                  (line) =>
+                    `M${line.map(([x, y]) => `${across(y)} ${down(x)}`).join("L")}`
+                ),
+                ...controls.flatMap(({ on, hinge }) =>
+                  on.vertical && hinge
+                    ? [`M${centre - 6} ${down(hinge[0][0])}h12`]
+                    : []
+                ),
+              ].join("")}
+              fill="none"
+              stroke="#14171a"
+              pointerEvents="none"
+            />
             {dimension(
               SPAN,
               tip.y * 2,
@@ -295,6 +398,14 @@ export function DesignFigure({
                 centre,
                 scale * position.side
               )}
+            {cg && balance ? (
+              <PlanBalance
+                x={across(cg[1])}
+                y={down(cg[0])}
+                mark={balance}
+                down={down}
+              />
+            ) : null}
           </>
         ) : (
           <>

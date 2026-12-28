@@ -48,10 +48,6 @@ export const RAYMER_RUDDER_MARGIN_DEG = 20;
  */
 export const CRAB_WINDOW_RAD = 0.24;
 
-/** The bracket the crab angle is searched over, radians. Wide enough to
- * guarantee a sign change; far too wide to plot. */
-export const CRAB_SEARCH_RAD = 1.2;
-
 export interface RudderInputs {
   /** Workbook B2 — vertical tail area, m². */
   verticalTailAreaM2: number;

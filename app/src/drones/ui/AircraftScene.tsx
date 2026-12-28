@@ -5,7 +5,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import type { Geometry } from "../model/designFields";
-import { bodyLoop, bodyWidthAt, raisedTailX } from "../model/geometry";
+import { bodyLoop, raisedTailX } from "../model/geometry";
 import {
   meshOf,
   outlinesOf,
@@ -18,7 +18,13 @@ import { boomPairs } from "../model/boom";
 import { aboveBoom, drawnSize, type Part } from "../model/equipment";
 import { liftsInHover } from "../model/hover";
 import { toText } from "../model/fields";
+import { bodyFrames, jointFittings } from "../model/wingBuild";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
+import {
+  createBalanceOverlay,
+  type BalanceMark,
+  type MotorMark,
+} from "./sceneBalance";
 import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
 import {
   createFloor,
@@ -52,6 +58,8 @@ type Props = {
   tubes?: { from: Point; to: Point; outerMm: number; material: string }[];
   /** Plates across the wing. */
   ribs?: { faces: Face[]; material: string };
+  /** Hinge and ends of each control surface, as lines over the skin. */
+  hinges?: Point[][];
   /** Pixels at the top that a menu covers. */
   roomTop?: number;
   /** Points named on the drawing. */
@@ -69,6 +77,10 @@ type Props = {
   /** Written beside the selected part. */
   tag?: string;
   cg?: Point | null;
+  /** Allowed range of that point, and what is wrong with it. */
+  balance?: BalanceMark | null;
+  /** Lift motors that are short of thrust. */
+  shortfalls?: MotorMark[];
   onSelect?: (id: string) => void;
   /** Keeps the battery on its line along the body. */
   rail?: boolean;
@@ -273,6 +285,7 @@ function createScene(host: HTMLDivElement, props: Props) {
   controls.dampingFactor = 0.12;
   controls.zoomToCursor = true;
   const overlay = createOverlay(host);
+  const balanceOverlay = createBalanceOverlay(overlay.layer);
   const sun = new T.DirectionalLight(0xffffff, 1.7);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -287,8 +300,9 @@ function createScene(host: HTMLDivElement, props: Props) {
     plates = new T.Group(),
     washes = new T.Group(),
     curves = new T.Group(),
+    hinges = new T.Group(),
     ruler = new T.Group();
-  scene.add(floor, shell, gear, tubes, plates, washes, curves, ruler);
+  scene.add(floor, shell, gear, tubes, plates, washes, curves, hinges, ruler);
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
@@ -435,6 +449,17 @@ function createScene(host: HTMLDivElement, props: Props) {
           const seen = turn.set(x, y, z).applyQuaternion(back);
           return new T.Vector2(seen.x, -seen.y);
         }),
+      }
+    );
+    balanceOverlay.draw(
+      current.cg ?? null,
+      current.balance ?? null,
+      current.shortfalls ?? [],
+      {
+        onScreen: (point) => onScreen(turn.set(...point)),
+        spanM: span,
+        side: current.view.name === "Side",
+        top: current.view.name === "Top",
       }
     );
   }
@@ -664,17 +689,43 @@ function createScene(host: HTMLDivElement, props: Props) {
       layTube(from, to, boomMm, boomMaterial);
     }
   }
+  /** Ribs, and what holds the parts of the wing to each other and the body. */
   function layPlates() {
     dispose(plates);
-    if (!current.ribs) return;
-    const { faces, material } = current.ribs;
-    const ribs = new T.Mesh(
-      surfaceOf("wing", faces, patternMetres(material)),
-      solidSkin(material)
+    const { geometry, parts, ribs } = current;
+    const fittings = [
+      ...jointFittings(geometry, parts),
+      ...bodyFrames(geometry),
+    ];
+    for (const { faces, material } of [...(ribs ? [ribs] : []), ...fittings]) {
+      const skin = solidSkin(material);
+      // A joint piece shares its surface with the wing, so it is drawn on top.
+      skin.polygonOffset = true;
+      skin.polygonOffsetFactor = -1;
+      const solid = new T.Mesh(
+        surfaceOf("wing", faces, patternMetres(material)),
+        skin
+      );
+      solid.castShadow = true;
+      solid.receiveShadow = true;
+      plates.add(solid);
+    }
+  }
+  function layHinges() {
+    // The ink is shared, so only the shapes are let go.
+    hinges.children.forEach((line) =>
+      (line as LineSegments2).geometry.dispose()
     );
-    ribs.castShadow = true;
-    ribs.receiveShadow = true;
-    plates.add(ribs);
+    hinges.clear();
+    for (const path of current.hinges ?? []) {
+      const line = path.map((point) => new T.Vector3(...point));
+      hinges.add(
+        ...strokes(
+          line.slice(1).flatMap((point, i) => [line[i], point]),
+          front
+        )
+      );
+    }
   }
   function layTube(
     from: T.Vector3,
@@ -731,27 +782,16 @@ function createScene(host: HTMLDivElement, props: Props) {
     surface.setAttribute("uv", new T.Float32BufferAttribute(cloth, 2));
     return surface;
   }
-  /** Cuts that take the top off the body and the wing out of it. */
-  function openings(id: string, { body, wing }: Geometry) {
-    if (!body) return {};
-    if (id === "body") {
-      const top = new T.Plane(new T.Vector3(0, 0, -1), 0);
-      const tail = raisedTailX(body);
-      if (tail === null) return { clippingPlanes: [top] };
-      // A raised tail stays whole, since the tail surfaces stand on it.
-      return {
-        clipIntersection: true,
-        clippingPlanes: [top, new T.Plane(new T.Vector3(1, 0, 0), -tail)],
-      };
-    }
-    if (id !== "wing" || !wing) return {};
-    const [{ chord }] = wing.stations;
-    const inside = bodyWidthAt(body, chord / 2) / 2;
+  /** Cuts that take the top off the body. */
+  function openings(id: string, { body }: Geometry) {
+    if (!body || id !== "body") return {};
+    const top = new T.Plane(new T.Vector3(0, 0, -1), 0);
+    const tail = raisedTailX(body);
+    if (tail === null) return { clippingPlanes: [top] };
+    // A raised tail stays whole, since the tail surfaces stand on it.
     return {
       clipIntersection: true,
-      clippingPlanes: [1, -1].map(
-        (side) => new T.Plane(new T.Vector3(0, side, 0), -inside)
-      ),
+      clippingPlanes: [top, new T.Plane(new T.Vector3(1, 0, 0), -tail)],
     };
   }
   function layShell(next: Props) {
@@ -969,6 +1009,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     }
     layTubes();
     layPlates();
+    layHinges();
     layWashes();
     layCurves();
     layGround();
@@ -978,6 +1019,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     if (next.cg) {
       cg.position.set(...next.cg);
       cg.scale.setScalar(unit * 0.55);
+      cg.material.color.set(next.balance?.alert ? 0xe8452b : 0xffffff);
     }
     if (initial) resize();
     else if (aimed) aim(next.view.name);
