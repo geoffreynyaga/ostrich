@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Hint, type HintSpec } from "../../components/sheet/Hint";
 import { evaluateFlight, type Evaluation } from "../model/evaluate";
 import { isLocked, toText, writeChoices } from "../model/fields";
 import { packCells, selectedHardware } from "../model/hardware";
@@ -7,6 +8,7 @@ import {
   LIFT_ROTORS,
   liftMotors,
   LIFT_SYSTEMS,
+  RECOMMENDED_HOVER_THRUST_RATIO,
   selectedLift,
   thrustToWeight,
   tiltsFront,
@@ -19,6 +21,13 @@ import { SELECT } from "./controls";
 import { massLabel } from "./PartsList";
 import { massAndSize, Specs } from "./Specs";
 
+const liftHint = (tilts: boolean): HintSpec => ({
+  label: tilts ? "Rear lift motors" : "Lift motors",
+  body: `Total static hover thrust of at least ${RECOMMENDED_HOVER_THRUST_RATIO} times the takeoff weight is recommended for control, wind, climb and uneven rotor loading. It is a recommendation, not a hard limit. Bench thrust is measured at sea level, and altitude and heat reduce it.`,
+  typical:
+    "T-MOTOR's sizing advice for its VL lift motors works out to 2.2 to 2.8 times takeoff weight.",
+});
+
 interface LiftOption {
   system: LiftSystem;
   totalThrustKg: number | null;
@@ -28,6 +37,7 @@ interface LiftOption {
   /** No aircraft mass closes with these motors. */
   failed?: boolean;
   fits: boolean;
+  recommended: boolean;
 }
 
 function liftOptionLabel(
@@ -82,6 +92,7 @@ export function LiftPicker({
           ratio: null,
           isEstimate: false,
           fits: false,
+          recommended: false,
         };
       }
       const totalThrustKg =
@@ -99,6 +110,7 @@ export function LiftPicker({
           ratio,
           isEstimate: false,
           fits: ratio > 1,
+          recommended: ratio >= RECOMMENDED_HOVER_THRUST_RATIO,
         };
       }
       if (evaluation.status === "failed")
@@ -110,6 +122,7 @@ export function LiftPicker({
           isEstimate: false,
           failed: true,
           fits: false,
+          recommended: false,
         };
       const estimate = firstEstimate(candidate);
       if (estimate.status === "ok") {
@@ -121,6 +134,7 @@ export function LiftPicker({
           ratio,
           isEstimate: true,
           fits: ratio > 1,
+          recommended: ratio >= RECOMMENDED_HOVER_THRUST_RATIO,
         };
       }
       return {
@@ -130,101 +144,169 @@ export function LiftPicker({
         ratio: null,
         isEstimate: false,
         fits: false,
+        recommended: false,
       };
     });
   }, [flightDraft, front, tilts]);
 
   const canFilter = options.some(({ ratio }) => ratio !== null);
-  const usingEstimate = canFilter && options.every((o) => o.ratio === null || o.isEstimate);
+  const usingEstimate =
+    canFilter && options.every((o) => o.ratio === null || o.isEstimate);
+  const mtowShort = usingEstimate ? "est. MTOW" : "MTOW";
+  const mtowLong = usingEstimate ? "estimated MTOW" : "MTOW";
   const fitting = canFilter ? options.filter(({ fits }) => fits) : options;
+  const recommendedAny = canFilter
+    ? options.filter(({ recommended }) => recommended)
+    : [];
+  const belowRecommendedAny = canFilter
+    ? options.filter(({ fits, recommended }) => fits && !recommended)
+    : [];
   const belowMtow = canFilter ? options.filter(({ fits }) => !fits) : [];
   const active = options.find(({ system }) => system === lift);
 
-  const matched = battery
-    ? fitting.filter(({ system }) => system.volts === battery.volts)
-    : fitting;
-  const otherVoltages = battery
-    ? fitting.filter(({ system }) => system.volts !== battery.volts)
+  const cells = battery ? packCells(battery.volts) : null;
+  const recommendedMatched = battery
+    ? recommendedAny.filter(({ system }) => system.volts === battery.volts)
+    : recommendedAny;
+  const belowRecommendedMatched = battery
+    ? belowRecommendedAny.filter(({ system }) => system.volts === battery.volts)
+    : belowRecommendedAny;
+  const otherRecommended = battery
+    ? recommendedAny.filter(({ system }) => system.volts !== battery.volts)
+    : [];
+  const otherBelowRecommended = battery
+    ? belowRecommendedAny.filter(({ system }) => system.volts !== battery.volts)
     : [];
 
   const ratio =
     lift && result && (front || !tilts)
       ? thrustToWeight(lift, result.takeoffKg, front)
-      : active?.ratio ?? null;
+      : (active?.ratio ?? null);
   const ratioIsEstimate = !result && Boolean(active?.isEstimate);
+  const belowRecommendedSelected =
+    ratio !== null && ratio > 1 && ratio < RECOMMENDED_HOVER_THRUST_RATIO;
   const count = liftMotors(draft);
   const motor = lift?.sources[0];
 
-  let primaryOptions = fitting.map((option) =>
-    liftOptionElement(option, tilts)
-  );
-  if (battery && otherVoltages.length > 0) {
-    primaryOptions = [
-      ...(matched.length > 0
+  const group = (key: string, label: string, items: LiftOption[]) =>
+    items.length > 0 ? (
+      <optgroup key={key} label={label}>
+        {items.map((option) => liftOptionElement(option, tilts))}
+      </optgroup>
+    ) : null;
+
+  let primaryOptions: ReactNode[];
+  if (!canFilter) {
+    const matched = battery
+      ? options.filter(({ system }) => system.volts === battery.volts)
+      : options;
+    const otherVoltages = battery
+      ? options.filter(({ system }) => system.volts !== battery.volts)
+      : [];
+    primaryOptions =
+      battery && otherVoltages.length > 0
         ? [
-            <optgroup
-              key="matched"
-              label={`Matches ${packCells(battery.volts)}S battery`}
-            >
-              {matched.map((option) => liftOptionElement(option, tilts))}
-            </optgroup>,
+            group("matched", `Matches ${cells}S battery`, matched),
+            group("other-voltages", "Other voltages", otherVoltages),
           ]
-        : []),
-      <optgroup key="other-voltages" label="Other voltages">
-        {otherVoltages.map((option) => liftOptionElement(option, tilts))}
-      </optgroup>,
-    ];
-  } else if (
-    fitting.length > 0 &&
-    (showAll || (active && !active.fits && canFilter))
-  ) {
+        : options.map((option) => liftOptionElement(option, tilts));
+  } else if (battery) {
     primaryOptions = [
-      <optgroup key="supports-mtow" label="Supports MTOW">
-        {fitting.map((option) => liftOptionElement(option, tilts))}
-      </optgroup>,
+      group(
+        "recommended-matched",
+        `Recommended (${cells}S, ${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort} or more)`,
+        recommendedMatched
+      ),
+      group(
+        "below-recommended-matched",
+        `Below recommendation (${cells}S, 1–${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort})`,
+        belowRecommendedMatched
+      ),
+      group(
+        "other-recommended",
+        `Other voltages (${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort} or more)`,
+        otherRecommended
+      ),
+      group(
+        "other-below-recommended",
+        `Other voltages (1–${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort})`,
+        otherBelowRecommended
+      ),
+    ];
+  } else {
+    primaryOptions = [
+      group(
+        "recommended",
+        `Recommended (${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort} or more)`,
+        recommendedAny
+      ),
+      group(
+        "below-recommended",
+        `Below recommendation (1–${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort})`,
+        belowRecommendedAny
+      ),
     ];
   }
 
   return (
     <div className="mb-3 text-copy">
-      <label className="block">
-        <span className="mb-1.5 block text-ink">
+      <div className="mb-1.5 flex items-center gap-2">
+        <label htmlFor={LIFT_ID} className="text-ink">
           {tilts ? "Rear lift motors" : "Lift motors"}
-        </span>
-        <select
-          className={`w-full ${SELECT}`}
-          value={lift?.id ?? ""}
-          aria-invalid={!lift}
-          disabled={locked}
-          onChange={(event) => write({ [LIFT_ID]: event.target.value })}
-        >
-          <option value="" disabled>
-            Choose {tilts ? "rear lift motors" : "lift motors"}
-          </option>
-          {primaryOptions}
-          {canFilter && !showAll && active && !active.fits ? (
-            <optgroup
-              label={
-                active.failed
-                  ? "Selected, no mass closes"
-                  : "Selected, below MTOW"
-              }
-            >
-              {liftOptionElement(active, tilts)}
-            </optgroup>
-          ) : null}
-          {canFilter && showAll && belowMtow.length > 0 ? (
-            <optgroup label="Below MTOW">
-              {belowMtow.map((option) => liftOptionElement(option, tilts))}
-            </optgroup>
-          ) : null}
-        </select>
-      </label>
+        </label>
+        <Hint inputId={LIFT_ID} spec={liftHint(tilts)} />
+      </div>
+      <select
+        id={LIFT_ID}
+        className={`w-full ${SELECT}`}
+        value={lift?.id ?? ""}
+        aria-invalid={!lift}
+        disabled={locked}
+        onChange={(event) => write({ [LIFT_ID]: event.target.value })}
+      >
+        <option value="" disabled>
+          Choose {tilts ? "rear lift motors" : "lift motors"}
+        </option>
+        {primaryOptions}
+        {canFilter && !showAll && active && !active.fits ? (
+          <optgroup
+            label={
+              active.failed
+                ? "Selected, no mass closes"
+                : `Selected, cannot lift ${mtowShort}`
+            }
+          >
+            {liftOptionElement(active, tilts)}
+          </optgroup>
+        ) : null}
+        {canFilter && showAll && belowMtow.length > 0 ? (
+          <optgroup label={`Cannot lift ${mtowShort}`}>
+            {belowMtow.map((option) => liftOptionElement(option, tilts))}
+          </optgroup>
+        ) : null}
+      </select>
 
       {canFilter && fitting.length === 0 ? (
         <p className="m-0 mt-1.5 text-small text-accent-dark">
-          No lift motor set in the catalogue can lift this{" "}
-          {usingEstimate ? "estimated MTOW" : "MTOW"}.
+          No lift motor set in the catalogue can lift this {mtowLong}.
+        </p>
+      ) : null}
+
+      {canFilter && fitting.length > 0 && recommendedAny.length === 0 ? (
+        <p className="m-0 mt-1.5 text-small text-ink-body">
+          No lift motor set in the catalogue reaches{" "}
+          {RECOMMENDED_HOVER_THRUST_RATIO} times this {mtowLong}.
+        </p>
+      ) : null}
+
+      {canFilter &&
+      fitting.length > 0 &&
+      recommendedAny.length > 0 &&
+      battery &&
+      recommendedMatched.length === 0 ? (
+        <p className="m-0 mt-1.5 text-small text-ink-body">
+          No {cells}S lift motor set in the catalogue reaches{" "}
+          {RECOMMENDED_HOVER_THRUST_RATIO} times this {mtowLong}.
         </p>
       ) : null}
 
@@ -236,9 +318,21 @@ export function LiftPicker({
             checked={showAll}
             onChange={(event) => setShowAll(event.target.checked)}
           />
-          Show motors below {usingEstimate ? "estimated MTOW" : "MTOW"} (
-          {belowMtow.length})
+          Show motors below {mtowLong} ({belowMtow.length})
         </label>
+      ) : null}
+
+      {lift && belowRecommendedSelected ? (
+        <p
+          role="status"
+          className="m-0 mt-2 rounded-md bg-attention-wash px-3 py-2 text-small text-ink"
+        >
+          <span className="font-medium">Warning:</span>{" "}
+          {front ? `All ${LIFT_ROTORS} rotors lift ` : null}
+          {toText(ratio, 2)} times the{" "}
+          {ratioIsEstimate ? "estimated MTOW" : "takeoff weight"}.{" "}
+          {RECOMMENDED_HOVER_THRUST_RATIO} is recommended.
+        </p>
       ) : null}
 
       {lift && motor ? (
@@ -250,7 +344,7 @@ export function LiftPicker({
           ) : null}
           <Specs
             rows={[
-              ...(ratio === null
+              ...(ratio === null || belowRecommendedSelected
                 ? []
                 : [
                     {
