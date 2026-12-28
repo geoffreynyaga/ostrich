@@ -23,6 +23,7 @@ import {
   USABLE_SHARE,
 } from "./sizingFields";
 import type { Draft } from "./study";
+import { WING_PARTS } from "./wingFields";
 
 export interface Engine {
   id: string;
@@ -78,7 +79,12 @@ const ROWS: Row[] = [
     watts: 1838.75,
     rpm: 9000,
     thrustKg: [6.3, 5.6],
-    props: [[14, 10], [15, 8], [16, 6], [17, 6]],
+    props: [
+      [14, 10],
+      [15, 8],
+      [16, 6],
+      [17, 6],
+    ],
     grams: [660, 80, 140],
     lengthMm: 138,
     aboveMm: 93,
@@ -90,7 +96,12 @@ const ROWS: Row[] = [
     watts: 2721.35,
     rpm: 8500,
     thrustKg: [8.5, 7.5],
-    props: [[18, 8], [18, 10], [19, 8], [20, 8]],
+    props: [
+      [18, 8],
+      [18, 10],
+      [19, 8],
+      [20, 8],
+    ],
     grams: [920, 60, 130],
     lengthMm: 160,
     aboveMm: 110,
@@ -102,7 +113,12 @@ const ROWS: Row[] = [
     watts: 3015.55,
     rpm: 8500,
     thrustKg: [9, 7.8],
-    props: [[18, 10], [19, 8], [20, 8], [20, 10]],
+    props: [
+      [18, 10],
+      [19, 8],
+      [20, 8],
+      [20, 10],
+    ],
     grams: [930, 120, 140],
     lengthMm: 162,
     aboveMm: 110,
@@ -114,7 +130,12 @@ const ROWS: Row[] = [
     watts: 3530.4,
     rpm: 8500,
     thrustKg: [9.5, 8.5],
-    props: [[19, 8], [19, 10], [20, 8], [20, 10]],
+    props: [
+      [19, 8],
+      [19, 10],
+      [20, 8],
+      [20, 10],
+    ],
     grams: [1170, 110, 170],
     lengthMm: 161,
     widthMm: 180,
@@ -127,7 +148,12 @@ const ROWS: Row[] = [
     watts: 4045.25,
     rpm: 8500,
     thrustKg: [14.5, 12.8],
-    props: [[22, 8], [22, 10], [23, 8], [23, 10]],
+    props: [
+      [22, 8],
+      [22, 10],
+      [23, 8],
+      [23, 10],
+    ],
     grams: [1330, 150, 140],
     lengthMm: 171,
     aboveMm: 125,
@@ -139,7 +165,12 @@ const ROWS: Row[] = [
     watts: 4413,
     rpm: 7500,
     thrustKg: [15, 13],
-    props: [[22, 10], [23, 8], [23, 10], [24, 8]],
+    props: [
+      [22, 10],
+      [23, 8],
+      [23, 10],
+      [24, 8],
+    ],
     grams: [1370, 150, 140],
     lengthMm: 172,
     aboveMm: 126,
@@ -151,7 +182,12 @@ const ROWS: Row[] = [
     watts: 5148.5,
     rpm: 8500,
     thrustKg: [15.2, 13.5],
-    props: [[22, 10], [23, 8], [23, 10], [24, 8]],
+    props: [
+      [22, 10],
+      [23, 8],
+      [23, 10],
+      [24, 8],
+    ],
     grams: [1560, 200, 190],
     lengthMm: 170,
     widthMm: 276,
@@ -164,7 +200,12 @@ const ROWS: Row[] = [
     watts: 4780.75,
     rpm: 7500,
     thrustKg: [16, 13.7],
-    props: [[23, 10], [24, 8], [24, 9], [24, 10]],
+    props: [
+      [23, 10],
+      [24, 8],
+      [24, 9],
+      [24, 10],
+    ],
     grams: [1450, 170, 130],
     lengthMm: 174,
     aboveMm: 126,
@@ -176,7 +217,11 @@ const ROWS: Row[] = [
     watts: 6251.75,
     rpm: 9000,
     thrustKg: [21, 18],
-    props: [[25, 10], [26, 9], [27, 8]],
+    props: [
+      [25, 10],
+      [26, 9],
+      [27, 8],
+    ],
     grams: [1940, 250, 140],
     lengthMm: 200,
     aboveMm: 140,
@@ -188,7 +233,12 @@ const ROWS: Row[] = [
     watts: 8237.6,
     rpm: 7500,
     thrustKg: [25.5, 22.3],
-    props: [[26, 12], [27, 10], [28, 10], [28, 12]],
+    props: [
+      [26, 12],
+      [27, 10],
+      [28, 10],
+      [28, 12],
+    ],
     grams: [2370, 280, 190],
     lengthMm: 186,
     widthMm: 255,
@@ -201,7 +251,12 @@ const ROWS: Row[] = [
     watts: 8826,
     rpm: 7500,
     thrustKg: [26.5, 23.5],
-    props: [[26, 10], [26, 12], [27, 10], [28, 10]],
+    props: [
+      [26, 10],
+      [26, 12],
+      [27, 10],
+      [28, 10],
+    ],
     grams: [2400, 300, 190],
     lengthMm: 186,
     widthMm: 250,
@@ -214,7 +269,12 @@ const ROWS: Row[] = [
     watts: 9561.5,
     rpm: 8500,
     thrustKg: [28.5, 24.5],
-    props: [[27, 12], [28, 10], [28, 11], [29, 9]],
+    props: [
+      [27, 12],
+      [28, 10],
+      [28, 11],
+      [29, 9],
+    ],
     grams: [2500, 350, 190],
     lengthMm: 181,
     widthMm: 296.2,
@@ -227,7 +287,10 @@ const ROWS: Row[] = [
     watts: 10770,
     rpm: 7500,
     thrustKg: [35, 31.5],
-    props: [[30, 12], [32, 10]],
+    props: [
+      [30, 12],
+      [32, 10],
+    ],
     grams: [3620, 470, 190],
     lengthMm: 212,
     widthMm: 288,
@@ -240,7 +303,11 @@ const ROWS: Row[] = [
     watts: 11760,
     rpm: 7523,
     thrustKg: [51, 44.6],
-    props: [[32, 10], [32, 12], [34, 10]],
+    props: [
+      [32, 10],
+      [32, 12],
+      [34, 10],
+    ],
     grams: [4860, 470, 380],
     lengthMm: 286,
     widthMm: 257,
@@ -356,6 +423,8 @@ export function ruledOut(
     return "A petrol engine cannot turn tilting motors. Choose separate lift rotors on Layout to use one.";
   if (id === LIFT.id && value === "tilt" && isPetrol(draft))
     return "Tilting motors need electric cruise power. Change it on Equipment to use them.";
+  if (id === WING_PARTS.id && value === "two" && !hasLiftRotors(draft))
+    return "The two parts join at a lift boom, and this aircraft has none.";
   return null;
 }
 

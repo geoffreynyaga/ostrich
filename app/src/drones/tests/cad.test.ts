@@ -52,12 +52,13 @@ test("STEP places a swept aircraft and its local equipment solid in one millimet
   const assembly = cadAssembly(example());
   expect(assembly.bodies.map((body) => body.name)).toEqual([
     "Fuselage",
-    "Wing",
+    "Wing, left",
+    "Wing, right",
     "Tailplane",
     "Fin",
     "Main battery",
   ]);
-  const part = assembly.bodies[4];
+  const part = assembly.bodies[5];
   expect(part.origin).toEqual([-123, 8, 32]);
   expect(part.faces[0][0]).toEqual([-80, -22.5, 25]);
   const step = cadStep(assembly);
@@ -65,8 +66,8 @@ test("STEP places a swept aircraft and its local equipment solid in one millimet
   expect(step).toContain(
     "CARTESIAN_POINT('',(-1.23000000000E+2,8.00000000000E+0,3.20000000000E+1))"
   );
-  expect(step.match(/NEXT_ASSEMBLY_USAGE_OCCURRENCE/g)).toHaveLength(5);
-  expect(step.match(/MANIFOLD_SOLID_BREP/g)).toHaveLength(5);
+  expect(step.match(/NEXT_ASSEMBLY_USAGE_OCCURRENCE/g)).toHaveLength(6);
+  expect(step.match(/MANIFOLD_SOLID_BREP/g)).toHaveLength(6);
   const entities = new Map(
     step
       .split("\n")
@@ -120,7 +121,7 @@ test.each([{ provisional: true }, { invalid: true }, { sizeMm: null }])(
       ...input,
       parts: [{ ...battery, ...patch }],
     });
-    expect(assembly.bodies).toHaveLength(4);
+    expect(assembly.bodies).toHaveLength(5);
     expect(assembly.checks.join()).toContain("Main battery omitted");
     expect(cadDrawing(input.geometry, assembly)).not.toContain("#73d3bd");
   }
@@ -189,14 +190,14 @@ test("each boom is a hollow tube from the front lift motor to the rear one", () 
     front.point[2] * 1000
   );
   const step = cadStep(assembly);
-  const ribHoles = assembly.bodies.filter(({ hole }) => hole).length;
-  // An outer and an inner wall for both booms and both halves of the spar, plus one hole per rib.
-  expect(step.match(/CYLINDRICAL_SURFACE/g)).toHaveLength(8 + ribHoles);
+  const holes = assembly.bodies.filter(({ hole }) => hole).length;
+  // Two hollow booms (4), four hollow spar pieces (8), two solid torque pegs (2), plus holes.
+  expect(step.match(/CYLINDRICAL_SURFACE/g)).toHaveLength(14 + holes);
   expect(step.match(/,1\.25000000000E\+1\)/g)).toHaveLength(6);
   const uses = step.match(/ORIENTED_EDGE\('',\*,\*,#\d+/g)!;
   expect(uses).toHaveLength(2 * step.match(/ EDGE_CURVE/g)!.length);
   expect(cadDrawing(input.geometry, assembly).match(/data-tube/g)).toHaveLength(
-    4
+    8
   );
 });
 

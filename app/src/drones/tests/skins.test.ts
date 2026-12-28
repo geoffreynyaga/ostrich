@@ -62,9 +62,9 @@ test("the airframe leaves as smooth faces that close", () => {
   const assembly = cadAssembly({ draft, geometry, parts: [], issues: [] });
   const step = cadStep(assembly);
   const ribs = assembly.bodies.filter(({ name }) => name.includes("rib"));
-  // Four sides of the body, two of each half wing and tail, two of each rib.
+  // Four sides of the body, three of each half wing (upper, lower, curved root), two of each half tail, two of each rib.
   expect(step.match(/B_SPLINE_SURFACE/g)).toHaveLength(
-    4 + 4 + 4 + 4 + 2 * ribs.length
+    4 + 6 + 4 + 4 + 2 * ribs.length
   );
   const uses = new Map<string, string>();
   for (const [, id, way] of step.matchAll(

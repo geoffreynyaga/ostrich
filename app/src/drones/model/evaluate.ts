@@ -458,10 +458,7 @@ export function evaluateFlight(
           takeoffKg,
           tiltsFront(draft),
           pack?.battery
-        ).map(({ passed, ...check }): EvidenceItem => ({
-          ...check,
-          finding: passed ? "met" : "not-met",
-        }))
+        )
       : []),
     ...(fit ? [fit] : []),
     ...unchecked(draft, energy.gaps),
@@ -495,8 +492,9 @@ export function evaluateFlight(
 }
 
 /**
- * The lift motors that give the lightest aircraft, for a study where no mass
- * closes. Null when none closes and also passes the lift motor checks.
+ * The lift motors that give the lightest aircraft, preferring sets that meet
+ * the recommended hover thrust ratio, for a study where no mass closes. Null
+ * when none closes and also passes the lift motor checks.
  */
 export function liftThatCloses(draft: Draft) {
   const closing = LIFT_SYSTEMS.flatMap((system) => {
@@ -513,7 +511,11 @@ export function liftThatCloses(draft: Draft) {
     const { takeoffKg } = result;
     return [{ system, takeoffKg, ratio: thrustToWeight(system, takeoffKg) }];
   });
-  return closing.sort((a, b) => a.takeoffKg - b.takeoffKg)[0] ?? null;
+  const recommended = closing.filter(
+    ({ ratio }) => ratio >= RECOMMENDED_HOVER_THRUST_RATIO
+  );
+  const pool = recommended.length > 0 ? recommended : closing;
+  return pool.sort((a, b) => a.takeoffKg - b.takeoffKg)[0] ?? null;
 }
 
 function passes({ finding, blocksComparison }: EvidenceItem) {

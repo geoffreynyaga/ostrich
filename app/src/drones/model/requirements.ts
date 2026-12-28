@@ -17,7 +17,7 @@ import {
 } from "./altitudeFields";
 import { sectionsInvalid, sectionsProblem } from "./bodySections";
 import { configurationConflicts, type Conflict } from "./components";
-import { designFields } from "./designFields";
+import { designFields, hasBody } from "./designFields";
 import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
@@ -50,6 +50,7 @@ import {
   timeRequirement,
   timeUnit,
 } from "./timeFields";
+import { BOOM_MOUNT, WING_HOLD, WING_PARTS } from "./wingFields";
 
 /** Every field this mission needs, given the choices made so far. */
 export function requiredFields(draft: Draft): FieldSpec[] {
@@ -133,11 +134,22 @@ export function missionConflicts(draft: Draft): Conflict[] {
   ];
 }
 
+/** How the wings are built and fixed, where there is a choice. */
+export const wingFieldsOf = (draft: Draft): FieldSpec[] => [
+  ...(hasBody(draft) ? [WING_HOLD] : []),
+  ...(hasLiftRotors(draft) ? [WING_PARTS, BOOM_MOUNT] : []),
+];
+
+/** Those of them that nobody has settled yet. */
+export const waitingWing = (draft: Draft): FieldSpec[] =>
+  wingFieldsOf(draft).filter((field) => problemWith(draft, field));
+
 /** Every entry this study has in use, given the choices made so far. */
 export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...requiredFields(draft),
   ...designFields(draft),
   ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
+  ...wingFieldsOf(draft),
   ...sparFields(draft),
   ...ribFields(draft),
   ...CONTROLS_FIELDS,
@@ -174,7 +186,9 @@ export interface Attention {
 export const waitingFields = (draft: Draft, step: string): FieldSpec[] =>
   fieldsOf(draft).filter(
     (field) =>
-      field.step === step && problemWith(draft, field) && !isInvalid(draft, field)
+      field.step === step &&
+      problemWith(draft, field) &&
+      !isInvalid(draft, field)
   );
 
 /** Steps with something to settle, and how much. */

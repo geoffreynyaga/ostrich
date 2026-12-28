@@ -114,6 +114,7 @@ import {
   TIME_MEASURE,
   TIME_UNIT,
 } from "../model/timeFields";
+import { BOOM_MOUNT, WING_HOLD, WING_PARTS } from "../model/wingFields";
 import { FUSELAGES_PATH } from "./fuselageFile";
 
 const designPath = (id: string) => `/agents/designs/${id}.json`;
@@ -167,7 +168,12 @@ export const WHEN: Record<string, string> = {
   [OUTLINE.id]: "layout is not bwb",
   ...each([BREAK_SHARE.id, BREAK_CHORD.id, OUTER_SWEEP.id], BROKEN),
   ...each(
-    [BODY_SHAPE.id, ...Object.values(BODY).map(({ id }) => id), ...ids(FIN)],
+    [
+      BODY_SHAPE.id,
+      ...Object.values(BODY).map(({ id }) => id),
+      ...ids(FIN),
+      WING_HOLD.id,
+    ],
     "layout is conventional or canard"
   ),
   [BODY_SECTIONS.id]: "bodyShape is sections",
@@ -196,7 +202,7 @@ export const WHEN: Record<string, string> = {
   ),
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
-    [LIFT_LAYOUT, ...BOOM_FIELDS].map(({ id }) => id),
+    [LIFT_LAYOUT, WING_PARTS, BOOM_MOUNT, ...BOOM_FIELDS].map(({ id }) => id),
     "lift is separate or tilt"
   ),
   ...each(
@@ -465,6 +471,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         ],
         "id"
       ),
+      ...[WING_HOLD, WING_PARTS, BOOM_MOUNT].map(entryOf),
       ...BOOM_FIELDS.map(entryOf),
       ...[SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(entryOf),
       ...[RIB_MATERIAL, RIB_GAP_BODY, RIB_GAP_TIP, RIB_THICKNESS].map(entryOf),
