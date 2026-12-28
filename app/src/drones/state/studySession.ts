@@ -2,6 +2,7 @@ import { selectAtom } from "jotai/utils";
 import { evaluateFlight, checkAssembly, flightInputs } from "../model/evaluate";
 import { atom, createStore } from "jotai";
 
+import { balanceCheck } from "../model/balanceCheck";
 import { startsOf } from "../model/starts";
 import type { Draft, StudyRecord } from "../model/study";
 import { StudyConflictError, type StudyStore } from "../storage/studyStore";
@@ -34,6 +35,9 @@ export const startsAtom = atom((get) => startsOf(get(flightDraftAtom)));
 const flightAtom = atom((get) => evaluateFlight(get(flightDraftAtom)));
 export const assemblyAtom = atom((get) =>
   checkAssembly(get(draftAtom), get(flightAtom))
+);
+export const balanceAtom = atom((get) =>
+  balanceCheck(get(draftAtom), get(assemblyAtom), get(startsAtom))
 );
 export const saveStateAtom = atom<SaveState>("saved");
 

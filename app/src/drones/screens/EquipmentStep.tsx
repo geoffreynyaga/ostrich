@@ -57,6 +57,7 @@ import { useStudy } from "../state/StudyProvider";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
+import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
 import { EnginePicker } from "../ui/EnginePicker";
@@ -276,6 +277,8 @@ export function EquipmentStep() {
   const exact = useMemo(() => geometryOf(draft), [draft]);
   const cruise = useCruiseLift(exact);
   const tubes = wingTubing(starts.preview, geometry, parts);
+  const balanceAlerts = useBalanceAlerts({ motors: true });
+  const { mark, shortfalls } = useBalanceMarks();
   const ribs = plates(starts.preview, geometry, parts);
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
@@ -323,7 +326,7 @@ export function EquipmentStep() {
 
   const lifted = hasLiftRotors(draft);
   const petrol = isPetrol(draft);
-  const alerts: ReactNode[] = [];
+  const alerts: ReactNode[] = [...(balanceAlerts ?? [])];
   if (lifted && !selectedLift(draft))
     alerts.push(
       <Todo
@@ -729,6 +732,8 @@ export function EquipmentStep() {
                   : `${selected.name}, ${massLabel(selected.kg)}`
               }
               cg={cg}
+              balance={mark}
+              shortfalls={shortfalls}
               rail={rail}
               onSelect={select}
               onMove={(name, point) => {

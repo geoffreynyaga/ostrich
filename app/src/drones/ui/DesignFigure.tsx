@@ -12,7 +12,8 @@ import {
 } from "../model/designFields";
 import { toText } from "../model/fields";
 import { bodyCutAt, bodyCuts, bodyLoop, cutRing } from "../model/geometry";
-import { seatOf } from "../model/mesh";
+import { seatOf, type Point } from "../model/mesh";
+import type { BalanceMark } from "./sceneBalance";
 
 const WIDTH = 900;
 const HEIGHT = 500;
@@ -80,15 +81,90 @@ function frontLoops(body: Body): [number, number][][] {
   });
 }
 
+const CG_RADIUS = 7;
+/** Half the length of a limit line, in the units of the drawing. */
+const LIMIT_REACH = 26;
+
+/** The balance point from above, with its allowed range and any alert. */
+function PlanBalance({
+  x,
+  y,
+  mark,
+  down,
+}: {
+  x: number;
+  y: number;
+  mark: BalanceMark;
+  down: (metres: number) => number;
+}) {
+  const { forward, aft, alert } = mark;
+  const colour = alert ? "#e8452b" : "#14171a";
+  const r = CG_RADIUS;
+  const limits = [forward, aft].filter((limit) => limit !== null);
+  return (
+    <g pointerEvents="none">
+      {forward !== null && aft !== null && forward < aft ? (
+        <rect
+          x={x - LIMIT_REACH}
+          y={down(forward)}
+          width={2 * LIMIT_REACH}
+          height={down(aft) - down(forward)}
+          fill="#f1f0ec"
+        />
+      ) : null}
+      <path
+        d={limits
+          .map((at) => `M${x - LIMIT_REACH} ${down(at)}h${2 * LIMIT_REACH}`)
+          .join("")}
+        stroke="#b7361f"
+        strokeWidth="1.6"
+        strokeDasharray="5 3"
+      />
+      <circle
+        cx={x}
+        cy={y}
+        r={r}
+        fill="#fff"
+        stroke={colour}
+        strokeWidth="1.4"
+      />
+      <path
+        d={`M${x} ${y}V${y - r}A${r} ${r} 0 0 1 ${x + r} ${y}ZM${x} ${y}V${
+          y + r
+        }A${r} ${r} 0 0 1 ${x - r} ${y}Z`}
+        fill={colour}
+      />
+      {alert ? (
+        <text
+          x={x + LIMIT_REACH + 8}
+          y={y + 4}
+          fill="#b7361f"
+          fontWeight="600"
+          stroke="#fdfcfa"
+          strokeWidth="4"
+          paintOrder="stroke"
+        >
+          {alert}
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
 /** A dimensioned plan or front view. `parent` is drawn behind at one scale. */
 export function DesignFigure({
   geometry,
   view,
   parent,
+  cg,
+  balance,
 }: {
   geometry: Geometry;
   view: "plan" | "front";
   parent?: Geometry;
+  /** Shown from above only. */
+  cg?: Point | null;
+  balance?: BalanceMark | null;
 }) {
   const { wing } = geometry;
   const { dimension, editor, gapMode } = usePlanDimensions(geometry);
@@ -288,6 +364,14 @@ export function DesignFigure({
                 centre,
                 scale * position.side
               )}
+            {cg && balance ? (
+              <PlanBalance
+                x={across(cg[1])}
+                y={down(cg[0])}
+                mark={balance}
+                down={down}
+              />
+            ) : null}
           </>
         ) : (
           <>

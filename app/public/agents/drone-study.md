@@ -29,7 +29,7 @@ Links here are relative to the site that served this file.
 - Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
-- Stability of the whole aircraft. The static margin counts the wing and tail alone, and balance limits have to come from the person.
+- Stability of the whole aircraft. The static margin counts the wing and tail alone, and the balance limits are worked out from the same two surfaces unless the person gives their own.
 
 ## Smallest useful file
 
@@ -395,10 +395,12 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Leave out to use a named reference product.
         "equipment.computer.length": "84.8",
         // Foremost balance point allowed, mm behind the leading edge of the wing root. Optional.
-        //   Only from a stability analysis. Never estimate it.
+        //   Leave out for the limit the app works out. Set it only from a stability analysis. Never estimate it.
         // "cgForwardMm": "mm",
         // Rearmost balance point allowed, in the same way.
         // "cgAftMm": "mm",
+        // CG target, % MAC (-100 or more, up to 200). Where the balance point should sit, as a share of the mean chord from its leading edge. Leave blank for 23% with a tail behind the wing. A flying wing, blended body or canard has no default, so its limits alone apply.
+        // "cgTargetPct": "% MAC",
 
         // ----- Control surfaces -----
         // Aileron inner span, % (above 0, below 100). Optional. Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%.

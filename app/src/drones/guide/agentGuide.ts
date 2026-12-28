@@ -8,6 +8,7 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "../model/altitudeFields";
+import { CG_TARGET } from "../model/balanceLimits";
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
@@ -505,7 +506,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "cgForwardMm",
         [
           "Foremost balance point allowed, mm behind the leading edge of the wing root. Optional.",
-          "  Only from a stability analysis. Never estimate it.",
+          "  Leave out for the limit the app works out. Set it only from a stability analysis. Never estimate it.",
         ],
         "mm"
       ),
@@ -514,6 +515,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         ["Rearmost balance point allowed, in the same way."],
         "mm"
       ),
+      entryOf(CG_TARGET),
     ],
   },
   { title: "Control surfaces", entries: CONTROLS_FIELDS.map(entryOf) },
@@ -764,7 +766,7 @@ Links here are relative to the site that served this file.
 - Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
-- Stability of the whole aircraft. The static margin counts the wing and tail alone, and balance limits have to come from the person.
+- Stability of the whole aircraft. The static margin counts the wing and tail alone, and the balance limits are worked out from the same two surfaces unless the person gives their own.
 
 ## Smallest useful file
 

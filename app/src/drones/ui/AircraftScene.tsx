@@ -20,6 +20,11 @@ import { liftsInHover } from "../model/hover";
 import { toText } from "../model/fields";
 import { bodyFrames, jointFittings } from "../model/wingBuild";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
+import {
+  createBalanceOverlay,
+  type BalanceMark,
+  type MotorMark,
+} from "./sceneBalance";
 import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
 import {
   createFloor,
@@ -70,6 +75,10 @@ type Props = {
   /** Written beside the selected part. */
   tag?: string;
   cg?: Point | null;
+  /** Allowed range of that point, and what is wrong with it. */
+  balance?: BalanceMark | null;
+  /** Lift motors that are short of thrust. */
+  shortfalls?: MotorMark[];
   onSelect?: (id: string) => void;
   /** Keeps the battery on its line along the body. */
   rail?: boolean;
@@ -274,6 +283,7 @@ function createScene(host: HTMLDivElement, props: Props) {
   controls.dampingFactor = 0.12;
   controls.zoomToCursor = true;
   const overlay = createOverlay(host);
+  const balanceOverlay = createBalanceOverlay(overlay.layer);
   const sun = new T.DirectionalLight(0xffffff, 1.7);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -436,6 +446,17 @@ function createScene(host: HTMLDivElement, props: Props) {
           const seen = turn.set(x, y, z).applyQuaternion(back);
           return new T.Vector2(seen.x, -seen.y);
         }),
+      }
+    );
+    balanceOverlay.draw(
+      current.cg ?? null,
+      current.balance ?? null,
+      current.shortfalls ?? [],
+      {
+        onScreen: (point) => onScreen(turn.set(...point)),
+        spanM: span,
+        side: current.view.name === "Side",
+        top: current.view.name === "Top",
       }
     );
   }
@@ -978,6 +999,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     if (next.cg) {
       cg.position.set(...next.cg);
       cg.scale.setScalar(unit * 0.55);
+      cg.material.color.set(next.balance?.alert ? 0xe8452b : 0xffffff);
     }
     if (initial) resize();
     else if (aimed) aim(next.view.name);

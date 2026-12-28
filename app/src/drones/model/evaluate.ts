@@ -1,7 +1,20 @@
 import { hoverBalance } from "./hover";
 import { balance, equipment, setupId } from "./equipment";
 import { largestCut, stretchHolding } from "./geometry";
-import { cgLimits, cgKeys, clashes } from "./packaging";
+import {
+  CG_TARGET,
+  cgKeys,
+  cgRange,
+  cgReading,
+  type CgRange,
+} from "./balanceLimits";
+import { clashes } from "./packaging";
+import {
+  belowRecommended,
+  cannotHold,
+  rotorMargins,
+  type RotorMargin,
+} from "./rotorMargins";
 import {
   ENGINE_MOUNT,
   installedEngine,
@@ -516,6 +529,45 @@ export function evaluate(
   return checkAssembly(draft, evaluateFlight(draft, alsoNeeded));
 }
 
+const CG_FINDING = {
+  inside: "met",
+  outside: "not-met",
+  open: "not-checked",
+} as const;
+
+function cgDetail(
+  { forwardMm, aftMm, calculated }: CgRange,
+  cgMm: number[]
+): string {
+  const limit = (value: number | null) =>
+    value === null ? "not known" : `${value.toFixed(1)} mm`;
+  const waits = calculated.needs.map(({ need }) => need).join(", ");
+  return `Launch and landing CG in mm, ${cgMm
+    .map((value) => value.toFixed(1))
+    .join(
+      " / "
+    )}. Forward limit ${limit(forwardMm)}, aft limit ${limit(aftMm)}.${
+    waits && (forwardMm === null || aftMm === null) ? ` Needs ${waits}.` : ""
+  }`;
+}
+
+/** Judged motor by motor, since a sound total can hide one that falls short. */
+function rotorEvidence(rotors: RotorMargin[]): EvidenceItem {
+  let finding: Finding = "met";
+  if (rotors.some(cannotHold)) finding = "not-met";
+  else if (rotors.some(belowRecommended)) finding = "warning";
+  return {
+    id: "lift-margin",
+    label: "Load on each lift motor",
+    finding,
+    detail: `Bench thrust over the load each carries in hover: ${rotors
+      .map(({ name, margin }) => `${name} ${margin.toFixed(2)}`)
+      .join(
+        ", "
+      )}. At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended for each, and at 1 or less a motor cannot hold its share.`,
+  };
+}
+
 // Installation changes affect clearance and balance but never change the
 // mission power calculation. Do not mutate a cached flight result.
 export function checkAssembly(
@@ -563,28 +615,23 @@ export function checkAssembly(
             "The lift rotors cannot balance the launch or landing load within their bench thrust limits.",
         });
     }
-    const limits = cgLimits(draft);
-    const ready =
-      draft.choices.equipmentSetup === setupId(draft) && x[0] && x[1] && limits;
-    let finding: Finding = "not-checked";
-    if (ready)
-      finding = x.every(
-        (p) => p![0] * 1000 >= ready[0] && p![0] * 1000 <= ready[1]
-      )
-        ? "met"
-        : "not-met";
+    const confirmed = draft.choices.equipmentSetup === setupId(draft);
+    const rotors =
+      confirmed && selectedLift(draft) ? rotorMargins(draft, loads) : null;
+    if (rotors) evidence.push(rotorEvidence(rotors));
+    const placed = confirmed && x[0] !== null && x[1] !== null;
+    const range = placed ? cgRange(draft, geometry) : null;
+    const at = x.map((point) => point && point[0] * 1000);
+    const status = range ? cgReading(range, at).status : "open";
     evidence.push({
       id: "cg",
       label: "Longitudinal centre of gravity",
-      finding,
-      detail: ready
-        ? "Launch and landing CG in mm, " +
-          x.map((p) => (p![0] * 1000).toFixed(1)).join(" / ") +
-          ". Limits " +
-          ready.join(" to ") +
-          " mm."
-        : "Confirm positions and enter forward and aft limits on Equipment.",
-      blocksComparison: !ready && cgKeys.some((key) => !!draft.choices[key]),
+      finding: CG_FINDING[status],
+      detail: range
+        ? cgDetail(range, at as number[])
+        : "Confirm positions on Equipment.",
+      blocksComparison:
+        status === "open" && cgKeys.some((key) => !!draft.choices[key]),
     });
   }
   return { ...result, evidence, comparable: evidence.every(passes) };
@@ -595,13 +642,15 @@ export function checkAssembly(
 export function flightInputs(draft: Draft): Draft {
   const affectsFlight = (id: string) =>
     !id.startsWith("equipment.") &&
-    ![
-      "equipmentSetup",
-      "cgForwardMm",
-      "cgAftMm",
-      "payloadShape",
-      ENGINE_MOUNT.id,
-    ].includes(id);
+    !(
+      [
+        "equipmentSetup",
+        ...cgKeys,
+        CG_TARGET.id,
+        "payloadShape",
+        ENGINE_MOUNT.id,
+      ] as string[]
+    ).includes(id);
   return {
     ...draft,
     choices: Object.fromEntries(

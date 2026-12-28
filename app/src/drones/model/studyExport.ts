@@ -31,7 +31,8 @@ import { partInertia } from "./inertia";
 import { MATERIAL_ID } from "./layoutFields";
 import { hasLiftRotors, selectedLift } from "./liftSystem";
 import { partFaces, seatOf, SMOOTH, type Point } from "./mesh";
-import { cgLimits, pointMass } from "./packaging";
+import { cgRange } from "./balanceLimits";
+import { pointMass } from "./packaging";
 import { payloadPlan } from "./payloadFields";
 import { discsOf } from "./propellerClearance";
 import { referenceDimensions } from "./referenceAirframes";
@@ -922,6 +923,7 @@ export function balanceAndInertiaExport(
   partsLanding: Part[]
 ) {
   const confirmed = geometryOf(draft);
+  const { forwardMm, aftMm, crossed, invalid } = cgRange(draft, confirmed);
   const cgLaunch = balance(partsLaunch);
   const cgLanding = balance(partsLanding);
   const complete = confirmed.wettedM2 !== null && confirmed.wing !== null;
@@ -975,7 +977,10 @@ export function balanceAndInertiaExport(
         launch: cgLaunch ? toMm(cgLaunch) : null,
         landing: cgLanding ? toMm(cgLanding) : null,
       },
-      cgLimitsMm: cgLimits(draft),
+      cgLimitsMm:
+        !invalid && !crossed && forwardMm !== null && aftMm !== null
+          ? [forwardMm, aftMm]
+          : null,
       neutralPointXMm: neutralPointM !== null ? neutralPointM * MM_PER_M : null,
       staticMarginPct: {
         launch: staticMargin(cgLaunch),

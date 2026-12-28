@@ -407,7 +407,11 @@ test("VTOL survey groups recommended 6S motors apart from other voltages", async
   expect(groups[1].label).toBe("Other voltages (2× MTOW or more)");
   expect(groups[1].values).not.toContain(LIFT);
   expect(groups[1].label).not.toMatch(/Recommended/i);
-  expect(screen.queryByText(/2 is recommended\./)).toBeNull();
+  // Total thrust meets the target, but the front pair carries more load.
+  expect(
+    screen.queryByText(/times the takeoff weight\. 2 is recommended\./)
+  ).toBeNull();
+  expect(screen.getByText(/The cause is motor position/)).toBeInTheDocument();
 
   await user.click(
     screen.getByRole("checkbox", { name: /Show motors below MTOW/ })
