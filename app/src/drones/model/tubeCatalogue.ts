@@ -39,6 +39,39 @@ const EASY_COMPOSITES = [
   longestM: 2,
 }));
 
+/** Outside and inside diameter in mm, matte twill finish. */
+const THREE_DXR = [
+  [10, 8],
+  [12, 10],
+  [12, 8],
+  [14, 12],
+  [15, 13],
+  [16, 14],
+  [18, 16],
+  [19, 17],
+  [20, 18],
+  [20, 16],
+  [25, 23],
+  [25, 22],
+  [25, 21],
+  [28, 26],
+  [28, 25],
+  [28, 24],
+  [30, 28],
+  [30, 27],
+  [30, 26],
+  [35, 31],
+  [40, 36],
+].map(([outerMm, inside]): SoldTube => ({
+  outerMm,
+  wallMm: (outerMm - inside) / 2,
+  material: carbon,
+  supplier: "3DXR",
+  source:
+    "https://www.3dxr.co.uk/products/3dxr-roll-wrapped-carbon-fibre-tubes-matte-1000mm",
+  longestM: 1,
+}));
+
 const DRAGONPLATE_WALLS: { wall: number; page: string }[] = [
   { wall: 0.03, page: "-thin-wall" },
   { wall: 0.0625, page: "" },
@@ -110,6 +143,7 @@ const AIRCRAFT_SPRUCE = (
  */
 export const SOLD_TUBES: SoldTube[] = [
   ...EASY_COMPOSITES,
+  ...THREE_DXR,
   ...DRAGONPLATE,
   ...AIRCRAFT_SPRUCE,
 ];

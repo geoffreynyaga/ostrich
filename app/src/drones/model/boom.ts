@@ -153,8 +153,17 @@ export function boomChecks(tube: Tube, arms: RotorArm[], parts: Part[]) {
 
 export interface BoomOption {
   tube: SoldTube;
+  /** Every shop that sells this size in a long enough piece. */
+  shops: Pick<SoldTube, "supplier" | "source">[];
   check: ReturnType<typeof boomChecks>;
 }
+
+/** The entries that hold a tube from the catalogue. */
+export const boomEntries = ({ outerMm, wallMm, material }: Tube) => ({
+  [BOOM_MATERIAL.id]: material.id,
+  [BOOM_OUTER.id]: toText(outerMm),
+  [BOOM_WALL.id]: toText(wallMm),
+});
 
 /** What has to be settled before a boom can be sized. */
 export function boomNeeds(
@@ -192,32 +201,31 @@ export function suggestBooms(
   const arms = rotorArms(parts, wing);
   const longest = Math.max(...boomLengths(parts));
   const passing = SOLD_TUBES.filter(({ longestM }) => longestM >= longest)
-    .map((tube): BoomOption => ({ tube, check: boomChecks(tube, arms, parts) }))
+    .map((tube) => ({ tube, check: boomChecks(tube, arms, parts) }))
     .filter(({ check }) => check.passes)
     .sort((a, b) => a.check.kg - b.check.kg);
   if (!passing.length) return [];
-  const [best, ...rest] = passing;
-  const suppliers = new Set(rest.map(({ tube }) => tube.supplier));
-  suppliers.delete(best.tube.supplier);
-  const next = new Set([
-    rest.find(
-      ({ tube }) =>
-        tube.supplier === best.tube.supplier &&
-        stiffnessNm2(tube) > stiffnessNm2(best.tube)
-    ),
-    ...[...suppliers].map((name) =>
-      rest.find(({ tube }) => tube.supplier === name)
-    ),
-  ]);
-  return [best, ...rest.filter((option) => next.has(option))];
+  const [best] = passing;
+  const chosen = passing.filter(
+    ({ tube }, i) =>
+      i === passing.findIndex((other) => other.tube.supplier === tube.supplier)
+  );
+  const stiffer = passing.find(
+    ({ tube }) =>
+      tube.supplier === best.tube.supplier &&
+      stiffnessNm2(tube) > stiffnessNm2(best.tube)
+  );
+  const sizeOf = (tube: Tube) => Object.values(boomEntries(tube)).join();
+  const sizes = new Set(
+    [...chosen, ...(stiffer ? [stiffer] : [])].map(({ tube }) => sizeOf(tube))
+  );
+  return [...sizes]
+    .map((size) => {
+      const sold = passing.filter(({ tube }) => sizeOf(tube) === size);
+      return { ...sold[0], shops: sold.map(({ tube }) => tube) };
+    })
+    .sort((a, b) => a.check.kg - b.check.kg);
 }
-
-/** The entries that hold a tube from the catalogue. */
-export const boomEntries = ({ outerMm, wallMm, material }: Tube) => ({
-  [BOOM_MATERIAL.id]: material.id,
-  [BOOM_OUTER.id]: toText(outerMm),
-  [BOOM_WALL.id]: toText(wallMm),
-});
 
 /** Deepest point of the wing section where a boom passes, on the thinner side. */
 export const wingDepthMm = (parts: Part[], wing: Surface, thickness: number) =>

@@ -148,7 +148,11 @@ test("the survey aircraft gets the lightest tube that passes, then others", () =
     "25.4 × 0.89 mm (1 × 0.035 in)",
   ]);
   const { parts, wing, thickness } = surveyParts();
-  const [best] = suggestBooms(parts, wing, thickness);
+  const [best, metric] = suggestBooms(parts, wing, thickness);
+  expect(metric.shops.map(({ supplier }) => supplier)).toEqual([
+    "Easy Composites",
+    "3DXR",
+  ]);
   const arms = rotorArms(parts, wing);
   for (const tube of SOLD_TUBES)
     if (tubeKg(tube, 1) < tubeKg(best.tube, 1))
@@ -208,6 +212,18 @@ test.each([
   const { parts } = surveyParts("span" in changes ? {} : changes);
   expect(boomNeeds(parts, wing, thickness)).toContain(need);
   expect(suggestBooms(parts, wing, thickness)).toEqual([]);
+});
+
+test("a boom longer than the pieces a shop sells is not offered there", () => {
+  const { parts, wing, thickness } = surveyParts({
+    "equipment.lift0.x": "-351.46",
+    "equipment.lift1.x": "679.06",
+    "equipment.lift2.x": "-351.46",
+    "equipment.lift3.x": "679.06",
+  });
+  const shops = suggestBooms(parts, wing, thickness).flatMap((o) => o.shops);
+  expect(shops.length).toBeGreaterThan(0);
+  expect(shops.map(({ supplier }) => supplier)).not.toContain("3DXR");
 });
 
 test("an unconfirmed motor position gives no suggestion", () => {

@@ -16,6 +16,8 @@ test("a suggested boom fills the entries only once it is chosen", async () => {
   const { user, saved } = await openBooms(survey);
   const outer = screen.getByRole("textbox", { name: /^Boom outside diameter/ });
   expect(outer).toHaveValue("25");
+  expect(screen.getByRole("link", { name: "Easy Composites" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "3DXR" })).toBeVisible();
   await user.click(
     screen.getByRole("button", { name: /^Use the 20\.6 × 0\.76 mm/ })
   );

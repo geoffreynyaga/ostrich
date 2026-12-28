@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import type { HintSpec } from "../../components/sheet/Hint";
 import {
   BOOM_MATERIAL,
@@ -90,7 +92,7 @@ function Results({ parts, geometry: { wing, thickness } }: Props) {
 }
 
 function Option({
-  option: { tube, check },
+  option: { tube, check, shops },
   suggested,
   depthMm,
 }: {
@@ -135,15 +137,20 @@ function Option({
       </div>
       <p className="m-0 text-small text-ink-muted">
         {tube.material.label},{" "}
-        <a
-          className="underline"
-          href={tube.source}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {tube.supplier}
-        </a>
-        , <span className="whitespace-nowrap">{massLabel(check.kg)}</span>
+        <span className="whitespace-nowrap">{massLabel(check.kg)}</span>,{" "}
+        {shops.map(({ supplier, source }, i) => (
+          <Fragment key={supplier}>
+            {i ? " or " : null}
+            <a
+              className="underline"
+              href={source}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {supplier}
+            </a>
+          </Fragment>
+        ))}
       </p>
       <p className="m-0 text-small text-ink-muted">
         Uses {percent(check.used.strength)} of strength,{" "}
@@ -174,7 +181,7 @@ function Suggestions({ parts, geometry: { wing, thickness } }: Props) {
           <ul className="-mx-5 m-0 mt-2 list-none p-0">
             {options.map((option, i) => (
               <Option
-                key={`${option.tube.supplier} ${sizeLabel(option.tube)}`}
+                key={`${option.tube.material.id} ${sizeLabel(option.tube)}`}
                 option={option}
                 suggested={i === 0}
                 depthMm={wingDepthMm(parts, wing, thickness)}
