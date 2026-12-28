@@ -9,6 +9,7 @@ import { useAerodynamicsLab } from "../../components/aerodynamics/useAerodynamic
 import type { LatticeDisplayOptions } from "../../components/aerodynamics/VortexLatticeScene";
 import { toText } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
+import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { useAerodynamicsSeed } from "./useAerodynamicsSeed";
@@ -23,6 +24,8 @@ export function AerodynamicsStep() {
     showComparison: true,
   });
 
+  const alerts = useBalanceAlerts();
+  const { mark } = useBalanceMarks();
   const { seed, missing, noAirfoil, cgMissing } = useAerodynamicsSeed();
   const lab = useAerodynamicsLab(`drone-${study.id}`, seed);
   const baseline = lab.result?.baseline ?? null;
@@ -32,9 +35,7 @@ export function AerodynamicsStep() {
     : "Aerodynamics";
   let bodyContent = (
     <Unavailable>
-      <p className="m-0 mb-3">
-        Waiting for:
-      </p>
+      <p className="m-0 mb-3">Waiting for:</p>
       <dl className="m-0 grid grid-cols-[minmax(100px,auto)_1fr] gap-x-6 gap-y-2.5 text-copy">
         {missing.map((gap) => (
           <div key={gap.stepPath} className="contents">
@@ -57,6 +58,7 @@ export function AerodynamicsStep() {
       <AerodynamicsLabCanvas
         result={lab.result}
         cgX={seed.cgX}
+        balance={mark}
         display={display}
         onDisplayChange={setDisplay}
         assumptions="Attached flow at small angles, without friction, stall or the body. The tail has a symmetric section at zero incidence."
@@ -65,15 +67,14 @@ export function AerodynamicsStep() {
   } else if (seed && lab.error) {
     bodyContent = <Unavailable>{lab.error}</Unavailable>;
   } else if (seed) {
-    bodyContent = (
-      <Unavailable>Calculating…</Unavailable>
-    );
+    bodyContent = <Unavailable>Calculating…</Unavailable>;
   }
 
   return (
     <StepFrame
       step="aerodynamics"
       title={title}
+      alerts={alerts}
       summary={
         baseline
           ? [

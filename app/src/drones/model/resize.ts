@@ -11,7 +11,7 @@ import {
 } from "./designFields";
 import { axisKeys } from "./equipment";
 import { clearChoice, isLocked, readNumber, toText } from "./fields";
-import { cgKeys } from "./packaging";
+import { cgKeys } from "./balanceLimits";
 import { referenceDimensions, referenceFuselage } from "./referenceAirframes";
 import type { Starts } from "./starts";
 import type { Draft } from "./study";

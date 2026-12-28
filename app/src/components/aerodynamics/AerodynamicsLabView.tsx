@@ -19,16 +19,19 @@ import {
 } from "./useAerodynamicsLab";
 import {
   VortexLatticeScene,
+  type BalanceLimitMark,
   type LatticeCamera,
   type LatticeDisplayOptions,
 } from "./VortexLatticeScene";
 
 const fmt = (value: number, digits = 2) =>
   Number.isFinite(value)
-    ? value.toLocaleString("en-US", {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-      }).replace(/^-(?=[0.]*$)/, "")
+    ? value
+        .toLocaleString("en-US", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
+        })
+        .replace(/^-(?=[0.]*$)/, "")
     : "—";
 
 const signedFmt = (value: number, digits = 2, unit = "") => {
@@ -179,9 +182,7 @@ export function AerodynamicsControlRail({
       </section>
 
       <section className="px-5 py-4">
-        <h2 className="m-0 mb-2 text-[16px] font-semibold text-ink">
-          Wing
-        </h2>
+        <h2 className="m-0 mb-2 text-[16px] font-semibold text-ink">Wing</h2>
         <SliderControl
           id="aero-twist"
           label="Twist"
@@ -243,9 +244,7 @@ export function AerodynamicsControlRail({
 
       <section className="px-5 py-4">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="m-0 text-[16px] font-semibold text-ink">
-            Compare
-          </h2>
+          <h2 className="m-0 text-[16px] font-semibold text-ink">Compare</h2>
           <ViewChoice<"off" | "on">
             label="Compare"
             value={controls.comparisonEnabled ? "on" : "off"}
@@ -402,12 +401,14 @@ function AerodynamicsViewportToolbar({
 export function AerodynamicsLabCanvas({
   result,
   cgX,
+  balance,
   display,
   onDisplayChange,
   assumptions,
 }: {
   result: AerodynamicsLabResult;
   cgX?: number | null;
+  balance?: BalanceLimitMark | null;
   display: LatticeDisplayOptions;
   onDisplayChange: (next: LatticeDisplayOptions) => void;
   /** What the solution leaves out, for the help tip. */
@@ -561,6 +562,7 @@ export function AerodynamicsLabCanvas({
           comparison={comparison?.solution ?? null}
           options={display}
           cgX={cgX}
+          balance={balance}
         />
         <AerodynamicsViewportToolbar
           display={display}
@@ -576,10 +578,7 @@ export function AerodynamicsLabCanvas({
       />
 
       {comparison ? (
-        <Panel
-          title="Comparison"
-          flush
-        >
+        <Panel title="Comparison" flush>
           <div className="overflow-x-auto">
             <table className={TABLE.table}>
               <thead className={TABLE.head}>
@@ -633,9 +632,21 @@ export function AerodynamicsLabCanvas({
             { label: "Pitch stiffness", value: fmt(stability.cmAlpha, 3) },
             { label: "Pitch-rate lift", value: fmt(stability.clq, 2) },
             { label: "Pitch damping", value: fmt(stability.cmq, 2) },
-            { label: "Sideforce", value: stability.cyBeta === null ? "Fin not set" : fmt(stability.cyBeta, 3) },
+            {
+              label: "Sideforce",
+              value:
+                stability.cyBeta === null
+                  ? "Fin not set"
+                  : fmt(stability.cyBeta, 3),
+            },
             { label: "Dihedral effect", value: fmt(stability.clBeta, 3) },
-            { label: "Weathercock", value: stability.cnBeta === null ? "Fin not set" : fmt(stability.cnBeta, 3) },
+            {
+              label: "Weathercock",
+              value:
+                stability.cnBeta === null
+                  ? "Fin not set"
+                  : fmt(stability.cnBeta, 3),
+            },
           ].map((item) => (
             <div key={item.label} className="flex flex-col">
               <dt className="text-small text-ink-muted">{item.label}</dt>

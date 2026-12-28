@@ -44,12 +44,25 @@ const besides = (y: number, widthMm: number, thicknessMm: number) =>
     expect.closeTo(y + (side * (widthMm + thicknessMm)) / 2000, 6)
   );
 
-test("a lift boom is held between two ribs that touch it", () => {
+test("a lift boom is held between two ribs that touch its joint piece or boom", () => {
   const places = ribPlaces(wing, geometry.body, parts, ribs);
   const boom = parts.find(({ id }) => id === "lift2")!;
-  const [inner, outer] = besides(boom.point[1], boom.boomMm!, ribs.thicknessMm);
+  const [inner, outer] = besides(
+    boom.point[1],
+    boom.jointMm ?? boom.boomMm!,
+    ribs.thicknessMm
+  );
   const at = places.findIndex((y) => y > boom.point[1]);
   expect(places.slice(at - 1, at + 1)).toEqual([inner, outer]);
+
+  const single = writeChoices(draft, { wingParts: "one", boomMount: "under" });
+  const singleParts = equipment(single, geometryOf(single), null);
+  const singlePlaces = ribPlaces(wing, geometry.body, singleParts, ribs);
+  const singleBoom = singleParts.find(({ id }) => id === "lift2")!;
+  const singleAt = singlePlaces.findIndex((y) => y > singleBoom.point[1]);
+  expect(singlePlaces.slice(singleAt - 1, singleAt + 1)).toEqual(
+    besides(singleBoom.point[1], singleBoom.boomMm!, ribs.thicknessMm)
+  );
 });
 
 test("a motor on the leading edge is held between two ribs", () => {
@@ -390,14 +403,20 @@ test("one rib stands just outside each end of the aileron", () => {
     expect(before.some((at) => Math.abs(at - y) < 0.01)).toBe(false);
   }
   const boom = parts.find(({ id }) => id === "lift2")!;
-  for (const y of besides(boom.point[1], boom.boomMm!, ribs.thicknessMm))
+  for (const y of besides(
+    boom.point[1],
+    boom.jointMm ?? boom.boomMm!,
+    ribs.thicknessMm
+  ))
     expect(places).toContainEqual(y);
 });
 
 test("a rib already beside the end of the aileron serves for it", () => {
   const boom = parts.find(({ id }) => id === "lift2")!;
   const [, outside] = [-1, 1].map(
-    (side) => boom.point[1] + (side * (boom.boomMm! + ribs.thicknessMm)) / 2000
+    (side) =>
+      boom.point[1] +
+      (side * ((boom.jointMm ?? boom.boomMm!) + ribs.thicknessMm)) / 2000
   );
   // The aileron starts 20 mm out from the outer boom rib.
   const ends: [number, number] = [outside + 0.02, aileron.ends[1]];
@@ -424,7 +443,7 @@ test("aileron ribs keep clear of parts, the aileron and each other", () => {
       expect(y - places[i]).toBeGreaterThanOrEqual(2 * half - 1e-9);
     });
     const boxes = [
-      [boom.point[1], boom.boomMm!],
+      [boom.point[1], boom.jointMm ?? boom.boomMm!],
       [servo.point[1], servo.sizeMm![1]],
     ];
     for (const [at, widthMm] of boxes)

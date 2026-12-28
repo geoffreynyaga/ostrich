@@ -194,19 +194,21 @@ const EPS = 1e-9;
  * reflected onto the positive half-span so both sides stay clear and symmetric.
  */
 const edgesOf = (parts: Part[], kinds: Part["kind"][]): [number, number][] =>
-  parts.flatMap(({ kind, point: [, y], sizeMm, estimate, boomMm, tilts }) => {
-    const width = liftsInHover({ kind, tilts })
-      ? boomMm
-      : (sizeMm ?? estimate?.sizeMm)?.[1];
-    if (!kinds.includes(kind) || !width) return [];
-    const halfWidth = width / 2 / MM_PER_M;
-    const low = y - halfWidth;
-    const high = y + halfWidth;
-    const reflected: [number, number][] = [];
-    if (high > 0) reflected.push([Math.max(0, low), high]);
-    if (low < 0) reflected.push([Math.max(0, -high), -low]);
-    return reflected;
-  });
+  parts.flatMap(
+    ({ kind, point: [, y], sizeMm, estimate, boomMm, jointMm, tilts }) => {
+      const width = liftsInHover({ kind, tilts })
+        ? (jointMm ?? boomMm)
+        : (sizeMm ?? estimate?.sizeMm)?.[1];
+      if (!kinds.includes(kind) || !width) return [];
+      const halfWidth = width / 2 / MM_PER_M;
+      const low = y - halfWidth;
+      const high = y + halfWidth;
+      const reflected: [number, number][] = [];
+      if (high > 0) reflected.push([Math.max(0, low), high]);
+      if (low < 0) reflected.push([Math.max(0, -high), -low]);
+      return reflected;
+    }
+  );
 
 /** Merge overlapping or touching intervals sorted ascending. */
 function mergeIntervals(intervals: [number, number][]): [number, number][] {

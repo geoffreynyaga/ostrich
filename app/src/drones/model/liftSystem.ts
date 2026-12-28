@@ -30,6 +30,8 @@ export interface LiftSystem {
 /** Two on each side, ahead of the wing and behind it. */
 export const LIFT_ROTORS = 4;
 export const LIFT_ID = "liftSystemId";
+/** Recommended total static hover thrust over maximum takeoff weight. */
+export const RECOMMENDED_HOVER_THRUST_RATIO = 2;
 
 const MM_PER_INCH = 25.4;
 const SHOP = "https://www.ligpower.com/product/";
@@ -365,20 +367,30 @@ const DRIVE_EFFICIENCY = 0.95 * 0.98;
 export function benchFigureOfMerit({ test, propDiameterMm }: LiftSystem) {
   const thrustN = test.thrustKg * GRAVITY_MPS2;
   const discM2 = Math.PI * (propDiameterMm / 2000) ** 2;
-  const idealW =
-    thrustN * Math.sqrt(thrustN / (2 * SEA_LEVEL_KG_M3 * discM2));
+  const idealW = thrustN * Math.sqrt(thrustN / (2 * SEA_LEVEL_KG_M3 * discM2));
   return idealW / (test.volts * test.amps * DRIVE_EFFICIENCY);
 }
 
-/** The smallest one that can hold the aircraft up, for drawing only. */
+/** The smallest recommended set (or smallest that can lift), for drawing only. */
 export function drawnLift(kit: Hardware | null, massKg: number | null) {
   const options = LIFT_SYSTEMS.filter(
     ({ volts }) => !kit || volts === kit.battery.volts
   );
+  const mass = massKg ?? 0;
   return (
-    options.find((system) => thrustToWeight(system, massKg ?? 0) > 1) ??
+    options.find(
+      (system) => thrustToWeight(system, mass) >= RECOMMENDED_HOVER_THRUST_RATIO
+    ) ??
+    options.find((system) => thrustToWeight(system, mass) > 1) ??
     options[options.length - 1]
   );
+}
+
+export interface LiftCheck {
+  id: string;
+  label: string;
+  finding: "met" | "warning" | "not-met";
+  detail: string;
 }
 
 /** What the bench figures and ratings can settle about the lift rotors. */
@@ -388,7 +400,7 @@ export function liftChecks(
   massKg: number,
   tilts = false,
   battery = kit?.battery
-) {
+): LiftCheck[] {
   if (tilts && !kit) return [];
   const front = tilts && kit ? kit : undefined;
   const ratio = thrustToWeight(system, massKg, front);
@@ -396,19 +408,30 @@ export function liftChecks(
     (LIFT_ROTORS / 2) *
     (system.test.amps + (front?.motor.testA ?? system.test.amps));
   const peakA = battery ? (battery.pulseA ?? battery.maxA) : 0;
+  let thrustFinding: LiftCheck["finding"] = "not-met";
+  if (ratio >= RECOMMENDED_HOVER_THRUST_RATIO) thrustFinding = "met";
+  else if (ratio > 1) thrustFinding = "warning";
+  let thrustDetail = `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle, which cannot lift the aircraft. At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended.`;
+  if (thrustFinding === "met")
+    thrustDetail = `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle, meeting the recommended ${RECOMMENDED_HOVER_THRUST_RATIO} times. Bench thrust is at sea level and drops with altitude and heat.`;
+  else if (thrustFinding === "warning")
+    thrustDetail = `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle. At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended for control, wind, climb and altitude.`;
   return [
     {
       id: "lift-thrust",
       label: "Lift thrust above weight",
-      passed: ratio > 1,
-      detail: `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle. Control and wind need a margin above 1, which is not judged here.`,
+      finding: thrustFinding,
+      detail: thrustDetail,
     },
     ...(battery
       ? [
           {
             id: "lift-supply",
             label: "Battery suits the lift motors",
-            passed: battery.volts === system.volts && amps <= peakA,
+            finding:
+              battery.volts === system.volts && amps <= peakA
+                ? ("met" as const)
+                : ("not-met" as const),
             detail: `${system.volts} V and up to ${amps.toFixed(0)} A at full throttle. The battery gives ${battery.volts} V and up to ${peakA} A${battery.pulseA ? " in a short pulse" : ""}.`,
           },
         ]

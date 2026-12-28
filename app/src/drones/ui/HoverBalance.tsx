@@ -8,15 +8,21 @@ import { toText } from "../model/fields";
 import { hoverBalance, liftsInHover, rotorArms } from "../model/hover";
 import { tiltsFront } from "../model/liftSystem";
 import type { Point } from "../model/mesh";
+import { belowRecommended, cannotHold } from "../model/rotorMargins";
 import { useStudy } from "../state/StudyProvider";
 import { PanelSection } from "./StepFrame";
 
 const HINT: HintSpec = {
   label: "Lift rotors in hover",
-  body: "Each rotor carries more the closer it is to the balance point. The arm runs from the rotor axis to the edge of the wing, and the bending there is what the boom and its joint must hold. Still air, level attitude and no margin for control. The fastest air is well below the rotor, at twice its speed through the disc.",
+  body: "Each rotor carries more the closer it is to the balance point. The arm runs from the rotor axis to the edge of the wing, and the bending there is what the boom and its joint must hold. Still air and level attitude. At least 2 times its load is recommended for each, and at 1 or less it cannot hold its share. The fastest air is well below the rotor, at twice its speed through the disc.",
   formula:
     "bending = thrust × arm, fastest air = 2 × √(thrust ÷ (2 × ρ × disc area))",
   cite: "Gudmundsson, General Aviation Aircraft Design, Eq. 14-54 and 14-61",
+};
+
+const barColour = (margin: number) => {
+  if (cannotHold({ margin })) return "bg-accent";
+  return belowRecommended({ margin }) ? "bg-attention" : "bg-ink";
 };
 
 /** What each lift rotor carries in a hover, and the boom that holds it. */
@@ -100,14 +106,14 @@ export function HoverBalance({
               </div>
               <div className="my-1 h-1 rounded-full bg-studio-fill">
                 <div
-                  className={`h-1 rounded-full ${share > 1 ? "bg-accent" : "bg-ink"}`}
+                  className={`h-1 rounded-full ${barColour(1 / share)}`}
                   style={{
                     width: `${Math.min(100, Math.max(0, share * 100))}%`,
                   }}
                 />
               </div>
               <p className="m-0 text-small text-ink-muted">
-                {toText(share * 100, 0)}% of bench thrust ·{" "}
+                Thrust {toText(1 / share, 2)}× its load ·{" "}
                 {toText(armM * 1000, 0)} mm arm ·{" "}
                 {toText(thrustKg * GRAVITY_MPS2 * armM, 1)} N·m
               </p>

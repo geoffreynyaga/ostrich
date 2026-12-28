@@ -1,20 +1,15 @@
 import { sectionDepth } from "./mesh";
-import { z } from "zod";
+import { cgRange, type CgRange } from "./balanceLimits";
 import type { Geometry, Body } from "./designFields";
-import {
-  balance,
-  coordinate,
-  drawnSize,
-  overlaps,
-  setupId,
-  type Part,
-} from "./equipment";
-import { readChoice, readText } from "./fields";
+import { balance, drawnSize, overlaps, setupId, type Part } from "./equipment";
+import { readChoice } from "./fields";
 import { MOUNT } from "./payloadFields";
 import { stretchesHolding } from "./geometry";
 import { airframeHits, turns } from "./propellerClearance";
 import type { Draft } from "./study";
-import { readSpar, sparBox } from "./spar";
+import { readSpar } from "./spar";
+import { wingClashes } from "./wingClashes";
+import { tubesBeside } from "./wingTubes";
 
 export const pointMass = (p: Part) =>
   p.kind === "structure" || p.kind === "systems";
@@ -154,15 +149,13 @@ export function clashes(
   );
   const spar = readSpar(draft);
   for (const [i, a] of known.entries()) {
-    const tube =
-      geometry.wing && spar.status === "ok"
-        ? sparBox(geometry.wing, spar.tube.outerMm, a)
-        : null;
-    if (tube && overlaps(a, tube))
-      issues.push({
-        ids: [a.id],
-        message: a.name + " is in the way of the wing spar.",
-      });
+    if (spar.status === "ok")
+      for (const { name, box } of tubesBeside(geometry, spar.tube.outerMm, a))
+        if (overlaps(a, box))
+          issues.push({
+            ids: [a.id],
+            message: `${a.name} is in the way of the ${name}.`,
+          });
     const internal =
       [
         "computer",
@@ -203,42 +196,28 @@ export function clashes(
       issues.push(...discClash(a, b));
     }
   }
-  issues.push(...airframeHits(geometry, known));
-  return issues;
-}
-
-export const cgKeys = ["cgForwardMm", "cgAftMm"] as const;
-const limits = z
-  .tuple([coordinate, coordinate])
-  .refine(([forward, aft]) => forward <= aft);
-export function cgLimits(draft: Draft) {
-  const range = limits.safeParse(
-    cgKeys.map((key) => {
-      const value = readText(draft.choices[key] ?? "", coordinate);
-      return value.status === "ok" && !draft.provisional.includes(key)
-        ? value.value
-        : null;
-    })
+  issues.push(
+    ...airframeHits(geometry, known),
+    ...wingClashes(draft, geometry, known)
   );
-  return range.success ? range.data : null;
+  return issues;
 }
 
 type Interval = [number, number];
 // Intersect the physical rail with both linear CG inequalities. Remove any
 // open segment that collides with another known axis-aligned box.
-export function batteryTravel(
+function batterySegments(
   draft: Draft,
   geometry: Geometry,
-  loads: Part[][]
+  loads: Part[][],
+  range: Interval
 ): Interval[] | null {
   const [launch] = loads;
   const battery = launch.find((p) => p.kind === "battery");
-  const range = cgLimits(draft);
   if (
     !battery?.sizeMm ||
     !battery.kg ||
     !geometry.body ||
-    !range ||
     draft.choices.equipmentSetup !== setupId(draft)
   )
     return null;
@@ -262,11 +241,11 @@ export function batteryTravel(
     return start <= end ? [[start, end]] : [];
   });
   const spar = readSpar(draft);
-  const tube =
-    geometry.wing &&
-    spar.status === "ok" &&
-    sparBox(geometry.wing, spar.tube.outerMm, battery);
-  for (const other of [...launch, ...(tube ? [tube] : [])]) {
+  const tubes =
+    spar.status === "ok"
+      ? tubesBeside(geometry, spar.tube.outerMm, battery).map(({ box }) => box)
+      : [];
+  for (const other of [...launch, ...tubes]) {
     if (
       other === battery ||
       !other.sizeMm ||
@@ -287,4 +266,71 @@ export function batteryTravel(
     ]);
   }
   return segments;
+}
+
+/** Where the battery centre can sit with both loads inside both limits, in mm. */
+export function batteryTravel(
+  draft: Draft,
+  geometry: Geometry,
+  loads: Part[][],
+  { forwardMm, aftMm, crossed }: CgRange = cgRange(draft, geometry)
+): Interval[] | null {
+  return forwardMm === null || aftMm === null || crossed
+    ? null
+    : batterySegments(draft, geometry, loads, [forwardMm, aftMm]);
+}
+
+export interface BatteryMove {
+  /** Battery centre to write, in mm. */
+  toMm: number;
+  /** Positive moves it aft. */
+  byMm: number;
+  /** Whether the launch balance lands on the target rather than only inside. */
+  onTarget: boolean;
+}
+
+/**
+ * The battery position that puts the launch balance on the target, or as near
+ * as it fits with both loads inside the known limits. "blocked" when no
+ * position does.
+ */
+export function batteryMove(
+  draft: Draft,
+  geometry: Geometry,
+  loads: Part[][],
+  range: CgRange = cgRange(draft, geometry)
+): BatteryMove | "blocked" | null {
+  const [launch] = loads;
+  const battery = launch.find((p) => p.kind === "battery");
+  const cg = balance(launch);
+  if (range.crossed || range.invalid) return null;
+  const segments = batterySegments(draft, geometry, loads, [
+    range.forwardMm ?? -Infinity,
+    range.aftMm ?? Infinity,
+  ]);
+  if (!segments || !battery || !cg) return null;
+  const inward = segments
+    .map(([low, high]) => [
+      Math.ceil(low * 10) / 10,
+      Math.floor(high * 10) / 10,
+    ])
+    .filter(([low, high]) => low <= high);
+  if (!inward.length) return "blocked";
+  const at = battery.point[0] * 1000;
+  const mass = launch.reduce((sum, { kg }) => sum + kg!, 0);
+  const wanted = range.target
+    ? at + ((range.target.mm - cg[0] * 1000) * mass) / battery.kg!
+    : null;
+  const [toMm] = inward
+    .map(([low, high]) =>
+      wanted === null ? (low + high) / 2 : Math.min(high, Math.max(low, wanted))
+    )
+    .sort(
+      (a, b) => Math.abs(a - (wanted ?? at)) - Math.abs(b - (wanted ?? at))
+    );
+  return {
+    toMm,
+    byMm: toMm - at,
+    onTarget: wanted !== null && Math.abs(toMm - wanted) < 0.1,
+  };
 }

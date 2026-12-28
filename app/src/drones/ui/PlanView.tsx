@@ -3,6 +3,7 @@ import type { Geometry } from "../model/designFields";
 import { boomPairs } from "../model/boom";
 import type { Part } from "../model/equipment";
 import { bodyLoop } from "../model/geometry";
+import { outlinesOf } from "../model/mesh";
 
 const PADDING = 1.06;
 /** Height of the drawing over its width. */
@@ -62,7 +63,7 @@ export function PlanView({
         No dimensions yet
       </div>
     );
-  const parts = [...surfaces, wing].filter(({ vertical }) => !vertical);
+  const level = surfaces.filter(({ vertical }) => !vertical);
   const [front, back] = lengthwise(geometry, drives);
   const middle = (front + back) / 2;
   const height = reach * PROPORTION;
@@ -78,20 +79,15 @@ export function PlanView({
       strokeLinejoin="round"
     >
       <Booms drives={drives} />
-      {parts.map(({ id, stations }) => {
-        const right = [
-          ...stations.map(({ x, y }) => [y, x]),
-          ...stations.map(({ x, y, chord }) => [y, x + chord]).reverse(),
-        ];
-        const left = right.map(([y, x]) => [-y, x]).reverse();
-        return (
+      {outlinesOf({ ...geometry, surfaces: level })
+        .reverse()
+        .map((loop) => (
           <path
-            key={id}
+            key={loop[0].join()}
             vectorEffect="non-scaling-stroke"
-            d={`M${[...right, ...left].map((point) => point.join(" ")).join("L")}Z`}
+            d={`M${loop.map(([x, y]) => `${y} ${x}`).join("L")}Z`}
           />
-        );
-      })}
+        ))}
       <path
         data-controls=""
         fill="none"

@@ -23,6 +23,7 @@ import {
   FIN,
   FOREPLANE,
   geometryOf,
+  hasBody,
   hasBreak,
   OUTER_SWEEP,
   OUTLINE,
@@ -120,6 +121,7 @@ import {
   TIME_MEASURE,
   timeUnit,
 } from "./timeFields";
+import { BOOM_MOUNT, WING_HOLD, WING_PARTS } from "./wingFields";
 
 /** A value to begin with, worked out from the rest of the study. */
 export interface Start {
@@ -668,6 +670,32 @@ function startBodyAndTail(
   );
 }
 
+function startWingJoints(fill: Filler) {
+  const foam = coveringOf(fill.draft.choices[MATERIAL_ID]) === "foam";
+  const tube = readChoice(fill.draft, SPAR_MATERIAL) !== "none";
+  if (hasBody(fill.draft))
+    fill.choose(
+      WING_HOLD,
+      foam && tube ? "tubes" : "frames",
+      foam && tube
+        ? "As on foam aircraft such as the HeeWing T2 Cruza and Skywalker X8"
+        : `Leaves the body clear for equipment, ${RAYMER} section 8.3.2`
+    );
+  if (!hasLiftRotors(fill.draft)) return;
+  fill.choose(
+    WING_PARTS,
+    "two",
+    "Shorter to carry and to make. Check your transport case and mould or printer size"
+  );
+  fill.choose(
+    BOOM_MOUNT,
+    readChoice(fill.draft, WING_PARTS) === "one" ? "under" : "between",
+    readChoice(fill.draft, WING_PARTS) === "one"
+      ? "Leaves a wing in one part whole"
+      : `A joint piece holds both parts, the spar and the boom, ${KEANE} section 17.4.1`
+  );
+}
+
 function startRibs(fill: Filler) {
   const { spanM, wing } = geometryOf(fill.draft);
   if (!spanM || !wing) return;
@@ -731,6 +759,7 @@ export function startsOf(draft: Draft): Starts {
   }
   startPayload(mission);
   startFlight(mission);
+  startWingJoints(mission);
   mission.put(REACH, 20, `The usual study range in ${RAYMER} chapter 19`);
   mission.choose(METHOD, "evolution", "Finds better designs in the same tries");
 

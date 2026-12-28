@@ -8,7 +8,7 @@ import {
   servosOnHinge,
   type ControlSurface,
 } from "../model/controlSurfaces";
-import { geometryOf, type Geometry, type Surface } from "../model/designFields";
+import { geometryOf, type Geometry } from "../model/designFields";
 import {
   axisKeys,
   enteredAxes,
@@ -44,7 +44,6 @@ import {
   tiltsFront,
 } from "../model/liftSystem";
 import { roughMasses } from "../model/starts";
-import type { Point } from "../model/mesh";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import { changeDriveCount, changeEngineMount } from "../model/powerSystem";
@@ -55,15 +54,16 @@ import {
   PROPULSION_TYPE,
   USABLE_SHARE,
 } from "../model/sizingFields";
-import { readSpar, sparLine } from "../model/spar";
+import { readSpar } from "../model/spar";
 import type { Draft } from "../model/study";
-import type { Tube } from "../model/tube";
+import { torquePegs, wingTubes } from "../model/wingBuild";
 import { hasChanges, saveRevision } from "../model/revisions";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
+import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
 import { EnginePicker } from "../ui/EnginePicker";
@@ -81,6 +81,7 @@ import { RibSize } from "../ui/RibSize";
 import { SparSize } from "../ui/SparSize";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
+import { WingJoints } from "../ui/WingJoints";
 import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
 
 /** Height of the section menu over the drawing, in pixels. */
@@ -134,6 +135,7 @@ type Section =
   | "payload"
   | "electronics"
   | "booms"
+  | "joints"
   | "spar"
   | "ribs"
   | "balance";
@@ -145,6 +147,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "payload", label: "Payload" },
   { id: "electronics", label: "Electronics" },
   { id: "booms", label: "Booms" },
+  { id: "joints", label: "Wing joints" },
   { id: "spar", label: "Spar" },
   { id: "ribs", label: "Ribs" },
   { id: "balance", label: "Balance" },
@@ -158,15 +161,20 @@ function sectionOf({ kind, group }: Part): Section {
   return group === "Payload" ? "payload" : "electronics";
 }
 
-const sparHalves = (wing: Surface, { outerMm, material }: Tube) => {
-  const [from, to] = sparLine(wing);
-  return [1, -1].map((side) => ({
-    from,
-    to: [to[0], side * to[1], to[2]] as Point,
-    outerMm,
-    material: material.id,
-  }));
-};
+/** The spars, a rear tube and the pegs as they are drawn, estimates included. */
+function wingTubing(draft: Draft, geometry: Geometry, parts: Part[]) {
+  if (!geometry.wing) return [];
+  const spar = readSpar(draft);
+  return [
+    ...(spar.status === "ok"
+      ? wingTubes(geometry, parts, spar.tube.outerMm).map((tube) => ({
+          ...tube,
+          material: spar.tube.material.id,
+        }))
+      : []),
+    ...torquePegs(geometry).map((peg) => ({ ...peg, material: "nylon" })),
+  ];
+}
 
 /** The ribs as they are drawn, estimates included. */
 function plates(
@@ -280,7 +288,9 @@ export function EquipmentStep() {
   };
   const exact = useMemo(() => geometryOf(draft), [draft]);
   const cruise = useCruiseLift(exact);
-  const spar = readSpar(starts.preview);
+  const tubes = wingTubing(starts.preview, geometry, parts);
+  const balanceAlerts = useBalanceAlerts({ motors: true });
+  const { mark, shortfalls } = useBalanceMarks();
   const controls = controlSurfaces(starts.preview, geometry);
   const ribs = plates(starts.preview, geometry, parts, controls);
   const onHinge = servosOnHinge(controls, parts);
@@ -330,7 +340,7 @@ export function EquipmentStep() {
 
   const lifted = hasLiftRotors(draft);
   const petrol = isPetrol(draft);
-  const alerts: ReactNode[] = [];
+  const alerts: ReactNode[] = [...(balanceAlerts ?? [])];
   if (lifted && !selectedLift(draft))
     alerts.push(
       <Todo
@@ -668,7 +678,8 @@ export function EquipmentStep() {
       </>
     ),
     booms: <BoomSize parts={parts} />,
-    spar: <SparSize geometry={exact} cruise={cruise} />,
+    joints: <WingJoints geometry={exact} parts={parts} cruise={cruise} />,
+    spar: <SparSize geometry={exact} parts={parts} cruise={cruise} />,
     ribs: <RibSize geometry={exact} parts={parts} />,
     balance: (
       <>
@@ -735,11 +746,7 @@ export function EquipmentStep() {
               {...shown}
               roomTop={ROOM_TOP}
               skin={skin}
-              tubes={
-                spar.status === "ok"
-                  ? sparHalves(geometry.wing, spar.tube)
-                  : undefined
-              }
+              tubes={tubes}
               ribs={ribs}
               hinges={controlLines(
                 controls,
@@ -754,6 +761,8 @@ export function EquipmentStep() {
                   : `${selected.name}, ${massLabel(selected.kg)}`
               }
               cg={cg}
+              balance={mark}
+              shortfalls={shortfalls}
               rail={rail}
               onSelect={select}
               onMove={(name, point) => {

@@ -8,6 +8,7 @@ import { openStarts } from "../model/starts";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeDimensions } from "../ui/AirframeDimensions";
 import { AirfoilPanel } from "../ui/AirfoilPanel";
+import { useBalanceAlerts } from "../ui/BalanceAlerts";
 import { ChordGraph } from "../ui/ChordGraph";
 import { CruiseLift, useCruiseLift } from "../ui/CruiseLift";
 import { ButtonLink } from "../ui/controls";
@@ -48,6 +49,7 @@ export function DesignStep() {
     [parent]
   );
   const cruise = useCruiseLift(geometry);
+  const alerts = useBalanceAlerts({ motors: true });
   const chosen = readChoice(draft, LAYOUT);
   const drawable = Boolean(chosen && drawn.wing);
   const provisional = openStarts(draft, starts, "design").length > 0;
@@ -87,6 +89,7 @@ export function DesignStep() {
     <StepFrame
       step="design"
       title="Design"
+      alerts={alerts}
       bleed={drawable && drawn.thickness !== null && isSolid(view.name)}
       summary={[
         { label: "Wing area", value: shown(geometry.areaM2, 3, " m²") },

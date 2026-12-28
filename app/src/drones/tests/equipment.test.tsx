@@ -199,6 +199,7 @@ test("a menu over the drawing shows one group of entries at a time", async () =>
     "Battery",
     "Payload",
     "Electronics",
+    "Wing joints",
     "Spar",
     "Ribs",
     "Balance",
