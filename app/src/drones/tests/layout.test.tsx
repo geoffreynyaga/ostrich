@@ -52,6 +52,28 @@ test("going back to change the launch keeps the layout", async () => {
   );
 });
 
+test("VTOL is chosen on Layout when Launch was skipped", async () => {
+  const user = userEvent.setup();
+  const study = testStudy();
+  const { rows } = renderDrones("/mission", study);
+  await user.click(
+    await screen.findByRole("link", { name: "Choose a layout directly →" })
+  );
+  expect(screen.queryByText("Vertical lift arrangement")).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "VTOL" }));
+  await user.click(screen.getByRole("radio", { name: /Conventional/ }));
+  await user.click(screen.getByRole("radio", { name: /Separate lift rotors/ }));
+  expect(screen.getByRole("link", { name: "Edit dimensions →" })).toBeVisible();
+  await waitFor(() =>
+    expect(rows.get(study.id)?.draft.choices).toEqual({
+      launch: "vtol",
+      layout: "conventional",
+      lift: "separate",
+    })
+  );
+});
+
 test("dimensions come from the mission unless a real aircraft was picked", async () => {
   const user = userEvent.setup();
   const study = testStudy();

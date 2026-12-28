@@ -44,6 +44,8 @@ export function NameForm({
         </h1>
         <input
           id="study-name"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- its label is the page heading, so no content is skipped
+          autoFocus
           autoComplete="off"
           maxLength={80}
           value={name}
