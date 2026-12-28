@@ -8,6 +8,7 @@ import { editSection, isShaped, type SectionSize } from "../model/sectionEdits";
 import { openStarts } from "../model/starts";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "../ui/AirframeView";
+import { useBalanceAlerts } from "../ui/BalanceAlerts";
 import { BodyProfile } from "../ui/BodyProfile";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, isSolid, type View } from "../ui/DesignViews";
@@ -35,6 +36,7 @@ export function FuselageStep() {
   const [view, setView] = useState<{ name: View }>({ name: "3D" });
   const [show, setShow] = useState<"sections" | "aircraft">("sections");
   const [picked, setPicked] = useState<number>();
+  const alerts = useBalanceAlerts({ motors: true });
   const groups = designGroups(starts.preview).filter(
     ({ title }) => title === "Body"
   );
@@ -75,6 +77,7 @@ export function FuselageStep() {
     <StepFrame
       step="fuselage"
       title="Fuselage"
+      alerts={alerts}
       bleed={!drafting && drawn.thickness !== null && isSolid(view.name)}
       summary={[
         {

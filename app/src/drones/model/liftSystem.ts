@@ -30,6 +30,8 @@ export interface LiftSystem {
 /** Two on each side, ahead of the wing and behind it. */
 export const LIFT_ROTORS = 4;
 export const LIFT_ID = "liftSystemId";
+/** Recommended total static hover thrust over maximum takeoff weight. */
+export const RECOMMENDED_HOVER_THRUST_RATIO = 2;
 
 const MM_PER_INCH = 25.4;
 const SHOP = "https://www.ligpower.com/product/";
@@ -365,8 +367,7 @@ const DRIVE_EFFICIENCY = 0.95 * 0.98;
 export function benchFigureOfMerit({ test, propDiameterMm }: LiftSystem) {
   const thrustN = test.thrustKg * GRAVITY_MPS2;
   const discM2 = Math.PI * (propDiameterMm / 2000) ** 2;
-  const idealW =
-    thrustN * Math.sqrt(thrustN / (2 * SEA_LEVEL_KG_M3 * discM2));
+  const idealW = thrustN * Math.sqrt(thrustN / (2 * SEA_LEVEL_KG_M3 * discM2));
   return idealW / (test.volts * test.amps * DRIVE_EFFICIENCY);
 }
 

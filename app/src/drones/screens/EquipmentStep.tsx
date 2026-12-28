@@ -2,11 +2,7 @@ import { useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
-import {
-  geometryOf,
-  type Geometry,
-  type Surface,
-} from "../model/designFields";
+import { geometryOf, type Geometry, type Surface } from "../model/designFields";
 import {
   axisKeys,
   enteredAxes,
@@ -62,6 +58,7 @@ import { useStudy } from "../state/StudyProvider";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
+import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
 import { EnginePicker } from "../ui/EnginePicker";
@@ -272,6 +269,8 @@ export function EquipmentStep() {
   };
   const exact = useMemo(() => geometryOf(draft), [draft]);
   const cruise = useCruiseLift(exact);
+  const balanceAlerts = useBalanceAlerts({ motors: true });
+  const { mark, shortfalls } = useBalanceMarks();
   const spar = readSpar(starts.preview);
   const ribs = plates(starts.preview, geometry, parts);
   const known = exact.wettedM2 !== null;
@@ -320,7 +319,7 @@ export function EquipmentStep() {
 
   const lifted = hasLiftRotors(draft);
   const petrol = isPetrol(draft);
-  const alerts: ReactNode[] = [];
+  const alerts: ReactNode[] = [...(balanceAlerts ?? [])];
   if (lifted && !selectedLift(draft))
     alerts.push(
       <Todo
@@ -616,7 +615,9 @@ export function EquipmentStep() {
     ) : (
       <PanelSection title="Payload">
         <p className="m-0 mb-2.5">This aircraft carries no payload.</p>
-        <ButtonLink to={`/drones/${study.id}/payload`}>Go to Payload</ButtonLink>
+        <ButtonLink to={`/drones/${study.id}/payload`}>
+          Go to Payload
+        </ButtonLink>
       </PanelSection>
     ),
     electronics: (
@@ -670,14 +671,18 @@ export function EquipmentStep() {
       title="Equipment"
       bleed={drawable}
       alerts={alerts.length ? alerts : null}
-      summary={section === "balance" ? [
-        {
-          label: landing ? "Mass at landing" : "Mass at launch",
-          value: total === null ? null : massLabel(total),
-        },
-        { label: "Balance at launch", value: aft(cgs[0]) },
-        { label: "Balance at landing", value: aft(cgs[1]) },
-      ] : []}
+      summary={
+        section === "balance"
+          ? [
+              {
+                label: landing ? "Mass at landing" : "Mass at launch",
+                value: total === null ? null : massLabel(total),
+              },
+              { label: "Balance at launch", value: aft(cgs[0]) },
+              { label: "Balance at landing", value: aft(cgs[1]) },
+            ]
+          : []
+      }
       rail={
         drawable && section === "balance" ? (
           <Segmented
@@ -695,7 +700,9 @@ export function EquipmentStep() {
             The equipment goes inside the airframe, so it needs the wing
             dimensions and section thickness first.
           </p>
-          <ButtonLink to={`/drones/${study.id}/design`}>Go to Design</ButtonLink>
+          <ButtonLink to={`/drones/${study.id}/design`}>
+            Go to Design
+          </ButtonLink>
         </Unavailable>
       ) : (
         <>
@@ -721,6 +728,8 @@ export function EquipmentStep() {
                   : `${selected.name}, ${massLabel(selected.kg)}`
               }
               cg={cg}
+              balance={mark}
+              shortfalls={shortfalls}
               rail={rail}
               onSelect={select}
               onMove={(name, point) => {
@@ -730,8 +739,8 @@ export function EquipmentStep() {
               fallback={
                 <div className="flex h-full items-center px-4 lg:pl-[252px] lg:pr-[352px]">
                   <Unavailable>
-                    This browser cannot draw in 3D. Choose a part in the list
-                    to place it by number.
+                    This browser cannot draw in 3D. Choose a part in the list to
+                    place it by number.
                   </Unavailable>
                 </div>
               }
