@@ -26,6 +26,7 @@ import { DesignStep } from "./DesignStep";
 import { FuselageStep } from "./FuselageStep";
 import { EquipmentStep } from "./EquipmentStep";
 import { ExportStep } from "./ExportStep";
+import { JsonStep } from "./JsonStep";
 import { RevisionsStep } from "./RevisionsStep";
 import { SizingStep } from "./SizingStep";
 import { AerodynamicsStep } from "./AerodynamicsStep";
@@ -112,6 +113,7 @@ function StudyScreens() {
         <Route path="compare" element={<CompareStep />} />
         <Route path="cost" element={<CostStep />} />
         <Route path="export" element={<ExportStep />} />
+        <Route path="json" element={<JsonStep />} />
         <Route path="revisions" element={<RevisionsStep />} />
         <Route path="sizing" element={<SizingStep />} />
         <Route path="aerodynamics" element={<AerodynamicsStep />} />

@@ -3,22 +3,11 @@ import { useMemo, useState } from "react";
 
 import { activeProjectIdAtom } from "../../domain/atoms";
 import {
-  layoutChoicesKey,
   layoutEstimatesAtom,
-  type LayoutChoices,
+  storedLayoutChoices,
 } from "../../domain/layout/assemble";
 import { isLayoutInputKey, type LayoutInputKey } from "../../domain/layoutInputs";
 import type { RowSpec } from "./EntryRow";
-
-function storedChoices(projectId: string | null): LayoutChoices {
-  try {
-    return JSON.parse(
-      window.localStorage.getItem(layoutChoicesKey(projectId ?? "")) ?? "{}"
-    ) as LayoutChoices;
-  } catch {
-    return {};
-  }
-}
 
 /** The 3D layout's estimates of the sizes a sheet shares with it. */
 export function useLayoutEstimates<Key extends LayoutInputKey>(
@@ -27,7 +16,7 @@ export function useLayoutEstimates<Key extends LayoutInputKey>(
   const projectId = useAtomValue(activeProjectIdAtom);
   const estimate = useAtomValue(layoutEstimatesAtom);
   // The layout is a page of its own, so its choices hold still while this shows.
-  const [choices] = useState(() => storedChoices(projectId));
+  const [choices] = useState(() => storedLayoutChoices(projectId ?? ""));
   const estimates = useMemo(() => estimate(choices), [choices, estimate]);
   const values = useMemo(
     () =>

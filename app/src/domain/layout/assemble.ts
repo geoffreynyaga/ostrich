@@ -41,7 +41,7 @@ import {
 } from "../../data/aircraftTypes";
 import { checks, rad, type SceneData, type Point } from "./model";
 import { fuselageProfileFor, uprightSeating } from "./fuselage";
-import type { Finish, Section } from "./types";
+import type { Finish, Section, StandIn } from "./types";
 
 const inch = M_PER_FT / 12;
 const signed = z.number(),
@@ -209,6 +209,7 @@ export function assemble(
       actions: [],
     };
     sections.push(s);
+    const standIns: StandIn[] = (s.standIns = []);
     const guess: Estimates = {};
     function need(
       raw: unknown,
@@ -232,6 +233,7 @@ export function assemble(
             ? () => sizes.confirm(owned, Number(rounded(standIn)))
             : undefined,
       });
+      if (standIn) standIns.push({ label, unit, ...standIn });
       return standIn?.value ?? NaN;
     }
     /** A size other sheets read too, edited here in its own unit. */
@@ -309,11 +311,34 @@ export function assemble(
     const fact = (label: string, value: string, hint?: string) =>
       s.facts.push({ label, value, hint });
     const resolved = (...numbers: number[]) => numbers.every(Number.isFinite);
-    return { s, guess, need, read, value, field, shared, fact, resolved };
+    return {
+      s,
+      standIns,
+      guess,
+      need,
+      read,
+      value,
+      field,
+      shared,
+      fact,
+      resolved,
+    };
   };
   {
-    const { s, need, shared, fact, resolved } = part("body", "Fuselage");
+    const { s, standIns, need, shared, fact, resolved } = part(
+      "body",
+      "Fuselage"
+    );
     const length = need(d.length, "takeoff weight for length", "mtow");
+    const lengthRule =
+      "Raymer, Aircraft Design, 6th ed., Table 6.3. Length in feet is a × takeoff weight in lb raised to C for this aircraft class.";
+    if (d.estimate && d.length)
+      standIns.push({
+        label: "Overall length",
+        value: d.length,
+        unit: "m",
+        basis: lengthRule,
+      });
     const typical = d.length
       ? bodyEstimates(d.diameterM, !d.glider && !d.uncrewed)
       : {};
@@ -344,7 +369,7 @@ export function assemble(
         d.estimate ? "Estimated length" : "Length",
         metres(length),
         d.estimate
-          ? "Raymer, Aircraft Design, 6th ed., Table 6.3. Length in feet is a × takeoff weight in lb raised to C for this aircraft class."
+          ? lengthRule
           : "Overall length along the fuselage."
       );
     }
@@ -574,10 +599,8 @@ export function assemble(
   }
   let isTurbofan = false;
   {
-    const { s, guess, need, read, value, field, fact, resolved } = part(
-      "engines",
-      "Engine installation"
-    );
+    const { s, standIns, guess, need, read, value, field, fact, resolved } =
+      part("engines", "Engine installation");
     const number = d.unpowered
       ? 0
       : need(d.engines, "engine count", "sref", count);
@@ -589,12 +612,19 @@ export function assemble(
       s.missing.push({ path: "sref", label: "engine selection" });
     } else if (number >= 1 && number <= 4) {
       const model = d.engine.name;
-      if (!d.engineConfirmed)
+      if (!d.engineConfirmed) {
         s.missing.push({
           path: "sref",
           label: "engine selection",
           estimated: true,
         });
+        standIns.push({
+          label: "engine selection",
+          value: model,
+          unit: "",
+          basis: "The engine on its own sheet, not confirmed yet.",
+        });
+      }
       isTurbofan =
         d.engine.engineType === "turbofan" ||
         (d.jet && d.engine.ratedHp === 0);
@@ -708,10 +738,26 @@ export function assemble(
           turbofanDims.diameterM,
           turbofanDims.diameterM,
         ];
+        const nacelleRule =
+          "Raymer, 6th ed., Ch. 10, Eqs. (10.5)–(10.6), p. 284.";
+        standIns.push(
+          {
+            label: "Nacelle length",
+            value: turbofanDims.lengthM,
+            unit: "m",
+            basis: nacelleRule,
+          },
+          {
+            label: "Nacelle diameter",
+            value: turbofanDims.diameterM,
+            unit: "m",
+            basis: nacelleRule,
+          }
+        );
         fact(
           "Nacelle L × D",
           `${turbofanDims.lengthM.toFixed(2)} × ${turbofanDims.diameterM.toFixed(2)} m`,
-          "Raymer, 6th ed., Ch. 10, Eqs. (10.5)–(10.6), p. 284."
+          nacelleRule
         );
       } else {
         size = ["Length", "Height", "Width"].map((key) =>
@@ -1150,6 +1196,17 @@ export function assemble(
 
 export const layoutChoicesKey = (projectId: string) =>
   "design:layout:v1:" + projectId;
+
+/** What was entered on the layout sheet of a project. */
+export function storedLayoutChoices(projectId: string): LayoutChoices {
+  try {
+    return JSON.parse(
+      window.localStorage.getItem(layoutChoicesKey(projectId)) ?? "{}"
+    ) as LayoutChoices;
+  } catch {
+    return {};
+  }
+}
 
 const nothing = () => {};
 
