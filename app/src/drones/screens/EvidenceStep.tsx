@@ -14,10 +14,17 @@ export function EvidenceStep() {
   const { draft } = useStudy().study;
   const result = evaluate(draft);
   const ok = result.status === "ok" ? result : null;
-  const failed = ok?.evidence.filter(({ finding }) => finding === "not-met").length;
-  const finding = failed
-    ? `${failed} of ${ok?.evidence.length} checks are not met`
-    : "No check has failed";
+  const failed = ok?.evidence.filter(
+    ({ finding }) => finding === "not-met"
+  ).length;
+  const warned = ok?.evidence.filter(
+    ({ finding }) => finding === "warning"
+  ).length;
+  let finding = "No check has failed";
+  if (failed)
+    finding = `${failed} of ${ok?.evidence.length} checks are not met`;
+  else if (warned)
+    finding = `${warned} ${warned === 1 ? "warning" : "warnings"}, no check has failed`;
   const blocker = ok?.evidence.find((item) => item.blocksComparison);
 
   return (
