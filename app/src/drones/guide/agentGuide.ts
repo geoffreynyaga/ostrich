@@ -596,6 +596,131 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
 /** Entries the app writes for itself, which a file should leave out. */
 export const APP_WRITTEN = ["equipmentSetup"];
 
+/** Every top-level key the app writes under `derived` when exporting a study JSON. */
+export const DERIVED_FIELDS: [string, string][] = [
+  [
+    "note",
+    "States that `derived` is output only and ignored when the file is imported.",
+  ],
+  [
+    "units",
+    "Metres and degrees, except where a name ends in `Mm` or a value carries its own unit.",
+  ],
+  [
+    "axes",
+    "Origin at the wing root leading edge; X points aft, Y right and Z up.",
+  ],
+  [
+    "terms",
+    "Short definitions for `stations`, `sections`, `ribs`, `controls`, `parts` and `airfoils`.",
+  ],
+  [
+    "estimates",
+    "Unconfirmed values used to draw the aircraft (`id`, `label`, `value`, `unit`, `basis`).",
+  ],
+  [
+    "geometry",
+    "Planform geometry of the wing, body and tail surfaces, plus `mac`, `areaM2`, `spanM`, `wettedM2` and `thickness`.",
+  ],
+  [
+    "airfoils",
+    "Airfoil section `coordinates` as `[x, z]` chord fractions (upper surface then lower), scaled to thickness.",
+  ],
+  [
+    "body",
+    "Body `sectionShape`, `interpolation`, `noseEnd`, `tailEnd`, `volumeM3`, `wettedM2`, `sections` and 40 interpolated `cuts` in mm, and `tailBoom` (or `null`).",
+  ],
+  [
+    "wing",
+    "`rootLeadingEdgeMm`, `mount` (`high`, `mid` or `low`), `bodySideYMm`, `exposedAreaM2`, `centreSection`, `quarterChordXMm`, `incidenceDeg`, `twistDeg` and `tipShape`.",
+  ],
+  [
+    "tailplane",
+    "Tailplane `rootLeadingEdgeMm`, `rootZMm`, `thicknessShare`, `thicknessMm`, `incidenceDeg`, `twistDeg`, `dihedralDeg` and `tipShape` (or `null`).",
+  ],
+  [
+    "foreplane",
+    "Present on canard layouts with the same fields as `tailplane`.",
+  ],
+  [
+    "fin",
+    "Fin `rootLeadingEdgeMm`, `baseZMm`, `tipZMm`, `footZMm`, `thicknessShare`, `thicknessMm`, `tipShape` and `basis` (or `null`).",
+  ],
+  [
+    "spar",
+    "Wing spar `rightHalf` endpoints in m, `outerMm`, `wallMm`, `material`, `largestFitMm` and `kg` for both halves (or `null`).",
+  ],
+  [
+    "ribs",
+    "Wing ribs: `formula`, `eachSideY`, `thicknessMm`, `material`, `outline`, `skinAllowanceMm`, `sparHoleMm`, `sparHoleClearanceMm`, `kg` and `boomRibIndexes` (or `null`).",
+  ],
+  [
+    "tailRibs",
+    "Rib sets for the tailplane, foreplane and fin (`on`, `bothSides`, `places`, `thicknessMm`, `material`, `formula`, `estimated`).",
+  ],
+  [
+    "controls",
+    "`surfaces` (each control surface in neutral with `id`, `on`, `bothSides`, span/chord/hinge/deflection geometry and `estimated`) and `noRudder`.",
+  ],
+  [
+    "booms",
+    "Lift booms: `from`, `to`, `outerMm`, `wallMm`, `material`, `lengthMm`, `fromCentrelineMm`, `fromBodySideMm`, `throughWing`, `overhangMm` and `kg`.",
+  ],
+  [
+    "landingGear",
+    "VTOL landing gear: `type`, `groundZMm`, `bellyZMm`, `lowestPoint`, `lowestZMm`, `propellerZMm`, `propellerTurnsOnGround`, `clearanceMm`, `bendMm`, `kg` and `pairs` with `heightMm`, `topHalfWidthMm`, `footHalfWidthMm`, `plate` and `load` (or `null`).",
+  ],
+  [
+    "parts",
+    "Equipment items with `at`, `sizeMm`, `propDiameterMm`, `propPitchMm`, `prop` disc plane/position/side, `pusher`, `tilts`, shape fields, `kg`, `kgBasis`, `kgIncludes`, catalogue product/electrical fields, `estimated` and `basis`.",
+  ],
+  [
+    "products",
+    "Chosen catalogue `name` and `maker` for cruise propulsion, `battery`, and lift propulsion when lift rotors are fitted (or `null` when not chosen).",
+  ],
+  [
+    "mounts",
+    "`cruiseMotor.offsetFromNoseCentreMm` `[y, z]` for a nose-mounted tractor motor, or `null`.",
+  ],
+  [
+    "clearancesMm",
+    "`liftPropeller` minimum horizontal clearances to `wing`, `body` and `tail` (or `null`).",
+  ],
+  [
+    "conflicts",
+    "Geometric intersections between structural tubes (`between` and `at`).",
+  ],
+  [
+    "extents",
+    "Outer bounding boxes in m for the whole aircraft (`min`, `max`) and the airframe alone (`airframeMin`, `airframeMax`).",
+  ],
+  ["material", "Airframe material label from `choices.material` (or `null`)."],
+  [
+    "materialSetsMass",
+    "Always `false`; airframe mass comes from `structureShare`, not the material label.",
+  ],
+  [
+    "materials",
+    "Structural material properties used by the spar, booms, ribs and landing gear (`label`, `densityKgM3`, `modulusGpa`, `strengthMpa`, `source`).",
+  ],
+  [
+    "massKg",
+    "`takeoff`, `landing`, `groups` breakdown, `structureKnownKg` and `structureLeftKg` (or `null` before the study evaluates).",
+  ],
+  [
+    "balance",
+    "`cgMm` (`launch` and `landing`), `cgLimitsMm`, `neutralPointXMm`, `staticMarginPct` (`launch` and `landing`) and `tailVolume` (`horizontal` and `vertical`).",
+  ],
+  [
+    "inertiaKgM2",
+    "Moments and product of inertia about the launch CG: `roll`, `pitch`, `yaw` and `rollYaw` (or `null`).",
+  ],
+  [
+    "notModelled",
+    "List of airframe, hardware and installation details the app does not model yet.",
+  ],
+];
+
 const SAMPLE = DESIGNS[0];
 
 function annotated(): string {
@@ -843,6 +968,14 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
 \`\`\`jsonc
 ${annotated()}
 \`\`\`
+
+## Exported file
+
+When a person exports a study from Ostrich, the JSON file includes a top-level \`derived\` object beside \`format\` and \`study\`. It holds the drawn airframe, equipment layout, structural sizes, mass breakdown, balance and inertia worked out from \`study\` at export time. It is output only: Ostrich ignores \`derived\` when importing a file, so do not write it by hand.
+
+\`derived\` is \`null\` until \`layout\`, wing geometry and \`thickness\` are resolved. Values are in metres and degrees unless a field name ends in \`Mm\` or carries its own unit. Coordinates use the wing root leading edge as the origin, with X aft, Y right and Z up. Any figure the person has not confirmed is listed in \`derived.estimates\` or named in \`estimated\` on a part or control surface.
+
+${table(["Field", "What it holds"], DERIVED_FIELDS)}
 
 ## Existing designs
 
