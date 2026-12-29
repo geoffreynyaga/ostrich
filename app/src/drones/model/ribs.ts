@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { Body, Geometry, Surface } from "./designFields";
 import type { Part } from "./equipment";
-import { liftsInHover } from "./hover";
+import { liftsInHover, partsOn } from "./hover";
 import {
   readChoice,
   readNumber,
@@ -15,7 +15,12 @@ import { bodyWidthAt, sideArea, stationAt, type Station } from "./geometry";
 import { coveringOf } from "./materials";
 import { MATERIAL_ID } from "./layoutFields";
 import { seatOf, type Face, type Point } from "./mesh";
-import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
+import {
+  isWing,
+  sectionLoop,
+  SMOOTH_SECTION,
+  surfaceThickness,
+} from "./section";
 import { readSpar, sparFitsAt, sparPlaneAxes } from "./spar";
 import type { Draft } from "./study";
 import { MM_PER_M, TUBE_MATERIALS } from "./tube";
@@ -418,8 +423,14 @@ export function ribSets(
     if (!on) return [];
     const formula = ribCount(on);
     const hinged = controls.find((control) => control.on.id === on.id);
-    if (on.id === "wing")
-      return [{ on, formula, plan: ribPlan(on, body, parts, ribs, hinged) }];
+    if (isWing(on))
+      return [
+        {
+          on,
+          formula,
+          plan: ribPlan(on, body, partsOn(on, parts), ribs, hinged),
+        },
+      ];
     const gapMm = foam
       ? on.stations[on.stations.length - 1].y * MM_PER_M
       : formula.gapMm;
@@ -522,7 +533,7 @@ export function ribsKg(
   const area = places.reduce((sum, y) => {
     const cutout =
       spar.status === "ok" &&
-      on.id === "wing" &&
+      isWing(on) &&
       ribHasSparHole(on, thickness, y, thicknessMm, spar.tube.outerMm)
         ? (Math.PI / 4) *
           (spar.tube.outerMm / MM_PER_M) ** 2 *

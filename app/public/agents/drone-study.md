@@ -98,6 +98,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Aircraft layout. Which lifting surfaces the aircraft has and how they are arranged. Dimensions come later.
         //   flying-wing: Flying wing. One wing, no separate tail.
         //   canard: Canard. Small wing ahead of the main wing.
+        //   tandem: Tandem wing. Two wings of similar size, front and rear.
         //   bwb: Blended wing body. Wide centre section that also lifts.
         //   conventional: Conventional. Main wing, body and aft tail.
         "layout": "conventional",
@@ -239,21 +240,21 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Airfoil. Shape of the wing section. Section thickness makes it thicker or thinner and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
         //   clark-y, or a NACA 4- or 5-digit number such as 4412 or 23112.
         "airfoilDesignation": "clark-y",
-        // Section thickness, % (above 0, below 100). Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
+        // Section thickness, % (above 0, below 100). Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. A tandem layout has it on both wings. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
         "thickness": "15",
-        // Body shape. Needed when layout is conventional or canard. Cross-sections give the body a nose, flat sides and a tail, which packs square equipment better than an ellipse.
+        // Body shape. Needed when layout is conventional, canard or tandem. Cross-sections give the body a nose, flat sides and a tail, which packs square equipment better than an ellipse.
         //   sections: Cross-sections. Rounded boxes from nose to tail.
         //   ellipse: One ellipse. Nose to tail.
         "bodyShape": "sections",
-        // Body length, m (above 0). Needed when layout is conventional or canard. Nose to tail of the body, without tail surfaces.
+        // Body length, m (above 0). Needed when layout is conventional, canard or tandem. Nose to tail of the body, without tail surfaces.
         //   Usual: 6 to 8 body diameters for the least drag around a fixed volume.
         //   Source: Raymer, Aircraft Design, 6th ed., section 6.5, fineness ratio.
         "bodyLength": "1.934475",
-        // Body width, m (above 0). Needed when layout is conventional or canard. At the widest point.
+        // Body width, m (above 0). Needed when layout is conventional, canard or tandem. At the widest point.
         "bodyWidth": "0.15",
-        // Body height, m (above 0). Needed when layout is conventional or canard. At the tallest point.
+        // Body height, m (above 0). Needed when layout is conventional, canard or tandem. At the tallest point.
         "bodyHeight": "0.2",
-        // Nose ahead of wing, m. Needed when layout is conventional or canard. Distance from the nose back to the wing root leading edge.
+        // Nose ahead of wing, m. Needed when layout is conventional, canard or tandem. Distance from the nose back to the wing root leading edge.
         "bodyNose": "0.7081",
         // Cross-sections. Needed when bodyShape is sections. The body cut across at several places from front to back. Each cut is a rectangle with rounded corners. The outside runs smoothly from one to the next.
         //   Text. Cross-sections from front to back, apart by semicolons, each with five numbers in %: distance from the front over body length, width over bodyWidth, height over bodyHeight, corner radius over half the shorter side (0 square, 100 round), and height of its middle above the wing root over bodyHeight. The first is at 0 and the last at 100. One has to reach 100 wide and one 100 high.
@@ -278,15 +279,28 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "foreplaneSweep": "degrees",
         // Foreplane position, m. Needed when layout is canard. How far its root leading edge is ahead of the wing root leading edge.
         // "foreplanePosition": "m",
-        // Fin height, m (above 0). Needed when layout is conventional or canard. From the top of the body to the tip.
+        // Front wing span, m (above 0). Needed when layout is tandem. Tip to tip.
+        // "frontWingSpan": "m",
+        // Front wing root chord, m (above 0). Needed when layout is tandem. At the base.
+        // "frontWingRoot": "m",
+        // Front wing tip chord, m (above 0). Needed when layout is tandem. At the tip.
+        // "frontWingTip": "m",
+        // Front wing sweep, degrees (above -90, below 90). Needed when layout is tandem. Leading-edge sweep, positive backwards.
+        // "frontWingSweep": "degrees",
+        // Front wing position, m. Needed when layout is tandem. How far its root leading edge is ahead of the wing root leading edge.
+        // "frontWingPosition": "m",
+        // Front wing drop, m. Needed when layout is tandem. How far its root is below the rear wing root. A lower front wing keeps its wake off the rear wing.
+        //   Source: Raymer, Aircraft Design, 6th ed., p. 853.
+        // "frontWingDrop": "m",
+        // Fin height, m (above 0). Needed when layout is conventional, canard or tandem. From the top of the body to the tip.
         "finSpan": "0.586",
-        // Fin root chord, m (above 0). Needed when layout is conventional or canard. At the base.
+        // Fin root chord, m (above 0). Needed when layout is conventional, canard or tandem. At the base.
         "finRoot": "0.1953",
-        // Fin tip chord, m (above 0). Needed when layout is conventional or canard. At the tip.
+        // Fin tip chord, m (above 0). Needed when layout is conventional, canard or tandem. At the tip.
         "finTip": "0.1953",
-        // Fin sweep, degrees (above -90, below 90). Needed when layout is conventional or canard. Leading-edge sweep, positive backwards.
+        // Fin sweep, degrees (above -90, below 90). Needed when layout is conventional, canard or tandem. Leading-edge sweep, positive backwards.
         "finSweep": "0",
-        // Fin position, m. Needed when layout is conventional or canard. How far its root leading edge is behind the wing root leading edge.
+        // Fin position, m. Needed when layout is conventional, canard or tandem. How far its root leading edge is behind the wing root leading edge.
         "finPosition": "1.028075",
 
         // ----- Motors, battery and equipment -----
@@ -321,7 +335,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.
         //   Needed when lift is separate (four rotors) or tilt (the rear two). Its voltage has to match the battery.
         "liftSystemId": "mn5008-340-18-6s",
-        // Wings held by. Needed when layout is conventional or canard. How each wing is fixed to the body, and so what carries its bending across. The wing itself always stops at the skin of the body. Frames leave the body clear for equipment but have to carry all of the bending, so they are usually heavier than a tube straight through. Lift area, span and mean chord still count the wing to the centreline, which is the usual convention.
+        // Wings held by. Needed when layout is conventional, canard or tandem. How each wing is fixed to the body, and so what carries its bending across. The wing itself always stops at the skin of the body. Frames leave the body clear for equipment but have to carry all of the bending, so they are usually heavier than a tube straight through. Lift area, span and mean chord still count the wing to the centreline, which is the usual convention.
         //   frames: Fittings on body frames. Nothing passes through the body. Heavier.
         //   tube: One tube through the body. The spar runs through, with a peg behind it.
         //   tubes: Two tubes through the body. Common on small foam aircraft.
@@ -433,7 +447,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "cgForwardMm": "mm",
         // Rearmost balance point allowed, in the same way.
         // "cgAftMm": "mm",
-        // CG target, % MAC (-100 or more, up to 200). Where the balance point should sit, as a share of the mean chord from its leading edge. Leave blank for 23% with a tail behind the wing. A flying wing, blended body or canard has no default, so its limits alone apply.
+        // CG target, % MAC (-1000 or more, up to 200). Where the balance point should sit, as a share of the mean chord from its leading edge. Leave blank for 23% with a tail behind the wing. A flying wing, blended body, canard or tandem has no default, so its limits alone apply.
         // "cgTargetPct": "% MAC",
 
         // ----- Control surfaces -----
@@ -457,23 +471,23 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 30 to 45% (or 100% all-moving).
         //   Source: Sadraey, Aircraft Design, section 12.4.
         // "ctrlElevatorChordPct": "%",
-        // Rudder lower end, % (0 or more, up to 95). Optional, used when layout is conventional or canard, and lift is not tail-sitter. Bottom of the rudder as a percentage of the fin height, from the body up. Leave blank for 0%.
+        // Rudder lower end, % (0 or more, up to 95). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. Bottom of the rudder as a percentage of the fin height, from the body up. Leave blank for 0%.
         //   Usual: The rudder covers 70 to 100% of the fin height.
         //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637.
         // "ctrlRudderLowerPct": "%",
-        // Rudder upper end, % (above 0, up to 100). Optional, used when layout is conventional or canard, and lift is not tail-sitter. Top of the rudder as a percentage of the fin height. Leave blank for 100%, a rudder as tall as the fin.
+        // Rudder upper end, % (above 0, up to 100). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. Top of the rudder as a percentage of the fin height. Leave blank for 100%, a rudder as tall as the fin.
         //   Usual: The rudder covers 70 to 100% of the fin height.
         //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637. Full height for small drones: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 13.6.2.
         // "ctrlRudderUpperPct": "%",
-        // Rudder chord ratio, % (5 or more, up to 65). Optional, used when layout is conventional or canard, and lift is not tail-sitter. Rudder chord over the fin chord at the same height. Leave blank for 30%.
+        // Rudder chord ratio, % (5 or more, up to 65). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. Rudder chord over the fin chord at the same height. Leave blank for 30%.
         //   Usual: 15 to 40% of the fin chord.
         //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637. 30% for small drones: Keane et al., section 13.6.2.
         // "ctrlRudderChordPct": "%",
-        // Max rudder deflection, degrees (above 0, up to 45). Optional, used when layout is conventional or canard, and lift is not tail-sitter. The furthest the rudder turns to either side. Leave blank for 30degrees.
+        // Max rudder deflection, degrees (above 0, up to 45). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. The furthest the rudder turns to either side. Leave blank for 30degrees.
         //   Usual: Up to 30degrees each way.
         //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637.
         // "ctrlRudderMaxDeg": "degrees",
-        // Crosswind at landing, km/h (above 0, up to 200). Optional, used when layout is conventional or canard, and lift is not tail-sitter. The strongest wind from the side that the aircraft must land in. The rudder is checked against it. An aircraft that lands vertically needs this only for a landing on the wing. The approach is flown at 1.1 times the stall speed, and the rudder holds the body and fin against the whole sideslip, as in Sadraey Examples 12.2 and 12.6. The check takes K_f1 0.75, K_f2 1.35, side drag 0.6 and fin efficiency 0.96.
+        // Crosswind at landing, km/h (above 0, up to 200). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. The strongest wind from the side that the aircraft must land in. The rudder is checked against it. An aircraft that lands vertically needs this only for a landing on the wing. The approach is flown at 1.1 times the stall speed, and the rudder holds the body and fin against the whole sideslip, as in Sadraey Examples 12.2 and 12.6. The check takes K_f1 0.75, K_f2 1.35, side drag 0.6 and fin efficiency 0.96.
         //   Usual: About 0.32 times the stall speed. EASA CS-VLA 233 asks for 10 knots, or 18.5 km/h.
         //   Source: Gudmundsson, General Aviation Aircraft Design, Eq. 23-15, p. 965. Sadraey, section 12.6.2.3, p. 694.
         // "ctrlCrosswindKmh": "km/h",
@@ -696,17 +710,20 @@ When a person exports a study from Ostrich, the JSON file includes a top-level `
 | wing | `rootLeadingEdgeMm`, `mount` (`high`, `mid` or `low`), `bodySideYMm`, `exposedAreaM2`, `centreSection`, `quarterChordXMm`, `incidenceDeg`, `twistDeg` and `tipShape`. |
 | tailplane | Tailplane `rootLeadingEdgeMm`, `rootZMm`, `thicknessShare`, `thicknessMm`, `incidenceDeg`, `twistDeg`, `dihedralDeg` and `tipShape` (or `null`). |
 | foreplane | Present on canard layouts with the same fields as `tailplane`. |
+| frontWing | Present on tandem layouts with the same fields as `tailplane`. `wing` is then the rear wing. |
 | fin | Fin `rootLeadingEdgeMm`, `baseZMm`, `tipZMm`, `footZMm`, `thicknessShare`, `thicknessMm`, `tipShape` and `basis` (or `null`). |
 | spar | Wing spar `rightHalf` points in m from its start to the tip, with one more where the dihedral changes, `outerMm`, `wallMm`, `material`, `largestFitMm` and `kg` for both halves (or `null`). |
 | ribs | Wing ribs: `formula`, `eachSideY`, `thicknessMm`, `material`, `outline`, `skinAllowanceMm`, `sparHoleMm`, `sparHoleClearanceMm`, `kg` and `boomRibIndexes` (or `null`). |
+| frontSpar | Present on tandem layouts, for the front wing, with the same fields as `spar`. |
+| frontRibs | Present on tandem layouts, for the front wing, with the same fields as `ribs`. |
 | tailRibs | Rib sets for the tailplane, foreplane and fin (`on`, `bothSides`, `places`, `thicknessMm`, `material`, `formula`, `estimated`). |
 | controls | `surfaces` (each control surface in neutral with `id`, `on`, `bothSides`, span/chord/hinge/deflection geometry and `estimated`) and `noRudder`. |
-| booms | Lift booms: `from`, `to`, `outerMm`, `wallMm`, `material`, `lengthMm`, `fromCentrelineMm`, `fromBodySideMm`, `throughWing`, `overhangMm` and `kg`. |
+| booms | Lift booms: `from`, `to`, `outerMm`, `wallMm`, `material`, `lengthMm`, `fromCentrelineMm`, `fromBodySideMm`, `throughWing`, `throughFrontWing` on tandem layouts, `overhangMm` and `kg`. |
 | landingGear | VTOL landing gear: `type`, `groundZMm`, `bellyZMm`, `lowestPoint`, `lowestZMm`, `propellerZMm`, `propellerTurnsOnGround`, `clearanceMm`, `bendMm`, `kg` and `pairs` with `heightMm`, `topHalfWidthMm`, `footHalfWidthMm`, `plate` and `load` (or `null`). |
 | parts | Equipment items with `at`, `sizeMm`, `propDiameterMm`, `propPitchMm`, `prop` disc plane/position/side, `pusher`, `tilts`, shape fields, `kg`, `kgBasis`, `kgIncludes`, catalogue product/electrical fields, `estimated` and `basis`. |
 | products | Chosen catalogue `name` and `maker` for cruise propulsion, `battery`, and lift propulsion when lift rotors are fitted (or `null` when not chosen). |
 | mounts | `cruiseMotor.offsetFromNoseCentreMm` `[y, z]` for a nose-mounted tractor motor, or `null`. |
-| clearancesMm | `liftPropeller` minimum horizontal clearances to `wing`, `body` and `tail` (or `null`). |
+| clearancesMm | `liftPropeller` minimum horizontal clearances to `wing`, `body` and `tail`, and to `frontWing` on tandem layouts (or `null`). |
 | conflicts | Geometric intersections between structural tubes (`between` and `at`). |
 | extents | Outer bounding boxes in m for the whole aircraft (`min`, `max`) and the airframe alone (`airframeMin`, `airframeMax`). |
 | material | Airframe material label from `choices.material` (or `null`). |

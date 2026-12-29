@@ -3,6 +3,7 @@ import { controlPlan, type ControlSurface } from "../model/controlSurfaces";
 import {
   BODY,
   FOREPLANE,
+  FRONT_WING,
   ROOT_CHORD,
   SPAN,
   TAILPLANE,
@@ -300,7 +301,8 @@ export function DesignFigure({
   const left = across(-tip.y);
   const right = across(tip.y);
   const plane = geometry.surfaces.find((part) => !part.vertical);
-  const position = plane?.id === FOREPLANE.id ? FOREPLANE : TAILPLANE;
+  const position =
+    [FOREPLANE, FRONT_WING].find(({ id }) => id === plane?.id) ?? TAILPLANE;
   const { body } = geometry;
   const root = wing.stations[0];
   const edge = across(half);

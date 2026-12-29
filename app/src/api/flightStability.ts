@@ -27,6 +27,8 @@ export const elevatorInputSchema = z
     spanFraction: positive.max(1),
     /** Change of the surface's angle of attack per degree of elevator. */
     effectiveness: positive.max(1),
+    /** Surfaces with the wing's section. Left out, the wing alone has it. */
+    camberedIds: z.array(z.string().trim().min(1)).optional(),
     /** Pitching moment of the wing's section about its quarter chord. */
     sectionMoment: z.number().finite(),
     stallSpeedMps: positive,

@@ -1,7 +1,8 @@
 import { exportControls, exportTailRibs } from "./controlExport";
 import { controlSurfaces } from "./controlSurfaces";
 import { readRibs, ribSets, ribsKg } from "./ribs";
-import { geometryOf } from "./designFields";
+import { frontWingOf, geometryOf } from "./designFields";
+import { partsOn } from "./hover";
 import { equipment } from "./equipment";
 import type { Evaluation } from "./evaluate";
 import { readChoice } from "./fields";
@@ -67,16 +68,30 @@ function drawnAircraft(
   const rough = roughMasses(starts);
   const parts = equipment(draft, geometry, result, false, preview, rough);
   const landingParts = equipment(draft, geometry, result, true, preview, rough);
+  const front = frontWingOf(geometry);
   const spar = sparExport(preview, wing, thickness);
+  const frontSpar = front ? sparExport(preview, front, thickness) : null;
   const controls = controlSurfaces(preview, geometry, parts);
   const reading = readRibs(preview);
-  const [main, ...tail] =
+  const [main, ...others] =
     reading.status === "ok"
       ? ribSets(preview, geometry, parts, reading.ribs, controls)
       : [];
   const ribs =
     main && reading.status === "ok"
       ? ribsExport(preview, main, thickness, parts, reading.ribs)
+      : null;
+  const frontSet = others.find(({ on }) => on.id === front?.id);
+  const tail = others.filter((set) => set !== frontSet);
+  const frontRibs =
+    frontSet && reading.status === "ok"
+      ? ribsExport(
+          preview,
+          frontSet,
+          thickness,
+          partsOn(frontSet.on, parts),
+          reading.ribs
+        )
       : null;
   const tailKg =
     reading.status === "ok"
@@ -88,7 +103,7 @@ function drawnAircraft(
           0
         )
       : 0;
-  const booms = boomsExport(preview, wing, body, thickness, parts);
+  const booms = boomsExport(preview, wing, body, thickness, parts, front);
   const boomsKg = booms.reduce((sum, { kg }) => sum + kg, 0);
   const surfaces = surfacesExport(draft, geometry);
   const { balance, inertiaKgM2 } = balanceAndInertiaExport(
@@ -121,6 +136,7 @@ function drawnAircraft(
     ...surfaces,
     spar,
     ribs,
+    ...(front && { frontSpar, frontRibs }),
     tailRibs: reading.status === "ok" ? exportTailRibs(tail, reading.ribs) : [],
     controls: exportControls(preview, controls),
     booms,
@@ -129,14 +145,17 @@ function drawnAircraft(
     products: productsExport(draft),
     mounts: mountsExport(body, parts),
     clearancesMm: clearancesExport(geometry, parts),
-    conflicts: conflictsExport(spar, booms),
+    conflicts: [
+      ...conflictsExport(spar, booms),
+      ...conflictsExport(frontSpar, booms),
+    ],
     extents: extentsExport(geometry, thickness, parts),
     ...materialsExport(draft, preview, parts),
     massKg: massExport(
       draft,
       result,
-      spar?.kg ?? null,
-      ribs ? ribs.kg + tailKg : null,
+      spar ? spar.kg + (frontSpar?.kg ?? 0) : null,
+      ribs ? ribs.kg + (frontRibs?.kg ?? 0) + tailKg : null,
       boomsKg
     ),
     balance,

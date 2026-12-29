@@ -3,7 +3,10 @@ import type { Part } from "./equipment";
 import { liftsInHover } from "./hover";
 import { partFaces, SMOOTH, type Point } from "./mesh";
 
-const NAMES: Record<string, string> = { body: "fuselage" };
+const NAMES: Record<string, string> = {
+  body: "fuselage",
+  frontWing: "front wing",
+};
 
 /** Ways a propeller turns. Level lifts, and upright pushes. A tilting one does both. */
 export const turns = ({ kind, tilts }: Part): ("level" | "upright")[] => {

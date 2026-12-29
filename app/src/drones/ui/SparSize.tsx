@@ -1,5 +1,5 @@
 import type { HintSpec } from "../../components/sheet/Hint";
-import type { Geometry } from "../model/designFields";
+import { eachWing, type Geometry } from "../model/designFields";
 import type { Part } from "../model/equipment";
 import { readNumber, toText } from "../model/fields";
 import { bendsOf } from "../model/geometry";
@@ -63,21 +63,25 @@ function Results({
       </p>
     );
   const { tube } = spar;
-  const bent = sparLoad(
-    tube,
-    wing,
-    lattice.strips,
-    load.newtonsPerMetre,
-    factor.value
-  );
-  const room = sparRoom(wing, thickness);
+  // Both wings of a tandem have the same tube, so the harder case is shown.
+  const wings = eachWing(geometry).map((view) => view.wing!);
+  const bent = wings
+    .map((on) =>
+      sparLoad(tube, on, lattice.strips, load.newtonsPerMetre, factor.value)
+    )
+    .reduce((most, next) => (next.share > most.share ? next : most));
+  const room = wings
+    .map((on) => sparRoom(on, thickness))
+    .reduce((least, next) => (next.depthMm < least.depthMm ? next : least));
   const bends = bendsOf(wing.stations);
   const tight = room.depthMm < tube.outerMm;
-  const kg = sparTubes(geometry, parts, tube.outerMm).reduce(
-    (sum, { from, to }) =>
-      sum + tubeKg(tube, Math.hypot(...from.map((n, i) => to[i] - n))),
-    0
-  );
+  const kg = eachWing(geometry)
+    .flatMap((view) => sparTubes(view, parts, tube.outerMm))
+    .reduce(
+      (sum, { from, to }) =>
+        sum + tubeKg(tube, Math.hypot(...from.map((n, i) => to[i] - n))),
+      0
+    );
   const heldAt =
     body && wing.hold?.by === "frames" ? "at the body" : "at the centreline";
   return (

@@ -1,4 +1,4 @@
-import type { Geometry, Surface } from "./designFields";
+import { eachWing, type Geometry, type Surface } from "./designFields";
 import { stationAt } from "./geometry";
 import type { Point } from "./mesh";
 import { sectionLoop, SMOOTH_SECTION } from "./section";
@@ -79,7 +79,14 @@ export function rearLine(
 }
 
 /** Boxes around the wing tubes abreast of `part`, once it is known where they run. */
-export function tubesBeside(
+export const tubesBeside = (
+  geometry: Geometry,
+  outerMm: number,
+  part: Solid
+): { name: string; box: Solid }[] =>
+  eachWing(geometry).flatMap((view) => tubesInWing(view, outerMm, part));
+
+function tubesInWing(
   geometry: Geometry,
   outerMm: number,
   part: Solid

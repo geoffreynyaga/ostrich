@@ -18,6 +18,11 @@ export const LAYOUT: ChoiceField = {
       note: "Small wing ahead of the main wing",
     },
     {
+      value: "tandem",
+      label: "Tandem wing",
+      note: "Two wings of similar size, front and rear",
+    },
+    {
       value: "bwb",
       label: "Blended wing body",
       note: "Wide centre section that also lifts",

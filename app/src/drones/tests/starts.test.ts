@@ -26,7 +26,7 @@ const confirmed = (choices: Record<string, string>) => {
 };
 
 const PROFILES = ["return", "station-return", "one-way", "overhead"];
-const LAYOUTS = ["flying-wing", "canard", "bwb", "conventional"];
+const LAYOUTS = ["flying-wing", "canard", "tandem", "bwb", "conventional"];
 
 describe.each(LAYOUTS)("a %s", (layout) => {
   test.each(PROFILES)(

@@ -1,7 +1,7 @@
 import { type HintSpec } from "../../components/sheet/Hint";
 import { GRAVITY_MPS2 } from "../../domain/constants";
 import { altitudeProfile } from "../model/altitudeFields";
-import { geometryOf } from "../model/designFields";
+import { frontWingOf, geometryOf } from "../model/designFields";
 import { densityKgM3 } from "../model/energy";
 import type { Part } from "../model/equipment";
 import { toText } from "../model/fields";
@@ -37,7 +37,8 @@ export function HoverBalance({
 }) {
   const { draft } = useStudy().study;
   const chosen = parts.filter(liftsInHover).every(({ benchKg }) => benchKg);
-  const { wing } = geometryOf(draft);
+  const geometry = geometryOf(draft);
+  const { wing } = geometry;
   const { elevationM } = altitudeProfile(draft);
   const reading =
     chosen && cg && massKg && elevationM !== null
@@ -53,7 +54,7 @@ export function HoverBalance({
         </p>
       </PanelSection>
     );
-  const arms = rotorArms(parts, wing);
+  const arms = rotorArms(parts, wing, frontWingOf(geometry));
   const nearest = (gap: "wingGapM" | "rotorGapM") => {
     const mm = Math.min(...arms.map((arm) => arm[gap])) * 1000;
     return mm < 0 ? (

@@ -8,7 +8,12 @@ import {
 } from "./geometry";
 import type { Body, Geometry, Surface } from "./designFields";
 import { meetsSkin, rootFace } from "./wingRoot";
-import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
+import {
+  isWing,
+  sectionLoop,
+  SMOOTH_SECTION,
+  surfaceThickness,
+} from "./section";
 
 /** Aft, right and up, in metres. */
 export type Point = [number, number, number];
@@ -89,8 +94,8 @@ export function seatOf(
   const middle = root.x + root.chord / 2;
   return {
     base: body ? bodyTopAt(body, middle) : 0,
-    // The wing sets the datum, so a raised tail lifts every other surface.
-    centre: body && id !== "wing" ? bodyCentreAt(body, middle) : 0,
+    // A wing sets its own height, so a raised tail lifts every other surface.
+    centre: body && !isWing({ id }) ? bodyCentreAt(body, middle) : 0,
   };
 }
 
@@ -112,11 +117,11 @@ function surfaceFaces(
   body: Body | null,
   detail: Detail
 ): Face[] {
-  const { id, vertical } = surface;
+  const { vertical } = surface;
   const loop = sectionLoop(surface.airfoil, surfaceThickness(surface, thickness), detail.section);
   const tip = surface.stations[surface.stations.length - 1];
-  // Tail surfaces run through the body. Only the wing stops at its skin.
-  const from = id === "wing" ? rootSide(surface, body, loop) : 0;
+  // Tail surfaces run through the body. Only a wing stops at its skin.
+  const from = isWing(surface) ? rootSide(surface, body, loop) : 0;
   const stations = from
     ? stationsBetween(surface.stations, from, tip.y)
     : surface.stations;
@@ -261,15 +266,18 @@ export function wingHalves(wing: Surface, body: Body): Point[][] {
 
 /** Edges of each surface, for drawing a shape without hiding lines. */
 export function outlinesOf({ wing, surfaces, body }: Geometry): Point[][] {
-  const split =
-    wing &&
-    body &&
-    rootSide(wing, body, [
-      [0, 0],
-      [1, 0],
-    ]) > 0;
-  const through = [split ? null : wing, ...surfaces]
-    .filter((part) => part !== null)
+  const parts = [wing, ...surfaces].filter((part) => part !== null);
+  const split = parts.filter(
+    (part) =>
+      body &&
+      isWing(part) &&
+      rootSide(part, body, [
+        [0, 0],
+        [1, 0],
+      ]) > 0
+  );
+  const through = parts
+    .filter((part) => !split.includes(part))
     .map(({ id, stations, vertical }) => {
       const { base, centre } = seatOf({ id, stations }, body);
       const at = (x: number, y: number, z: number, side: number): Point =>
@@ -282,5 +290,5 @@ export function outlinesOf({ wing, surfaces, body }: Geometry): Point[][] {
       ];
       return vertical ? edge(1) : [...edge(1), ...edge(-1).reverse()];
     });
-  return [...(split ? wingHalves(wing, body) : []), ...through];
+  return [...split.flatMap((part) => wingHalves(part, body!)), ...through];
 }

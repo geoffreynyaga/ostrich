@@ -6,11 +6,15 @@ export const TAIL_AIRFOIL = "0012";
 /** Thickness-to-chord ratio of the symmetric NACA 0012 tail surfaces. */
 export const TAIL_THICKNESS = 0.12;
 
-/** Thickness-to-chord ratio drawn on `surface`: the wing uses `wingThickness`, tail surfaces use 12% (NACA 0012). */
+/** Whether a surface is built as a wing. A tandem layout has two of them. */
+export const isWing = ({ id }: { id: string }): boolean =>
+  id === "wing" || id === "frontWing";
+
+/** Thickness-to-chord ratio drawn on `surface`: a wing uses `wingThickness`, tail surfaces use 12% (NACA 0012). */
 export const surfaceThickness = (
   surface: { id: string },
   wingThickness: number
-): number => (surface.id === "wing" ? wingThickness : TAIL_THICKNESS);
+): number => (isWing(surface) ? wingThickness : TAIL_THICKNESS);
 
 /** Pieces along the chord that make a section look smooth on screen. */
 export const SMOOTH_SECTION = 40;

@@ -14,11 +14,12 @@ import {
   wingDepthMm,
   type BoomOption,
 } from "../model/boom";
-import { geometryOf, type Geometry } from "../model/designFields";
+import { frontWingOf, geometryOf, type Geometry } from "../model/designFields";
 import type { Part } from "../model/equipment";
-import { isLocked, toText, writeChoices } from "../model/fields";
+import { isLocked, readChoice, toText, writeChoices } from "../model/fields";
 import { rotorArms } from "../model/hover";
 import { sizeLabel } from "../model/tubeCatalogue";
+import { BOOM_MOUNT } from "../model/wingFields";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "./ChoiceRows";
 import { Button } from "./controls";
@@ -46,21 +47,23 @@ interface Props {
   geometry: Geometry;
 }
 
-function Results({ parts, geometry: { wing, thickness } }: Props) {
+function Results({ parts, geometry }: Props) {
+  const { wing, thickness } = geometry;
+  const front = frontWingOf(geometry);
   const { draft } = useStudy().study;
   const boom = readBoom(draft);
   if (boom.status === "invalid")
     return <p className="m-0 text-small text-accent-dark">{boom.message}</p>;
   const needs = [
-    ...boomNeeds(parts, wing, thickness),
+    ...boomNeeds(parts, wing, thickness, front),
     ...(boom.status === "open" ? ["a confirmed boom size and material"] : []),
   ];
   if (needs.length || boom.status === "open" || !wing || !thickness)
     return (
       <p className="m-0 text-small text-ink-muted">Needs {listOf(needs)}.</p>
     );
-  const check = boomChecks(boom.tube, rotorArms(parts, wing), parts);
-  const depthMm = wingDepthMm(parts, wing, thickness);
+  const check = boomChecks(boom.tube, rotorArms(parts, wing, front), parts);
+  const depthMm = wingDepthMm(parts, wing, thickness, front);
   return (
     <>
       <StrengthUsed
@@ -81,7 +84,8 @@ function Results({ parts, geometry: { wing, thickness } }: Props) {
           <dd>{massLabel(check.kg)}</dd>
         </div>
       </dl>
-      {boom.tube.outerMm > depthMm ? (
+      {readChoice(draft, BOOM_MOUNT) !== "under" &&
+      boom.tube.outerMm > depthMm ? (
         <p className="m-0 mt-2 text-small text-accent-dark">
           The boom is thicker than the wing it passes through, which is{" "}
           {toText(depthMm, 1)} mm deep there.
@@ -156,7 +160,8 @@ function Option({
         Uses {percent(check.used.strength)} of strength,{" "}
         {percent(check.used.movement)} of movement
       </p>
-      {tube.outerMm > depthMm ? (
+      {readChoice(study.draft, BOOM_MOUNT) !== "under" &&
+      tube.outerMm > depthMm ? (
         <p className="m-0 text-small text-accent-dark">
           Thicker than the wing, which is {toText(depthMm, 1)} mm deep there.
         </p>
@@ -165,11 +170,13 @@ function Option({
   );
 }
 
-function Suggestions({ parts, geometry: { wing, thickness } }: Props) {
+function Suggestions({ parts, geometry }: Props) {
+  const { wing, thickness } = geometry;
+  const front = frontWingOf(geometry);
   // The results above already name what is missing.
-  if (!wing || !thickness || boomNeeds(parts, wing, thickness).length)
+  if (!wing || !thickness || boomNeeds(parts, wing, thickness, front).length)
     return null;
-  const options = suggestBooms(parts, wing, thickness);
+  const options = suggestBooms(parts, wing, thickness, front);
   return (
     <PanelSection title="Suggested boom" hint={SUGGESTION_HINT}>
       {options.length ? (
@@ -184,7 +191,7 @@ function Suggestions({ parts, geometry: { wing, thickness } }: Props) {
                 key={`${option.tube.material.id} ${sizeLabel(option.tube)}`}
                 option={option}
                 suggested={i === 0}
-                depthMm={wingDepthMm(parts, wing, thickness)}
+                depthMm={wingDepthMm(parts, wing, thickness, front)}
               />
             ))}
           </ul>

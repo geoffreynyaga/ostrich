@@ -484,7 +484,10 @@ export function analyzeFlightStability(
   if (elevator && clControl !== null && cmControl !== null) {
     const { clAlpha, cmAlpha } = level.stability;
     const wingId = aerodynamics.surfaces.find(({ role }) => role === "wing")?.id;
-    const wing = level.strips.filter(({ surfaceId }) => surfaceId === wingId);
+    const cambered = elevator.camberedIds ?? [wingId];
+    const wing = level.strips.filter(({ surfaceId }) =>
+      cambered.includes(surfaceId)
+    );
     // The section moment acts over each strip's chord squared.
     const sectionMoment =
       (elevator.sectionMoment *

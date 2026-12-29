@@ -1,4 +1,4 @@
-import { aileronSpan, boomBands, spansMeet } from "./aileronSpan";
+import { aileronSpan, boomBands, elevatorReach, spansMeet } from "./aileronSpan";
 import {
   AILERON_CHORD_PCT,
   AILERON_INNER_PCT,
@@ -19,7 +19,12 @@ import { readNumber, toText, type NumberField } from "./fields";
 import { bendsOf, stationAt } from "./geometry";
 import { seatOf, type Point } from "./mesh";
 import { bodySide } from "./ribs";
-import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
+import {
+  isWing,
+  sectionLoop,
+  SMOOTH_SECTION,
+  surfaceThickness,
+} from "./section";
 import type { Draft } from "./study";
 import { MM_PER_M } from "./tube";
 import { sectionAt } from "./vortexLattice";
@@ -132,13 +137,19 @@ export function controlSurfaces(
       ...surfaceOn(
         tail,
         body,
-        [side, tail.stations[tail.stations.length - 1].y],
+        [
+          side,
+          tail.stations[tail.stations.length - 1].y *
+            elevatorReach(draft, tail, parts),
+        ],
         numOr(draft, ELEVATOR_CHORD_PCT, 35)
       ),
       maxDeflectionDeg: ELEVATOR_TRAVEL,
       estimated: {
         ...blanks({ chord: ELEVATOR_CHORD_PCT }),
-        span: "The full span outside the body. Keane et al., section 13.6.2",
+        span: isWing(tail)
+          ? "From the body to the lift booms, or to the tip without them"
+          : "The full span outside the body. Keane et al., section 13.6.2",
         maxDeflection: ELEVATOR_BASIS,
       },
     });
