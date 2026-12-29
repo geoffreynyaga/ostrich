@@ -187,7 +187,7 @@ export function bodySide(body: Body, { x: front, chord }: Station): number {
 }
 
 /** A rib at a break is left out this close to another, in metres. */
-const SAME_PLACE_M = 0.05;
+export const RIB_SEPARATION_M = 0.05;
 const EPS = 1e-9;
 
 /**
@@ -300,7 +300,7 @@ export function ribPlan(
     const y = clearFrom(end + away * half, away, half, blocked, fixed);
     const held = fixed.some((at) => {
       const gap = away * (at - y);
-      return gap >= -EPS && gap < SAME_PLACE_M;
+      return gap >= -EPS && gap < RIB_SEPARATION_M;
     });
     if (inside(y) && !held) fixed.push(y);
   });
@@ -308,7 +308,7 @@ export function ribPlan(
     if (
       inside(y) &&
       !blockedBy(y, blocked) &&
-      fixed.every((at) => Math.abs(at - y) >= SAME_PLACE_M)
+      fixed.every((at) => Math.abs(at - y) >= RIB_SEPARATION_M)
     )
       fixed.push(y);
   fixed.sort((a, b) => a - b);

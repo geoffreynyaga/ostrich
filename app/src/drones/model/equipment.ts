@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { aileronSpanPct } from "./controlFields";
+import { circleToPolygonMm, halfSurfacePolygon } from "./discGeometry";
+import { RIB_SEPARATION_M, readRibs } from "./ribs";
 import { readBoom } from "./boom";
 import {
   FOREPLANE,
@@ -192,7 +195,7 @@ const behind = ({ stations }: Surface) =>
   Math.max(...stations.map(({ x, chord }) => x + chord));
 
 /** Space from a lift rotor tip to the wing, as a share of its radius. */
-const ROTOR_GAP = 0.1;
+export const ROTOR_GAP = 0.1;
 
 /** Half an inch between blades and airframe, as 14 CFR 23.925(d) asked for. */
 const BLADE_GAP_M = 0.0127;
@@ -261,24 +264,50 @@ const isClear = (drives: Part[], at: number, reach: number) =>
       Math.abs(at - Math.abs(part.point[1])) >= reach + drawnRadius(part) - 1e-9
   );
 
+/** Leave one rib thickness of free space beyond the boom rib, even when the hinge shares its support. */
+export function boomStationLimit(
+  draft: Draft,
+  half: number,
+  boomMm = 0,
+  jointMm = 0
+) {
+  const ribs = readRibs(draft);
+  const ribMm = ribs.status === "ok" ? ribs.ribs.thicknessMm : 0;
+  return (
+    (half * aileronSpanPct(draft).innerPct) / 100 -
+    (Math.max(boomMm, jointMm) / 2 + 2 * ribMm) / 1000
+  );
+}
+
 const OUT_STEPS = 200;
 
 /**
- * Least distance out for the lift rotors within `range` that meets each rule,
- * the most important first. A rule that leaves no place is dropped.
+ * Search the half-wing for the shortest balanced boom. Ties favour the
+ * inboard attachment. Infeasible layouts remain visible for clearance review.
  */
-function leastOut(
+function boomStation(
   [inner, outer]: [number, number],
-  rules: ((at: number) => boolean)[]
+  rules: ((at: number) => boolean)[],
+  lengthAt: (at: number) => number
 ) {
   const places = Array.from(
     { length: OUT_STEPS + 1 },
     (_, i) => inner + (i / OUT_STEPS) * (outer - inner)
   );
-  return rules.reduce((left, rule) => {
+  const candidates = rules.reduce((left, rule) => {
     const kept = left.filter(rule);
     return kept.length ? kept : left;
-  }, places)[0];
+  }, places);
+  let best = candidates[0];
+  let shortest = lengthAt(best);
+  for (const y of candidates.slice(1)) {
+    const length = lengthAt(y);
+    if (length < shortest - 1e-9) {
+      shortest = length;
+      best = y;
+    }
+  }
+  return best;
 }
 
 /** A box that holds the fuel, twice as long as it is wide. */
@@ -339,7 +368,13 @@ export function equipment(
   const engine = selectedEngine(draft);
   const lift = selectedLift(draft);
   const liftShown =
-    lift ?? drawnLift(kit, result?.loadedKg ?? roughKg.Loaded ?? null);
+    lift ??
+    selectedLift(preview) ??
+    drawnLift(
+      kit,
+      result?.loadedKg ?? roughKg.Loaded ?? null,
+      tiltsFront(draft)
+    );
   const products: Partial<Record<Kind, { kg: number; sizeMm: Point } | null>> =
     {
       ...(kit && { motor: kit.motor, esc: kit.esc, battery: kit.battery }),
@@ -430,7 +465,8 @@ export function equipment(
             kg ?? (group in roughKg ? roughKg[group]! * share : null)
           ),
       propDiameterMm: drive?.propDiameterMm ?? null,
-      propPitchMm: drive?.propPitchMm ?? null,
+      propPitchMm:
+        drive?.propPitchMm ?? (kind === "lift" ? liftShown.propPitchMm : null),
       provisional,
       invalid,
       ...extra,
@@ -695,10 +731,7 @@ export function equipment(
       );
     };
     const tail = geometry.surfaces.find(({ id }) => id === TAILPLANE.id);
-    const tailTip = tail ? tail.stations[tail.stations.length - 1].y : 0;
-    const tailFront = tail
-      ? Math.min(...tail.stations.map(({ x }) => x))
-      : Infinity;
+    const tailOutline = tail && halfSurfacePolygon(tail);
     const foreTip = foreplane
       ? foreplane.stations[foreplane.stations.length - 1].y
       : 0;
@@ -725,7 +758,8 @@ export function equipment(
         foreplane ? foreRear + reach : Infinity
       );
     };
-    const H_ASPECT = 1.25;
+    // Gundlach pp. 136–137: allow the propeller radius plus clearance.
+    // The extra 10% of radius is a layout allowance, not a certified limit.
     const boomSpanAt = (y: number): [number, number] => {
       const frontMax = aftAt(y, true);
       const rearMin = aftAt(y, false);
@@ -738,18 +772,8 @@ export function equipment(
         const arm = Math.max(minHalf, y);
         return [cgX - arm, cgX + arm];
       }
-      const wantArm = Math.max(minHalf, H_ASPECT * y);
-      const tailCap =
-        tail && y - reach < tailTip
-          ? Math.max(minHalf, tailFront - reach - cgX)
-          : Infinity;
-      const foreCap =
-        foreplane && y - reach < foreTip
-          ? Math.max(minHalf, cgX - (foreRear + reach))
-          : Infinity;
-      const arm = Math.min(wantArm, tailCap, foreCap);
-      let frontX = cgX - arm;
-      let rearX = cgX + arm;
+      let frontX = cgX - minHalf;
+      let rearX = cgX + minHalf;
       // Never push the front rotor into a foreplane; keep clearance over symmetry.
       if (foreplane && y - reach < foreTip && frontX < foreRear + reach) {
         frontX = Math.min(frontMax, foreRear + reach);
@@ -761,7 +785,12 @@ export function equipment(
       ({ point: [x, y] }) =>
         x > boomSpanAt(Math.max(inner, Math.abs(y)))[0] - reach
     );
-    const out = leastOut(
+    const jointMm =
+      mounted && readChoice(preview, WING_PARTS) === "two"
+        ? jointWidthMm(mounted, boomMm ?? 0, sparMm)
+        : undefined;
+    const limit = boomStationLimit(preview, half, boomMm, jointMm);
+    const out = boomStation(
       [inner, half],
       [
         (y) => {
@@ -770,17 +799,28 @@ export function equipment(
           return 2 * y >= rearX - frontX - 1e-9;
         },
         (y) => isClear(drives, y, reach),
-        // The rear pair stays ahead of the tailplane, or outside its tips.
+        // Check the disc against the actual outline near tapered tail tips.
         (y) =>
-          !tail ||
-          y - reach >= tailTip ||
-          boomSpanAt(y)[1] + reach <= tailFront,
+          !tailOutline ||
+          circleToPolygonMm(boomSpanAt(y)[1], y, reach, tailOutline) >= 0,
         // The front pair stays behind the foreplane, or outside its tips.
         (y) =>
           !foreplane ||
           y - reach >= foreTip ||
           boomSpanAt(y)[0] - reach >= foreRear,
-      ]
+        // Keep both the socket and its outer rib inboard of the hinge.
+        (y) => y <= limit,
+        // Prefer a separate hinge rib. Where the two supports must share a
+        // rib, maximise remaining space before minimising boom length.
+        (y) => y <= limit - RIB_SEPARATION_M,
+        // Prefer to keep the swept disc inside the wing span.
+        (y) => y + radius <= half,
+      ],
+      (y) => {
+        if (y > limit - RIB_SEPARATION_M) return y;
+        const [front, rear] = boomSpanAt(y);
+        return rear - front;
+      }
     );
     const [suggestedFront, suggestedRear] = boomSpanAt(out);
     const entered = (id: string, axis: "x" | "y", suggested: number) => {
@@ -792,10 +832,6 @@ export function equipment(
     const forward = [0, 2].map((i) => entered(frontId(i), "x", suggestedFront));
     const squareY =
       Math.abs(rearward[0] + rearward[1] - forward[0] - forward[1]) / 4;
-    const jointMm =
-      mounted && readChoice(preview, WING_PARTS) === "two"
-        ? jointWidthMm(mounted, boomMm ?? 0, sparMm)
-        : undefined;
     const carried = {
       boomMm,
       boomMaterial,

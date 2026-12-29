@@ -1,4 +1,6 @@
 import {
+  aileronSpanPct,
+  LEAST_SPAN_PCT,
   AILERON_CHORD_PCT,
   AILERON_INNER_PCT,
   AILERON_MAX_DEFLECTION,
@@ -48,9 +50,6 @@ export interface ControlSurface {
 /** Elevator travel, Sadraey, Aircraft Design, Table 12.3, p. 637. */
 const ELEVATOR_TRAVEL = { up: 25, down: 20 };
 const ELEVATOR_BASIS = "Sadraey, Aircraft Design, Table 12.3, p. 637";
-/** The least span of a control surface, as a share of what carries it. */
-const LEAST_SPAN_PCT = 5;
-
 function surfaceOn(
   on: Surface,
   body: Body | null,
@@ -102,11 +101,7 @@ export function controlSurfaces(
   if (wing) {
     const half = wing.stations[wing.stations.length - 1].y;
     const side = body ? bodySide(body, wing.stations[0]) : 0;
-    const inner = numOr(draft, AILERON_INNER_PCT, 60);
-    const outer = Math.min(
-      100,
-      Math.max(inner + LEAST_SPAN_PCT, numOr(draft, AILERON_OUTER_PCT, 95))
-    );
+    const { innerPct: inner, outerPct: outer } = aileronSpanPct(draft);
     const travel = numOr(draft, AILERON_MAX_DEFLECTION, 20);
     found.push({
       id: "aileron",

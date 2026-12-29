@@ -2,17 +2,22 @@ import { BODY_SECTIONS } from "./bodySections";
 import {
   BODY_SHAPE,
   BREAK_CHORD,
+  BREAK_SHARE,
+  DIHEDRAL,
+  OUTLINE,
+  ROOT_CHORD,
+  SPAN,
+  THICKNESS,
+  TIP_CHORD,
+  designFields,
   designGroups,
   geometryOf,
   hasBreak,
-  ROOT_CHORD,
-  SPAN,
-  TIP_CHORD,
 } from "./designFields";
 import { axisKeys } from "./equipment";
 import { clearChoice, isLocked, readNumber, toText } from "./fields";
 import { cgKeys } from "./balanceLimits";
-import { referenceDimensions, referenceFuselage } from "./referenceAirframes";
+import { referenceFuselage } from "./referenceAirframes";
 import type { Starts } from "./starts";
 import type { Draft } from "./study";
 
@@ -21,25 +26,57 @@ const POSITION = new RegExp(`^equipment\\..+\\.[${axisKeys.join("")}]$`);
 const positionsIn = (draft: Draft) =>
   Object.keys(draft.choices).filter((id) => POSITION.test(id));
 
-/**
- * The study without the real aircraft it started from. Its published sizes and
- * the part positions that went with them become estimates from the mission.
- * Entries a person changed or locked stay.
- */
-export function sizeFromMission(draft: Draft): Draft {
-  const copied = [...(referenceDimensions(draft) ?? [])]
-    .filter(([{ id }, { value }]) => draft.choices[id] === toText(value, 8))
-    .map(([{ id }]) => id);
-  const body = referenceFuselage(draft)
-    ? [BODY_SHAPE.id, BODY_SECTIONS.id]
-    : [];
-  const next = [...copied, ...body, ...positionsIn(draft)]
-    .filter((id) => !isLocked(draft, id))
-    .reduce(clearChoice, draft);
-  return {
-    ...next,
-    choices: { ...next.choices, referenceAirframe: "mission" },
+/** Design choices that keep their style when the airframe is resized to the mission. */
+const KEPT_STYLE = new Set<string>([
+  BREAK_SHARE.id,
+  BODY_SHAPE.id,
+  BODY_SECTIONS.id,
+  OUTLINE.id,
+  DIHEDRAL.id,
+  THICKNESS.id,
+]);
+
+/** Airframe sizing dimensions (wing, body, tail) that follow mission mass. */
+const sizingDimensionIds = (draft: Draft) =>
+  designFields(draft)
+    .map(({ id }) => id)
+    .filter((id) => !KEPT_STYLE.has(id));
+
+export const hasSizingEntries = (draft: Draft) =>
+  sizingDimensionIds(draft).some(
+    (id) => draft.choices[id] !== undefined && !isLocked(draft, id)
+  );
+
+/** Detaching a reference keeps edits. An explicit full resize also resets
+ * edited dimensions. Never clear mission inputs, locked values or the outline. */
+export function resizeToMission(draft: Draft, referenceStarts?: Starts): Draft {
+  if (isLocked(draft, "referenceAirframe")) return draft;
+  const dimensions = sizingDimensionIds(draft).filter(
+    (id) =>
+      !referenceStarts ||
+      draft.choices[id] === referenceStarts.byId.get(id)?.value
+  );
+  const reset = [...dimensions, ...positionsIn(draft)].filter(
+    (id) => !isLocked(draft, id)
+  );
+  const next = reset.reduce(clearChoice, draft);
+  const provisional = next.provisional.filter((id) => !reset.includes(id));
+  const choices: Draft["choices"] = {
+    ...next.choices,
+    referenceAirframe: "mission",
   };
+  // Sections are percentages. Retain the selected pod even after detaching.
+  const pod = referenceFuselage(draft);
+  if (
+    pod &&
+    draft.choices[BODY_SHAPE.id] === "sections" &&
+    draft.choices[BODY_SECTIONS.id] === undefined &&
+    !isLocked(draft, BODY_SECTIONS.id)
+  ) {
+    choices[BODY_SECTIONS.id] = pod.sections;
+    provisional.push(BODY_SECTIONS.id);
+  }
+  return { ...next, choices, provisional };
 }
 
 const wingLengths = (draft: Draft) => [
@@ -50,6 +87,7 @@ const wingLengths = (draft: Draft) => [
 ];
 
 export const canResize = (draft: Draft, { preview }: Starts): boolean =>
+  !isLocked(draft, "referenceAirframe") &&
   geometryOf(preview).spanM !== null &&
   !wingLengths(preview).some(({ id }) => isLocked(draft, id));
 

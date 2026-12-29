@@ -41,6 +41,7 @@ export function DesignStep() {
   const geometry = useMemo(() => geometryOf(draft), [draft]);
   const drawn = useMemo(() => geometryOf(starts.preview), [starts]);
   const [view, setView] = useState<{ name: View }>({ name: "3D" });
+  const refit = () => setView({ name: view.name });
   const parent = hasChanges(study)
     ? revisionOf(study, draft.parent)
     : undefined;
@@ -107,11 +108,9 @@ export function DesignStep() {
       ]}
       rail={
         <>
-          <ReferenceNote />
+          <ReferenceNote onResize={refit} />
           <MaterialPicker />
-          {drawable ? (
-            <ResizeWing onResize={() => setView({ name: view.name })} />
-          ) : null}
+          {drawable ? <ResizeWing onResize={refit} /> : null}
           <FieldGroups
             groups={designGroups(starts.preview).filter(
               ({ title }) => title !== "Body"

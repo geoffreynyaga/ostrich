@@ -28,7 +28,11 @@ import { startsOf } from "../model/starts";
 import { createStudy } from "../model/study";
 
 const design = DESIGNS.find(({ id }) => id === "vtol-survey")!;
-const { draft } = createStudy("Ribs", design.choices);
+// Keep the inner end away from existing ribs to exercise insertion at both ends.
+const { draft } = createStudy("Ribs", {
+  ...design.choices,
+  ctrlAileronInnerPct: "60",
+});
 const geometry = geometryOf(draft);
 const wing = geometry.wing!;
 const parts = equipment(draft, geometry, null);

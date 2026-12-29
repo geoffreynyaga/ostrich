@@ -14,6 +14,7 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "./altitudeFields";
+import { COMMERCIAL_AIRCRAFT } from "./commercialAircraft";
 import { BODY_SECTIONS } from "./bodySections";
 import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boom";
 import {
@@ -67,14 +68,19 @@ import { fuselageOf } from "./fuselages";
 import { meanChord, stationsOf } from "./geometry";
 import { LAUNCH } from "./launchFields";
 import {
+  AIRFRAMES,
   referenceDimensions,
   referenceFuselage,
   startingTaper,
 } from "./referenceAirframes";
+import { selectedHardware } from "./hardware";
 import { LAYOUT, MATERIAL_ID } from "./layoutFields";
 import { coveringOf } from "./materials";
 import {
   benchFigureOfMerit,
+  drawnLift,
+  LIFT_ID,
+  tiltsFront,
   hasLiftRotors,
   LIFT_SYSTEMS,
   selectedLift,
@@ -143,6 +149,11 @@ export interface Starts {
   preview: Draft;
   /** Loaded mass of the preview, or what its wing lifts before that is known. */
   loadedKg: number | null;
+  /** Whether the iterative mass-and-geometry loop closed for this preview. */
+  missionStatus: "ok" | "blocked" | "failed" | "not-converged";
+  /** Explanation when `missionStatus` is `"failed"`. */
+  missionMessage?: string;
+  missionIssues: { step: string; message: string }[];
 }
 
 const KEANE = "Keane et al.";
@@ -522,12 +533,6 @@ function startShape(fill: Filler, massKg: number) {
     )
   );
   startBodyAndTail(fill, {
-    // A wing entered larger than the mission needs is for a heavier aircraft.
-    massKg: Math.max(
-      massKg,
-      ((geometryOf(fill.draft).areaM2 ?? 0) * wingLoading(fill.draft)) /
-        wingShare
-    ),
     span,
     area:
       2 *
@@ -541,7 +546,6 @@ function startShape(fill: Filler, massKg: number) {
 }
 
 interface WingSize {
-  massKg: number;
   span: number;
   area: number;
   chord: number;
@@ -568,19 +572,51 @@ function finArm(volumeM3: number, room: number): number {
   return arm;
 }
 
+// Estimate overall length from peers with the same launch arrangement.
+// Each ratio uses both published dimensions of a single aircraft.
+const vtolRatios = COMMERCIAL_AIRCRAFT.flatMap((craft) =>
+  craft.layout === "conventional" &&
+  craft.launch === "vtol" &&
+  !craft.engine &&
+  craft.lengthM
+    ? [craft.lengthM / craft.spanM]
+    : []
+).sort((a, b) => a - b);
+const vtolLengthPerSpan =
+  (vtolRatios[Math.floor((vtolRatios.length - 1) / 2)] +
+    vtolRatios[Math.floor(vtolRatios.length / 2)]) /
+  2;
+
 function startBodyAndTail(
   fill: Filler,
-  { massKg, span, area, chord, quarterX }: WingSize
+  { span, area, chord, quarterX }: WingSize
 ) {
   const canard = isCanard(fill.draft);
-  const usual = 1.28 * massKg ** 0.23;
-  const fineness = canard ? 7 : 8;
+  // Geometric similarity to the Decode-1 UAV, not a mass regression.
+  // For a canard, allow a spar spacing ahead of the wing as well as aft,
+  // plus the foreplane nose clearance used below. This is a layout assumption.
+  const sample = AIRFRAMES.find(({ id }) => id === "decode1")!;
+  const scale = span / sample.span;
+  const aft =
+    sample.sparDistance + 0.75 * Math.max(sample.tailChord, sample.finChord);
+  const foreChord = Math.sqrt(
+    (area * FOREPLANE_SHARE) / (1 - FOREPLANE_SHARE) / 9
+  );
+  const forward = canard
+    ? sample.sparDistance * scale + 1.25 * foreChord
+    : (sample.frontBulkhead + sample.noseExtension) * scale;
+  const usual = forward + aft * scale;
+  const basis = `Scaled by span from Decode-1, ${KEANE} Tables ${sample.tables}`;
+  const vtol = !canard && readChoice(fill.draft, LAUNCH) === "vtol";
+  const layoutBasis = canard
+    ? `${basis}. Allow one spar spacing on each side of the wing and nose clearance for the foreplane`
+    : `${basis}. Nose to wing spar plus spar spacing and tail overhang`;
   const length = fill.put(
     BODY.length,
-    threeFigures((usual * fineness) / 8),
-    canard
-      ? `7 body diameters, from 6 to 8 in ${RAYMER} section 6.5. No long tail to carry, ${GUNDLACH} section 4.4.2`
-      : `1.28 × mass^0.23, home-built aircraft in ${RAYMER} Table 6.3`
+    threeFigures(vtol ? span * vtolLengthPerSpan : usual),
+    vtol
+      ? `Span × ${toText(vtolLengthPerSpan, 3)}, the median length-to-span ratio of ${vtolRatios.length} conventional electric VTOL aircraft in the catalogue`
+      : layoutBasis
   );
   const box = envelopeMm(fill.draft);
   const inside = readChoice(fill.draft, MOUNT) === "internal" && box;
@@ -593,14 +629,19 @@ function startBodyAndTail(
       ? Math.hypot(boxWidth, boxHeight) /
         Math.sqrt(1 - (boxLength / length) ** 2)
       : 0;
-  const slim = length / fineness;
-  const across = threeFigures(Math.max(slim, ROUNDING_ROOM * around));
-  const why =
-    around > slim
-      ? "Just wide enough for the payload box"
-      : `1/${fineness} of the length, ${RAYMER} section 6.5`;
-  fill.put(BODY.width, across, why);
-  fill.put(BODY.height, across, why);
+  for (const [field, dimension] of [
+    [BODY.width, sample.width],
+    [BODY.height, sample.height],
+  ] as const) {
+    const scaled = dimension * scale;
+    fill.put(
+      field,
+      threeFigures(Math.max(scaled, ROUNDING_ROOM * around)),
+      ROUNDING_ROOM * around > scaled
+        ? "Clearance for the internal payload box"
+        : basis
+    );
+  }
   if (hasSections(fill.draft)) {
     const own = referenceFuselage(fill.draft);
     fill.choose(
@@ -631,7 +672,7 @@ function startBodyAndTail(
     fill.put(
       part.position,
       threeFigures(part.side * (quarterX + part.side * arm - base / 4)),
-      `Arm of ${toText((100 * arm) / length, 0)}% of the body, ${RAYMER} section 6.5`
+      `Arm of ${toText((100 * arm) / length, 0)}% of the body. ${canard && part === FIN ? "Fin trailing edge at the aft end" : "Decode-1 spar spacing scaled to body length, Keane et al. chapter 11"}`
     );
     return base;
   };
@@ -645,7 +686,7 @@ function startBodyAndTail(
       `Tail volume 0.04, ${KEANE} section 4.9`
     );
   if (canard) {
-    const ahead = 0.45 * length;
+    const ahead = (sample.sparDistance * scale * length) / usual;
     const fore = surface(
       FOREPLANE,
       (area * FOREPLANE_SHARE) / (1 - FOREPLANE_SHARE),
@@ -661,7 +702,7 @@ function startBodyAndTail(
     startFin(finArm(0.04 * span * area, length - nose - quarterX));
     return;
   }
-  const tailArm = 0.6 * length;
+  const tailArm = (sample.sparDistance * scale * length) / usual;
   const fin = startFin(tailArm);
   const tail = surface(
     TAILPLANE,
@@ -752,6 +793,31 @@ function roughMass(draft: Draft): number {
   return Math.max(fixed, 0.1) / Math.max(free, 0.1);
 }
 
+/** Trial motor mass and hover energy belong to the preview alone. */
+function trialLift(shape: Filler, draft: Draft, massKg: number) {
+  if (
+    !hasLiftRotors(draft) ||
+    isPetrol(draft) ||
+    draft.choices[LIFT_ID] !== undefined ||
+    draft.locked.includes(LIFT_ID)
+  )
+    return;
+  const kit = selectedHardware(draft);
+  const tilts = tiltsFront(draft);
+  if (tilts && !kit) return;
+  const candidate = drawnLift(kit, massKg, tilts);
+  if (!candidate) return;
+  shape.draft = writeChoices(shape.draft, { [LIFT_ID]: candidate.id });
+  if (draft.choices[HOVER_FM.id] !== undefined) return;
+  const merit = Math.round(100 * benchFigureOfMerit(candidate));
+  shape.draft = writeChoices(shape.draft, { [HOVER_FM.id]: String(merit) });
+  shape.choose(
+    HOVER_FM,
+    String(merit),
+    `Estimated from ${candidate.name}, Gundlach Eq. 8.10`
+  );
+}
+
 /**
  * An estimate for every entry in use that has a published source. Entries already made are
  * read, never replaced, so each estimate fits around them. The wing and the
@@ -773,17 +839,39 @@ export function startsOf(draft: Draft): Starts {
   let massKg = roughMass(mission.draft);
   let shape = new Filler(mission.draft);
   let solved = false;
+  let missionStatus: Starts["missionStatus"] = "blocked";
+  let missionMessage: string | undefined;
+  let missionIssues: Starts["missionIssues"] = [
+    { step: LAYOUT.step, message: LAYOUT.label },
+  ];
   if (readChoice(mission.draft, LAYOUT)) {
     for (let round = 0; round < MASS_ROUNDS; round += 1) {
       shape = new Filler(mission.draft);
+      trialLift(shape, draft, massKg);
       startShape(shape, massKg);
       startRibs(shape);
       const result = evaluate(shape.draft);
-      solved = result.status === "ok";
+      missionStatus = result.status;
+      missionIssues =
+        result.status === "blocked"
+          ? [
+              ...result.missing.map(({ step, label }) => ({
+                step,
+                message: label,
+              })),
+              ...result.conflicts,
+            ]
+          : [];
+      missionMessage = result.status === "failed" ? result.message : undefined;
+
       if (result.status !== "ok") break;
       const change = Math.abs(result.loadedKg / massKg - 1);
       massKg = result.loadedKg;
-      if (change < MASS_TOLERANCE) break;
+      if (change < MASS_TOLERANCE) {
+        solved = true;
+        break;
+      }
+      missionStatus = "not-converged";
     }
   }
 
@@ -797,6 +885,9 @@ export function startsOf(draft: Draft): Starts {
     byId: new Map(starts.map((start) => [start.field.id, start])),
     preview: shape.draft,
     loadedKg: solved ? massKg : liftedMass(shape.draft),
+    missionStatus,
+    missionMessage,
+    missionIssues,
   };
 }
 

@@ -2,9 +2,8 @@ import { GRAVITY_MPS2, SEA_LEVEL_DENSITY_KG_M3 } from "../../domain/constants";
 import { selectedAirfoil } from "./airfoil";
 import {
   AILERON_CHORD_PCT,
-  AILERON_INNER_PCT,
+  aileronSpanPct,
   AILERON_MAX_DEFLECTION,
-  AILERON_OUTER_PCT,
   ELEVATOR_CHORD_PCT,
   numOr,
 } from "./controlFields";
@@ -101,8 +100,7 @@ export function controlAnalysis(
   const neutralPointM = vlm?.neutralX ?? geometry.mac.x + 0.25 * mac;
 
   // Aileron / elevon roll sizing (Sadraey §12.3)
-  const innerPct = numOr(draft, AILERON_INNER_PCT, 60);
-  const outerPct = Math.max(innerPct + 5, numOr(draft, AILERON_OUTER_PCT, 95));
+  const { innerPct, outerPct } = aileronSpanPct(draft);
   const aileronChordPct = numOr(draft, AILERON_CHORD_PCT, 25);
   const maxDeflDeg = numOr(draft, AILERON_MAX_DEFLECTION, 20);
   const tauA = flapEffectiveness(aileronChordPct / 100);

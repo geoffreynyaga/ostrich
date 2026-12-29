@@ -18,7 +18,7 @@ export const AILERON_INNER_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: pct,
-  hint: "Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%.",
+  hint: "Inboard start of the aileron or elevon as a percentage of half-span. The estimate starts at 70% for conventional VTOL aircraft with lift booms to leave room for the joints, and 60% otherwise.",
   typical: "55 to 70% of half-span",
   cite: "Sadraey, Aircraft Design, §12.3",
 };
@@ -183,3 +183,20 @@ export const numOr = (draft: Draft, field: NumberField, fallback: number) => {
   const r = readNumber(draft, field);
   return r.status === "ok" ? r.value : fallback;
 };
+
+/** Shared by the drawing, roll analysis and lift boom attachments. */
+export const LEAST_SPAN_PCT = 5;
+export function aileronSpanPct(draft: Draft) {
+  // Use the upper end of the published starting range on conventional
+  // quadplanes, where the fixed wing panel also carries the boom sockets.
+  const booms =
+    readChoice(draft, LAYOUT) === "conventional" &&
+    readChoice(draft, LAUNCH) === "vtol" &&
+    ["separate", "tilt"].includes(readChoice(draft, LIFT) ?? "");
+  const innerPct = numOr(draft, AILERON_INNER_PCT, booms ? 70 : 60);
+  const outerPct = Math.min(
+    100,
+    Math.max(innerPct + LEAST_SPAN_PCT, numOr(draft, AILERON_OUTER_PCT, 95))
+  );
+  return { innerPct, outerPct };
+}

@@ -371,17 +371,33 @@ export function benchFigureOfMerit({ test, propDiameterMm }: LiftSystem) {
   return idealW / (test.volts * test.amps * DRIVE_EFFICIENCY);
 }
 
-/** The smallest recommended set (or smallest that can lift), for drawing only. */
-export function drawnLift(kit: Hardware | null, massKg: number | null) {
+/** Prefer the lightest tested assembly meeting the hover target. Check the
+ * full-throttle current against the pack before preferring a higher margin.
+ * With no feasible system the drawing still needs an envelope for review. */
+export function drawnLift(
+  kit: Hardware | null,
+  massKg: number | null,
+  tilts = false
+) {
   const options = LIFT_SYSTEMS.filter(
     ({ volts }) => !kit || volts === kit.battery.volts
   );
-  const mass = massKg ?? 0;
+  const front = tilts && kit ? kit : undefined;
+  const ratio = (system: LiftSystem) =>
+    thrustToWeight(system, massKg ?? 0, front);
+  const compatible = options.filter(
+    ({ test }) =>
+      !kit ||
+      (LIFT_ROTORS / 2) * (test.amps + (front?.motor.testA ?? test.amps)) <=
+        (kit.battery.pulseA ?? kit.battery.maxA)
+  );
+  const available = compatible.some((s) => ratio(s) > 1) ? compatible : options;
+  const lightest = [...available].sort(
+    (a, b) => a.kg - b.kg || a.propDiameterMm - b.propDiameterMm
+  );
   return (
-    options.find(
-      (system) => thrustToWeight(system, mass) >= RECOMMENDED_HOVER_THRUST_RATIO
-    ) ??
-    options.find((system) => thrustToWeight(system, mass) > 1) ??
+    lightest.find((s) => ratio(s) >= RECOMMENDED_HOVER_THRUST_RATIO) ??
+    lightest.find((s) => ratio(s) > 1) ??
     options[options.length - 1]
   );
 }

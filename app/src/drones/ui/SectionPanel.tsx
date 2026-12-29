@@ -102,6 +102,7 @@ export function SectionPanel({
 }) {
   const { study, update } = useStudy();
   const { start, confirm, restore } = useEstimate(BODY_SECTIONS);
+  const provisional = study.draft.provisional.includes(BODY_SECTIONS.id);
   const problem = start ? null : sectionsProblem(study.draft);
 
   if (!isShaped(body))
@@ -186,10 +187,13 @@ export function SectionPanel({
           Remove
         </Button>
       </div>
-      {start ? (
+      {start || provisional ? (
         <EstimateNote
           label={BODY_SECTIONS.label}
-          basis={start.basis}
+          basis={
+            start?.basis ??
+            "Cross-sections scaled to the current body dimensions."
+          }
           onConfirm={confirm}
         />
       ) : null}
