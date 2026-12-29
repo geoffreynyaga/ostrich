@@ -13,7 +13,13 @@ import {
   RUDDER_MAX_DEFLECTION,
   RUDDER_UPPER_PCT,
 } from "./controlFields";
-import type { Body, Geometry, Surface, TailBooms } from "./designFields";
+import {
+  FIN_BELOW,
+  type Body,
+  type Geometry,
+  type Surface,
+  type TailBooms,
+} from "./designFields";
 import { drawnSize, type Part } from "./equipment";
 import { readNumber, toText, type NumberField } from "./fields";
 import { bendsOf, stationAt } from "./geometry";
@@ -21,7 +27,7 @@ import { seatOf, sidesOf, type Point } from "./mesh";
 import { bodySide } from "./ribs";
 import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
 import type { Draft } from "./study";
-import { isVee } from "./tail";
+import { isVee, onBooms } from "./tail";
 import { MM_PER_M } from "./tube";
 import { sectionAt } from "./vortexLattice";
 
@@ -157,7 +163,13 @@ export function controlSurfaces(
   }
   if (fin && !noRudder(draft)) {
     const height = fin.stations[fin.stations.length - 1].y;
-    const lower = numOr(draft, RUDDER_LOWER_PCT, 0);
+    // A whole rudder would turn into a boom that ends at the fin.
+    const boomPct = onBooms(draft) ? numOr(draft, FIN_BELOW, 0) : 0;
+    const lower = numOr(
+      draft,
+      RUDDER_LOWER_PCT,
+      Math.min(boomPct, 100 - LEAST_SPAN_PCT)
+    );
     const upper = Math.max(
       lower + LEAST_SPAN_PCT,
       numOr(draft, RUDDER_UPPER_PCT, 100)

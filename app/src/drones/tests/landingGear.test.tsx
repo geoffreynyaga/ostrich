@@ -85,6 +85,23 @@ test("a propeller that stops level leaves the belly as the lowest point", () => 
   expect(found(any, "propeller-ground")).toBe("met");
 });
 
+test("fins that reach below the booms make the landing gear taller", () => {
+  const tail = {
+    tail: "u",
+    boomSpacing: "0.9",
+    boomFinSpan: "0.6",
+    boomFinRoot: "0.2",
+    boomFinTip: "0.2",
+    boomFinSweep: "0",
+    boomFinPosition: "1",
+  };
+  const above = planOf(aircraft(tail));
+  const below = planOf(aircraft({ ...tail, boomFinBelow: "50" }));
+  expect(below.lowest.name).toBe("Fin");
+  expect(below.groundZ).toBeCloseTo(below.lowest.z - 0.03, 9);
+  expect(below.groundZ).toBeLessThan(above.groundZ);
+});
+
 test("legs are as tall as the reach, the clearance and their own bend", () => {
   const legs = aircraft(LEGS);
   const plan = planOf(legs);
