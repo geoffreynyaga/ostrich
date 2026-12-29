@@ -1,6 +1,7 @@
 import {
   agentGuide,
   APP_WRITTEN,
+  DERIVED_FIELDS,
   designFile,
   SECTIONS,
   WHEN,
@@ -20,6 +21,7 @@ import { fieldsOf, openSteps } from "../model/requirements";
 import { readStudyFile } from "../model/revisions";
 import { openStarts, startsOf } from "../model/starts";
 import { createStudy } from "../model/study";
+import { studyFile } from "../model/studyFile";
 import { TIME_MEASURE } from "../model/timeFields";
 
 const PUBLIC = "../../../public";
@@ -103,6 +105,31 @@ test("the guide covers every entry the app asks for, and says when", () => {
   const sometimes = [...all].filter((id) => !always.includes(id));
   expect(Object.keys(WHEN).sort()).toEqual(sometimes.sort());
   expect(all).toContain(LANDING.id);
+});
+
+test("the guide covers every top-level key in an exported derived payload", () => {
+  const vtol = createStudy(DESIGNS[0].name, DESIGNS[0].choices);
+  const vtolResult = evaluate(vtol.draft);
+  const vtolDerived = studyFile(
+    vtol,
+    startsOf(vtol.draft),
+    vtolResult.status === "ok" ? vtolResult : null
+  ).derived!;
+
+  const canard = createStudy("Canard", {
+    launch: "hand",
+    layout: "canard",
+    span: "2",
+  });
+  const canardDerived = studyFile(canard, startsOf(canard.draft), null)
+    .derived!;
+
+  const exportedKeys = new Set([
+    ...Object.keys(vtolDerived),
+    ...Object.keys(canardDerived),
+  ]);
+  const documentedKeys = DERIVED_FIELDS.map(([key]) => key);
+  expect(documentedKeys.sort()).toEqual([...exportedKeys].sort());
 });
 
 test("the complete designs calculate and the others draw", () => {
