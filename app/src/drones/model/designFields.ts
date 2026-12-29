@@ -420,7 +420,7 @@ const EXTRA_SURFACES: Record<string, SurfaceFields[]> = {
 };
 
 /** The surfaces besides the wing that have entries of their own. */
-function extraSurfaces(draft: Draft): SurfaceFields[] {
+export function extraSurfaces(draft: Draft): SurfaceFields[] {
   if (isVee(draft)) return [VTAIL];
   if (onBooms(draft)) return [BOOM_FIN];
   return EXTRA_SURFACES[readChoice(draft, LAYOUT) ?? ""] ?? [];

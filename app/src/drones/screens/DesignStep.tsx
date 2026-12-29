@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 
 import { breakConflict, designGroups, geometryOf } from "../model/designFields";
 import { readChoice, toText } from "../model/fields";
@@ -49,7 +49,8 @@ export function DesignStep() {
     () => (parent ? geometryOf(parent.draft) : undefined),
     [parent]
   );
-  const cruise = useCruiseLift(geometry);
+  // The lift is slow to solve, so it may trail behind an entry being dragged.
+  const cruise = useCruiseLift(useDeferredValue(geometry));
   const alerts = useBalanceAlerts({ motors: true });
   const chosen = readChoice(draft, LAYOUT);
   const drawable = Boolean(chosen && drawn.wing);

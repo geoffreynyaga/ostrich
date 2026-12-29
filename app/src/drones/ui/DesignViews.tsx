@@ -3,7 +3,9 @@ import { lazy, Suspense, useMemo, useState } from "react";
 
 import { controlLines, controlSurfaces } from "../model/controlSurfaces";
 import type { Geometry } from "../model/designFields";
+import { dragHandles } from "../model/dragHandles";
 import { equipment } from "../model/equipment";
+import { writeChoices } from "../model/fields";
 import type { Point } from "../model/mesh";
 import { rotorWarnings } from "../model/rotorClearance";
 import { roughMasses } from "../model/starts";
@@ -58,11 +60,16 @@ export function DesignViews({
   view: { name: View };
   onView: (view: { name: View }) => void;
 }) {
-  const { study, starts } = useStudy();
+  const { study, starts, update } = useStudy();
   const result = useAtomValue(assemblyAtom);
   const [dimensions, setDimensions] = useState(true);
   const [propellers, setPropellers] = useState(true);
   const [lifting, setLifting] = useState(true);
+  const [handling, setHandling] = useState(true);
+  const handles = useMemo(
+    () => dragHandles(starts.preview, geometry),
+    [starts, geometry]
+  );
   const motors = useMemo(
     () =>
       equipment(
@@ -126,6 +133,13 @@ export function DesignViews({
           parent={parent}
           parts={motors}
           view={view}
+          handles={handling ? handles : undefined}
+          onHandle={(changes) =>
+            update((current) => ({
+              ...current,
+              draft: writeChoices(current.draft, changes),
+            }))
+          }
           dimensions={dimensions}
           propellers={propellers}
           fallback={
@@ -171,6 +185,7 @@ export function DesignViews({
             options={[
               { id: "dimensions", label: "Dimensions", on: dimensions },
               { id: "propellers", label: "Propellers", on: propellers },
+              { id: "handles", label: "Handles", on: handling },
               ...(lift || marks?.length
                 ? [{ id: "lift" as const, label: "Lift", on: lifting }]
                 : []),
@@ -179,6 +194,7 @@ export function DesignViews({
               ({
                 dimensions: setDimensions,
                 propellers: setPropellers,
+                handles: setHandling,
                 lift: setLifting,
               })[id](on)
             }

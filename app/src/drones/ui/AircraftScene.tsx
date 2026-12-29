@@ -24,12 +24,14 @@ import {
 import { liftsInHover } from "../model/hover";
 import { toText } from "../model/fields";
 import { bodyFrames, jointFittings } from "../model/wingBuild";
+import type { DragHandle } from "../model/dragHandles";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
 import {
   createBalanceOverlay,
   type BalanceMark,
   type MotorMark,
 } from "./sceneBalance";
+import { createHandles } from "./sceneHandles";
 import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
 import {
   createFloor,
@@ -90,6 +92,9 @@ type Props = {
   /** Keeps the battery on its line along the body. */
   rail?: boolean;
   onMove?: (id: string, p: Point) => void;
+  /** Points that change the entries when dragged. */
+  handles?: DragHandle[];
+  onHandle?: (changes: Record<string, string>) => void;
   /** Shown where the browser cannot draw in 3D. */
   fallback: ReactNode;
 };
@@ -420,6 +425,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     camera.far = distance + span * 12;
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
+    spent.splice(0).forEach((material) => material.dispose());
     const asset = current.selected && gear.getObjectByName(current.selected);
     let pinned: { at: T.Vector2; text: string } | null = null;
     if (asset && current.tag) {
@@ -467,7 +473,10 @@ function createScene(host: HTMLDivElement, props: Props) {
         top: current.view.name === "Top",
       }
     );
+    handles.draw(current.handles ?? []);
   }
+  /** Let go after the next frame, so that new skins reuse their shaders. */
+  const spent: T.Material[] = [];
   let frame = 0;
   let last = 0;
   let angle = 0;
@@ -676,12 +685,13 @@ function createScene(host: HTMLDivElement, props: Props) {
     }
     draw();
   }
-  function dispose(obj: T.Object3D) {
+  /** Patterns stay on the graphics card unless the drawing itself closes. */
+  function dispose(obj: T.Object3D, patterns = false) {
     obj.traverse((o) => {
       if (o instanceof T.Mesh || o instanceof T.Line) {
         o.geometry.dispose();
-        o.material.dispose();
-        if (o.material instanceof T.MeshStandardMaterial) {
+        spent.push(o.material);
+        if (patterns && o.material instanceof T.MeshStandardMaterial) {
           o.material.map?.dispose();
           o.material.normalMap?.dispose();
         }
@@ -1063,6 +1073,26 @@ function createScene(host: HTMLDivElement, props: Props) {
       camera
     );
   };
+  const handles = createHandles(overlay.layer, {
+    onScreen,
+    distanceAlong: (e, at, along) => {
+      cast(e);
+      const { origin, direction } = ray.ray;
+      const apart = at.clone().sub(origin);
+      const across = along.dot(direction);
+      return (
+        (across * direction.dot(apart) - along.dot(apart)) /
+        (1 - across ** 2)
+      );
+    },
+    nearSide: () => (camera.position.y > controls.target.y + 0.01 ? 1 : -1),
+    spanM: () => span,
+    redraw: draw,
+    onDrag: (changes) => {
+      motion = null;
+      current.onHandle?.(changes);
+    },
+  });
   function down(e: PointerEvent) {
     if (e.button !== 0 || current.fixed) return;
     cast(e);
@@ -1123,7 +1153,8 @@ function createScene(host: HTMLDivElement, props: Props) {
       observer.disconnect();
       cancelAnimationFrame(frame);
       controls.dispose();
-      dispose(scene);
+      dispose(scene, true);
+      spent.forEach((material) => material.dispose());
       light.dispose();
       renderer.dispose();
       canvas.remove();
