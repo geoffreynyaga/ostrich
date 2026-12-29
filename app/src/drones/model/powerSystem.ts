@@ -8,7 +8,15 @@ import {
   sizingGroupsFor,
   SPECIFIC_ENERGY,
 } from "./sizingFields";
-import { readChoice, writeChoices, type FieldSpec } from "./fields";
+import {
+  clearChoice,
+  readChoice,
+  writeChoices,
+  type ChoiceField,
+  type FieldSpec,
+} from "./fields";
+import { LIFT_SIDE, TAIL } from "./layoutFields";
+import { onBooms, tailOf } from "./tail";
 import {
   ENGINE_MOUNT,
   isPetrol,
@@ -23,8 +31,59 @@ const countSchema = z.enum(counts);
 export const motorCount = (draft: Draft) => {
   if (tiltsFront(draft)) return LIFT_ROTORS / 2;
   if (isPetrol(draft)) return 1;
-  return Number(countSchema.safeParse(draft.choices.motorCount).data ?? "2");
+  const usual = onBooms(draft) ? "1" : "2";
+  return Number(countSchema.safeParse(draft.choices.motorCount).data ?? usual);
 };
+
+export type DrivePlace = "wing" | "front" | "rear";
+/** Where a pair of cruise motors goes when two booms carry the tail. */
+export const DRIVE_PLACE: ChoiceField = {
+  id: "drivePlace",
+  kind: "choice",
+  step: "equipment",
+  label: "Motor position",
+  fallback: "wing",
+  hint: "Where the two cruise motors sit. At the front ends of the booms the propellers pull, and on a vertical takeoff aircraft they turn ahead of the lift rotors. At the rear ends they push behind the tail, which moves the balance point aft. The booms grow to reach them.",
+  options: [
+    { value: "wing", label: "Wing", note: "The propellers pull" },
+    {
+      value: "front",
+      label: "Front ends of the booms",
+      note: "The propellers pull",
+    },
+    {
+      value: "rear",
+      label: "Rear ends of the booms",
+      note: "The propellers push",
+    },
+  ],
+};
+export const asksDrivePlace = (draft: Draft) =>
+  onBooms(draft) &&
+  !tiltsFront(draft) &&
+  !isPetrol(draft) &&
+  motorCount(draft) === 2;
+export const drivePlaceOf = (draft: Draft): DrivePlace =>
+  asksDrivePlace(draft)
+    ? ((readChoice(draft, DRIVE_PLACE) as DrivePlace | null) ?? "wing")
+    : "wing";
+
+/** Whether a cruise motor on the centreline can go at either end. */
+export const asksMount = (draft: Draft) =>
+  !tiltsFront(draft) &&
+  motorCount(draft) % 2 === 1 &&
+  (isPetrol(draft) || tailOf(draft) !== "body");
+
+/** Booms leave the back of the body free, so the motor starts there. */
+export const mountField = (draft: Draft): ChoiceField => ({
+  ...ENGINE_MOUNT,
+  label: isPetrol(draft) ? ENGINE_MOUNT.label : "Motor position",
+  fallback: onBooms(draft) ? "pusher" : "tractor",
+});
+
+/** Whether the propeller on the centreline turns behind the body. */
+export const pushes = (draft: Draft) =>
+  asksMount(draft) && readChoice(draft, mountField(draft)) === "pusher";
 
 export function powerConflict(draft: Draft) {
   if (isPetrol(draft)) return null;
@@ -125,22 +184,64 @@ export function changeDriveCount(draft: Draft, count: string) {
 }
 
 /**
- * Moves the engine to the other end. A position entered for the old end is
- * dropped, so the engine takes the suggested place at the new one.
+ * Moves the engine or motor to the other end. A position entered for the old
+ * end is dropped, so it takes the suggested place at the new one.
  */
 export function changeEngineMount(draft: Draft, mount: string): Draft {
-  const choices = { ...draft.choices };
-  if (mount !== readChoice(draft, ENGINE_MOUNT))
-    for (const axis of ["x", "y", "z"]) {
-      const id = `equipment.engine.${axis}`;
-      if (!draft.locked.includes(id)) delete choices[id];
-    }
-  return writeChoices(
-    {
-      ...draft,
-      choices,
-      provisional: draft.provisional.filter((id) => id in choices),
-    },
-    { [ENGINE_MOUNT.id]: mount }
-  );
+  const part = isPetrol(draft) ? "engine" : `motor${motorCount(draft) - 1}`;
+  const moved =
+    mount === readChoice(draft, mountField(draft))
+      ? draft
+      : withoutPositions(draft, new RegExp(`^${part}\\.[xyz]$`));
+  return writeChoices(moved, { [ENGINE_MOUNT.id]: mount });
 }
+
+/** Moves the pair of cruise motors, which take their suggested places there. */
+export const changeDrivePlace = (draft: Draft, place: string): Draft =>
+  writeChoices(
+    place === readChoice(draft, DRIVE_PLACE)
+      ? draft
+      : withoutPositions(draft, /^(?:motor|esc)\d\.[xyz]$/),
+    { [DRIVE_PLACE.id]: place }
+  );
+
+/** Drops the entered positions that `which` matches, unless they are locked. */
+function withoutPositions(draft: Draft, which: RegExp): Draft {
+  const { choices } = Object.keys(draft.choices)
+    .filter(
+      (id) =>
+        id.startsWith("equipment.") &&
+        which.test(id.slice("equipment.".length)) &&
+        !draft.locked.includes(id)
+    )
+    .reduce(clearChoice, draft);
+  return {
+    ...draft,
+    choices,
+    provisional: draft.provisional.filter((id) => id in choices),
+  };
+}
+
+/** Turns the lift motors over. Heights entered for the old side are dropped. */
+export const changeLiftSide = (draft: Draft, side: string): Draft =>
+  writeChoices(
+    side === readChoice(draft, LIFT_SIDE)
+      ? draft
+      : withoutPositions(draft, /^lift\d\.z$/),
+    { [LIFT_SIDE.id]: side }
+  );
+
+/**
+ * Changes the tail. It decides where the booms and the cruise motor are, so
+ * the motors take their suggested places again.
+ */
+export const changeTail = (draft: Draft, tail: string): Draft =>
+  writeChoices(
+    tail === readChoice(draft, TAIL)
+      ? draft
+      : withoutPositions(
+          draft,
+          /^(?:motor|esc|lift|tilt|tiltEsc|engine)\d*\.[xyz]$/
+        ),
+    { [TAIL.id]: tail }
+  );

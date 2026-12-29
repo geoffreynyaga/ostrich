@@ -89,9 +89,10 @@ const skin = (rings: Point[][]): Face[] =>
 
 /** Heights of the body's top and centreline where a surface joins it. */
 export function seatOf(
-  { id, stations: [root] }: Pick<Surface, "id" | "stations">,
+  { id, stations: [root], seatZ }: Pick<Surface, "id" | "stations" | "seatZ">,
   body: Body | null
 ) {
+  if (seatZ !== undefined) return { base: seatZ, centre: seatZ };
   const middle = root.x + root.chord / 2;
   return {
     base: body ? bodyTopAt(body, middle) : 0,
@@ -99,6 +100,13 @@ export function seatOf(
     centre: body && !isWing({ id }) ? bodyCentreAt(body, middle) : 0,
   };
 }
+
+/** Both halves of a level surface, both fins of a pair, or a single fin. */
+export const sidesOf = ({
+  vertical,
+  pairY,
+}: Pick<Surface, "vertical" | "pairY">): (1 | -1)[] =>
+  vertical && !pairY ? [1] : [1, -1];
 
 /**
  * How far out the root of the wing clears the whole body, or zero when the
@@ -118,7 +126,7 @@ function surfaceFaces(
   body: Body | null,
   detail: Detail
 ): Face[] {
-  const { vertical } = surface;
+  const { vertical, pairY = 0 } = surface;
   const loop = sectionLoop(
     surface.airfoil,
     surfaceThickness(surface, thickness),
@@ -159,7 +167,7 @@ function surfaceFaces(
     const rings = sections.map(({ x, y, z, chord }) =>
       loop.map(([along, out]): Point =>
         vertical
-          ? [x + along * chord, out * chord, base + y]
+          ? [x + along * chord, side * pairY + out * chord, base + y]
           : [x + along * chord, side * y, centre + z + out * chord]
       )
     );
@@ -185,12 +193,17 @@ function surfaceFaces(
           ),
       ];
     }
-    if (!vertical) return [...skin(rings), cap];
+    if (!vertical)
+      return [
+        ...skin(rings),
+        cap,
+        ...(root.y > 0 ? [outward(rings[0], average(last))] : []),
+      ];
     // The fin carries on down into the body, where the body hides it.
     const foot = rings[0].map(([x, y]): Point => [x, y, centre]);
     return [...skin(base > centre ? [foot, ...rings] : rings), cap];
   };
-  return vertical ? half(1) : [...half(1), ...half(-1)];
+  return sidesOf(surface).flatMap(half);
 }
 
 /** How far a corner may lie off the plane of a face, in metres. */
@@ -286,10 +299,11 @@ export function outlinesOf({ wing, surfaces, body }: Geometry): Point[][] {
   );
   const through = parts
     .filter((part) => !split.includes(part))
-    .map(({ id, stations, vertical, incidenceDeg = 0 }) => {
-      const { base, centre } = seatOf({ id, stations }, body);
+    .flatMap((part) => {
+      const { stations, vertical, pairY = 0, incidenceDeg = 0 } = part;
+      const { base, centre } = seatOf(part, body);
       const at = (x: number, y: number, z: number, side: number): Point =>
-        vertical ? [x, 0, base + y] : [x, side * y, centre + z];
+        vertical ? [x, side * pairY, base + y] : [x, side * y, centre + z];
       const edge = (side: number) => [
         ...stations.map(({ x, y, z, chord }) =>
           at(x, y, z + incidenceRise(incidenceDeg, 0) * chord, side)
@@ -300,7 +314,9 @@ export function outlinesOf({ wing, surfaces, body }: Geometry): Point[][] {
           )
           .reverse(),
       ];
-      return vertical ? edge(1) : [...edge(1), ...edge(-1).reverse()];
+      return vertical || stations[0].y > 0
+        ? sidesOf(part).map(edge)
+        : [[...edge(1), ...edge(-1).reverse()]];
     });
   return [...split.flatMap((part) => wingHalves(part, body!)), ...through];
 }

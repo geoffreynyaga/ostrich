@@ -4,7 +4,7 @@ import {
   AILERON_OUTER_PCT,
   LEAST_SPAN_PCT,
 } from "./controlFields";
-import type { Geometry, Surface } from "./designFields";
+import type { Geometry, Surface, TailBooms } from "./designFields";
 import type { Part } from "./equipment";
 import { readNumber, type NumberField } from "./fields";
 import { bodySide, readRibs, RIB_SEPARATION_M } from "./ribs";
@@ -28,13 +28,17 @@ export function boomGapM(draft: Draft, separate = false) {
   );
 }
 
-/** Where each lift boom and its joint piece cross the wing, in metres out. */
-export const boomBands = (parts: Part[]) =>
-  boomPairs(parts.filter(({ invalid }) => !invalid)).map(
+/** Where each boom and its joint piece cross the wing, in metres out. */
+export const boomBands = (parts: Part[], booms?: TailBooms) =>
+  boomPairs(
+    parts.filter(({ invalid }) => !invalid),
+    booms
+  ).map(
     ([{ id, boomMm, jointMm, point }, rear]) => {
       const reach = Math.max(boomMm ?? 0, jointMm ?? 0) / 2 / MM_PER_M;
       const outs = [point, rear.point].map(([, y]) => Math.abs(y));
       return {
+        side: point[1] < 0 ? "Left" : "Right",
         ids: [id, rear.id],
         span: [Math.min(...outs) - reach, Math.max(...outs) + reach] as Span,
       };
@@ -46,12 +50,12 @@ export const spansMeet = (a: Span, b: Span) =>
 
 /**
  * Both ends of the aileron or elevon, in percent of the half-span. An entered
- * end stays. A blank one takes its usual place, or one clear of the lift booms
+ * end stays. A blank one takes its usual place, or one clear of the booms
  * on the side of them that gives the most roll moment.
  */
 export function aileronSpan(
   draft: Draft,
-  { wing, body }: Pick<Geometry, "wing" | "body">,
+  { wing, body, booms }: Pick<Geometry, "wing" | "body" | "booms">,
   parts: Part[]
 ): Span {
   const entry = (field: NumberField) => {
@@ -65,7 +69,7 @@ export function aileronSpan(
     from,
     Math.min(100, Math.max(from + LEAST_SPAN_PCT, outer ?? USUAL[1])),
   ];
-  const bands = boomBands(parts);
+  const bands = boomBands(parts, booms);
   if (!wing || !bands.length || (inner !== null && outer !== null))
     return usual;
 

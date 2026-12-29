@@ -195,7 +195,7 @@ function riseAt(surface: ResolvedAeroSurface, y: number) {
   for (let i = 1; i < stations.length; i++) {
     const last = i === stations.length - 1;
     const inside = last || y <= stations[i].y + 1e-9;
-    const from = i === 1 ? 0 : stations[i - 1].y;
+    const from = stations[i - 1].y;
     tilt = panelDihedral(surface, i) * DEG_TO_RAD;
     z += ((inside ? y : stations[i].y) - from) * Math.tan(tilt);
     if (inside) break;
@@ -530,6 +530,8 @@ function solveConfiguration(
       const inner = edges[i - 1];
       const outer = edges[i];
       if (outer > tipY + 1e-9) break;
+      // Two halves that do not meet have nothing between them.
+      if (outer <= surface.stations[0].y + 1e-9) continue;
       const y = controls[i - 1];
       const { tilt } = riseAt(surface, y);
       const sec = sectionAt(surface.stations, y);
@@ -1060,7 +1062,11 @@ function solveConfiguration(
     inRoll.cn += 2 * finLoad * aft * up;
   }
 
-  const withFin = (value: number) => (options.verticalTail ? value : null);
+  // The lattice already holds the side force on the sloping halves of a V-tail.
+  const hasFin =
+    options.verticalTail !== undefined ||
+    strips.some(({ role, tilt }) => role === "tail" && tilt !== 0);
+  const withFin = (value: number) => (hasFin ? value : null);
   const stability: VlmStabilityDerivatives = {
     cm: pitchLoads(gammaCurrent).moment,
     clAlpha: liftSlopePerRad,

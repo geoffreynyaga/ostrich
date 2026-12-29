@@ -85,7 +85,8 @@ export function rudderCheck(
 
   const { stations } = rudder.on;
   const [root, tip] = [stations[0], stations[stations.length - 1]];
-  const finArea = sideArea(stations);
+  const oneFin = sideArea(stations);
+  const finArea = (rudder.on.pairY ? 2 : 1) * oneFin;
   const finMac = meanChord(stations);
   const finArmM = finMac.x + finMac.chord / 4 - cgX;
   if (finArmM <= 0)
@@ -101,7 +102,7 @@ export function rudderCheck(
   const { crabRad, rudderRad } = crosswindBalance({
     ...yawDerivatives({
       finLiftSlopePerRad: polhamusLiftSlopePerRad({
-        aspectRatio: tip.y ** 2 / finArea,
+        aspectRatio: tip.y ** 2 / oneFin,
         sweepHalfChordDeg:
           Math.atan((tip.x + tip.chord / 2 - root.x - root.chord / 2) / tip.y) *
           DEGREES,

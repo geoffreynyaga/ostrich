@@ -6,7 +6,7 @@ import { eachWing, hasBody, type Geometry } from "../model/designFields";
 import type { Part } from "../model/equipment";
 import { readChoice, readNumber, toText } from "../model/fields";
 import { partsOn } from "../model/hover";
-import { hasLiftRotors } from "../model/liftSystem";
+import { hasBooms } from "../model/liftSystem";
 import { waitingWing } from "../model/requirements";
 import { LOAD_FACTOR, readSpar } from "../model/spar";
 import type { Tube } from "../model/tube";
@@ -191,11 +191,11 @@ function Results({
 }) {
   const { draft } = useStudy().study;
   const { wing, thickness } = geometry;
-  const hasBooms = hasLiftRotors(draft);
-  if (!hasBody(draft) && !hasBooms)
+  const boomed = hasBooms(draft);
+  if (!hasBody(draft) && !boomed)
     return (
       <p className="m-0 text-small text-ink-muted">
-        This layout has no body and no lift booms, so the wing runs straight
+        This layout has no body and no booms, so the wing runs straight
         through in one continuous part.
       </p>
     );
@@ -235,7 +235,7 @@ function Results({
           loadFactor={loadFactor}
           sectionMoment={sectionMoment}
           tube={tube}
-          mount={readChoice(draft, BOOM_MOUNT)}
+          mount={boomed ? readChoice(draft, BOOM_MOUNT) : null}
           gText={
             factor.status === "ok"
               ? `${toText(loadFactor, 1)} g`
@@ -247,11 +247,11 @@ function Results({
   );
 }
 
-/** How the wings meet the body and the lift booms, and the loads those joints carry. */
+/** How the wings meet the body and the booms, and the loads on those joints. */
 export function WingJoints(props: Parameters<typeof Results>[0]) {
   const { study, starts } = useStudy();
   const { draft } = study;
-  const lifted = hasLiftRotors(draft);
+  const boomed = hasBooms(draft);
   const editWing = (id: string) => (current: typeof draft, chosen: string) =>
     changeWing(current, starts.preview, { [id]: chosen });
 
@@ -262,10 +262,10 @@ export function WingJoints(props: Parameters<typeof Results>[0]) {
         {hasBody(draft) ? <ChoiceRows field={WING_HOLD} /> : null}
         <ChoiceRows
           field={WING_PARTS}
-          value={lifted ? undefined : "one"}
+          value={boomed ? undefined : "one"}
           write={editWing(WING_PARTS.id)}
         />
-        {lifted ? (
+        {boomed ? (
           <ChoiceRows field={BOOM_MOUNT} write={editWing(BOOM_MOUNT.id)} />
         ) : null}
       </div>

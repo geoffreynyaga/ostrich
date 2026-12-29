@@ -13,6 +13,7 @@ import {
   ribSets,
   ribsKg,
 } from "../model/ribs";
+import { sidesOf } from "../model/mesh";
 import { isWing } from "../model/section";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "./ChoiceRows";
@@ -92,7 +93,7 @@ function Results({ geometry, parts }: Props) {
         {tail.map(({ on, places: at }) => (
           <div key={on.id}>
             <dt>Ribs in the {on.label.toLowerCase()}</dt>
-            <dd>{on.vertical ? at.length : 2 * at.length}</dd>
+            <dd>{sidesOf(on).length * at.length}</dd>
           </div>
         ))}
         <div>

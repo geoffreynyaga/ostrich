@@ -44,7 +44,7 @@ export interface Joint {
   boomMm: number;
   /** The axis of the boom from front to rear, on its own side. */
   boom: [Point, Point];
-  /** The lift motors on it. */
+  /** The lift motors on it, or the ends of a boom without them. */
   ids: string[];
   /** Whether the joint piece has room between the body and the tip. */
   fits: boolean;
@@ -69,11 +69,14 @@ const inEachWing = <Item extends { name: string }>(
     }))
   );
 
-/** Where each lift boom meets the wing, left then right. */
-export function jointsOf({ wing, body }: Geometry, parts: Part[]): Joint[] {
+/** Where each boom meets the wing, left then right. */
+export function jointsOf(
+  { wing, body, booms }: Geometry,
+  parts: Part[]
+): Joint[] {
   if (!wing) return [];
   const tip = wing.stations[wing.stations.length - 1].y;
-  return boomPairs(parts).flatMap((pair) => {
+  return boomPairs(parts, booms).flatMap((pair) => {
     const [{ boomMm, boomMount, jointMm, point }] = pair;
     if (!boomMm || !boomMount) return [];
     const y = Math.abs(point[1]);
@@ -117,12 +120,13 @@ export interface WingTube {
 
 const HALVES = [-1, 1] as const;
 
-/** By how many pieces a boom and a change of dihedral cut the spar into. */
-const PIECE_NAMES = [
-  ["Wing spar"],
-  ["Inner wing spar", "Outer wing spar"],
-  ["Inner wing spar", "Middle wing spar", "Outer wing spar"],
-];
+/** Name of one of the pieces a boom and changes of dihedral cut the spar into. */
+function pieceName(index: number, count: number): string {
+  if (count === 1) return "Wing spar";
+  if (index === 0) return "Inner wing spar";
+  if (index === count - 1) return "Outer wing spar";
+  return count === 3 ? "Middle wing spar" : `Middle wing spar ${index}`;
+}
 
 /** The spar of each wing, in the pieces it is cut into. */
 export function sparTubes(
@@ -154,7 +158,7 @@ export function sparTubes(
       line.slice(1).map((to, i): [Point, Point] => [line[i], to])
     );
     return pieces.map(([a, b], i) => ({
-      name: `${PIECE_NAMES[pieces.length - 1][i]}, ${sideName(side)}`,
+      name: `${pieceName(i, pieces.length)}, ${sideName(side)}`,
       from: onSide(a, side),
       to: onSide(b, side),
       outerMm,

@@ -79,7 +79,14 @@ function drawnAircraft(
       : [];
   const ribs =
     main && reading.status === "ok"
-      ? ribsExport(preview, main, thickness, parts, reading.ribs)
+      ? ribsExport(
+          preview,
+          main,
+          thickness,
+          parts,
+          reading.ribs,
+          geometry.booms
+        )
       : null;
   const frontSet = others.find(({ on }) => on.id === front?.id);
   const tail = others.filter((set) => set !== frontSet);
@@ -103,7 +110,15 @@ function drawnAircraft(
           0
         )
       : 0;
-  const booms = boomsExport(preview, wing, body, thickness, parts, front);
+  const booms = boomsExport(
+    preview,
+    wing,
+    body,
+    thickness,
+    parts,
+    front,
+    geometry.booms
+  );
   const boomsKg = booms.reduce((sum, { kg }) => sum + kg, 0);
   const surfaces = surfacesExport(draft, geometry);
   const { balance, inertiaKgM2 } = balanceAndInertiaExport(

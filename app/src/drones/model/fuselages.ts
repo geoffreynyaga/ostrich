@@ -31,6 +31,10 @@ const LONG_TAPER =
 const TUBE_TAIL =
   "0 58 50 45 -6; 4 74 66 40 -5; 12 92 88 36 -2; 24 100 100 34 0; 44 100 96 36 2; 54 70 66 48 8; 60 24 26 100 14; 100 18 20 100 14";
 
+/** The front of the Decode-1 body, which ends behind its engine. */
+export const SHORT_POD =
+  "0 40 40 100 -4; 3 66 66 80 -3; 10 90 90 55 -1; 18 100 100 42 0; 87 100 100 42 0; 100 72 70 50 6";
+
 const BY_EYE = "Judged by eye against its published length.";
 
 export const FUSELAGES: Fuselage[] = [

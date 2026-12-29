@@ -101,7 +101,7 @@ export function constraintAnalysis(
     !geometry.wing ||
     geometry.liftingM2 === null ||
     geometry.wettedM2 === null ||
-    geometry.aspectRatio === null
+    geometry.effectiveAspect === null
   ) {
     return {
       status: "blocked",
@@ -123,7 +123,7 @@ export function constraintAnalysis(
     geometry.liftingM2
   );
   const k = inducedFactor(
-    geometry.aspectRatio,
+    geometry.effectiveAspect,
     numOr(draft, SPAN_EFFICIENCY, 0.8)
   );
   const petrol = isPetrol(draft);

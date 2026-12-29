@@ -1,5 +1,6 @@
 import { powerConflict, powerFields } from "./powerSystem";
 import { AIRFOIL } from "./airfoil";
+import { BOOM_FIELDS } from "./boomFields";
 import { geometryOf, type Geometry } from "./designFields";
 import { readNumber, type FieldSpec, type NumberField } from "./fields";
 import { payloadPlan } from "./payloadFields";
@@ -8,6 +9,7 @@ import { missionConflicts, problemWith, requiredFields } from "./requirements";
 import { designFields } from "./designFields";
 import { SIZING_FIELDS } from "./sizingFields";
 import type { Draft } from "./study";
+import { onBooms } from "./tail";
 import { timeRequirement } from "./timeFields";
 
 /** Why a calculation cannot start, in terms a person can act on. */
@@ -31,6 +33,8 @@ export function blockedBy(
   const missing = powerFields(draft, [
     ...requiredFields(draft),
     ...designFields(draft),
+    // The tubes that carry a tail are part of the wetted area.
+    ...(onBooms(draft) ? BOOM_FIELDS : []),
     AIRFOIL,
     ...sizingFields,
     ...extra,
@@ -57,6 +61,7 @@ export interface DragInputs {
   geometry: Geometry;
   /** Everything that shares the weight, so a foreplane counts too. */
   wingAreaM2: number;
+  /** With any gain from winglets. */
   aspectRatio: number;
   wettedM2: number;
 }
@@ -64,10 +69,15 @@ export interface DragInputs {
 /** The geometry, with the figures drag needs known to be there. */
 export function needGeometry(draft: Draft): DragInputs {
   const geometry = geometryOf(draft);
-  const { liftingM2, aspectRatio, wettedM2 } = geometry;
-  if (liftingM2 === null || aspectRatio === null || wettedM2 === null)
+  const { liftingM2, effectiveAspect, wettedM2 } = geometry;
+  if (liftingM2 === null || effectiveAspect === null || wettedM2 === null)
     throw new Error("The aircraft outline is not complete.");
-  return { geometry, wingAreaM2: liftingM2, aspectRatio, wettedM2 };
+  return {
+    geometry,
+    wingAreaM2: liftingM2,
+    aspectRatio: effectiveAspect,
+    wettedM2,
+  };
 }
 
 export const heaviestPayload = (draft: Draft): number => {

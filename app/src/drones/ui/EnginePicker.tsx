@@ -17,6 +17,7 @@ import {
 } from "../model/fields";
 import { BATTERIES } from "../model/hardware";
 import { selectedLift } from "../model/liftSystem";
+import { DRIVE_PLACE, mountField } from "../model/powerSystem";
 import type { Draft } from "../model/study";
 import { SELECT } from "./controls";
 import { massLabel } from "./PartsList";
@@ -61,13 +62,48 @@ function Picker({
         )}
         {field.options.map(({ value: option, label, note }) => (
           <option key={option} value={option}>
-            {option === field.fallback || field === ENGINE_MOUNT
+            {option === field.fallback ||
+            [ENGINE_MOUNT.id, DRIVE_PLACE.id].includes(field.id)
               ? label
               : `${label}, ${note}`}
           </option>
         ))}
       </select>
     </label>
+  );
+}
+
+/** Which end of the body the motor or engine on the centreline goes to. */
+export function MountPicker({
+  draft,
+  onMount,
+}: {
+  draft: Draft;
+  onMount: (mount: string) => void;
+}) {
+  return (
+    <Picker
+      field={mountField(draft)}
+      draft={draft}
+      write={(choices) => onMount(choices[ENGINE_MOUNT.id])}
+    />
+  );
+}
+
+/** Where a pair of cruise motors goes on an aircraft with tail booms. */
+export function DrivePlacePicker({
+  draft,
+  onPlace,
+}: {
+  draft: Draft;
+  onPlace: (place: string) => void;
+}) {
+  return (
+    <Picker
+      field={DRIVE_PLACE}
+      draft={draft}
+      write={(choices) => onPlace(choices[DRIVE_PLACE.id])}
+    />
   );
 }
 
@@ -117,11 +153,7 @@ export function EnginePicker({
   return (
     <div className="mb-2 text-copy">
       <Picker field={ENGINE} draft={draft} write={write} />
-      <Picker
-        field={ENGINE_MOUNT}
-        draft={draft}
-        write={(choices) => onMount(choices[ENGINE_MOUNT.id])}
-      />
+      <MountPicker draft={draft} onMount={onMount} />
       <Picker field={batteries} draft={draft} write={write} />
       {power && !power.passed ? (
         <p className="m-0 mt-2 text-small text-accent-dark">

@@ -1,20 +1,21 @@
 import { BODY_SECTIONS } from "./bodySections";
 import {
   BODY_SHAPE,
-  BREAK_CHORD,
-  BREAK_SHARE,
+  BLENDED_OUTLINE,
   DIHEDRAL,
-  OUTER_DIHEDRAL,
+  FIN_BELOW,
   OUTLINE,
   ROOT_CHORD,
   SPAN,
   THICKNESS,
   TIP_CHORD,
+  WING_BREAKS,
+  WING_TIP,
+  breaksOf,
   designFields,
   designGroups,
   geometryOf,
   wingLabel,
-  hasBreak,
 } from "./designFields";
 import { axisKeys } from "./equipment";
 import { clearChoice, isLocked, readNumber, toText } from "./fields";
@@ -30,13 +31,15 @@ const positionsIn = (draft: Draft) =>
 
 /** Design choices that keep their style when the airframe is resized to the mission. */
 const KEPT_STYLE = new Set<string>([
-  BREAK_SHARE.id,
+  ...WING_BREAKS.flatMap(({ share, dihedral }) => [share.id, dihedral.id]),
   BODY_SHAPE.id,
   BODY_SECTIONS.id,
   OUTLINE.id,
+  BLENDED_OUTLINE.id,
   DIHEDRAL.id,
-  OUTER_DIHEDRAL.id,
   THICKNESS.id,
+  WING_TIP.id,
+  FIN_BELOW.id,
 ]);
 
 /** Airframe sizing dimensions (wing, body, tail) that follow mission mass. */
@@ -85,7 +88,7 @@ export function resizeToMission(draft: Draft, referenceStarts?: Starts): Draft {
 const wingLengths = (draft: Draft) => [
   SPAN,
   ROOT_CHORD,
-  ...(hasBreak(draft) ? [BREAK_CHORD] : []),
+  ...breaksOf(draft).map(({ chord }) => chord),
   TIP_CHORD,
 ];
 
@@ -114,7 +117,7 @@ export function resizeWing(
     .filter(({ title }) => title !== wingLabel(preview))
     .flatMap(({ fields }) => fields)
     // The shape is in shares of the size, so it holds at any size.
-    .filter(({ id }) => id !== BODY_SHAPE.id && id !== BODY_SECTIONS.id)
+    .filter(({ id }) => !KEPT_STYLE.has(id))
     .map(({ id }) => id);
   let next = [...follows, ...positionsIn(draft)]
     .filter((id) => !isLocked(draft, id))

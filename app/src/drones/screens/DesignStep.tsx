@@ -1,6 +1,11 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 
-import { designGroups, geometryOf } from "../model/designFields";
+import {
+  breakConflict,
+  designGroups,
+  geometryOf,
+  hasWinglets,
+} from "../model/designFields";
 import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
@@ -49,7 +54,8 @@ export function DesignStep() {
     () => (parent ? geometryOf(parent.draft) : undefined),
     [parent]
   );
-  const cruise = useCruiseLift(geometry);
+  // The lift is slow to solve, so it may trail behind an entry being dragged.
+  const cruise = useCruiseLift(useDeferredValue(geometry));
   const alerts = useBalanceAlerts({ motors: true });
   const chosen = readChoice(draft, LAYOUT);
   const drawable = Boolean(chosen && drawn.wing);
@@ -57,7 +63,8 @@ export function DesignStep() {
 
   let figure = (
     <Unavailable>
-      Enter the wing outline, span, chords and sweep to draw the aircraft.
+      {breakConflict(draft) ??
+        "Enter the wing outline, span, chords and sweep to draw the aircraft."}
     </Unavailable>
   );
   if (!chosen)
@@ -106,6 +113,14 @@ export function DesignStep() {
             ]
           : []),
         { label: "Aspect ratio", value: shown(geometry.aspectRatio, 2) },
+        ...(hasWinglets(draft)
+          ? [
+              {
+                label: "Aspect ratio with winglets",
+                value: shown(geometry.effectiveAspect, 2),
+              },
+            ]
+          : []),
         { label: "Mean chord", value: shown(geometry.mac?.chord, 3, " m") },
         { label: "Wetted area", value: shown(geometry.wettedM2, 3, " m²") },
       ]}

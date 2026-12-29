@@ -22,6 +22,7 @@ export const LEGEND: Record<Kind, LegendEntry> = {
   companion: { label: "Companion computer", color: "#7fa63a" },
   receiver: { label: "Receiver", color: "#c567a0" },
   servo: { label: "Servo", color: "#5d666e" },
+  boom: { label: "Boom", color: "#4a5560" },
   gear: { label: "Landing gear", color: "#2f3e6b" },
   systems: POINT,
   structure: POINT,

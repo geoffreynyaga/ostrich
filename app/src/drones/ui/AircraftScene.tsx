@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
@@ -14,18 +21,26 @@ import {
   type Face,
   type Point,
 } from "../model/mesh";
-import { boomPairs } from "../model/boom";
-import { aboveBoom, drawnSize, type Part } from "../model/equipment";
+import { boomTubes } from "../model/boom";
+import {
+  axisKeys,
+  drawnSize,
+  enteredAxes,
+  type Part,
+} from "../model/equipment";
 import { liftsInHover } from "../model/hover";
 import { toText } from "../model/fields";
 import { bodyFrames, jointFittings } from "../model/wingBuild";
+import type { DragHandle } from "../model/dragHandles";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
 import {
   createBalanceOverlay,
   type BalanceMark,
   type MotorMark,
 } from "./sceneBalance";
+import { createHandles } from "./sceneHandles";
 import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
+import { createSky, SUN, SUNLIGHT, type Place } from "./sceneSky";
 import {
   createFloor,
   glassSkin,
@@ -35,7 +50,7 @@ import {
   studioLight,
 } from "./sceneStudio";
 
-export type SceneView = "3D" | "Top" | "Side" | "Front" | "Detail";
+export type SceneView = "3D" | "Photo" | "Top" | "Side" | "Front" | "Detail";
 
 /** How the airframe is covered. Open removes the top of the body. */
 export type Skin = "solid" | "glass" | "open" | "none";
@@ -69,6 +84,8 @@ type Props = {
   parts: Part[];
   /** A new object aims the camera again, even at the same view. */
   view: { name: SceneView };
+  /** What is around the aircraft in the photo view. */
+  place?: Place;
   /** Parts cannot be dragged. */
   fixed?: boolean;
   dimensions: boolean;
@@ -85,9 +102,17 @@ type Props = {
   /** Keeps the battery on its line along the body. */
   rail?: boolean;
   onMove?: (id: string, p: Point) => void;
+  /** Points that change the entries when dragged. */
+  handles?: DragHandle[];
+  onHandle?: (changes: Record<string, string>) => void;
   /** Shown where the browser cannot draw in 3D. */
   fallback: ReactNode;
 };
+
+export interface SceneCamera {
+  /** The photo without the panels, or null when it cannot be drawn. */
+  picture: () => Promise<Blob | null>;
+}
 
 /** Window width from which panels float over the drawing. */
 const WIDE = 1024;
@@ -99,6 +124,7 @@ const roomAround = (width: number, { roomTop = 0 }: Props) =>
 
 const DIRECTIONS: Record<SceneView, [number, number, number]> = {
   "3D": [-0.8, -1, 0.8],
+  Photo: [-1, -0.75, 0.62],
   Detail: [-0.8, -1, 0.8],
   Top: [0.0001, 0, 1],
   Side: [0, -1, 0],
@@ -211,6 +237,8 @@ function createOverlay(host: HTMLDivElement) {
   };
 }
 
+const SUN_IN_STUDIO: Point = [-0.45, -0.5, 1.5];
+const PICTURE = { width: 2560, height: 1440 };
 const FIELD_OF_VIEW = 30;
 /** So narrow that elevations are parallel to within 0.2%, as on a drawing. */
 const FLAT_VIEW = 0.2;
@@ -221,7 +249,7 @@ const TURNS_PER_SECOND = 1.6;
 const TURN_SIGN = [1, -1, -1, 1];
 
 const fieldOf = (view: SceneView) =>
-  view === "3D" || view === "Detail" ? FIELD_OF_VIEW : FLAT_VIEW;
+  ["3D", "Photo", "Detail"].includes(view) ? FIELD_OF_VIEW : FLAT_VIEW;
 /** Half the height in view at one metre. */
 const slopeOf = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
 const SLOPE_IN_3D = slopeOf(FIELD_OF_VIEW);
@@ -370,7 +398,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       (line as LineSegments2).geometry.dispose()
     );
     ruler.clear();
-    if (!current.dimensions || view === "Detail") {
+    if (!current.dimensions || view === "Detail" || view === "Photo") {
       measures = [];
       return;
     }
@@ -414,7 +442,10 @@ function createScene(host: HTMLDivElement, props: Props) {
     camera.near = Math.max(distance * 0.01, distance - span * 8);
     camera.far = distance + span * 12;
     camera.updateProjectionMatrix();
+    around?.follow(camera, angle / 40);
     renderer.render(scene, camera);
+    spent.splice(0).forEach((material) => material.dispose());
+    if (around) return;
     const asset = current.selected && gear.getObjectByName(current.selected);
     let pinned: { at: T.Vector2; text: string } | null = null;
     if (asset && current.tag) {
@@ -462,13 +493,19 @@ function createScene(host: HTMLDivElement, props: Props) {
         top: current.view.name === "Top",
       }
     );
+    handles.draw(current.handles ?? []);
   }
+  /** Let go after the next frame, so that new skins reuse their shaders. */
+  const spent: T.Material[] = [];
   let frame = 0;
   let last = 0;
   let angle = 0;
   let motion: { from: Pose; to: Pose; start: number } | null = null;
+  /** The ground and sky, in the photo view only. */
+  let around: ReturnType<typeof createSky> | null = null;
   const spinning = (part: Part) =>
-    Boolean(current.propellers && current.hover) && liftsInHover(part);
+    current.propellers &&
+    (around ? part.kind === "motor" : Boolean(current.hover) && liftsInHover(part));
   function turnBlades() {
     let lifts = 0;
     for (const part of current.parts) {
@@ -671,12 +708,13 @@ function createScene(host: HTMLDivElement, props: Props) {
     }
     draw();
   }
-  function dispose(obj: T.Object3D) {
+  /** Patterns stay on the graphics card unless the drawing itself closes. */
+  function dispose(obj: T.Object3D, patterns = false) {
     obj.traverse((o) => {
       if (o instanceof T.Mesh || o instanceof T.Line) {
         o.geometry.dispose();
-        o.material.dispose();
-        if (o.material instanceof T.MeshStandardMaterial) {
+        spent.push(o.material);
+        if (patterns && o.material instanceof T.MeshStandardMaterial) {
           o.material.map?.dispose();
           o.material.normalMap?.dispose();
         }
@@ -689,16 +727,16 @@ function createScene(host: HTMLDivElement, props: Props) {
     dispose(tubes);
     for (const { from, to, outerMm, material } of current.tubes ?? [])
       layTube(new T.Vector3(...from), new T.Vector3(...to), outerMm, material);
-    for (const pair of boomPairs(current.parts)) {
-      const { boomMm, boomMaterial } = pair[0];
-      if (!boomMm) continue;
-      const [from, to] = pair.map((part) => {
-        const drop = aboveBoom(part, boomMm) / 1000;
-        const at = gear.getObjectByName(part.id)!.position.clone();
-        return at.setZ(at.z - drop);
-      });
-      layTube(from, to, boomMm, boomMaterial);
-    }
+    // A motor being dragged is ahead of its entry, so the drawing is read.
+    const placed = current.parts.map((part) => ({
+      ...part,
+      point: gear.getObjectByName(part.id)!.position.toArray() as Point,
+    }));
+    for (const { from, to, outerMm, material } of boomTubes(
+      placed,
+      current.geometry.booms
+    ))
+      layTube(new T.Vector3(...from), new T.Vector3(...to), outerMm, material);
   }
   /** Ribs, and what holds the parts of the wing to each other and the body. */
   function layPlates() {
@@ -873,11 +911,10 @@ function createScene(host: HTMLDivElement, props: Props) {
       const diameter = part.propDiameterMm ?? part.estimate?.propDiameterMm;
       if (!liftsInHover(part) || !diameter) continue;
       const column = wash(diameter / 2000);
+      const height = drawnSize(part)?.[part.tilts ? 0 : 2] ?? 0;
       column.position
         .set(...part.point)
-        .setZ(
-          part.point[2] + (drawnSize(part)?.[part.tilts ? 0 : 2] ?? 0) / 2000
-        );
+        .setZ(part.point[2] + ((part.below ? -1 : 1) * height) / 2000);
       washes.add(column);
     }
   }
@@ -937,6 +974,50 @@ function createScene(host: HTMLDivElement, props: Props) {
       );
     }
   }
+  function laySky() {
+    const place = current.view.name === "Photo" ? current.place : undefined;
+    if (place !== around?.place) {
+      if (around) {
+        scene.remove(around.sky);
+        around.dispose();
+      }
+      around = place ? createSky(renderer, place) : null;
+      if (around) scene.add(around.sky);
+      scene.environment = around?.light ?? light.texture;
+    }
+    floor.visible = !around;
+    overlay.layer.style.display = around ? "none" : "";
+    const { color, power } = place
+      ? SUNLIGHT[place]
+      : { color: 0xffffff, power: 1.7 };
+    sun.color.set(color);
+    sun.intensity = power;
+    // A low sun grazes the skin, which would otherwise shade itself in spots.
+    sun.shadow.normalBias = around ? 0.014 : 0.004;
+  }
+  /** The photo without the panels, as a file. */
+  async function picture() {
+    const canvasSize = renderer.getSize(new T.Vector2());
+    const ratio = renderer.getPixelRatio();
+    const { aspect } = camera;
+    const view = { ...camera.view! };
+    renderer.setPixelRatio(1);
+    renderer.setSize(PICTURE.width, PICTURE.height, false);
+    camera.aspect = PICTURE.width / PICTURE.height;
+    camera.clearViewOffset();
+    const { left, right } = roomAround(canvasSize.x, current);
+    camera.zoom = canvasSize.x / (canvasSize.x - left - right);
+    render();
+    // Read in the same task as the drawing, while the canvas still holds it.
+    const file = new Promise<Blob | null>((done) => canvas.toBlob(done));
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(canvasSize.x, canvasSize.y);
+    camera.aspect = aspect;
+    camera.zoom = 1;
+    Object.assign(camera, { view });
+    render();
+    return file;
+  }
   /** Clear of the lowest blade, and well below an aircraft in the air. */
   function layGround() {
     const lowest = Math.min(
@@ -959,7 +1040,11 @@ function createScene(host: HTMLDivElement, props: Props) {
     placeFloor(focus, ground, span);
     sun.position
       .copy(focus)
-      .add(turn.set(-0.45, -0.5, 1.5).multiplyScalar(span * 2));
+      .add(
+        turn
+          .set(...(around ? SUN[around.place] : SUN_IN_STUDIO))
+          .setLength(span * 3.2)
+      );
     sun.target.position.copy(focus);
     const { camera: eye } = sun.shadow;
     eye.left = eye.bottom = -span * 0.95;
@@ -987,6 +1072,7 @@ function createScene(host: HTMLDivElement, props: Props) {
         part.propDiameterMm,
         part.propPitchMm,
         part.pusher,
+        part.below,
         unit,
       ]);
     for (const child of [...gear.children]) {
@@ -1024,6 +1110,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     layHinges();
     layWashes();
     layCurves();
+    laySky();
     layGround();
     turnBlades();
     halo.visible = !!next.selected;
@@ -1058,6 +1145,26 @@ function createScene(host: HTMLDivElement, props: Props) {
       camera
     );
   };
+  const handles = createHandles(overlay.layer, {
+    onScreen,
+    distanceAlong: (e, at, along) => {
+      cast(e);
+      const { origin, direction } = ray.ray;
+      const apart = at.clone().sub(origin);
+      const across = along.dot(direction);
+      return (
+        (across * direction.dot(apart) - along.dot(apart)) /
+        (1 - across ** 2)
+      );
+    },
+    nearSide: () => (camera.position.y > controls.target.y + 0.01 ? 1 : -1),
+    spanM: () => span,
+    redraw: draw,
+    onDrag: (changes) => {
+      motion = null;
+      current.onHandle?.(changes);
+    },
+  });
   function down(e: PointerEvent) {
     if (e.button !== 0 || current.fixed) return;
     cast(e);
@@ -1088,7 +1195,10 @@ function createScene(host: HTMLDivElement, props: Props) {
       moved = true;
       point.sub(offset);
       const part = current.parts.find(({ id }) => id === drag!.name);
-      if (part?.square) point.y = drag.position.y;
+      const free = part ? enteredAxes(part) : axisKeys;
+      axisKeys.forEach((axis) => {
+        if (!free.includes(axis)) point[axis] = drag!.position[axis];
+      });
       if (current.rail && drag.name === "battery") drag.position.x = point.x;
       else drag.position.copy(point);
       drag.updateMatrixWorld(true);
@@ -1111,11 +1221,14 @@ function createScene(host: HTMLDivElement, props: Props) {
   canvas.addEventListener("pointercancel", up);
   return {
     update,
+    picture,
     close: () => {
+      around?.dispose();
       observer.disconnect();
       cancelAnimationFrame(frame);
       controls.dispose();
-      dispose(scene);
+      dispose(scene, true);
+      spent.forEach((material) => material.dispose());
       light.dispose();
       renderer.dispose();
       canvas.remove();
@@ -1125,10 +1238,16 @@ function createScene(host: HTMLDivElement, props: Props) {
 }
 
 /** The aircraft at true scale, filling the window behind the panels. */
-export default function AircraftScene(props: Props) {
+export default function AircraftScene({
+  ref,
+  ...props
+}: Props & { ref?: Ref<SceneCamera> }) {
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof createScene> | null>(null);
   const [failed, fail] = useState(false);
+  useImperativeHandle(ref, () => ({
+    picture: async () => instance.current?.picture() ?? null,
+  }));
   useEffect(() => {
     if (!host.current || failed) return;
     if (instance.current) {

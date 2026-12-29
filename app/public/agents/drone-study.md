@@ -102,15 +102,27 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   bwb: Blended wing body. Wide centre section that also lifts.
         //   conventional: Conventional. Main wing, body and aft tail.
         "layout": "conventional",
+        // Tail. Needed when layout is conventional, and lift is not tail-sitter. What the tail looks like and what carries it. Tail booms leave the end of the body free for a pusher propeller, and are usually heavier than a body that reaches the tail. An inverted U holds the tailplane above the air from the propeller. A V does the work of a tailplane and a fin with two surfaces, but needs their controls mixed. Raymer, Aircraft Design, 6th ed., pages 99 to 101. Gudmundsson, General Aviation Aircraft Design, section 11.3.
+        //   body: Tailplane and fin. On the body.
+        //   v: V-tail. On the body.
+        //   u: U-tail. On two booms, tailplane low.
+        //   inverted-u: Inverted U-tail. On two booms, tailplane on top.
+        //   inverted-v: Inverted V-tail. On two booms, joined at the top.
+        //   leaning: Leaning tails. On two booms, not joined.
+        // "tail": "body | v | u | inverted-u | inverted-v | leaning",
         // Vertical lift arrangement. Needed when launch is vtol. What holds the aircraft up before the wing does. VTOL alone does not say this, and each arrangement passes through a different transition to cruise.
         //   separate: Separate lift rotors. Lift rotors stop in cruise.
         //   tilt: Tilting front rotors. The front pair lifts, then tilts to push. The rear pair only lifts.
         //   tail-sitter: Tail-sitter. The whole aircraft pitches over.
         "lift": "separate",
-        // Lift motor layout. Needed when lift is separate or tilt. How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ to shorten the booms while keeping the rotors clear. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.
+        // Lift motor layout. Needed when lift is separate or tilt, and the tail is not on booms. How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ to shorten the booms while keeping the rotors clear. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.
         //   x: X layout. Motors at the corners of a square.
         //   h: H layout. Independent spacing along and across the wing.
         // "liftLayout": "x | h",
+        // Lift motor side. Needed when lift is separate or tilt. Which side of the booms the lift motors sit on. Under the boom the propeller faces down, so its wash leaves without meeting the boom, but the landing gear has to be taller to keep the blades off the ground. Each motor still pushes the aircraft up. Front motors that tilt sit on the end of the boom either way.
+        //   above: On top. Propellers face up.
+        //   below: Underneath. Propellers face down.
+        // "liftSide": "above | below",
         // A real aircraft to size from. Optional. Its published figures become estimates for entries left out.
         //   Use the id of a design listed under Existing designs, or mission to size from the mission alone.
         "referenceAirframe": "decode1",
@@ -211,36 +223,77 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "mount": "internal",
 
         // ----- Shape. The app can suggest all of these, so leave out what is not known -----
-        // Wing outline. Needed when layout is not bwb. A break lets the inner and outer parts of each half taper and sweep differently.
+        // Wing outline. Needed when layout is not bwb. Each panel of a half has a taper, sweep and dihedral of its own. A break is where one panel meets the next.
         //   straight: One panel a side. Root to tip.
         //   cranked: Two panels a side. With a break.
+        //   three: Three panels a side. With two breaks.
+        //   four: Four panels a side. With three breaks.
         "outline": "straight",
+        // Wing outline. Needed when layout is bwb. The first panel is the centre body. Each panel has a taper, sweep and dihedral of its own.
+        //   cranked: Two panels a side. With a break.
+        //   three: Three panels a side. With two breaks.
+        //   four: Four panels a side. With three breaks.
+        // "blendedOutline": "cranked | three | four",
         // Span, m (above 0). Tip to tip, measured flat as seen from above.
         "span": "2.9483",
         // Root chord, m (above 0). Wing depth from leading to trailing edge on the centreline, including any part hidden by the body.
         "rootChord": "0.3276",
-        // Break position, % (above 0, below 100). Needed when outline is cranked, or layout is bwb. Where the inner panel ends, as a share of the half-span. On a blended wing body this is the edge of the centre body.
+        // Break position, % (above 0, below 100). Needed when outline is cranked, three or four, or layout is bwb. Where the inner panel ends, as a share of the half-span. On a blended wing body this is the edge of the centre body.
         // "breakShare": "%",
-        // Break chord, m (above 0). Needed when outline is cranked, or layout is bwb. Wing depth at the break.
+        // Break chord, m (above 0). Needed when outline is cranked, three or four, or layout is bwb. Wing depth at the break.
         // "breakChord": "m",
+        // Second break position, % (above 0, below 100). Needed when outline is three or four, or layout is bwb and blendedOutline is three or four. Where this break is, as a share of the half-span. It must be farther out than the break before it.
+        // "break2Share": "%",
+        // Second break chord, m (above 0). Needed when outline is three or four, or layout is bwb and blendedOutline is three or four. Wing depth at the break.
+        // "break2Chord": "m",
+        // Third break position, % (above 0, below 100). Needed when outline is four, or layout is bwb and blendedOutline is four. Where this break is, as a share of the half-span. It must be farther out than the break before it.
+        // "break3Share": "%",
+        // Third break chord, m (above 0). Needed when outline is four, or layout is bwb and blendedOutline is four. Wing depth at the break.
+        // "break3Chord": "m",
         // Tip chord, m (above 0). Wing depth at the tip.
         //   Usual: 0.4 to 0.5 of the root chord with little sweep, 0.2 to 0.3 when swept.
         //   Source: Raymer, Aircraft Design, 6th ed., section 4.3, taper ratio.
         "tipChord": "0.3276",
-        // Leading-edge sweep, degrees (above -90, below 90). Angle of the leading edge behind a line straight out from the side. Negative sweeps forward. With a break, this is the inner panel.
+        // Leading-edge sweep, degrees (above -90, below 90). Angle of the leading edge behind a line straight out from the side. Negative sweeps forward. With a break, this is the first panel.
         "sweep": "0",
-        // Outer sweep, degrees (above -90, below 90). Needed when outline is cranked, or layout is bwb. Leading-edge sweep from the break to the tip.
+        // Second panel sweep, degrees (above -90, below 90). Needed when outline is cranked, three or four, or layout is bwb. Leading-edge sweep from this break to the next one, or to the tip.
         // "outerSweep": "degrees",
-        // Dihedral, degrees (above -90, below 90). Upward tilt of each half from level. Negative droops the tips. With a break, this is the inner panel.
+        // Third panel sweep, degrees (above -90, below 90). Needed when outline is three or four, or layout is bwb and blendedOutline is three or four. Leading-edge sweep from this break to the next one, or to the tip.
+        // "panel3Sweep": "degrees",
+        // Fourth panel sweep, degrees (above -90, below 90). Needed when outline is four, or layout is bwb and blendedOutline is four. Leading-edge sweep from this break to the next one, or to the tip.
+        // "panel4Sweep": "degrees",
+        // Dihedral, degrees (above -90, below 90). Upward tilt of each half from level. Negative droops the tips. With a break, this is the first panel.
         //   Usual: Unswept: 5 to 7 for a low wing, 0 to 2 for a high one. Swept: 3 to 7 low, -5 to -2 high.
         //   Source: Raymer, Aircraft Design, 6th ed., Table 4.2.
         "dihedral": "2",
-        // Outer dihedral, degrees (above -90, below 90). Needed when outline is cranked, or layout is bwb. Upward tilt from level of the panel from the break to the tip. Leave it blank to keep the angle of the inner panel. A different angle bends the spar at the break, so the two parts need an angled joiner there.
+        // Second panel dihedral, degrees (above -90, below 90). Needed when outline is cranked, three or four, or layout is bwb. Upward tilt from level of the panel outside this break. Leave it blank to keep the angle of the panel inside it. A different angle bends the spar at the break, so the two parts need an angled joiner there.
         // "outerDihedral": "degrees",
+        // Third panel dihedral, degrees (above -90, below 90). Needed when outline is three or four, or layout is bwb and blendedOutline is three or four. Upward tilt from level of the panel outside this break. Leave it blank to keep the angle of the panel inside it. A different angle bends the spar at the break, so the two parts need an angled joiner there.
+        // "panel3Dihedral": "degrees",
+        // Fourth panel dihedral, degrees (above -90, below 90). Needed when outline is four, or layout is bwb and blendedOutline is four. Upward tilt from level of the panel outside this break. Leave it blank to keep the angle of the panel inside it. A different angle bends the spar at the break, so the two parts need an angled joiner there.
+        // "panel4Dihedral": "degrees",
+        // Wing tip. Winglets lower the drag that comes with lift, most at low speed and with a short wing. They add skin, weight and bending in the wing, and only the skin is counted here. Set at the wrong angle to the air they save nothing. For tips that lean outwards, use another wing panel with a steep dihedral. Raymer, Aircraft Design, 6th ed., sections 7.8 and 12.6.
+        //   plain: Plain. Cut off square.
+        //   winglets: Winglets. Upright at each tip.
+        // "wingTip": "plain | winglets",
+        // Winglet height, m (above 0). Needed when wingTip is winglets. From the wing tip up. It raises the aspect ratio A that sets the drag from lift to A x (1 + height / span)^2, which holds for a well shaped winglet.
+        //   Usual: The tip chord of the wing or more.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 7.8 and Eq. 12.11.
+        // "wingletHeight": "m",
+        // Winglet root chord, % (above 0, up to 100). Needed when wingTip is winglets. Depth of the winglet where it meets the wing, as a share of the tip chord. Both end at the same trailing edge.
+        //   Usual: 70, which starts it at the thickest part of the wing section.
+        //   Source: Raymer, Aircraft Design, 6th ed., Fig. 7.34.
+        // "wingletRoot": "%",
+        // Winglet tip chord, % (above 0). Needed when wingTip is winglets. Depth at the top of the winglet, as a share of its root chord.
+        // "wingletTip": "%",
+        // Winglet sweep, degrees (above -90, below 90). Needed when wingTip is winglets. Leading-edge sweep, positive backwards.
+        //   Usual: About the same as the wing.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 7.8.
+        // "wingletSweep": "degrees",
         // Airfoil. Shape of the wing section. Section thickness makes it thicker or thinner and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
         //   clark-y, or a NACA 4- or 5-digit number such as 4412 or 23112.
         "airfoilDesignation": "clark-y",
-        // Section thickness, % (above 0, below 100). Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. A tandem layout has it on both wings. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
+        // Section thickness, % (above 0, below 100). Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. A tandem layout has it on both wings. The tailplane, foreplane, fin and winglets use a symmetric NACA 0012 section (12% thickness).
         "thickness": "15",
         // Body shape. Needed when layout is conventional, canard or tandem. Cross-sections give the body a nose, flat sides and a tail, which packs square equipment better than an ellipse.
         //   sections: Cross-sections. Rounded boxes from nose to tail.
@@ -259,15 +312,15 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Cross-sections. Needed when bodyShape is sections. The body cut across at several places from front to back. Each cut is a rectangle with rounded corners. The outside runs smoothly from one to the next.
         //   Text. Cross-sections from front to back, apart by semicolons, each with five numbers in %: distance from the front over body length, width over bodyWidth, height over bodyHeight, corner radius over half the shorter side (0 square, 100 round), and height of its middle above the wing root over bodyHeight. The first is at 0 and the last at 100. One has to reach 100 wide and one 100 high.
         "bodySections": "0 40 40 100 -4; 2 66 66 80 -3; 6 90 90 55 -1; 11 100 100 42 0; 52 100 100 42 0; 60 72 70 50 6; 66 38 32 80 12; 100 34 28 100 12",
-        // Tailplane span, m (above 0). Needed when layout is conventional. Tip to tip.
+        // Tailplane span, m (above 0). Needed when layout is conventional and tail is left out or body. Tip to tip.
         "tailplaneSpan": "0.7974",
-        // Tailplane root chord, m (above 0). Needed when layout is conventional. At the base.
+        // Tailplane root chord, m (above 0). Needed when layout is conventional and tail is left out or body. At the base.
         "tailplaneRoot": "0.1993",
-        // Tailplane tip chord, m (above 0). Needed when layout is conventional. At the tip.
+        // Tailplane tip chord, m (above 0). Needed when layout is conventional and tail is left out or body. At the tip.
         "tailplaneTip": "0.1993",
-        // Tailplane sweep, degrees (above -90, below 90). Needed when layout is conventional. Leading-edge sweep, positive backwards.
+        // Tailplane sweep, degrees (above -90, below 90). Needed when layout is conventional and tail is left out or body. Leading-edge sweep, positive backwards.
         "tailplaneSweep": "0",
-        // Tailplane position, m. Needed when layout is conventional. How far its root leading edge is behind the wing root leading edge.
+        // Tailplane position, m. Needed when layout is conventional and tail is left out or body. How far its root leading edge is behind the wing root leading edge.
         "tailplanePosition": "1.027075",
         // Foreplane span, m (above 0). Needed when layout is canard. Tip to tip.
         // "foreplaneSpan": "m",
@@ -294,20 +347,57 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "frontWingDrop": "m",
         // Front wing incidence, degrees (-10 or more, up to 10). Needed when layout is tandem. Angle of its chord to the rear wing's, positive nose up. More of it lifts the nose, so cruise needs less elevator.
         // "frontWingIncidence": "degrees",
-        // Fin height, m (above 0). Needed when layout is conventional, canard or tandem. From the top of the body to the tip.
+        // Fin height, m (above 0). Needed when layout is canard, or layout is conventional and tail is left out or body. From the top of the body to the tip.
         "finSpan": "0.586",
-        // Fin root chord, m (above 0). Needed when layout is conventional, canard or tandem. At the base.
+        // Fin root chord, m (above 0). Needed when layout is canard, or layout is conventional and tail is left out or body. At the base.
         "finRoot": "0.1953",
-        // Fin tip chord, m (above 0). Needed when layout is conventional, canard or tandem. At the tip.
+        // Fin tip chord, m (above 0). Needed when layout is canard, or layout is conventional and tail is left out or body. At the tip.
         "finTip": "0.1953",
-        // Fin sweep, degrees (above -90, below 90). Needed when layout is conventional, canard or tandem. Leading-edge sweep, positive backwards.
+        // Fin sweep, degrees (above -90, below 90). Needed when layout is canard, or layout is conventional and tail is left out or body. Leading-edge sweep, positive backwards.
         "finSweep": "0",
-        // Fin position, m. Needed when layout is conventional, canard or tandem. How far its root leading edge is behind the wing root leading edge.
+        // Fin position, m. Needed when layout is canard, or layout is conventional and tail is left out or body. How far its root leading edge is behind the wing root leading edge.
         "finPosition": "1.028075",
+        // Distance between booms, m (above 0). Needed when tail is u, inverted-u, inverted-v or leaning. From the middle of one boom to the middle of the other. The fins, the tailplane and any lift motors all follow it, so they always line up. It has to leave room for the body and the propeller.
+        //   Usual: 1.1 times the propeller diameter or more.
+        //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables 11.8 to 11.17.
+        // "boomSpacing": "m",
+        // Fin height, m (above 0). Needed when tail is u or inverted-u. From the bottom to the top. Both fins are the same.
+        // "boomFinSpan": "m",
+        // Fin root chord, m (above 0). Needed when tail is u or inverted-u. At the bottom. A tailplane level with the booms takes the chord of the fin there.
+        // "boomFinRoot": "m",
+        // Fin tip chord, m (above 0). Needed when tail is u or inverted-u. At the top. The tailplane of an inverted U-tail has this chord.
+        // "boomFinTip": "m",
+        // Fin sweep, degrees (above -90, below 90). Needed when tail is u or inverted-u. Leading-edge sweep, positive backwards.
+        // "boomFinSweep": "degrees",
+        // Fin position, m. Needed when tail is u or inverted-u. How far its root leading edge is behind the wing root leading edge.
+        // "boomFinPosition": "m",
+        // Fin below the boom, % (0 or more, below 100). Needed when tail is u or inverted-u. Share of the fin height that reaches below the boom. Leave it blank for a fin that starts at the boom. A longer fin below the boom needs taller landing gear.
+        // "boomFinBelow": "%",
+        // V-tail span, m (above 0). Needed when tail is v. Tip to tip, measured flat as seen from above.
+        // "vTailSpan": "m",
+        // V-tail root chord, m (above 0). Needed when tail is v, inverted-v or leaning. On the centreline, where the two halves meet. Leaning tails have it at the top.
+        // "vTailRoot": "m",
+        // V-tail tip chord, m (above 0). Needed when tail is v, inverted-v or leaning. At the outer end. On an inverted V-tail and on leaning tails this end sits on the boom.
+        // "vTailTip": "m",
+        // V-tail sweep, degrees (above -90, below 90). Needed when tail is v, inverted-v or leaning. Leading-edge sweep, positive backwards.
+        // "vTailSweep": "degrees",
+        // V-tail position, m. Needed when tail is v, inverted-v or leaning. How far its root leading edge is behind the wing root leading edge.
+        // "vTailPosition": "m",
+        // V-tail angle, degrees (above 0, below 90). Needed when tail is v, inverted-v or leaning. Slope of each half from level. A steeper V does more of the work of a fin and less of the work of a tailplane.
+        //   Usual: Near 45.
+        //   Source: Angle whose tangent is the square root of fin area over tailplane area, Raymer, Aircraft Design, 6th ed., page 160.
+        // "vTailAngle": "degrees",
+        // Gap between the tails, % (above 0, below 100). Needed when tail is leaning. Space between the tops of the two leaning tails, as a share of the distance between the booms.
+        // "vTailGap": "%",
 
         // ----- Motors, battery and equipment -----
-        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2. One goes on the nose, two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.
+        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2, or as 1 when tail is u, inverted-u, inverted-v or leaning. One goes on the body, at the end that engineMount names, and two or more along the wing. A pair can go on the ends of the tail booms, which drivePlace sets. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.
         "motorCount": "1",
+        // Motor position. Optional, used when tail is u, inverted-u, inverted-v or leaning, motorCount is 2, propulsionType is battery and lift is not tilt. Where the two cruise motors sit. At the front ends of the booms the propellers pull, and on a vertical takeoff aircraft they turn ahead of the lift rotors. At the rear ends they push behind the tail, which moves the balance point aft. The booms grow to reach them.
+        //   wing: Wing. The propellers pull.
+        //   front: Front ends of the booms. The propellers pull.
+        //   rear: Rear ends of the booms. The propellers push.
+        // "drivePlace": "wing | front | rear",
         // Matched motor, propeller, controller and battery, from the table under Power systems.
         //   Ignored when propulsionType is reciprocating.
         //   Leave out to size the battery from its specific energy instead.
@@ -327,7 +417,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 426 to 608 g/(kW-h) for petrol two-stroke model engines, about 304 for four-strokes.
         //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Table 8.1 and section 8.3.4.
         // "bsfcGKwh": "g/(kW-h)",
-        // Engine position. Optional, used when propulsionType is reciprocating. Where the engine starts on the drawing. You can still move it.
+        // Engine position. Optional, used when the cruise motors or engine include one on the centreline, and propulsionType is reciprocating or tail is not body. Which end of the body the cruise motor or engine starts at on the drawing. You can still move it. A tail on booms leaves the back of the body free for a pusher.
         //   tractor: Nose (tractor). The propeller pulls.
         //   pusher: Tail (pusher). The propeller pushes.
         // "engineMount": "tractor | pusher",
@@ -342,22 +432,22 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   tube: One tube through the body. The spar runs through, with a peg behind it.
         //   tubes: Two tubes through the body. Common on small foam aircraft.
         "wingHold": "frames",
-        // Parts in each wing. Needed when lift is separate or tilt. Two parts are shorter to carry, and to mould or print, and they meet at the lift boom. The joint adds mass and has to pass the bending on. No span is known above which a wing has to be split, so go by your transport case and the size of your mould or printer.
+        // Parts in each wing. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Two parts are shorter to carry, and to mould or print, and they meet at the lift boom. The joint adds mass and has to pass the bending on. No span is known above which a wing has to be split, so go by your transport case and the size of your mould or printer.
         //   one: One part. Body to tip.
         //   two: An inner and an outer part. They join at the lift boom.
         "wingParts": "two",
-        // Boom meets the wing. Needed when lift is separate or tilt. A boom inside the wing takes the place of the spar there, so the spar stops on each side of it and a joint piece carries the load around. A boom under the wing leaves the spar whole, and the lift motors sit lower.
+        // Boom meets the wing. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. A boom inside the wing takes the place of the spar there, so the spar stops on each side of it and a joint piece carries the load around. A boom under the wing leaves the spar whole, and the lift motors sit lower.
         //   between: Between the two parts. Inside a wing-shaped joint piece.
         //   under: Under the wing. Clamped in a saddle.
         "boomMount": "between",
-        // Boom material. Needed when lift is separate or tilt. What the two tubes that carry the lift motors are made of. It sets their stiffness, strength and mass.
+        // Boom material. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. What the two tubes that carry the lift motors or the tail are made of. It sets their stiffness, strength and mass.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
         "boomMaterial": "carbon",
-        // Boom outside diameter, mm (above 0). Needed when lift is separate or tilt. Each tube runs from the front lift motor to the rear one on its side. A wider tube bends far less for the same mass.
+        // Boom outside diameter, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Each tube runs from the front lift motor to the rear one on its side, and on to a tail that stands on booms. Without lift motors it starts at the wing. A wider tube bends far less for the same mass.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
         "boomOuter": "25",
-        // Boom wall thickness, mm (above 0). Needed when lift is separate or tilt. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
+        // Boom wall thickness, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
         //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
         "boomWall": "1.4",
@@ -437,6 +527,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.
         //   A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.
         //   With liftLayout x no lift motor has a y. It is half the front to rear spacing.
+        //   With a tail on booms no lift motor has a y either. It is half of boomSpacing.
         //   The landing gear has only an x, in gearFront and gearRear. The rest follows from its height.
         //   A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.
         //   Leave them all out unless the person gave positions. The app suggests a layout to confirm.
@@ -473,7 +564,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 30 to 45% (or 100% all-moving).
         //   Source: Sadraey, Aircraft Design, section 12.4.
         // "ctrlElevatorChordPct": "%",
-        // Rudder lower end, % (0 or more, up to 95). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. Bottom of the rudder as a percentage of the fin height, from the body up. Leave blank for 0%.
+        // Rudder lower end, % (0 or more, up to 95). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. Bottom of the rudder as a percentage of the fin height, from its root up. Leave blank to start at the body or the boom.
         //   Usual: The rudder covers 70 to 100% of the fin height.
         //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637.
         // "ctrlRudderLowerPct": "%",
@@ -706,7 +797,7 @@ When a person exports a study from Ostrich, the JSON file includes a top-level `
 | axes | Origin at the wing root leading edge; X points aft, Y right and Z up. |
 | terms | Short definitions for `stations`, `sections`, `ribs`, `controls`, `parts` and `airfoils`. |
 | estimates | Unconfirmed values used to draw the aircraft (`id`, `label`, `value`, `unit`, `basis`). |
-| geometry | Planform geometry of the wing, body and tail surfaces, plus `mac`, `areaM2`, `spanM`, `wettedM2` and `thickness`. |
+| geometry | Planform geometry of the wing, body, tail surfaces and any winglets, plus `mac`, `areaM2`, `spanM`, `wettedM2` and `thickness`. |
 | airfoils | Airfoil section `coordinates` as `[x, z]` chord fractions (upper surface then lower), scaled to thickness. |
 | body | Body `sectionShape`, `interpolation`, `noseEnd`, `tailEnd`, `volumeM3`, `wettedM2`, `sections` and 40 interpolated `cuts` in mm, and `tailBoom` (or `null`). |
 | wing | `rootLeadingEdgeMm`, `mount` (`high`, `mid` or `low`), `bodySideYMm`, `exposedAreaM2`, `centreSection`, `quarterChordXMm`, `incidenceDeg`, `twistDeg` and `tipShape`. |

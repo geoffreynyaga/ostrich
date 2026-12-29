@@ -122,7 +122,7 @@ export function ControlsStep() {
       geometry: drawn,
       controls: found,
       onHinge: servosOnHinge(found, parts),
-      crossing: boomsOnAileron(found, parts),
+      crossing: boomsOnAileron(found, parts, drawn.booms),
       bend: bendOnAileron(found),
     };
   }, [draft, starts, assembly]);

@@ -1,22 +1,24 @@
 import { AIRFOIL } from "./airfoil";
-import { boomPairs, readBoom } from "./boom";
+import { boomTubes, readBoom } from "./boom";
 import { controlSurfaces } from "./controlSurfaces";
 import { liftsInHover } from "./hover";
 import {
   type Geometry,
   type Surface,
+  type TailBooms,
   designFields,
   eachWing,
 } from "./designFields";
 import { bendsOf } from "./geometry";
-import { aboveBoom, setupId, type Part } from "./equipment";
+import { setupId, type Part } from "./equipment";
 import { selectedEngine } from "./engine";
 import { selectedHardware } from "./hardware";
 import { plateFaces, studsOf } from "./landingGear";
 import { pointMass } from "./packaging";
 import { powerConflict } from "./powerSystem";
 import { LAYOUT } from "./layoutFields";
-import type { Face, Point } from "./mesh";
+import { hasBooms, hasLiftRotors } from "./liftSystem";
+import { sidesOf, type Face, type Point } from "./mesh";
 import { problemWith, waitingWing } from "./requirements";
 import { exportStudy } from "./revisions";
 import { isWing } from "./section";
@@ -149,8 +151,12 @@ export function cadOmission(draft: Draft, p: Part): string | null {
   return null;
 }
 
-/** The tube under each pair of lift motors, or why it is left out. */
-function booms(draft: Draft, parts: Part[]): CadBody[] | string {
+/** Both boom tubes, or why they are left out. */
+function booms(
+  draft: Draft,
+  parts: Part[],
+  tail: TailBooms | undefined
+): CadBody[] | string {
   const reading = readBoom(draft);
   if (reading.status === "open") return "Boom size not confirmed";
   if (reading.status === "invalid") return reading.message.replace(/\.$/, "");
@@ -158,13 +164,10 @@ function booms(draft: Draft, parts: Part[]): CadBody[] | string {
   const lifts = parts.filter(liftsInHover);
   const reason = lifts.map((part) => cadOmission(draft, part)).find(Boolean);
   if (reason) return reason;
-  return boomPairs(parts).map((pair) => {
-    const [front, rear] = pair.map((part) => {
-      const [x, y, z] = mm(part.point);
-      return [x, y, z - aboveBoom(part, outerMm)];
-    });
+  return boomTubes(parts, tail).map(({ from, to }) => {
+    const [front, rear] = [from, to].map(mm);
     return {
-      name: `Lift boom, ${front[1] < 0 ? "left" : "right"}`,
+      name: `${lifts.length ? "Lift" : "Tail"} boom, ${front[1] < 0 ? "left" : "right"}`,
       origin: front.map((at, i) => (at + rear[i]) / 2) as Point,
       faces: [],
       tube: {
@@ -281,7 +284,8 @@ function tailRibBodies(
     return [];
   }
   const half = thicknessMm / 2000;
-  const halves = on.vertical
+  const halves =
+    sidesOf(on).length === 1
     ? [{ side: 1 as const, name: "" }]
     : [
         { side: -1 as const, name: ", left" },
@@ -440,10 +444,12 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
     checks.push(`Wing ribs omitted from CAD. ${ribs.message}`);
   else if (ribs.status !== "none")
     checks.push("Wing ribs omitted from CAD. Rib entries not confirmed.");
-  if (parts.some(({ kind }) => kind === "lift")) {
-    const tubes = booms(draft, parts);
+  if (hasBooms(draft)) {
+    const tubes = booms(draft, parts, geometry.booms);
     if (typeof tubes === "string")
-      checks.push(`Lift booms omitted from CAD. ${tubes}.`);
+      checks.push(
+        `${hasLiftRotors(draft) ? "Lift" : "Tail"} booms omitted from CAD. ${tubes}.`
+      );
     else bodies.push(...tubes);
   }
   if (parts.some(({ gear }) => gear?.type === "studs"))
@@ -460,7 +466,7 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     units: "mm",
     datum: "Wing root leading edge. X aft, Y right, Z up.",
     limitations:
-      "Smooth airframe surfaces with the selected wing section scaled to the wing thickness and symmetric NACA 0012 tail sections and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs, joint pieces and lift booms still overlap the wing skin, and lift booms do not cut the joint pieces, ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
+      "Smooth airframe surfaces with the selected wing section scaled to the wing thickness and symmetric NACA 0012 tail sections and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs, joint pieces and booms still overlap the wing skin, and booms do not cut the joint pieces, ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
     engine: selectedEngine(study.draft),

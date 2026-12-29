@@ -8,8 +8,7 @@ import { ALTITUDE_UNIT, altitudeProfile } from "../model/altitudeFields";
 import {
   DIHEDRAL,
   geometryOf,
-  hasBreak,
-  OUTER_DIHEDRAL,
+  breaksOf,
 } from "../model/designFields";
 import { surfacesOf } from "../model/balanceLimits";
 import { balance, equipment, setupId } from "../model/equipment";
@@ -23,6 +22,7 @@ import { LAYOUT } from "../model/layoutFields";
 import { seatOf } from "../model/mesh";
 import { problemWith } from "../model/requirements";
 import { CRUISE_SPEED } from "../model/sizingFields";
+import { isVee } from "../model/tail";
 import { angleFor, solveLattice } from "../model/vortexLattice";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -60,8 +60,8 @@ export function useAerodynamicsSeed() {
     if (readNumber(draft, DIHEDRAL).status !== "ok") {
       designMissing.push("wing dihedral");
     }
-    if (hasBreak(draft) && problemWith(draft, OUTER_DIHEDRAL)) {
-      designMissing.push("outer wing dihedral");
+    if (breaksOf(draft).some(({ dihedral }) => problemWith(draft, dihedral))) {
+      designMissing.push("dihedral of the outer wing panels");
     }
     if (geometry.wing && !geometry.liftingM2) {
       designMissing.push(
@@ -156,15 +156,16 @@ export function useAerodynamicsSeed() {
 
     let verticalTail: VerticalTailInput | undefined;
     const fin = geometry.surfaces.find((s) => s.vertical);
-    if (fin && geometry.mac) {
+    // Winglets alone would leave out what a V-tail adds.
+    if (fin && !isVee(draft) && geometry.mac) {
       const height = fin.stations[fin.stations.length - 1].y;
-      const areaM2 = sideArea(fin.stations);
+      const oneFinM2 = sideArea(fin.stations);
       const { x, chord } = meanChord(fin.stations);
       const wingQuarterX = geometry.mac.x + 0.25 * geometry.mac.chord;
       verticalTail = {
-        areaM2,
+        areaM2: (fin.pairY ? 2 : 1) * oneFinM2,
         armM: x + 0.25 * chord - (cgPoint?.[0] ?? wingQuarterX),
-        aspectRatio: height ** 2 / areaM2,
+        aspectRatio: height ** 2 / oneFinM2,
         // The lattice puts the wing root at the datum when no balance is set.
         heightM:
           seatOf(fin, geometry.body).base +

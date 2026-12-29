@@ -160,6 +160,18 @@ function beads() {
   };
 }
 
+const once = <Made>(make: () => Made) => {
+  let made: Made | undefined;
+  return () => (made ??= make());
+};
+/** Drawn once and shared, since a drawing is covered again at every edit. */
+const PATTERNS = {
+  twill: once(() => weave(false)),
+  plain: once(() => weave(true)),
+  grain: once(grain),
+  beads: once(beads),
+};
+
 /** Metres of surface covered by one repeat of the covering's pattern. */
 export function patternMetres(material?: string) {
   const covering = coveringOf(material);
@@ -183,16 +195,16 @@ export function solidSkin(material?: string) {
     clearcoatRoughness: 0.07,
   };
   const looks: Record<Covering, () => T.MeshPhysicalMaterialParameters> = {
-    carbon: () => ({ ...cloth, ...weave(false), color: 0x5a5f66 }),
-    aramid: () => ({ ...cloth, ...weave(false), color: 0xc79a3c }),
-    glass: () => ({ ...cloth, ...weave(true), color: 0xc8cfba }),
+    carbon: () => ({ ...cloth, ...PATTERNS.twill(), color: 0x5a5f66 }),
+    aramid: () => ({ ...cloth, ...PATTERNS.twill(), color: 0xc79a3c }),
+    glass: () => ({ ...cloth, ...PATTERNS.plain(), color: 0xc8cfba }),
     foam: () => ({
-      ...beads(),
+      ...PATTERNS.beads(),
       color: 0xeeece6,
       roughness: 0.92,
       normalScale: new T.Vector2(0.5, 0.5),
     }),
-    wood: () => ({ ...grain(), color: 0xdac8a8, roughness: 0.78 }),
+    wood: () => ({ ...PATTERNS.grain(), color: 0xdac8a8, roughness: 0.78 }),
     metal: () => ({ color: 0xc3c8cc, metalness: 0.9, roughness: 0.34 }),
     paint: () => ({
       color: 0xd9dbd9,

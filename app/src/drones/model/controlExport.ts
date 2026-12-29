@@ -1,5 +1,6 @@
 import { noRudder } from "./controlFields";
 import type { ControlSurface } from "./controlSurfaces";
+import { sidesOf } from "./mesh";
 import type { Ribs, RibSet } from "./ribs";
 import type { Draft } from "./study";
 
@@ -9,7 +10,7 @@ export const exportControls = (draft: Draft, controls: ControlSurface[]) => ({
     id,
     ...control,
     on: on.id,
-    bothSides: !on.vertical,
+    bothSides: sidesOf(on).length > 1,
   })),
   noRudder: noRudder(draft),
 });
@@ -24,7 +25,7 @@ export const exportTailRibs = (
       ? [
           {
             on: on.id,
-            bothSides: !on.vertical,
+            bothSides: sidesOf(on).length > 1,
             places: plan.places,
             thicknessMm,
             material: material.id,

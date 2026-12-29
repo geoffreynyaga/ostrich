@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Hint } from "../../components/sheet/Hint";
 import { ruledOut } from "../model/engine";
 import { readChoice, writeChoices, type ChoiceField } from "../model/fields";
+import type { Draft } from "../model/study";
 import { useStudy } from "../state/StudyProvider";
 
 /**
@@ -12,10 +13,13 @@ import { useStudy } from "../state/StudyProvider";
 export function ChoiceCards({
   field,
   drawing,
+  change = (draft, value) => writeChoices(draft, { [field.id]: value }),
   className = "grid grid-cols-2 gap-[14px]",
 }: {
   field: ChoiceField;
   drawing?: (value: string) => ReactNode;
+  /** The study with another option chosen, when more than that changes. */
+  change?: (draft: Draft, value: string) => Draft;
   className?: string;
 }) {
   const { study, update } = useStudy();
@@ -53,9 +57,7 @@ export function ChoiceCards({
                 onChange={() =>
                   update((current) => ({
                     ...current,
-                    draft: writeChoices(current.draft, {
-                      [field.id]: option.value,
-                    }),
+                    draft: change(current.draft, option.value),
                   }))
                 }
               />
