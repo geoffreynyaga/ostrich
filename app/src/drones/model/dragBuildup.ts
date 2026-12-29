@@ -121,7 +121,8 @@ const GEAR_INTERFERENCE = 1.2;
 
 /**
  * Interference factor of the tail surfaces, Raymer, 6th ed., page 425. A tail
- * on booms has the corners of an H-tail, and an inverted V is taken as a V.
+ * on booms has the corners of an H-tail. An inverted V and leaning tails are
+ * taken as a V.
  */
 const TAIL_INTERFERENCE: Record<Tail, number> = {
   body: 1.04,
@@ -129,6 +130,7 @@ const TAIL_INTERFERENCE: Record<Tail, number> = {
   u: 1.08,
   "inverted-u": 1.08,
   "inverted-v": 1.03,
+  leaning: 1.03,
 };
 
 /** Mixed laminar (Blasius) + turbulent (Prandtl-Schlichting) flat-plate Cf. */
@@ -170,7 +172,7 @@ function surfaceMidSweepDeg(surface: Surface): number {
   const tip = surface.stations[surface.stations.length - 1];
   if (tip.y <= 0) return 0;
   const dx = tip.x + 0.3 * tip.chord - (root.x + 0.3 * root.chord);
-  return (Math.atan2(dx, tip.y) * 180) / Math.PI;
+  return (Math.atan2(dx, tip.y - root.y) * 180) / Math.PI;
 }
 
 /**

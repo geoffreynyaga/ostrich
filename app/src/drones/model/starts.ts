@@ -37,6 +37,7 @@ import {
   VTAIL,
   WINGLET,
   VTAIL_ANGLE,
+  VTAIL_GAP,
   hasSections,
   hasWinglets,
 } from "./designFields";
@@ -134,7 +135,7 @@ import {
 } from "./sizingFields";
 import { LOAD_FACTOR, SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL } from "./spar";
 import type { Draft } from "./study";
-import { isVee, onBooms } from "./tail";
+import { isVee, onBooms, tailOf } from "./tail";
 import {
   asksStationTime,
   REQUIRED_TIME,
@@ -884,6 +885,10 @@ function startVee(
 const BOOMS_PER_PROPELLER = 1.1;
 /** The most slender tailplane in Raymer Table 4.3, on a sailplane. */
 const MOST_TAIL_ASPECT = 10;
+/** Middle of the 1.3 to 2 that Raymer Table 4.3 gives a tail with one free end. */
+const LEANING_ASPECT = 1.65;
+/** The least room left between two leaning tails, as a share in percent. */
+const LEAST_TAIL_GAP = 5;
 
 /** The booms and the tail on them. `arm` is the least the tail is given. */
 function startBoomTail(
@@ -893,6 +898,7 @@ function startBoomTail(
 ) {
   const { draft } = fill;
   const vee = isVee(draft);
+  const leaning = tailOf(draft) === "leaning";
   const reading = (field: NumberField) => {
     const entry = readNumber(draft, field);
     return entry.status === "ok" ? entry.value : 0;
@@ -936,7 +942,10 @@ function startBoomTail(
   // The tail stands behind the rear rotors, which turn behind the wing.
   let arm = usualArm;
   for (let round = 0; lift && round < 20; round += 1) {
-    const { spacing, chord } = sizeAt(arm);
+    const { spacing, chord: joined } = sizeAt(arm);
+    const chord = leaning
+      ? Math.sqrt(veeOf(wing, arm).total / 2 / LEANING_ASPECT)
+      : joined;
     const edges = [-radius, radius].map((out) => {
       const at = stationAt(
         stations,
@@ -960,7 +969,19 @@ function startBoomTail(
     chord * MOST_TAIL_ASPECT <= spacing &&
     `Tail aspect ratio ${MOST_TAIL_ASPECT}, the highest in ${RAYMER} Table 4.3`;
   let base: number;
-  if (vee) {
+  if (leaning) {
+    const { total, slope } = veeOf(wing, arm);
+    const length = Math.sqrt((LEANING_ASPECT * total) / 2);
+    const gap = fill.put(
+      VTAIL_GAP,
+      Math.max(
+        LEAST_TAIL_GAP,
+        Math.round(100 - (200 * length * Math.cos(slope)) / spacing)
+      ),
+      `Each tail has aspect ratio ${LEANING_ASPECT}, ${RAYMER} Table 4.3`
+    );
+    base = startVee(fill, total, spacing * (1 - gap / 100), slope);
+  } else if (vee) {
     const slope = slopeAt(arm);
     const total = (chord * spacing) / Math.cos(slope);
     base = startVee(fill, total, spacing, slope, slender || VEE_AREA);

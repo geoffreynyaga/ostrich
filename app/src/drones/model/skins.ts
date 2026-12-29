@@ -233,7 +233,7 @@ export const partSkins = (
   ...[wing, ...surfaces]
     .filter((part) => part !== null)
     .flatMap((part) =>
-      part.pairY
+      part.pairY || part.stations[0].y > 0
         ? sidesOf(part).map((side) => ({
             name: `${part.label}, ${side < 0 ? "left" : "right"}`,
             patches: surfacePatches(part, thickness, body, [side]),

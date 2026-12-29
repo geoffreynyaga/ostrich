@@ -23,7 +23,7 @@ import { evaluate } from "../model/evaluate";
 import { toText, writeChoices } from "../model/fields";
 import { liftsInHover } from "../model/hover";
 import { withShapeOf } from "../model/objectives";
-import { meshOf, seatOf } from "../model/mesh";
+import { meshOf, outlinesOf, partFaces, seatOf } from "../model/mesh";
 import { clashes } from "../model/packaging";
 import { discsOf } from "../model/propellerClearance";
 import {
@@ -34,9 +34,12 @@ import {
 } from "../model/powerSystem";
 import { AIRFRAMES } from "../model/referenceAirframes";
 import { fieldsOf, problemWith } from "../model/requirements";
+import { RIB_MATERIALS, ribPlan } from "../model/ribs";
+import { rotorWarnings } from "../model/rotorClearance";
 import { confirmStarts, openStarts, startsOf } from "../model/starts";
 import { createStudy, type Draft } from "../model/study";
 import { onBooms } from "../model/tail";
+import { solveLattice } from "../model/vortexLattice";
 import { testStudy } from "./renderDrones";
 
 const RUNWAY = { launch: "catapult", landing: "net" };
@@ -46,7 +49,7 @@ const VTOL = {
   propellerStop: "clear",
   gearClearance: "50",
 };
-const BOOMED = ["u", "inverted-u", "inverted-v"];
+const BOOMED = ["u", "inverted-u", "inverted-v", "leaning"];
 const TAILS = ["v", ...BOOMED];
 
 function builtWith(choices: Record<string, string>) {
@@ -189,7 +192,7 @@ test("the tailplane meets the fins and an inverted V stands on its booms", () =>
     const height = seatOf(plane, body).centre + outer.z;
     const top = booms!.z + (fin ? fin.stations[1].y : 0);
     expect(height).toBeCloseTo(tail === "inverted-u" ? top : booms!.z, 6);
-    if (tail === "inverted-v")
+    if (["inverted-v", "leaning"].includes(tail))
       expect(seatOf(plane, body).centre).toBeGreaterThan(booms!.z);
   }
 });
@@ -285,8 +288,64 @@ test.each(TAILS)("a %s tail reaches the mesh and the CAD file", (tail) => {
   expect(() => cadStep(assembly)).not.toThrow();
   const controls = controlSurfaces(draft, geometry, parts);
   expect(controls.some(({ label }) => /ruddervator/i.test(label))).toBe(
-    ["v", "inverted-v"].includes(tail)
+    ["v", "inverted-v", "leaning"].includes(tail)
   );
+});
+
+test("leaning tails stand apart in every drawing and calculation", () => {
+  const { draft, geometry, parts } = builtWith({ ...RUNWAY, tail: "leaning" });
+  const wide = writeChoices(draft, { vTailGap: "40" });
+  const shape = geometryOf(wide);
+  const [tail] = shape.surfaces;
+  const inner = 0.4 * shape.booms!.y;
+  expect(tail.stations[0].y).toBeCloseTo(inner, 12);
+  const points = partFaces(shape, shape.thickness!)
+    .find(({ id }) => id === tail.id)!
+    .faces.flat();
+  expect(Math.min(...points.map(([, y]) => Math.abs(y)))).toBeCloseTo(inner, 9);
+  expect(outlinesOf({ ...shape, wing: null, body: null })).toHaveLength(2);
+
+  const strips = solveLattice(shape)!.strips.filter(
+    ({ surface }) => surface === tail.id
+  );
+  expect(Math.min(...strips.map(({ y }) => y))).toBeGreaterThan(inner);
+  const controls = controlSurfaces(wide, shape, []);
+  const mixed = controls.find(({ on }) => on.id === tail.id)!;
+  expect(mixed.ends[0]).toBeCloseTo(inner, 12);
+  const ribs = {
+    material: RIB_MATERIALS[0],
+    gapsMm: [100, 100] as [number, number],
+    thicknessMm: 2,
+  };
+  const plan = ribPlan(tail, null, [], ribs, mixed);
+  if (plan.status !== "ok") throw new Error(plan.message);
+  expect(plan.places[0]).toBeGreaterThan(inner);
+
+  const names = cadAssembly({ draft, geometry, parts, issues: [] }).bodies.map(
+    ({ name }) => name
+  );
+  expect(names).toEqual(
+    expect.arrayContaining(["Leaning tail, left", "Leaning tail, right"])
+  );
+});
+
+test("leaning tails start clear of the rear lift rotors", () => {
+  const { draft, geometry, parts } = builtWith({ ...VTOL, tail: "leaning" });
+  expect(rotorWarnings(geometry, parts, draft)).toEqual([]);
+});
+
+test("the gap has to leave room for two tails", () => {
+  const { draft } = builtWith({ ...RUNWAY, tail: "leaning" });
+  for (const vTailGap of ["0", "100"])
+    expect(geometryOf(writeChoices(draft, { vTailGap })).surfaces).toEqual([]);
+});
+
+test("leaning tails keep the area and slope of the V they replace", () => {
+  const areas = ["inverted-v", "leaning"].map((tail) =>
+    workingAreas(builtWith({ ...RUNWAY, tail }).geometry.surfaces[0])
+  );
+  expect(areas[1].level / areas[0].level).toBeCloseTo(1, 1);
+  expect(areas[1].upright / areas[0].upright).toBeCloseTo(1, 1);
 });
 
 test("a design compared by shape brings its tail and booms", () => {

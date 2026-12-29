@@ -52,6 +52,11 @@ export const TAIL: ChoiceField = {
       label: "Inverted V-tail",
       note: "On two booms, joined at the top",
     },
+    {
+      value: "leaning",
+      label: "Leaning tails",
+      note: "On two booms, not joined",
+    },
   ],
 };
 

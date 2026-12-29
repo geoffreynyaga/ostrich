@@ -59,10 +59,10 @@ export interface ControlSurface {
 const ELEVATOR_TRAVEL = { up: 25, down: 20 };
 const ELEVATOR_BASIS = "Sadraey, Aircraft Design, Table 12.3, p. 637";
 
-/** How far out the body covers the root of a level surface, in metres. */
+/** How far out a level surface comes out of the body or starts, in metres. */
 const coveredTo = (on: Surface, body: Body | null) =>
   on.vertical || !body || on.seatZ !== undefined
-    ? 0
+    ? on.stations[0].y
     : bodySide(body, on.stations[0]);
 
 function surfaceOn(

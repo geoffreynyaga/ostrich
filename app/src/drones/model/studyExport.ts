@@ -231,7 +231,11 @@ function horizontalSurfaceExport(
   const { centre } = seatOf(surface, body);
   const thickness = surfaceThickness(surface, wingThickness);
   return {
-    rootLeadingEdgeMm: [root.x * MM_PER_M, 0, centre * MM_PER_M] as Point,
+    rootLeadingEdgeMm: [
+      root.x * MM_PER_M,
+      root.y * MM_PER_M,
+      centre * MM_PER_M,
+    ] as Point,
     rootZMm: centre * MM_PER_M,
     thicknessShare: thickness,
     thicknessMm: thickness * root.chord * MM_PER_M,

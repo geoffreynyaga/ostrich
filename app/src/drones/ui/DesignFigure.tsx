@@ -20,6 +20,7 @@ import {
   bodyLoop,
   cutRing,
   panelTiltsDeg,
+  type Station,
 } from "../model/geometry";
 import { seatOf, type Point } from "../model/mesh";
 import type { BalanceMark } from "./sceneBalance";
@@ -227,6 +228,15 @@ export function DesignFigure({
         )
         .join("");
     const right = rightOutline(part);
+    if (part.stations[0].y > 0)
+      return [1, -1]
+        .map(
+          (side) =>
+            `M${right
+              .map(({ x, y }) => `${across(side * y)} ${down(x)}`)
+              .join("L")}Z`
+        )
+        .join("");
     const left = right.map(({ x, y }) => ({ x, y: -y })).reverse();
     return `M${[...right, ...left]
       .map(({ x, y }) => `${across(y)} ${down(x)}`)
@@ -242,22 +252,27 @@ export function DesignFigure({
     }
     if (shape.thickness) {
       const { centre: seat } = seatOf(part, shape.body);
-      const sections = [
-        ...part.stations
-          .slice(1)
-          .reverse()
-          .map((s) => ({ ...s, y: -s.y })),
-        ...part.stations,
-      ];
+      const left = part.stations.map((s) => ({ ...s, y: -s.y })).reverse();
+      const apart = part.stations[0].y > 0;
+      const outlines = apart
+        ? [left, part.stations]
+        : [[...left.slice(0, -1), ...part.stations]];
       const [bottom, top] = depthOf(part, shape.thickness);
-      const side = (height: number) =>
+      const side = (sections: Station[], height: number) =>
         sections.map(
           (s) =>
             across(s.y) +
             "," +
             down(-seat - s.z - height * s.chord)
         );
-      return "M" + [...side(top), ...side(bottom).reverse()].join("L") + "Z";
+      return outlines
+        .map(
+          (at) =>
+            "M" +
+            [...side(at, top), ...side(at, bottom).reverse()].join("L") +
+            "Z"
+        )
+        .join("");
     }
     const right = part.stations.map((s) => [s.y, down(-s.z)]);
     const left = right.slice(1).map(([out, z]) => [-out, z]);

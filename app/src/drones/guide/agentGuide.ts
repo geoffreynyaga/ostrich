@@ -56,6 +56,7 @@ import {
   TIP_CHORD,
   VTAIL,
   VTAIL_ANGLE,
+  VTAIL_GAP,
   WING_BREAKS,
   WING_TIP,
   WINGLET,
@@ -179,7 +180,7 @@ const NO_KIT = "hardwareId and engineId are left out";
 const PETROL = `${PROPULSION_TYPE.id} is reciprocating`;
 const LIFTS = "lift is separate or tilt";
 const ON_BODY = "tail is left out or body";
-const ON_BOOMS = "tail is u, inverted-u or inverted-v";
+const ON_BOOMS = "tail is u, inverted-u, inverted-v or leaning";
 
 /** What makes the app ask for an entry. Anything not here is always asked. */
 export const WHEN: Record<string, string> = {
@@ -231,7 +232,11 @@ export const WHEN: Record<string, string> = {
   ),
   ...each(ids(TAILPLANE), `layout is conventional and ${ON_BODY}`),
   ...each([...ids(BOOM_FIN), FIN_BELOW.id], "tail is u or inverted-u"),
-  ...each([...ids(VTAIL), VTAIL_ANGLE.id], "tail is v or inverted-v"),
+  ...each(
+    [...ids(VTAIL), VTAIL_ANGLE.id],
+    "tail is v, inverted-v or leaning"
+  ),
+  [VTAIL_GAP.id]: "tail is leaning",
   [VTAIL.span.id]: "tail is v",
   [BOOM_SPACING.id]: ON_BOOMS,
   ...each(ids(FOREPLANE), "layout is canard"),
@@ -511,6 +516,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       FIN_BELOW,
       ...surfaceFields(VTAIL),
       VTAIL_ANGLE,
+      VTAIL_GAP,
     ].map(entryOf),
   },
   {
