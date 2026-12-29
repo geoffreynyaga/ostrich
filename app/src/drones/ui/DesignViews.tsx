@@ -1,5 +1,5 @@
 import { useAtomValue } from "jotai";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 
 import { controlLines, controlSurfaces } from "../model/controlSurfaces";
 import type { Geometry } from "../model/designFields";
@@ -13,16 +13,24 @@ import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "./AirframeView";
 import { useBalanceMarks } from "./BalanceAlerts";
-import type { LiftCurve } from "./AircraftScene";
+import type { LiftCurve, SceneCamera } from "./AircraftScene";
 import { DesignFigure } from "./DesignFigure";
+import type { Place } from "./sceneSky";
+import { Button } from "./controls";
+import { downloadFile } from "./download";
 import { Unavailable } from "./Unavailable";
 import { ViewBar, ViewChoice, ViewToggles } from "./ViewBar";
 
 const AircraftScene = lazy(() => import("./AircraftScene"));
 
-export type View = "3D" | "Top" | "Side" | "Front";
+export type View = "3D" | "Top" | "Side" | "Front" | "Photo";
 
-const VIEWS = (["3D", "Top", "Side", "Front"] as const).map((id) => ({
+const PLACES: { id: Place; label: string }[] = [
+  { id: "desert", label: "Desert" },
+  { id: "clouds", label: "Clouds" },
+];
+
+const VIEWS = (["3D", "Top", "Side", "Front", "Photo"] as const).map((id) => ({
   id,
   label: id,
 }));
@@ -41,7 +49,7 @@ export function viewShowing(id: string, view: View): View {
 }
 
 /** Views drawn as a solid, which fill the window. */
-export const isSolid = (view: View) => view === "3D" || view === "Side";
+export const isSolid = (view: View) => view !== "Top" && view !== "Front";
 
 /** The aircraft in one of four views, with the buttons to change it. */
 export function DesignViews({
@@ -66,6 +74,9 @@ export function DesignViews({
   const [propellers, setPropellers] = useState(true);
   const [lifting, setLifting] = useState(true);
   const [handling, setHandling] = useState(true);
+  const [place, setPlace] = useState<Place>("desert");
+  const camera = useRef<SceneCamera>(null);
+  const photo = view.name === "Photo";
   const handles = useMemo(
     () => dragHandles(starts.preview, geometry),
     [starts, geometry]
@@ -119,18 +130,20 @@ export function DesignViews({
           fixed
           skin="solid"
           material={study.draft.choices.material}
-          lift={lifting && lift ? lift : undefined}
+          place={place}
+          ref={camera}
+          lift={lifting && lift && !photo ? lift : undefined}
           marks={
             lifting
               ? marks?.filter(({ text }) => !mark?.alert || text !== "Balance")
               : undefined
           }
-          cg={cg}
+          cg={photo ? null : cg}
           balance={mark}
           shortfalls={shortfalls}
           geometry={geometry}
           hinges={controlLines(controls, thickness, geometry.body)}
-          parent={parent}
+          parent={photo ? undefined : parent}
           parts={motors}
           view={view}
           handles={handling ? handles : undefined}
@@ -179,7 +192,25 @@ export function DesignViews({
           value={view.name}
           onChange={(name) => onView({ name })}
         />
-        {solid ? (
+        {photo ? (
+          <>
+            <ViewChoice
+              label="Taken over"
+              options={PLACES}
+              value={place}
+              onChange={setPlace}
+            />
+            <Button
+              onClick={async () => {
+                const file = await camera.current?.picture();
+                if (file) downloadFile(`${study.name}.png`, file);
+              }}
+            >
+              Save picture
+            </Button>
+          </>
+        ) : null}
+        {solid && !photo ? (
           <ViewToggles
             label="Shown on the drawing"
             options={[
