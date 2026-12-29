@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { aileronSpan } from "./aileronSpan";
 import { readBoom } from "./boom";
 import {
   FOREPLANE,
@@ -50,6 +51,9 @@ export { motorCount } from "./powerSystem";
 
 export const dimensions = ["length", "width", "height"] as const;
 export const positiveMm = z.number().positive();
+/** Usual place of an aileron servo, out along the half-span and aft. */
+const SERVO_PCT = 70;
+const SERVO_CHORD = 0.73;
 /** Parts a design can go without, by the ID of the part. */
 export const OPTIONAL_PARTS = {
   companion: "Companion computer",
@@ -621,7 +625,7 @@ export function equipment(
       side < 0 ? "Left servo" : "Right servo",
       "servo",
       "Subsystems",
-      inWingAt(side * half * 0.7, 0.73),
+      inWingAt((side * half * SERVO_PCT) / 100, SERVO_CHORD),
       58 / (116 + 300 + 42)
     );
   }
@@ -783,7 +787,11 @@ export function equipment(
       ]
     );
     const [suggestedFront, suggestedRear] = boomSpanAt(out);
-    const entered = (id: string, axis: "x" | "y", suggested: number) => {
+    const entered = (
+      id: string,
+      axis: (typeof axisKeys)[number],
+      suggested: number
+    ) => {
       const entry = readText(draft.choices[keyFor(id, axis)] ?? "", coordinate);
       return entry.status === "ok" ? entry.value / 1000 : suggested;
     };
@@ -862,6 +870,16 @@ export function equipment(
         { ...carried, benchKg: lift?.test.thrustKg ?? null }
       );
     }
+    // The servos follow an aileron that the booms have moved.
+    const [aileronIn, aileronOut] = aileronSpan(preview, geometry, parts);
+    if (SERVO_PCT <= aileronIn || SERVO_PCT >= aileronOut)
+      for (const servo of parts.filter(({ kind }) => kind === "servo")) {
+        const out = (half * (aileronIn + aileronOut)) / 200;
+        const at = inWingAt((servo.id === "left" ? -1 : 1) * out, SERVO_CHORD);
+        servo.point = axisKeys.map((axis, i) =>
+          entered(servo.id, axis, at[i])
+        ) as Point;
+      }
   }
   return parts;
 }

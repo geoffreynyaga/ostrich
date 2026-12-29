@@ -46,7 +46,7 @@ function solved(draft: Draft) {
     equipment(draft, geometry, result as Evaluation, landing)
   );
   const cgMm = loads.map((parts) => balance(parts)![0] * 1000);
-  const range = cgRange(draft, geometry);
+  const range = cgRange(draft, geometry, loads[0]);
   const evidence = (id: string) =>
     (result as Evaluation).evidence.find((item) => item.id === id);
   return {
@@ -78,7 +78,7 @@ test("a balance point inside, ahead of and behind the calculated limits", () => 
 
 test("the aft limit is a tenth of the mean chord ahead of the neutral point", () => {
   const { geometry, range } = solved(draftOf(survey));
-  const bare = calculatedLimits(draftOf(survey), geometry);
+  const bare = calculatedLimits(draftOf(survey), geometry, []);
   expect(bare.marginPct).toBe(10);
   expect(range.aftMm).toBe(bare.aftMm);
   expect(range.target).toMatchObject({ pct: 23, isDefault: true });
@@ -165,7 +165,7 @@ test("a missing airfoil is named and leaves no forward limit", () => {
     missing: [expect.objectContaining({ id: "airfoilDesignation" })],
   });
   const geometry = geometryOf(draft);
-  const range = cgRange(draft, geometry);
+  const range = cgRange(draft, geometry, []);
   expect(range.forwardMm).toBeNull();
   expect(range.aftMm).not.toBeNull();
   expect(range.calculated.needs).toEqual([

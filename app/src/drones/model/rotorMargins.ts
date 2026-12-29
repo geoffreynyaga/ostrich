@@ -113,7 +113,7 @@ export function motorFix(
   geometry: Geometry,
   loads: Part[][],
   result: Evaluation | null,
-  range: CgRange = cgRange(draft, geometry),
+  range: CgRange = cgRange(draft, geometry, loads[0]),
   /** The study with its estimates, which no part position changes. */
   preview: Draft = draft
 ): MotorFix | null {

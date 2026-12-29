@@ -10,6 +10,9 @@ const pct = z
   .positive("Enter a value above zero.")
   .lt(100, "Must stay below 100%.");
 
+/** The least span of a control surface, as a share of what carries it. */
+export const LEAST_SPAN_PCT = 5;
+
 export const AILERON_INNER_PCT: NumberField = {
   id: "ctrlAileronInnerPct",
   kind: "number",
@@ -18,7 +21,7 @@ export const AILERON_INNER_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: pct,
-  hint: "Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%.",
+  hint: "Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%, or for a place clear of the lift booms.",
   typical: "55 to 70% of half-span",
   cite: "Sadraey, Aircraft Design, §12.3",
 };
@@ -31,7 +34,7 @@ export const AILERON_OUTER_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: z.number().positive().max(100),
-  hint: "Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%.",
+  hint: "Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%, or for a place clear of the lift booms.",
   typical: "90 to 98% of half-span",
   cite: "Sadraey, Aircraft Design, §12.3",
 };

@@ -1,4 +1,5 @@
 import { cgRange, type CgRange } from "./balanceLimits";
+import { boomsOnAileron, controlSurfaces } from "./controlSurfaces";
 import type { Geometry, Body } from "./designFields";
 import { balance, drawnSize, overlaps, setupId, type Part } from "./equipment";
 import { readChoice } from "./fields";
@@ -205,6 +206,11 @@ export function clashes(
     ...airframeHits(geometry, known),
     ...wingClashes(draft, geometry, known)
   );
+  const crossing = boomsOnAileron(
+    controlSurfaces(draft, geometry, known),
+    known
+  );
+  if (crossing) issues.push(crossing);
   return issues;
 }
 
@@ -278,7 +284,7 @@ export function batteryTravel(
   draft: Draft,
   geometry: Geometry,
   loads: Part[][],
-  { forwardMm, aftMm, crossed }: CgRange = cgRange(draft, geometry)
+  { forwardMm, aftMm, crossed }: CgRange = cgRange(draft, geometry, loads[0])
 ): Interval[] | null {
   return forwardMm === null || aftMm === null || crossed
     ? null
@@ -303,7 +309,7 @@ export function batteryMove(
   draft: Draft,
   geometry: Geometry,
   loads: Part[][],
-  range: CgRange = cgRange(draft, geometry)
+  range: CgRange = cgRange(draft, geometry, loads[0])
 ): BatteryMove | "blocked" | null {
   const [launch] = loads;
   const battery = launch.find((p) => p.kind === "battery");

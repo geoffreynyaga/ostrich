@@ -620,7 +620,7 @@ export function checkAssembly(
       confirmed && selectedLift(draft) ? rotorMargins(draft, loads) : null;
     if (rotors) evidence.push(rotorEvidence(rotors));
     const placed = confirmed && x[0] !== null && x[1] !== null;
-    const range = placed ? cgRange(draft, geometry) : null;
+    const range = placed ? cgRange(draft, geometry, parts) : null;
     const at = x.map((point) => point && point[0] * 1000);
     const status = range ? cgReading(range, at).status : "open";
     evidence.push({

@@ -55,7 +55,7 @@ function Results({ geometry, parts }: Props) {
     geometry,
     parts,
     ribs,
-    controlSurfaces(draft, geometry)
+    controlSurfaces(draft, geometry, parts)
   );
   if (main.plan.status === "invalid")
     return (

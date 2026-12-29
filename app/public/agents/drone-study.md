@@ -406,11 +406,11 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "cgTargetPct": "% MAC",
 
         // ----- Control surfaces -----
-        // Aileron inner span, % (above 0, below 100). Optional. Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%.
+        // Aileron inner span, % (above 0, below 100). Optional. Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%, or for a place clear of the lift booms.
         //   Usual: 55 to 70% of half-span.
         //   Source: Sadraey, Aircraft Design, section 12.3.
         // "ctrlAileronInnerPct": "%",
-        // Aileron outer span, % (above 0, up to 100). Optional. Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%.
+        // Aileron outer span, % (above 0, up to 100). Optional. Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%, or for a place clear of the lift booms.
         //   Usual: 90 to 98% of half-span.
         //   Source: Sadraey, Aircraft Design, section 12.3.
         // "ctrlAileronOuterPct": "%",

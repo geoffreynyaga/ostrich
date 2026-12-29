@@ -1,9 +1,10 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { controlFields, noRudder } from "../model/controlFields";
 import { controlAnalysis } from "../model/controls";
 import {
+  boomsOnAileron,
   controlLines,
   controlPlan,
   controlSurfaces,
@@ -14,7 +15,8 @@ import { DESIGNS } from "../model/designs";
 import { equipment } from "../model/equipment";
 import { checkAssembly, evaluateFlight } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
-import { startsOf } from "../model/starts";
+import { clashes } from "../model/packaging";
+import { roughMasses, startsOf } from "../model/starts";
 import { studyFile } from "../model/studyFile";
 import { sectionAt } from "../model/vortexLattice";
 import { FLYING_WING } from "./fixtures";
@@ -25,7 +27,11 @@ const { draft } = testStudy(choices);
 const geometry = geometryOf(draft);
 const surfacesOf = (changes: Record<string, string> = {}) => {
   const changed = writeChoices(draft, changes);
-  const found = controlSurfaces(changed, geometryOf(changed));
+  const found = controlSurfaces(
+    changed,
+    geometryOf(changed),
+    equipment(changed, geometryOf(changed), null)
+  );
   return Object.fromEntries(found.map((control) => [control.id, control]));
 };
 const rudderOf = (changes: Record<string, string> = {}) => {
@@ -65,7 +71,8 @@ test("each hinge line lies on the surface that carries it", () => {
     const drawn = geometryOf(preview);
     for (const { on, ends, hinge, chordPct } of controlSurfaces(
       preview,
-      drawn
+      drawn,
+      []
     )) {
       ends.forEach((y, i) => {
         const { x, chord } = sectionAt(on, y);
@@ -115,7 +122,7 @@ test("layouts without a fin and tail-sitters have no rudder", () => {
   const result = controlAnalysis(tailless);
   expect(result.status === "ok" && result.rudder.status).toBe("none");
   expect(
-    controlSurfaces(tailless, geometryOf(tailless)).map(({ label }) => label)
+    controlSurfaces(tailless, geometryOf(tailless), []).map(({ label }) => label)
   ).toEqual(["Elevon"]);
 });
 
@@ -238,4 +245,113 @@ test("the Controls step of a flying wing says it has no rudder", async () => {
     await screen.findByText("This layout has no fin, so it has no rudder.")
   ).toBeVisible();
   expect(screen.queryByLabelText(/^Rudder/)).toBeNull();
+});
+
+/** The survey aircraft with both lift booms at a share of the half-span. */
+const boomsAt = (pct: number, changes: Record<string, string> = {}) => {
+  const outMm = String((pct / 100) * (geometry.spanM! / 2) * 1000);
+  return {
+    ...choices,
+    "equipment.lift1.y": `-${outMm}`,
+    "equipment.lift3.y": outMm,
+    ...changes,
+  };
+};
+const aileronWith = (made: Record<string, string>) => {
+  const { draft: study } = testStudy(made);
+  const parts = equipment(study, geometry, null);
+  const controls = controlSurfaces(study, geometry, parts);
+  return {
+    crossing: boomsOnAileron(controls, parts),
+    ends: controls[0].ends.map((y) => (200 * y) / geometry.spanM!),
+    parts,
+    study,
+  };
+};
+
+test("a blank aileron is clear of the lift booms wherever they are", () => {
+  for (let pct = 15; pct <= 100; pct += 1) {
+    const { crossing, ends } = aileronWith(boomsAt(pct));
+    expect(crossing, `${pct}%`).toBeNull();
+    expect(ends[1] - ends[0], `${pct}%`).toBeGreaterThanOrEqual(5);
+  }
+  expect(aileronWith(boomsAt(22)).ends).toEqual([
+    expect.closeTo(60, 6),
+    expect.closeTo(95, 6),
+  ]);
+  const [inner, outer] = aileronWith(boomsAt(80)).ends;
+  expect(outer).toBeLessThan(80);
+  expect(outer - inner).toBeCloseTo(35, 6);
+  expect(aileronWith(boomsAt(60)).ends[0]).toBeGreaterThan(60);
+});
+
+test("no existing design draws a lift boom across an aileron", () => {
+  for (const { id, choices: made } of DESIGNS) {
+    const { draft: study } = testStudy(made);
+    const starts = startsOf(study);
+    const drawn = geometryOf(starts.preview);
+    const parts = equipment(
+      study,
+      drawn,
+      null,
+      false,
+      starts.preview,
+      roughMasses(starts)
+    );
+    const controls = controlSurfaces(starts.preview, drawn, parts);
+    expect(boomsOnAileron(controls, parts), id).toBeNull();
+  }
+});
+
+test("one entered end stays and the blank one keeps clear of the booms", () => {
+  const { crossing, ends } = aileronWith(
+    boomsAt(80, { ctrlAileronInnerPct: "50" })
+  );
+  expect(crossing).toBeNull();
+  expect(ends[0]).toBeCloseTo(50, 6);
+  expect(ends[1]).toBeLessThan(80);
+});
+
+test("an entered aileron across the booms is reported and not moved", () => {
+  const { crossing, ends, parts, study } = aileronWith(
+    boomsAt(80, { ctrlAileronInnerPct: "60", ctrlAileronOuterPct: "95" })
+  );
+  expect(ends).toEqual([expect.closeTo(60, 6), expect.closeTo(95, 6)]);
+  expect(crossing!.ids.sort()).toEqual(["lift0", "lift1", "lift2", "lift3"]);
+  expect(clashes(study, geometry, parts)).toContainEqual(crossing);
+});
+
+test("a suggested servo stays on an aileron that the booms moved", () => {
+  const made = Object.fromEntries(
+    Object.entries(boomsAt(68)).filter(
+      ([key]) => !/^equipment\.(left|right)\.[xyz]$/.test(key)
+    )
+  );
+  const { ends, parts } = aileronWith(made);
+  const servos = parts.filter(({ kind }) => kind === "servo");
+  expect(servos).toHaveLength(2);
+  for (const { id, point } of servos) {
+    const out = (200 * Math.abs(point[1])) / geometry.spanM!;
+    expect(Math.sign(point[1])).toBe(id === "left" ? -1 : 1);
+    expect(out).toBeGreaterThan(ends[0]);
+    expect(out).toBeLessThan(ends[1]);
+  }
+});
+
+test("the Controls step moves an entered aileron clear of the booms", async () => {
+  renderDrones(
+    "/controls",
+    testStudy(
+      boomsAt(80, { ctrlAileronInnerPct: "60", ctrlAileronOuterPct: "95" })
+    )
+  );
+  expect(
+    await screen.findByText(/The lift booms cross the ailerons/)
+  ).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Move the ailerons clear" })
+  );
+  await waitFor(() =>
+    expect(screen.queryByText(/The lift booms cross the ailerons/)).toBeNull()
+  );
 });

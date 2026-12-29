@@ -291,7 +291,7 @@ export function EquipmentStep() {
   const tubes = wingTubing(starts.preview, geometry, parts);
   const balanceAlerts = useBalanceAlerts({ motors: true });
   const { mark, shortfalls } = useBalanceMarks();
-  const controls = controlSurfaces(starts.preview, geometry);
+  const controls = controlSurfaces(starts.preview, geometry, parts);
   const ribs = plates(starts.preview, geometry, parts, controls);
   const onHinge = servosOnHinge(controls, parts);
   const known = exact.wettedM2 !== null;

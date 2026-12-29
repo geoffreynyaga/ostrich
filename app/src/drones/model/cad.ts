@@ -366,7 +366,7 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
     );
   bodies.push(...fittings(geometry, placed, tube));
   checks.push(...wingChecks(geometry, placed));
-  const controls = controlSurfaces(draft, geometry);
+  const controls = controlSurfaces(draft, geometry, parts);
   const ribs = readRibs(draft);
   if (ribs.status === "ok") {
     const [main, ...tail] = ribSets(

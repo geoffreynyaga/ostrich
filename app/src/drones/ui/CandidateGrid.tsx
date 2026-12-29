@@ -1,5 +1,6 @@
 import { controlSurfaces } from "../model/controlSurfaces";
 import { geometryOf } from "../model/designFields";
+import { equipment } from "../model/equipment";
 import { writeChoices } from "../model/fields";
 import type { SearchRun } from "../state/useSearch";
 import { scoreLabel } from "./CompareTable";
@@ -19,7 +20,8 @@ export function CandidateGrid({
   const shapes = best.map((candidate) => {
     const draft = writeChoices(run.spec.draft, candidate.choices);
     const geometry = geometryOf(draft);
-    return { candidate, geometry, controls: controlSurfaces(draft, geometry) };
+    const parts = equipment(draft, geometry, null);
+    return { candidate, geometry, controls: controlSurfaces(draft, geometry, parts) };
   });
   const reach = Math.max(
     ...shapes.map(({ geometry }) => planReach(geometry)),

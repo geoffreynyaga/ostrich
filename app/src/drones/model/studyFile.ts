@@ -67,7 +67,7 @@ function drawnAircraft(
   const parts = equipment(draft, geometry, result, false, preview, rough);
   const landingParts = equipment(draft, geometry, result, true, preview, rough);
   const spar = sparExport(preview, wing, thickness);
-  const controls = controlSurfaces(preview, geometry);
+  const controls = controlSurfaces(preview, geometry, parts);
   const reading = readRibs(preview);
   const [main, ...tail] =
     reading.status === "ok"

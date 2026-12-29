@@ -940,7 +940,11 @@ export function balanceAndInertiaExport(
   partsLanding: Part[]
 ) {
   const confirmed = geometryOf(draft);
-  const { forwardMm, aftMm, crossed, invalid } = cgRange(draft, confirmed);
+  const { forwardMm, aftMm, crossed, invalid } = cgRange(
+    draft,
+    confirmed,
+    partsLaunch
+  );
   const cgLaunch = balance(partsLaunch);
   const cgLanding = balance(partsLanding);
   const complete = confirmed.wettedM2 !== null && confirmed.wing !== null;
