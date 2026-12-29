@@ -25,7 +25,15 @@ const SECTION = (() => {
   ];
 })();
 
-const STATIONS = 26;
+// Drawing proxy for two-blade electric props. UIUC Propeller Database,
+// APC Thin Electric 10×5, c/R at r/R = 0.15 to 1 in steps of 0.05.
+// https://m-selig.ae.illinois.edu/props/volume-1/data/apce_10x5_geom.txt
+// Carry the first section to the hub and close the last section at the tip.
+const CHORD_RATIOS = [
+  0.13, 0.149, 0.173, 0.189, 0.197, 0.201, 0.2, 0.194, 0.186, 0.174, 0.16,
+  0.145, 0.128, 0.112, 0.096, 0.081, 0.061, 0.041,
+];
+const STATIONS = CHORD_RATIOS.length;
 
 /** Two blades about X, each cut from an airfoil and twisted to one pitch. */
 function blades(radius: number, pitch: number) {
@@ -35,12 +43,8 @@ function blades(radius: number, pitch: number) {
   for (const side of [1, -1]) {
     const first = points.length / 3;
     for (let i = 0; i <= STATIONS; i++) {
-      const at = 0.07 + 0.93 * (1 - (1 - i / STATIONS) ** 1.6);
-      const chord =
-        radius *
-        0.24 *
-        Math.sqrt(Math.max(1e-5, 1 - at ** 6)) *
-        (0.45 + at * (1 - at) * 2.4);
+      const at = i === 0 ? 0.07 : (i + 2) / 20;
+      const chord = radius * CHORD_RATIOS[Math.max(0, i - 1)];
       const angle = Math.atan(pitch / (2 * Math.PI * at * radius));
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
       const thick = 1.7 - 0.95 * at;
@@ -53,6 +57,8 @@ function blades(radius: number, pitch: number) {
         );
       }
     }
+    const tip = first + STATIONS * around;
+    for (let j = 1; j < around - 1; j++) faces.push(tip, tip + j, tip + j + 1);
     for (let i = 0; i < STATIONS; i++)
       for (let j = 0; j < around; j++) {
         const next = (j + 1) % around;

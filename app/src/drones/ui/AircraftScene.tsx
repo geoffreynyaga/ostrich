@@ -597,6 +597,17 @@ function createScene(host: HTMLDivElement, props: Props) {
           for (const z of [min.z, max.z]) corners.push(new T.Vector3(x, y, z));
     } else {
       corners.push(...outline);
+      // Include the full rotor sweep when fitting a VTOL, including estimates.
+      for (const part of current.parts) {
+        if (!liftsInHover(part)) continue;
+        const radius =
+          (part.propDiameterMm ?? part.estimate?.propDiameterMm ?? 0) / 2000;
+        const [x, y, z] = part.point;
+        const height = (drawnSize(part)?.[part.tilts ? 0 : 2] ?? 0) / 2000;
+        for (const dx of [-radius, radius])
+          for (const dy of [-radius, radius])
+            corners.push(new T.Vector3(x + dx, y + dy, z + height));
+      }
       corners.push(...measures.flatMap(({ from, to }) => [from, to]));
       if (current.hover)
         for (const { position } of washes.children)

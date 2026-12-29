@@ -7,7 +7,7 @@ import {
 import type { Geometry } from "./designFields";
 import type { Part } from "./equipment";
 import { readNumber, type NumberField } from "./fields";
-import { bodySide } from "./ribs";
+import { bodySide, readRibs, RIB_SEPARATION_M } from "./ribs";
 import type { Draft } from "./study";
 import { MM_PER_M } from "./tube";
 
@@ -16,6 +16,16 @@ export type Span = [number, number];
 const USUAL: Span = [60, 95];
 /** Room between a boom, or its joint piece, and the end of an aileron. */
 const BOOM_GAP_MM = 10;
+
+export function boomGapM(draft: Draft, separate = false) {
+  const reading = readRibs(draft);
+  const rib = reading.status === "ok" ? reading.ribs.thicknessMm / MM_PER_M : 0;
+  return Math.max(
+    BOOM_GAP_MM / MM_PER_M,
+    2 * rib,
+    separate ? RIB_SEPARATION_M + rib : 0
+  );
+}
 
 /** Where each lift boom and its joint piece cross the wing, in metres out. */
 export const boomBands = (parts: Part[]) =>
@@ -60,7 +70,7 @@ export function aileronSpan(
 
   const pct = (metres: number) =>
     (100 * metres) / wing.stations[wing.stations.length - 1].y;
-  const gap = pct(BOOM_GAP_MM / MM_PER_M);
+  const gap = pct(boomGapM(draft, inner === null && outer === null));
   const low = pct(Math.min(...bands.map(({ span }) => span[0]))) - gap;
   const high = pct(Math.max(...bands.map(({ span }) => span[1]))) + gap;
   if (!spansMeet(usual, [low, high])) return usual;
