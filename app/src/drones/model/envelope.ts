@@ -131,7 +131,7 @@ export function flightEnvelope(draft: Draft): FlightEnvelope | EnvelopeBlocked {
   const geometry = geometryOf(draft);
   if (
     !geometry.wing ||
-    geometry.areaM2 === null ||
+    geometry.liftingM2 === null ||
     geometry.aspectRatio === null ||
     !geometry.mac
   ) {
@@ -150,7 +150,7 @@ export function flightEnvelope(draft: Draft): FlightEnvelope | EnvelopeBlocked {
   }
 
   const massKg = ev.takeoffKg;
-  const s = geometry.areaM2;
+  const s = geometry.liftingM2;
   const mac = geometry.mac.chord;
   const ws = massKg / s;
   const clMax = numOr(draft, MAX_LIFT, 1.2);

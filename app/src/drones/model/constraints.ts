@@ -99,7 +99,7 @@ export function constraintAnalysis(
   const geometry = geometryOf(draft);
   if (
     !geometry.wing ||
-    geometry.areaM2 === null ||
+    geometry.liftingM2 === null ||
     geometry.wettedM2 === null ||
     geometry.effectiveAspect === null
   ) {
@@ -120,7 +120,7 @@ export function constraintAnalysis(
   const cd0 = zeroLiftDrag(
     numOr(draft, FRICTION, 0.0055),
     geometry.wettedM2,
-    geometry.areaM2
+    geometry.liftingM2
   );
   const k = inducedFactor(
     geometry.effectiveAspect,
@@ -160,7 +160,7 @@ export function constraintAnalysis(
 
   const stallLimitKgM2 =
     (0.5 * rhoLaunch * targetStallMps * targetStallMps * clMax) / GRAVITY_MPS2;
-  const currentWS = ev.takeoffKg / geometry.areaM2;
+  const currentWS = ev.takeoffKg / geometry.liftingM2;
 
   const evalAt = (ws: number): ConstraintPoint => {
     const cruiseWPerKg =

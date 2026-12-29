@@ -193,7 +193,7 @@ export function dragBuildup(
   const geometry = geometryOf(draft);
   if (
     !geometry.wing ||
-    geometry.areaM2 === null ||
+    geometry.liftingM2 === null ||
     geometry.wettedM2 === null ||
     geometry.thickness === null
   ) {
@@ -222,7 +222,7 @@ export function dragBuildup(
   const rho = densityKgM3(altM);
   const mu = dynamicViscosityPaS(altM);
   const mach = speedMps / speedOfSoundMps(altM);
-  const sRef = geometry.areaM2;
+  const sRef = geometry.liftingM2;
 
   const wingLam =
     (readNumber(draft, WING_LAMINAR_SHARE).status === "ok"
