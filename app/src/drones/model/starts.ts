@@ -63,7 +63,12 @@ import {
   isPetrol,
   selectedEngine,
 } from "./engine";
-import { equipment, payloadShare } from "./equipment";
+import {
+  equipment,
+  PAYLOAD_SHARE,
+  tailedBalanceX,
+  tandemPayloadX,
+} from "./equipment";
 import { evaluate, LAUNCH_MARGIN, type Evaluation } from "./evaluate";
 import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
 import {
@@ -712,8 +717,7 @@ function startBodyAndTail(
       ? `Span × ${toText(vtolLengthPerSpan, 3)}, the median length-to-span ratio of ${vtolRatios.length} conventional electric VTOL aircraft in the catalogue`
       : layoutBasis
   );
-  const payloadAt = payloadShare(0, length);
-  startBodySection(fill, scale, length, payloadAt);
+  if (canard) startBodySection(fill, scale, length, PAYLOAD_SHARE);
 
   const surface = (
     part: typeof FIN,
@@ -773,11 +777,13 @@ function startBodyAndTail(
     tailArm,
     `Tail volume 0.5, aspect ratio 4, ${KEANE} chapters 4 and 11`
   );
-  fill.put(
+  const nose = fill.put(
     BODY.nose,
     threeFigures(length - quarterX - tailArm - 0.75 * Math.max(tail, fin)),
     "The tail ends where the body does"
   );
+  const payloadAt = (nose + tailedBalanceX(quarterX, chord)) / length;
+  startBodySection(fill, scale, length, payloadAt);
 }
 
 /** Where a tandem of equal wings balances, behind the front wing as a share of their spacing. */
@@ -831,7 +837,7 @@ function startFrontWing(
     fill,
     scale,
     length,
-    payloadShare(spacing + nose, length, { aheadM: spacing, chordM: frontRoot })
+    (spacing + nose + tandemPayloadX(spacing, frontRoot)) / length
   );
   fill.put(
     FRONT_WING.drop,

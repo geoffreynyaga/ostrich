@@ -58,20 +58,25 @@ const BOOM_ROUNDS = 8;
 /** Payload of a tandem behind its front wing, as a share of the wing spacing. */
 const TANDEM_PAYLOAD = 0.33;
 
+/** Payload of a tandem of wings, behind the root of the rear one in metres. */
+export const tandemPayloadX = (aheadM: number, chordM: number) =>
+  chordM / 4 - aheadM * (1 - TANDEM_PAYLOAD);
+
 /**
- * Middle of a payload inside the body, as a share of the body length. In a
- * tandem it is where the aircraft balances, so that dropping it moves the
- * balance little. Lengths in metres, each ahead of the rear wing.
+ * Where a drone with its tail behind should balance, behind the wing root in
+ * metres. It is the middle of its limits at the starting tail volume.
  */
-export const payloadShare = (
-  noseM: number,
-  bodyM: number,
-  /** The front wing of a tandem. */
-  front?: { aheadM: number; chordM: number }
-): number =>
-  front
-    ? (noseM - front.aheadM * (1 - TANDEM_PAYLOAD) + front.chordM / 4) / bodyM
-    : 0.22;
+export const tailedBalanceX = (quarterX: number, meanChordM: number) =>
+  quarterX - 0.025 * meanChordM;
+
+/** Payload along the body when nothing sets it, as a share of the length. */
+export const PAYLOAD_SHARE = 0.22;
+/** Room between the payload and the parts on either side of it. */
+const PAYLOAD_GAP_M = 0.01;
+/** Closest the battery starts to the nose, as a share of the body length. */
+const BATTERY_FORE = 0.12;
+/** Closest the flight controller starts to the tail, as a share of the length. */
+const COMPUTER_AFT = 0.75;
 
 export const dimensions = ["length", "width", "height"] as const;
 export const positiveMm = z.number().positive();
@@ -262,6 +267,59 @@ function spread(
       }
     settled.push({ ...trial, point: part.point });
   }
+}
+
+/**
+ * Balances everything but the payload and fuel at `balanceX`, with the fuel just
+ * ahead of the payload. The battery slides ahead of them. The flight controller
+ * goes behind the payload or ahead of it, whichever balances closer.
+ */
+function slideToBalance(
+  parts: Part[],
+  balanceX: number,
+  payloadHalfM: number,
+  /** The furthest the battery and the flight controller may go. */
+  [foremostX, rearmostX]: [number, number],
+  /** Whether a part is where the app suggests, and so may move. */
+  isFree: (id: string) => boolean
+) {
+  const partOf = (id: string) => parts.find((part) => part.id === id);
+  const halfOf = (part?: Part) => ((part && drawnSize(part)?.[0]) ?? 0) / 2000;
+  const [battery, computer] = [partOf("battery")!, partOf("computer")!];
+  const fuel = partOf("fuel");
+  const beside = payloadHalfM + PAYLOAD_GAP_M;
+  if (fuel && isFree("fuel")) fuel.point[0] = balanceX - beside - halfOf(fuel);
+  const room = (part?: Part) => (part ? 2 * halfOf(part) + PAYLOAD_GAP_M : 0);
+  const momentOf = (part: Part, x = part.point[0]) =>
+    (part.kg ?? 0) * (x - balanceX);
+  const fixed = parts
+    .filter(
+      (part) =>
+        part !== battery &&
+        part !== computer &&
+        !["Payload", "Fuel"].includes(part.group)
+    )
+    .reduce((sum, part) => sum + momentOf(part), 0);
+  const slide = (part: Part, moment: number, low: number, high: number) =>
+    Math.max(low, Math.min(high, balanceX - moment / (part.kg || Infinity)));
+
+  const trials = (isFree("computer") ? [1, -1] : [0]).map((side) => {
+    const ahead = balanceX - beside - room(fuel);
+    let computerX = computer.point[0];
+    if (side > 0) computerX = balanceX + beside + halfOf(computer);
+    if (side < 0) computerX = ahead - halfOf(computer);
+    const aftmost = ahead - (side < 0 ? room(computer) : 0) - halfOf(battery);
+    const batteryX = isFree("battery")
+      ? slide(battery, fixed + momentOf(computer, computerX), foremostX, aftmost)
+      : battery.point[0];
+    const rest = fixed + momentOf(battery, batteryX);
+    if (side > 0) computerX = slide(computer, rest, computerX, rearmostX);
+    const off = Math.abs(rest + momentOf(computer, computerX));
+    return { computerX, batteryX, off };
+  });
+  const best = trials.reduce((a, b) => (b.off < a.off ? b : a));
+  computer.point[0] = best.computerX;
+  battery.point[0] = best.batteryX;
 }
 
 const halfWide = ([length, width, height]: Point): Point => [
@@ -492,14 +550,29 @@ export function equipment(
     0,
     body ? 0 : camberAt(wing.airfoil, fraction) * root,
   ];
-  const payloadAt = payloadShare(
-    -nose,
-    bay,
-    frontWing && {
-      aheadM: -frontWing.stations[0].x,
-      chordM: frontWing.stations[0].chord,
-    }
-  );
+  const tailed = geometry.surfaces.some(({ id }) => id === TAILPLANE.id);
+  /** Where a conventional drone should balance. Null for other layouts. */
+  const balanceX =
+    body && tailed && geometry.mac
+      ? tailedBalanceX(
+          geometry.mac.x + geometry.mac.chord / 4,
+          geometry.mac.chord
+        )
+      : null;
+  // Dropping the payload moves the balance little when it sits there.
+  let payloadX = nose + PAYLOAD_SHARE * bay;
+  if (balanceX !== null) payloadX = balanceX;
+  else if (frontWing)
+    payloadX = tandemPayloadX(
+      -frontWing.stations[0].x,
+      frontWing.stations[0].chord
+    );
+  const payloadAt = (payloadX - nose) / bay;
+  const outside = ["belly", "wing"].includes(readChoice(draft, MOUNT) ?? "");
+  const inside = plan.carriesLoad && !outside;
+  const payloadHalfM = inside
+    ? ((envelopeMm(draft) ?? startingEnvelope(preview)?.sizeMm)?.[0] ?? 0) / 2000
+    : 0;
   add(
     "battery",
     petrol ? "Lift and electronics battery" : "Main battery",
@@ -719,6 +792,14 @@ export function equipment(
     0,
     0,
   ]);
+  if (balanceX !== null)
+    slideToBalance(
+      parts,
+      balanceX,
+      payloadHalfM,
+      [nose + BATTERY_FORE * bay, nose + COMPUTER_AFT * bay],
+      (id) => draft.choices[keyFor(id, "x")] === undefined
+    );
   const spar = readSpar(preview);
   spread(parts, body ? 0 : 1, (part) =>
     spar.status === "ok"
