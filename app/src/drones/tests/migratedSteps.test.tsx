@@ -7,6 +7,8 @@ import { droneCostSummary } from "../model/cost";
 import { geometryOf } from "../model/designFields";
 import { dragBuildup } from "../model/dragBuildup";
 import { flightEnvelope } from "../model/envelope";
+import { evaluate } from "../model/evaluate";
+import { confirmStarts, openStarts, startsOf } from "../model/starts";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
 import { renderDrones, testStudy } from "./renderDrones";
@@ -65,6 +67,37 @@ test("SI constraint analysis derives UAV wing loading bounds from the design", (
     analysis.currentWingLoadingKgM2
   );
   expect(analysis.requiredAtDesign.bindingWPerKg).toBeGreaterThan(0);
+});
+
+test("a canard shares its weight over both surfaces in every check", () => {
+  const { draft: open } = testStudy({
+    launch: "catapult",
+    landing: "net",
+    role: "delivery",
+    profile: "return",
+    layout: "canard",
+  });
+  const draft = confirmStarts(open, openStarts(open, startsOf(open)));
+  const flight = evaluate(draft);
+  const envelope = flightEnvelope(draft);
+  const constraints = constraintAnalysis(draft);
+  const drag = dragBuildup(draft);
+  if (
+    flight.status !== "ok" ||
+    envelope.status !== "ok" ||
+    constraints.status !== "ok" ||
+    drag.status !== "ok"
+  )
+    throw new Error("The canard did not start from a complete design.");
+  const { areaM2, liftingM2 } = geometryOf(draft);
+  const loading = flight.takeoffKg / liftingM2!;
+
+  expect(liftingM2!).toBeGreaterThan(areaM2!);
+  expect(envelope.vsKmh).toBeCloseTo(flight.stallKmh, 1);
+  expect(envelope.wingLoadingKgM2).toBeCloseTo(loading, 8);
+  expect(constraints.currentWingLoadingKgM2).toBeCloseTo(loading, 8);
+  expect(constraints.stallSatisfied).toBe(true);
+  expect(drag.wingAreaM2).toBeCloseTo(liftingM2!, 8);
 });
 
 test("control sizing computes roll rate, time to 45 deg bank, and VLM neutral point", () => {
