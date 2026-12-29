@@ -8,12 +8,23 @@ import type {
 import type { AerodynamicsLabSeed } from "../../components/aerodynamics/useAerodynamicsLab";
 import { selectedAirfoil } from "../model/airfoil";
 import { ALTITUDE_UNIT, altitudeProfile } from "../model/altitudeFields";
-import { DIHEDRAL, geometryOf } from "../model/designFields";
+import {
+  DIHEDRAL,
+  geometryOf,
+  hasBreak,
+  OUTER_DIHEDRAL,
+} from "../model/designFields";
 import { balance, equipment, setupId } from "../model/equipment";
 import { readChoice, readNumber } from "../model/fields";
-import { areaHeight, meanChord, sideArea } from "../model/geometry";
+import {
+  areaHeight,
+  latticeShape,
+  meanChord,
+  sideArea,
+} from "../model/geometry";
 import { LAYOUT } from "../model/layoutFields";
 import { seatOf } from "../model/mesh";
+import { problemWith } from "../model/requirements";
 import { CRUISE_SPEED } from "../model/sizingFields";
 import { solveLattice } from "../model/vortexLattice";
 import { assemblyAtom } from "../state/studySession";
@@ -51,6 +62,9 @@ export function useAerodynamicsSeed() {
     }
     if (readNumber(draft, DIHEDRAL).status !== "ok") {
       designMissing.push("wing dihedral");
+    }
+    if (hasBreak(draft) && problemWith(draft, OUTER_DIHEDRAL)) {
+      designMissing.push("outer wing dihedral");
     }
     if (layout === "canard" && !geometry.liftingM2) {
       designMissing.push("foreplane dimensions");
@@ -144,8 +158,7 @@ export function useAerodynamicsSeed() {
         id: geometry.wing.id,
         label: geometry.wing.label,
         role: "wing",
-        stations: geometry.wing.stations,
-        dihedralDeg: geometry.wing.dihedralDeg,
+        ...latticeShape(geometry.wing.stations),
         rootZ: seatOf(geometry.wing, geometry.body).centre,
         incidenceDeg: 0,
         twistDeg: 0,
@@ -158,8 +171,7 @@ export function useAerodynamicsSeed() {
             id: s.id,
             label: s.label,
             role: s.id === "foreplane" ? "foreplane" : "tail",
-            stations: s.stations,
-            dihedralDeg: s.dihedralDeg,
+            ...latticeShape(s.stations),
             rootZ: seatOf(s, geometry.body).centre,
             incidenceDeg: 0,
             twistDeg: 0,

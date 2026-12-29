@@ -12,41 +12,86 @@ export interface Station {
   y: number;
   x: number;
   chord: number;
+  /** Height above the root, from the dihedral of every panel inboard. */
+  z: number;
 }
 
 const DEGREES = Math.PI / 180;
 
-/** Leading-edge stations from root to tip, for panels swept in degrees. */
+/** Stations from root to tip, for panels swept and tilted in degrees. */
 export function stationsOf(
   root: { x: number; chord: number },
-  panels: { y: number; chord: number; sweepDeg: number }[]
+  panels: {
+    y: number;
+    chord: number;
+    sweepDeg: number;
+    dihedralDeg?: number;
+  }[]
 ): Station[] {
-  const stations: Station[] = [{ y: 0, ...root }];
-  panels.forEach(({ y, chord, sweepDeg }) => {
+  const stations: Station[] = [{ y: 0, z: 0, ...root }];
+  panels.forEach(({ y, chord, sweepDeg, dihedralDeg = 0 }) => {
     const inner = stations[stations.length - 1];
     stations.push({
       y,
       chord,
       x: inner.x + (y - inner.y) * Math.tan(sweepDeg * DEGREES),
+      z: inner.z + (y - inner.y) * Math.tan(dihedralDeg * DEGREES),
     });
   });
   return stations;
 }
 
-/** Leading edge and chord at `y`, on the straight edges between stations. */
+/** The two stations around `y`. The tip panel carries on beyond the tip. */
+function panelAt(stations: Station[], y: number): [Station, Station] {
+  const found = stations.findIndex((station) => station.y >= y - 1e-9);
+  const index = found < 0 ? stations.length - 1 : Math.max(1, found);
+  return [stations[index - 1], stations[index]];
+}
+
+/** The section at `y`, on the straight edges between stations. */
 export function stationAt(stations: Station[], y: number): Station {
-  const index = Math.max(
-    1,
-    stations.findIndex((station) => station.y >= y - 1e-9)
-  );
-  const [a, b] = [stations[index - 1], stations[index]];
+  const [a, b] = panelAt(stations, y);
   const share = (y - a.y) / (b.y - a.y);
   return {
     y,
     x: a.x + share * (b.x - a.x),
     chord: a.chord + share * (b.chord - a.chord),
+    z: a.z + share * (b.z - a.z),
   };
 }
+
+const tiltOf = (a: Station, b: Station) => Math.atan2(b.z - a.z, b.y - a.y);
+
+/** Dihedral in radians of the panel at `y`. At a break it is the inner one. */
+export const tiltAt = (stations: Station[], y: number): number =>
+  tiltOf(...panelAt(stations, y));
+
+/** Dihedral of each panel from root to tip, in degrees. */
+export const panelTiltsDeg = (stations: Station[]): number[] =>
+  stations.slice(1).map((outer, i) => tiltOf(stations[i], outer) / DEGREES);
+
+/** Stations and dihedral as the shared vortex lattice takes them. */
+export function latticeShape(stations: Station[]) {
+  const tilts = panelTiltsDeg(stations);
+  return {
+    dihedralDeg: tilts[0],
+    stations: stations.map(({ y, x, chord }, i) => ({
+      y,
+      x,
+      chord,
+      ...(i > 0 && { dihedralDeg: tilts[i - 1] }),
+    })),
+  };
+}
+
+/** Stations inside the tip where the dihedral changes. */
+export const bendsOf = (stations: Station[]): Station[] =>
+  stations.filter(
+    (at, i) =>
+      i > 0 &&
+      i < stations.length - 1 &&
+      Math.abs(tiltOf(stations[i - 1], at) - tiltOf(at, stations[i + 1])) > 1e-9
+  );
 
 /** The part of a half wing from one distance out to another. */
 export const stationsBetween = (
@@ -75,6 +120,7 @@ function overPanels(
         y: Math.max(inner.y, fromY),
         x: inner.x + share * (outer.x - inner.x),
         chord: inner.chord + share * (outer.chord - inner.chord),
+        z: inner.z + share * (outer.z - inner.z),
       };
       total += part(cut, outer, outer.y - cut.y);
     }
@@ -123,9 +169,14 @@ export function meanChord(stations: Station[]): { chord: number; x: number } {
   return { chord: chordSquared / area, x: moment / area };
 }
 
-/** The panel's own area is its plan view divided by the dihedral cosine. */
-export const trueArea = (planArea: number, dihedralDeg: number): number =>
-  planArea / Math.cos(dihedralDeg * DEGREES);
+/** Area of one side outboard of `fromY`, measured along each tilted panel. */
+export const trueSideArea = (stations: Station[], fromY = 0): number =>
+  overPanels(
+    stations,
+    fromY,
+    (inner, outer, width) =>
+      ((inner.chord + outer.chord) / 2) * Math.hypot(width, outer.z - inner.z)
+  );
 
 /** One cross-section of a body: a rectangle with rounded corners. */
 export interface BodySection {

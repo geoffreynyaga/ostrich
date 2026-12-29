@@ -45,6 +45,7 @@ import {
   DIHEDRAL,
   FIN,
   FOREPLANE,
+  OUTER_DIHEDRAL,
   OUTER_SWEEP,
   OUTLINE,
   ROOT_CHORD,
@@ -178,7 +179,10 @@ export const WHEN: Record<string, string> = {
     LOADED
   ),
   [OUTLINE.id]: "layout is not bwb",
-  ...each([BREAK_SHARE.id, BREAK_CHORD.id, OUTER_SWEEP.id], BROKEN),
+  ...each(
+    [BREAK_SHARE.id, BREAK_CHORD.id, OUTER_SWEEP.id, OUTER_DIHEDRAL.id],
+    BROKEN
+  ),
   ...each(
     [
       BODY_SHAPE.id,
@@ -449,6 +453,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       SWEEP,
       OUTER_SWEEP,
       DIHEDRAL,
+      OUTER_DIHEDRAL,
       AIRFOIL,
       THICKNESS,
       BODY_SHAPE,
@@ -648,7 +653,7 @@ export const DERIVED_FIELDS: [string, string][] = [
   ],
   [
     "spar",
-    "Wing spar `rightHalf` endpoints in m, `outerMm`, `wallMm`, `material`, `largestFitMm` and `kg` for both halves (or `null`).",
+    "Wing spar `rightHalf` points in m from its start to the tip, with one more where the dihedral changes, `outerMm`, `wallMm`, `material`, `largestFitMm` and `kg` for both halves (or `null`).",
   ],
   [
     "ribs",

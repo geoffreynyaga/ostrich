@@ -16,6 +16,7 @@ import {
 import type { Body, Geometry, Surface } from "./designFields";
 import { drawnSize, type Part } from "./equipment";
 import { readNumber, toText, type NumberField } from "./fields";
+import { bendsOf, stationAt } from "./geometry";
 import { seatOf, type Point } from "./mesh";
 import { bodySide } from "./ribs";
 import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
@@ -58,14 +59,13 @@ function surfaceOn(
   chordPct: number
 ) {
   const { base, centre } = seatOf(on, body);
-  const slope = Math.tan((on.dihedralDeg * Math.PI) / 180);
   const share = 1 - chordPct / 100;
   const inset = on.vertical || !body ? 0 : bodySide(body, on.stations[0]);
   const raise = on.vertical ? base - centre : 0;
   const at = (y: number): Point => {
-    const { x, chord } = sectionAt(on, y);
+    const { x, chord, z } = stationAt(on.stations, y);
     const aft = x + share * chord;
-    return on.vertical ? [aft, 0, base + y] : [aft, y, centre + y * slope];
+    return on.vertical ? [aft, 0, base + y] : [aft, y, centre + z];
   };
   const inMm = (measure: (y: number) => number) =>
     ends.map((y) => measure(y) * MM_PER_M) as [number, number];
@@ -206,7 +206,6 @@ export function controlLines(
       SMOOTH_SECTION
     );
     const { base, centre } = seatOf(on, body);
-    const slope = Math.tan((on.dihedralDeg * Math.PI) / 180);
     const [from, to] = hinge.map(([x]) => x);
     const hingeAt = (y: number) =>
       from + ((y - inner) / (outer - inner)) * (to - from);
@@ -226,13 +225,13 @@ export function controlLines(
     return (on.vertical ? [1] : [1, -1]).flatMap((side) =>
       [0, 1].map((skin) =>
         path.map(([y, aft]): Point => {
-          const { x, chord } = sectionAt(on, y);
+          const { x, chord, z } = stationAt(on.stations, y);
           const share = Math.min(1, (aft - x) / chord);
           const off =
             skinsAt(loop, share)[skin] * chord + (skin ? -CLEAR_M : CLEAR_M);
           return on.vertical
             ? [aft, off, base + y]
-            : [aft, side * y, centre + y * slope + off];
+            : [aft, side * y, centre + z + off];
         })
       )
     );
@@ -268,6 +267,19 @@ export function boomsOnAileron(controls: ControlSurface[], parts: Part[]) {
     ids: crossing.flatMap(({ ids }) => ids),
     message: `The lift booms cross the ${name}s. Move the ends of the ${name}s or the lift motors.`,
   };
+}
+
+/** An aileron across a change of dihedral, which no straight hinge can follow. */
+export function bendOnAileron(controls: ControlSurface[]): string | null {
+  const aileron = controls.find(({ id }) => id === "aileron");
+  if (!aileron) return null;
+  const [inner, outer] = aileron.ends;
+  const bend = bendsOf(aileron.on.stations).find(
+    ({ y }) => y > inner + 1e-9 && y < outer - 1e-9
+  );
+  if (!bend) return null;
+  const name = aileron.label.toLowerCase();
+  return `The dihedral changes ${toText(bend.y * MM_PER_M, 0)} mm from the centreline, inside the ${name}s, and a hinge has to be straight. Move the ends of the ${name}s or the wing break.`;
 }
 
 /**

@@ -181,6 +181,37 @@ function sectionAt(stations: AeroStation[], y: number) {
   };
 }
 
+/** Dihedral in degrees of the panel that ends at station `index`. */
+const panelDihedral = (
+  { stations, dihedralDeg }: ResolvedAeroSurface,
+  index: number
+): number => stations[index].dihedralDeg ?? dihedralDeg;
+
+/** Dihedral at `y` in radians, and the height above the root there. */
+function riseAt(surface: ResolvedAeroSurface, y: number) {
+  const { stations } = surface;
+  let z = 0;
+  let tilt = 0;
+  for (let i = 1; i < stations.length; i++) {
+    const last = i === stations.length - 1;
+    const inside = last || y <= stations[i].y + 1e-9;
+    const from = i === 1 ? 0 : stations[i - 1].y;
+    tilt = panelDihedral(surface, i) * DEG_TO_RAD;
+    z += ((inside ? y : stations[i].y) - from) * Math.tan(tilt);
+    if (inside) break;
+  }
+  return { z, tilt };
+}
+
+/** Adds `delta`, up to 45 degrees or the angle the panel already has. */
+const tilted = (dihedralDeg: number, delta: number): number => {
+  const reach = Math.max(45, Math.abs(dihedralDeg));
+  return Math.max(-reach, Math.min(reach, dihedralDeg + delta));
+};
+
+const tiltedStation = ({ dihedralDeg }: AeroStation, delta: number) =>
+  dihedralDeg === undefined ? {} : { dihedralDeg: tilted(dihedralDeg, delta) };
+
 /** Planform area of one half of a surface (m²). */
 function halfSurfaceArea(stations: AeroStation[]): number {
   let area = 0;
@@ -254,12 +285,10 @@ function applyWingAdjustments(
         y: currOrig.y,
         x: prevNew.x + dy * Math.tan(newSweepRad),
         chord: currOrig.chord,
+        ...tiltedStation(currOrig, dihedralDeltaDeg),
       });
     }
-    const dihedralDeg = Math.max(
-      -45,
-      Math.min(45, surface.dihedralDeg + dihedralDeltaDeg)
-    );
+    const dihedralDeg = tilted(surface.dihedralDeg, dihedralDeltaDeg);
     return {
       ...surface,
       stations: adjustedStations,
@@ -337,14 +366,17 @@ export function buildComparisonSurfaces(
           y: currOrig.y * spanScale,
           x: prevNew.x + dyNew * Math.tan(newSweepRad),
           chord: currOrig.chord * chordScale,
+          ...tiltedStation(currOrig, comparison.dihedralDeltaDeg ?? 0),
         });
       }
     }
 
-    const dihedralDeg = Math.max(
-      -45,
-      Math.min(45, surface.dihedralDeg + (comparison.dihedralDeltaDeg ?? 0))
-    );
+    // One straight panel replaces the breaks, up to the same tip height.
+    const base =
+      comparison.taperRatioOverride === undefined
+        ? surface.dihedralDeg
+        : Math.atan(riseAt(surface, origTipY).z / origTipY) / DEG_TO_RAD;
+    const dihedralDeg = tilted(base, comparison.dihedralDeltaDeg ?? 0);
     return {
       ...surface,
       stations,
@@ -492,15 +524,14 @@ function solveConfiguration(
 
   surfaces.forEach((surface, surfaceIndex) => {
     const tipY = tipOf(surface);
-    const tilt = surface.dihedralDeg * DEG_TO_RAD;
-    const slope = Math.tan(tilt);
-    const heightAt = (y: number) => surface.rootZ + y * slope;
+    const heightAt = (y: number) => surface.rootZ + riseAt(surface, y).z;
 
     for (let i = 1; i < edges.length; i++) {
       const inner = edges[i - 1];
       const outer = edges[i];
       if (outer > tipY + 1e-9) break;
       const y = controls[i - 1];
+      const { tilt } = riseAt(surface, y);
       const sec = sectionAt(surface.stations, y);
       const innerSec = sectionAt(surface.stations, inner);
       const outerSec = sectionAt(surface.stations, outer);
@@ -787,8 +818,7 @@ function solveConfiguration(
     if (surfaceStrips.length === 0) return;
 
     const tipY = tipOf(surface);
-    const tilt = surface.dihedralDeg * DEG_TO_RAD;
-    const heightAt = (y: number) => surface.rootZ + y * Math.tan(tilt);
+    const heightAt = (y: number) => surface.rootZ + riseAt(surface, y).z;
 
     // Draw about ten lines on each side, so a fine mesh stays readable.
     const stride = Math.max(1, Math.floor(surfaceStrips.length / 10));

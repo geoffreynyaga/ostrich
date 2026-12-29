@@ -2,6 +2,7 @@ import type { HintSpec } from "../../components/sheet/Hint";
 import type { Geometry } from "../model/designFields";
 import type { Part } from "../model/equipment";
 import { readNumber, toText } from "../model/fields";
+import { bendsOf } from "../model/geometry";
 import {
   LOAD_FACTOR,
   readSpar,
@@ -70,6 +71,7 @@ function Results({
     factor.value
   );
   const room = sparRoom(wing, thickness);
+  const bends = bendsOf(wing.stations);
   const tight = room.depthMm < tube.outerMm;
   const kg = sparTubes(geometry, parts, tube.outerMm).reduce(
     (sum, { from, to }) =>
@@ -101,6 +103,12 @@ function Results({
           <dd>{massLabel(kg)}</dd>
         </div>
       </dl>
+      {bends.length > 0 ? (
+        <p className="m-0 mt-2 text-small text-ink-muted">
+          The spar bends {toText(bends[0].y * 1000, 0)} mm from the centreline,
+          where the dihedral changes. The angled joiner there is not checked.
+        </p>
+      ) : null}
       {tight ? (
         <p className="m-0 mt-2 text-small text-accent-dark">
           The spar is too wide for the wing {toText(room.y * 1000, 0)} mm from

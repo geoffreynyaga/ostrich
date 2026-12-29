@@ -7,7 +7,6 @@ type OnSection = [number, number];
 /** What settles where one half of a wing meets the body. */
 interface Half {
   stations: Station[];
-  dihedralDeg: number;
 }
 
 /** Half the width of the body `x` aft of and `z` above the wing root. */
@@ -36,13 +35,10 @@ function leastClear(far: number, clear: (y: number) => boolean): number {
   return high;
 }
 
-const slopeOf = ({ dihedralDeg }: Half) =>
-  Math.tan((dihedralDeg * Math.PI) / 180);
-
 /** The point of a wing at `on`, `y` out from the centreline on the right. */
 export function wingPoint(half: Half, [along, up]: OnSection, y: number) {
-  const { x, chord } = stationAt(half.stations, y);
-  return [x + along * chord, y, y * slopeOf(half) + up * chord] as Point;
+  const { x, chord, z } = stationAt(half.stations, y);
+  return [x + along * chord, y, z + up * chord] as Point;
 }
 
 /** Where a line along the span, at one place on the section, meets the skin. */
@@ -83,13 +79,30 @@ const AROUND = 16;
 
 /**
  * How far out a round spar has to begin so that nothing of it is in the body.
- * Allows for the widest tube the wing has room for.
+ * Allows for the widest tube the wing has room for. `axis` has a point at each
+ * bend, and a bend inside the body puts the start on the next straight length.
  */
 export function sparStart(
   half: Half,
   body: BodyLine,
   thickness: number,
-  [from, to]: [Point, Point]
+  axis: Point[]
+): number {
+  const lengths = axis.slice(1).map((to, i): [Point, Point] => [axis[i], to]);
+  let start = 0;
+  for (const [from, to] of lengths) {
+    start = Math.max(from[1], straightStart(half, body, thickness, from, to));
+    if (start <= to[1]) break;
+  }
+  return start;
+}
+
+function straightStart(
+  half: Half,
+  body: BodyLine,
+  thickness: number,
+  from: Point,
+  to: Point
 ): number {
   const radius = (thickness * half.stations[0].chord) / 2;
   const along = to.map((n, i) => n - from[i]);
@@ -99,7 +112,9 @@ export function sparStart(
   const across: Point = [ay / flat, -ax / flat, 0];
   const up: Point = [-(az * ax) / flat, -(az * ay) / flat, flat];
   return leastClear(body.width / 2 + radius, (y) => {
-    const middle = from.map((n, i) => n + (along[i] * y) / to[1]);
+    const middle = from.map(
+      (n, i) => n + (along[i] * (y - from[1])) / along[1]
+    );
     return Array.from({ length: AROUND }, (_, step) => {
       const angle = (step / AROUND) * 2 * Math.PI;
       return middle.map(

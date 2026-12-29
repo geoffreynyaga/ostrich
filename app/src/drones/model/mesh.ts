@@ -112,7 +112,7 @@ function surfaceFaces(
   body: Body | null,
   detail: Detail
 ): Face[] {
-  const { id, vertical, dihedralDeg } = surface;
+  const { id, vertical } = surface;
   const loop = sectionLoop(surface.airfoil, surfaceThickness(surface, thickness), detail.section);
   const tip = surface.stations[surface.stations.length - 1];
   // Tail surfaces run through the body. Only the wing stops at its skin.
@@ -124,7 +124,6 @@ function surfaceFaces(
     ? rootFace(surface, body!, loop, Math.ceil(detail.section / 5))
     : null;
   const [root] = stations;
-  const slope = Math.tan((dihedralDeg * Math.PI) / 180);
   const { base, centre } = seatOf(surface, body);
 
   const cuts = stations.slice(1).flatMap((outer, index) => {
@@ -139,17 +138,18 @@ function surfaceFaces(
         y: inner.y + share * (outer.y - inner.y),
         x: inner.x + share * (outer.x - inner.x),
         chord: inner.chord + share * (outer.chord - inner.chord),
+        z: inner.z + share * (outer.z - inner.z),
       };
     });
   });
   const sections = [root, ...cuts];
 
   const half = (side: 1 | -1): Face[] => {
-    const rings = sections.map(({ x, y, chord }) =>
+    const rings = sections.map(({ x, y, z, chord }) =>
       loop.map(([along, out]): Point =>
         vertical
           ? [x + along * chord, out * chord, base + y]
-          : [x + along * chord, side * y, centre + y * slope + out * chord]
+          : [x + along * chord, side * y, centre + z + out * chord]
       )
     );
     const last = rings[rings.length - 1];
@@ -243,7 +243,6 @@ const ROOT_STEPS = 12;
 /** The edge of each half of a wing that stops at the body, from above. */
 export function wingHalves(wing: Surface, body: Body): Point[][] {
   const { stations } = wing;
-  const slope = Math.tan((wing.dihedralDeg * Math.PI) / 180);
   const root = Array.from({ length: ROOT_STEPS + 1 }, (_, i) =>
     meetsSkin(wing, body, [1 - i / ROOT_STEPS, 0])
   );
@@ -251,9 +250,9 @@ export function wingHalves(wing: Surface, body: Body): Point[][] {
     ({ y }) => y > Math.max(...root.map(([, out]) => out))
   );
   const right: Point[] = [
-    ...outer.map(({ x, y }): Point => [x, y, y * slope]),
+    ...outer.map(({ x, y, z }): Point => [x, y, z]),
     ...outer
-      .map(({ x, y, chord }): Point => [x + chord, y, y * slope])
+      .map(({ x, y, z, chord }): Point => [x + chord, y, z])
       .reverse(),
     ...root,
   ];
@@ -271,14 +270,15 @@ export function outlinesOf({ wing, surfaces, body }: Geometry): Point[][] {
     ]) > 0;
   const through = [split ? null : wing, ...surfaces]
     .filter((part) => part !== null)
-    .map(({ id, stations, vertical, dihedralDeg }) => {
-      const slope = Math.tan((dihedralDeg * Math.PI) / 180);
+    .map(({ id, stations, vertical }) => {
       const { base, centre } = seatOf({ id, stations }, body);
-      const at = (x: number, y: number, side: number): Point =>
-        vertical ? [x, 0, base + y] : [x, side * y, centre + y * slope];
+      const at = (x: number, y: number, z: number, side: number): Point =>
+        vertical ? [x, 0, base + y] : [x, side * y, centre + z];
       const edge = (side: number) => [
-        ...stations.map(({ x, y }) => at(x, y, side)),
-        ...stations.map(({ x, y, chord }) => at(x + chord, y, side)).reverse(),
+        ...stations.map(({ x, y, z }) => at(x, y, z, side)),
+        ...stations
+          .map(({ x, y, z, chord }) => at(x + chord, y, z, side))
+          .reverse(),
       ];
       return vertical ? edge(1) : [...edge(1), ...edge(-1).reverse()];
     });

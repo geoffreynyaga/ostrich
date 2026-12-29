@@ -23,6 +23,7 @@ import {
   toText,
   type NumberField,
 } from "./fields";
+import { latticeShape } from "./geometry";
 import { LAYOUT } from "./layoutFields";
 import { seatOf } from "./mesh";
 import type { StepNeed } from "./stability";
@@ -98,8 +99,7 @@ const surfacesOf = ({ wing, surfaces, body }: Geometry): AeroSurfaceInput[] =>
     id: surface.id,
     label: surface.label,
     role: roleOf(surface, wing!),
-    stations: surface.stations,
-    dihedralDeg: surface.dihedralDeg,
+    ...latticeShape(surface.stations),
     rootZ: seatOf(surface, body).centre,
     incidenceDeg: 0,
     twistDeg: 0,

@@ -17,6 +17,7 @@ import survey from "../model/designs/vtol-survey.json";
 import { balance, equipment } from "../model/equipment";
 import { evaluate, stallSpeed, type Evaluation } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
+import { latticeShape } from "../model/geometry";
 import { batteryMove } from "../model/packaging";
 import {
   belowRecommended,
@@ -100,8 +101,7 @@ test.each([
       id: surface.id,
       label: surface.label,
       role: surface === wing ? ("wing" as const) : ("tail" as const),
-      stations: surface.stations,
-      dihedralDeg: surface.dihedralDeg,
+      ...latticeShape(surface.stations),
       rootZ: 0,
       incidenceDeg: 0,
       twistDeg: 0,

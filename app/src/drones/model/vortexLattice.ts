@@ -1,5 +1,5 @@
 import type { Geometry, Surface } from "./designFields";
-import { stationAt } from "./geometry";
+import { stationAt, tiltAt } from "./geometry";
 import { seatOf, type Point } from "./mesh";
 
 /** One strip along the span of a surface, on the right side. */
@@ -194,14 +194,13 @@ export function solveLattice(
   const wake: WakeStrip[] = [];
   const panels: Panel[] = [];
   for (const surface of level) {
-    const tilt = (surface.dihedralDeg * Math.PI) / 180;
-    const slope = Math.tan(tilt);
     const { centre } = seatOf(surface, body);
-    const heightAt = (y: number) => centre + y * slope;
+    const heightAt = (y: number) => centre + stationAt(surface.stations, y).z;
     for (let i = 1; i < edges.length; i++) {
       const [inner, outer] = [edges[i - 1], edges[i]];
       if (outer > tipOf(surface) + 1e-9) break;
       const y = controls[i - 1];
+      const tilt = tiltAt(surface.stations, y);
       strips.push({
         surface: surface.id,
         y,

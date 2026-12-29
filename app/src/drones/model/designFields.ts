@@ -13,7 +13,7 @@ import {
   meanChord,
   sideArea,
   stationsOf,
-  trueArea,
+  trueSideArea,
   type BodyLine,
   type Station,
 } from "./geometry";
@@ -21,14 +21,14 @@ import { wingAirfoil } from "./airfoil";
 import { BODY_SECTIONS, readSections } from "./bodySections";
 import { LAYOUT } from "./layoutFields";
 import {
-  camberAt,
   perimeterOf,
   surfaceThickness,
   TAIL_AIRFOIL,
 } from "./section";
 import type { Draft } from "./study";
 import { WING_HOLD, type WingHold } from "./wingFields";
-import { sparStart, wingPoint } from "./wingRoot";
+import { sparAxis } from "./spar";
+import { sparStart } from "./wingRoot";
 
 const number = (
   id: string,
@@ -92,7 +92,7 @@ export const DIHEDRAL = number(
   "Dihedral",
   "°",
   angle,
-  "Upward tilt of each half from level. Negative droops the tips.",
+  "Upward tilt of each half from level. Negative droops the tips. With a break, this is the inner panel.",
   {
     typical:
       "Unswept: 5 to 7 for a low wing, 0 to 2 for a high one. Swept: 3 to 7 low, -5 to -2 high",
@@ -145,6 +145,16 @@ export const OUTER_SWEEP = number(
   angle,
   "Leading-edge sweep from the break to the tip."
 );
+export const OUTER_DIHEDRAL: NumberField = {
+  ...number(
+    "outerDihedral",
+    "Outer dihedral",
+    "°",
+    angle,
+    "Upward tilt from level of the panel from the break to the tip. Leave it blank to keep the angle of the inner panel. A different angle bends the spar at the break, so the two parts need an angled joiner there."
+  ),
+  optional: true,
+};
 
 const bodyNumber = (...entry: Parameters<typeof number>): NumberField => ({
   ...number(...entry),
@@ -298,6 +308,7 @@ export function designGroups(draft: Draft): FieldGroup[] {
         SWEEP,
         ...(hasBreak(draft) ? [OUTER_SWEEP] : []),
         DIHEDRAL,
+        ...(hasBreak(draft) ? [OUTER_DIHEDRAL] : []),
         THICKNESS,
       ],
     },
@@ -328,7 +339,6 @@ export interface Surface {
   airfoil: string;
   /** Root to tip along one side, or up the fin. */
   stations: Station[];
-  dihedralDeg: number;
   /** How a wing is fixed to the body. Left out without a body to fix it to. */
   hold?: {
     by: WingHold;
@@ -364,10 +374,8 @@ export function exposedArea(part: Surface, body: Body | null): number {
   if (part.vertical) return sideArea(part.stations);
   const [root] = part.stations;
   const covered = body ? bodyWidthAt(body, root.x + root.chord / 2) / 2 : 0;
-  return 2 * trueArea(sideArea(part.stations, covered), part.dihedralDeg);
+  return 2 * trueSideArea(part.stations, covered);
 }
-
-const QUARTER = 0.25;
 
 /** Worked out on first use, since a search builds many wings it never draws. */
 function holdOf(
@@ -380,12 +388,7 @@ function holdOf(
   return {
     by,
     get sparFrom() {
-      const tip = wing.stations[wing.stations.length - 1].y;
-      const up = camberAt(wing.airfoil, QUARTER);
-      from ??= sparStart(wing, body, thickness, [
-        wingPoint(wing, [QUARTER, up], 0),
-        wingPoint(wing, [QUARTER, up], tip),
-      ]);
+      from ??= sparStart(wing, body, thickness, sparAxis(wing));
       return from;
     },
   };
@@ -404,6 +407,11 @@ export function geometryOf(draft: Draft): Geometry {
   };
 
   const dihedral = read(DIHEDRAL);
+  const outerReading = readNumber(draft, OUTER_DIHEDRAL);
+  const outerDihedral =
+    !hasBreak(draft) || outerReading.status === "missing"
+      ? dihedral
+      : read(OUTER_DIHEDRAL);
   const outlineKnown = !asksOutline(draft) || readChoice(draft, OUTLINE);
   const basic = all(SPAN, ROOT_CHORD, TIP_CHORD, SWEEP);
   const inner = hasBreak(draft)
@@ -419,15 +427,31 @@ export function geometryOf(draft: Draft): Geometry {
       label: "Wing",
       vertical: false,
       airfoil: wingAirfoil(draft),
-      dihedralDeg: dihedral ?? 0,
       stations: stationsOf(
         { x: 0, chord: root },
         inner.length
           ? [
-              { y: (tipY * share) / 100, chord, sweepDeg: sweep },
-              { y: tipY, chord: tip, sweepDeg: outerSweep },
+              {
+                y: (tipY * share) / 100,
+                chord,
+                sweepDeg: sweep,
+                dihedralDeg: dihedral ?? 0,
+              },
+              {
+                y: tipY,
+                chord: tip,
+                sweepDeg: outerSweep,
+                dihedralDeg: outerDihedral ?? dihedral ?? 0,
+              },
             ]
-          : [{ y: tipY, chord: tip, sweepDeg: sweep }]
+          : [
+              {
+                y: tipY,
+                chord: tip,
+                sweepDeg: sweep,
+                dihedralDeg: dihedral ?? 0,
+              },
+            ]
       ),
     };
   }
@@ -464,7 +488,6 @@ export function geometryOf(draft: Draft): Geometry {
         label: part.label,
         vertical: part.vertical,
         airfoil: TAIL_AIRFOIL,
-        dihedralDeg: 0,
         stations: stationsOf({ x: position * part.side, chord: root }, [
           { y: part.vertical ? span : span / 2, chord: tip, sweepDeg: sweep },
         ]),
@@ -487,6 +510,7 @@ export function geometryOf(draft: Draft): Geometry {
     readChoice(draft, LAYOUT) &&
     wing &&
     dihedral !== null &&
+    outerDihedral !== null &&
     thickness !== null &&
     surfaces.length === wanted.length &&
     (body || !hasBody(draft))

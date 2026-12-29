@@ -4,6 +4,7 @@ import {
   BREAK_CHORD,
   BREAK_SHARE,
   DIHEDRAL,
+  OUTER_DIHEDRAL,
   OUTLINE,
   ROOT_CHORD,
   SPAN,
@@ -33,6 +34,7 @@ const KEPT_STYLE = new Set<string>([
   BODY_SECTIONS.id,
   OUTLINE.id,
   DIHEDRAL.id,
+  OUTER_DIHEDRAL.id,
   THICKNESS.id,
 ]);
 

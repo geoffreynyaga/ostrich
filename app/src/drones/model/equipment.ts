@@ -15,7 +15,7 @@ import {
 import type { Evaluation } from "./evaluate";
 import { readChoice, readText, toText } from "./fields";
 import type { Point } from "./mesh";
-import { bodyCutAt } from "./geometry";
+import { bodyCutAt, stationAt } from "./geometry";
 import { ENVELOPE, envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
 import { camberAt, sectionLoop, SMOOTH_SECTION } from "./section";
 import type { Draft } from "./study";
@@ -479,18 +479,8 @@ export function equipment(
   );
   if (petrol) add("fuel", "Fuel tank", "fuel", "Fuel", centre(0.36));
   const wingAt = (y: number, fraction: number): Point => {
-    const out =
-      wing.stations.find((s) => s.y >= Math.abs(y) && s.y > 0) ??
-      wing.stations[wing.stations.length - 1];
-    const inner = wing.stations[wing.stations.indexOf(out) - 1];
-    const t = (Math.abs(y) - inner.y) / (out.y - inner.y);
-    return [
-      inner.x +
-        t * (out.x - inner.x) +
-        fraction * (inner.chord + t * (out.chord - inner.chord)),
-      y,
-      Math.abs(y) * Math.tan((wing.dihedralDeg * Math.PI) / 180),
-    ];
+    const { x, chord, z } = stationAt(wing.stations, Math.abs(y));
+    return [x + fraction * chord, y, z];
   };
   /** Midway between the upper and lower surface, where a part has most room. */
   const inWingAt = (y: number, fraction: number): Point => {
