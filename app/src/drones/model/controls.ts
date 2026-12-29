@@ -1,5 +1,5 @@
 import { GRAVITY_MPS2, SEA_LEVEL_DENSITY_KG_M3 } from "../../domain/constants";
-import { aileronSpan } from "./aileronSpan";
+import { aileronSpan, elevatorReach } from "./aileronSpan";
 import { selectedAirfoil } from "./airfoil";
 import {
   AILERON_CHORD_PCT,
@@ -7,12 +7,14 @@ import {
   ELEVATOR_CHORD_PCT,
   numOr,
 } from "./controlFields";
-import { geometryOf } from "./designFields";
+import { foreplaneOf, geometryOf } from "./designFields";
 import { balance, equipment } from "./equipment";
 import { evaluate } from "./evaluate";
 import { readChoice } from "./fields";
 import { LAYOUT } from "./layoutFields";
+import { meanChord } from "./geometry";
 import { rudderCheck, type RudderCheck } from "./rudder";
+import { isWing } from "./section";
 import { CRUISE_SPEED } from "./sizingFields";
 import type { Draft } from "./study";
 import { solveLattice } from "./vortexLattice";
@@ -93,6 +95,15 @@ export function controlAnalysis(
   const taper = tipC / rootC;
 
   const vlm = solveLattice(geometry, 16, 4);
+  const areaOf = (surf: typeof wing) => {
+    let a = 0;
+    for (let i = 1; i < surf.stations.length; i++) {
+      const p0 = surf.stations[i - 1];
+      const p1 = surf.stations[i];
+      a += 0.5 * (p0.chord + p1.chord) * (p1.y - p0.y);
+    }
+    return surf.vertical ? a : 2 * a;
+  };
   const clAlpha =
     vlm?.liftSlope ??
     (2 * Math.PI * geometry.aspectRatio) /
@@ -120,7 +131,14 @@ export function controlAnalysis(
     0.5 * SEA_LEVEL_DENSITY_KG_M3 * vApproach ** 2 * s * b * clMaxRoll;
 
   // Approximate roll damping Cl_p (Sadraey §12.3 / Raymer)
-  const clp = (clAlpha / 12) * ((1 + 3 * taper) / (1 + taper));
+  // A front wing resists the roll too, by its area and its span squared.
+  const frontWing = geometry.surfaces.find(isWing);
+  const damping = frontWing
+    ? 1 +
+      (areaOf(frontWing) / s) *
+        ((2 * frontWing.stations[frontWing.stations.length - 1].y) / b) ** 2
+    : 1;
+  const clp = damping * (clAlpha / 12) * ((1 + 3 * taper) / (1 + taper));
   const steadyRollRateRadS = (2 * vApproach * clMaxRoll) / (b * clp);
   const steadyRollRateDegS = (steadyRollRateRadS * 180) / Math.PI;
 
@@ -140,23 +158,14 @@ export function controlAnalysis(
   const vTail = geometry.surfaces.find((surf) => surf.vertical);
   const wingAcX = geometry.mac.x + 0.25 * mac;
 
-  const surfaceArea = (surf: typeof wing) => {
-    let a = 0;
-    for (let i = 1; i < surf.stations.length; i++) {
-      const p0 = surf.stations[i - 1];
-      const p1 = surf.stations[i];
-      a += 0.5 * (p0.chord + p1.chord) * (p1.y - p0.y);
-    }
-    return surf.vertical ? a : 2 * a;
-  };
   const surfaceAcX = (surf: typeof wing) =>
     surf.stations[0].x + 0.25 * surf.stations[0].chord;
 
   const horizontalTailVolume = hTail
-    ? (surfaceArea(hTail) * Math.abs(surfaceAcX(hTail) - wingAcX)) / (s * mac)
+    ? (areaOf(hTail) * Math.abs(surfaceAcX(hTail) - wingAcX)) / (s * mac)
     : null;
   const verticalTailVolume = vTail
-    ? (surfaceArea(vTail) * Math.abs(surfaceAcX(vTail) - wingAcX)) / (s * b)
+    ? (areaOf(vTail) * Math.abs(surfaceAcX(vTail) - wingAcX)) / (s * b)
     : null;
 
   // Longitudinal CG & static margin from Equipment
@@ -194,12 +203,22 @@ export function controlAnalysis(
     const tauE = flapEffectiveness(elevatorChordPct / 100);
     const tailAr =
       (2 * hTail.stations[hTail.stations.length - 1].y) ** 2 /
-      Math.max(1e-4, surfaceArea(hTail));
+      Math.max(1e-4, areaOf(hTail));
     const clAlphaTail =
       (2 * Math.PI * tailAr) / (2 + Math.sqrt(tailAr ** 2 + 4));
-    const cmDeltaE = -clAlphaTail * 0.9 * horizontalTailVolume * tauE;
+    // At a fixed lift, more lift on a surface ahead acts about the neutral point.
+    const volume = foreplaneOf([hTail])
+      ? (areaOf(hTail) * (surfaceAcX(hTail) - neutralPointM)) / (s * mac)
+      : horizontalTailVolume;
+    const cmDeltaE =
+      -clAlphaTail * 0.9 * volume * tauE * elevatorReach(draft, hTail, partsLaunch);
     const sm = staticMarginLaunchPct / 100;
-    const cmReq = cm0 - clCruise * sm;
+    const cambered = frontWing
+      ? 1 + (areaOf(frontWing) * meanChord(frontWing.stations).chord) / (s * mac)
+      : 1;
+    const incidence = ((hTail.incidenceDeg ?? 0) * Math.PI) / 180;
+    const cmReq =
+      cambered * cm0 - clCruise * sm - clAlphaTail * 0.9 * volume * incidence;
     const deflRad = -cmReq / cmDeltaE;
     cruiseTrimDeflectionDeg = (deflRad * 180) / Math.PI;
     trimWithinLimits = Math.abs(cruiseTrimDeflectionDeg) <= 15;

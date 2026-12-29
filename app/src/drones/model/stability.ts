@@ -4,6 +4,7 @@ import type { AerodynamicsLabSeed } from "../../components/aerodynamics/useAerod
 import { densityKgM3 } from "../../domain/atmosphere";
 import { tauAtChordRatio } from "../../domain/controlEffectiveness";
 import type { AirfoilSection } from "../../domain/airfoil";
+import { elevatorReach } from "./aileronSpan";
 import { ELEVATOR_CHORD_PCT } from "./controlFields";
 import type { Geometry } from "./designFields";
 import { ENV_DIVE_RATIO } from "./envelope";
@@ -12,6 +13,7 @@ import { stallSpeed } from "./evaluate";
 import { MAX_LIFT } from "./evidenceFields";
 import { readNumber, type NumberField } from "./fields";
 import { partInertia } from "./inertia";
+import { isWing } from "./section";
 import { zeroLiftDrag } from "./sizing";
 import { FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
@@ -34,7 +36,8 @@ function elevatorOf(
   geometry: Geometry,
   seed: AerodynamicsLabSeed,
   massKg: number,
-  section: AirfoilSection | null
+  section: AirfoilSection | null,
+  parts: Part[]
 ): { elevator?: FlightStabilityRequest["elevator"]; needs: StepNeed[] } {
   const surface =
     seed.surfaces.find(({ role }) => role === "tail") ??
@@ -45,6 +48,7 @@ function elevatorOf(
         { path: "layout", label: "Layout", need: "a tailplane or foreplane" },
       ],
     };
+  const plane = geometry.surfaces.find(({ id }) => id === surface.id);
   const needs: StepNeed[] = [];
   const chordPct = valueOf(draft, ELEVATOR_CHORD_PCT);
   let effectiveness: number | null = null;
@@ -104,8 +108,9 @@ function elevatorOf(
     needs,
     elevator: {
       surfaceId: surface.id,
-      spanFraction: 1,
+      spanFraction: plane ? elevatorReach(draft, plane, parts) : 1,
       effectiveness,
+      camberedIds: seed.surfaces.map(({ id }) => id).filter((id) => isWing({ id })),
       sectionMoment: section.theory.momentCoefficientQuarterChord,
       stallSpeedMps,
       topSpeedMps,
@@ -175,7 +180,8 @@ export function stabilityInputs({
     geometry,
     seed,
     massKg,
-    section
+    section,
+    parts
   );
   return {
     needs,

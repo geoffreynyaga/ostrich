@@ -1,7 +1,13 @@
 import { boomPairs } from "./boom";
-import type { Body, Geometry, Surface } from "./designFields";
+import {
+  eachWing,
+  type Body,
+  type Geometry,
+  type Surface,
+} from "./designFields";
 import { aboveBoom, type Part } from "./equipment";
 import { bodyCutAt, cutRing, stationAt } from "./geometry";
+import { partsOn } from "./hover";
 import type { Face, Point } from "./mesh";
 import { sectionLoop, SMOOTH_SECTION } from "./section";
 import { sparBetween, sparLine, sparPlaneAxes } from "./spar";
@@ -45,6 +51,23 @@ export interface Joint {
 }
 
 const sideName = (side: number) => (side < 0 ? "left" : "right");
+
+/** Names a part of one wing, with the wing itself where there are two. */
+export const nameOn = ({ wing }: Geometry, name: string): string =>
+  !wing || wing.label === "Wing" ? name : `${wing.label}: ${name}`;
+
+/** What `build` puts into a wing, for every wing there is. */
+const inEachWing = <Item extends { name: string }>(
+  geometry: Geometry,
+  parts: Part[],
+  build: (view: Geometry, parts: Part[]) => Item[]
+): Item[] =>
+  eachWing(geometry).flatMap((view) =>
+    build(view, view.wing ? partsOn(view.wing, parts) : parts).map((item) => ({
+      ...item,
+      name: nameOn(view, item.name),
+    }))
+  );
 
 /** Where each lift boom meets the wing, left then right. */
 export function jointsOf({ wing, body }: Geometry, parts: Part[]): Joint[] {
@@ -140,8 +163,15 @@ export function sparTubes(
   });
 }
 
-/** Everything round inside the wing: spars, a rear tube and the pegs. */
-export function wingTubes(
+/** The spars and any rear tube of every wing. */
+export const wingTubes = (
+  geometry: Geometry,
+  parts: Part[],
+  outerMm: number
+): WingTube[] =>
+  inEachWing(geometry, parts, (view, on) => tubesOf(view, on, outerMm));
+
+function tubesOf(
   geometry: Geometry,
   parts: Part[],
   outerMm: number
@@ -162,7 +192,10 @@ export function wingTubes(
 }
 
 /** Pegs behind the spar that stop each wing from turning on it. */
-export function torquePegs({ wing, body, thickness }: Geometry): WingTube[] {
+export const torquePegs = (geometry: Geometry): WingTube[] =>
+  inEachWing(geometry, [], pegsOf);
+
+function pegsOf({ wing, body, thickness }: Geometry): WingTube[] {
   if (!wing?.hold || wing.hold.by === "tubes" || !body || !thickness) return [];
   const { depth, middle } = rearDepth(wing, thickness);
   const from = meetsSkin(wing, body, [REAR_SHARE, middle]);
@@ -227,7 +260,10 @@ function frameAt(body: Body, x: number): Face[] {
 }
 
 /** The frames that carry the bending of the wings around the body. */
-export function bodyFrames({ wing, body }: Geometry): Fitting[] {
+export const bodyFrames = (geometry: Geometry): Fitting[] =>
+  inEachWing(geometry, [], framesOf);
+
+function framesOf({ wing, body }: Geometry): Fitting[] {
   if (!wing || !body || wing.hold?.by !== "frames") return [];
   const { frontX, rearX } = rootReach(wing, body);
   return [
@@ -250,7 +286,12 @@ function sliceFaces(
   span: [number, number],
   side: 1 | -1
 ): Face[] {
-  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const loop = sectionLoop(
+    wing.airfoil,
+    thickness,
+    SMOOTH_SECTION,
+    wing.incidenceDeg
+  );
   const [inner, outer] = span.map((y) =>
     loop.map((on) => onSide(wingPoint(wing, on, y), side))
   );
@@ -269,7 +310,12 @@ function saddleFaces(
   thickness: number,
   { side, y, boomMm, boom: [front, rear] }: Joint
 ): Face[] | null {
-  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const loop = sectionLoop(
+    wing.airfoil,
+    thickness,
+    SMOOTH_SECTION,
+    wing.incidenceDeg
+  );
   const tail = loop.findIndex(([x]) => x === 1);
   const lower = [loop[0], ...loop.slice(tail).reverse()];
   const radius = boomMm / 2 / MM_PER_M;
@@ -347,7 +393,10 @@ function saddleFaces(
 }
 
 /** Joint pieces inside the wing, and saddles under it. */
-export function jointFittings(geometry: Geometry, parts: Part[]) {
+export const jointFittings = (geometry: Geometry, parts: Part[]): Fitting[] =>
+  inEachWing(geometry, parts, fittingsOf);
+
+function fittingsOf(geometry: Geometry, parts: Part[]): Fitting[] {
   const { wing, thickness } = geometry;
   if (!wing || !thickness) return [];
   return jointsOf(geometry, parts).flatMap((joint): Fitting[] => {

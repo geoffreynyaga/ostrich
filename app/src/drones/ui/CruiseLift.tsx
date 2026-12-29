@@ -6,8 +6,10 @@ import { GRAVITY_MPS2 } from "../../domain/constants";
 import { selectedAirfoil } from "../model/airfoil";
 import type { Geometry } from "../model/designFields";
 import { balance, equipment, setupId } from "../model/equipment";
-import { toText } from "../model/fields";
+import { MAX_LIFT } from "../model/evidenceFields";
+import { readNumber, toText } from "../model/fields";
 import type { Point } from "../model/mesh";
+import { stallOrder } from "../model/stallOrder";
 import { loadIn, solveLattice } from "../model/vortexLattice";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -37,10 +39,11 @@ export function useCruiseLift(geometry: Geometry) {
             leg.liftCoefficient
           )
         : null;
-    const cg =
+    const [cg, landingCg] = [false, true].map((landing) =>
       ok && draft.choices.equipmentSetup === setupId(draft)
-        ? balance(equipment(draft, geometry, ok, false, starts.preview))
-        : null;
+        ? balance(equipment(draft, geometry, ok, landing, starts.preview))
+        : null
+    );
 
     let curves: LiftCurve[] | null = null;
     if (lattice && load) {
@@ -66,7 +69,23 @@ export function useCruiseLift(geometry: Geometry) {
       marks.push({ at: [lattice.neutralX, 0, 0], text: "Neutral point" });
     if (cg) marks.push({ at: cg, text: "Balance" });
     const airfoil = selectedAirfoil(draft);
+    const maxLift = readNumber(draft, MAX_LIFT);
     return {
+      // The rear wing carries most with the balance point furthest aft.
+      stall:
+        lattice &&
+        cg &&
+        landingCg &&
+        maxLift.status === "ok" &&
+        airfoil.isConfirmed
+          ? stallOrder(
+              geometry,
+              lattice,
+              Math.max(cg[0], landingCg[0]),
+              maxLift.value,
+              airfoil.section!.theory.momentCoefficientQuarterChord
+            )
+          : null,
       lattice,
       load,
       angleDeg:
@@ -84,7 +103,7 @@ export function useCruiseLift(geometry: Geometry) {
 }
 
 const ROWS: Record<
-  "neutral" | "margin" | "efficiency" | "angle" | "bending",
+  "neutral" | "margin" | "efficiency" | "angle" | "bending" | "stall",
   HintSpec
 > = {
   neutral: {
@@ -107,7 +126,7 @@ const ROWS: Record<
   },
   angle: {
     label: "Angle in cruise",
-    body: "Angle of attack that carries the weight at the first cruise leg. It is measured from the line between the leading and trailing edges of the wing. A cambered airfoil lifts at zero angle, so it needs less.",
+    body: "Angle of attack that carries the weight at the first cruise leg. It is measured from the line between the leading and trailing edges of the wing. A cambered airfoil lifts at zero angle, so it needs less. On a tandem, the lift from the incidence of the front wing is taken off first.",
     formula: "Lift coefficient ÷ lift slope + zero-lift angle of the airfoil",
     cite: METHOD,
   },
@@ -117,11 +136,18 @@ const ROWS: Record<
     formula: "Σ(lift on each strip × its distance from the centreline)",
     cite: METHOD,
   },
+  stall: {
+    label: "Stalls first",
+    body: "The wing with the higher section lift coefficient stalls first. Both are given at the maximum lift coefficient, with the balance point at its furthest aft. The front wing should go first, so that the nose drops and the aircraft recovers. The elevator and the difference in Reynolds number between the wings are left out. If the rear wing goes first, move the balance point forward or make the rear wing larger.",
+    formula:
+      "front lift = (weight × (rear quarter chord − balance point) − section moments) ÷ wing spacing",
+    cite: "Gundlach, Designing Unmanned Aircraft Systems, §4.4.3",
+  },
 };
 
 /** What the lattice says about the settled dimensions. */
 export function CruiseLift({
-  cruise: { lattice, load, margin, angleDeg },
+  cruise: { lattice, load, margin, angleDeg, stall },
 }: {
   cruise: ReturnType<typeof useCruiseLift>;
 }) {
@@ -129,9 +155,19 @@ export function CruiseLift({
   const rows: [keyof typeof ROWS, string | null][] = [
     ["neutral", `${toText(lattice.neutralX * 1000, 0)} mm`],
     ["margin", margin === null ? null : `${toText(margin * 100, 1)}%`],
-    ["efficiency", toText(lattice.spanEfficiency, 3)],
+    ["efficiency", toText((load ?? lattice).spanEfficiency, 3)],
     ["angle", angleDeg === null ? null : `${toText(angleDeg, 1)}°`],
     ["bending", load && `${toText(load.rootBendingNm, 1)} N·m`],
+    ...(stall
+      ? [
+          [
+            "stall",
+            stall.frontFirst
+              ? `Front ${toText(stall.front, 2)}, rear ${toText(stall.rear, 2)}`
+              : `Rear ${toText(stall.rear, 2)}, front ${toText(stall.front, 2)}`,
+          ] as [keyof typeof ROWS, string],
+        ]
+      : []),
   ];
   return (
     <PanelSection title="Lift and stability">
@@ -142,7 +178,15 @@ export function CruiseLift({
               {ROWS[id].label}
               <Hint inputId={`lift-${id}`} spec={ROWS[id]} />
             </dt>
-            <dd className="m-0 font-medium text-ink">{value ?? "Not known"}</dd>
+            <dd
+              className={`m-0 text-right font-medium ${
+                id === "stall" && !stall?.frontFirst
+                  ? "text-accent-dark"
+                  : "text-ink"
+              }`}
+            >
+              {value ?? "Not known"}
+            </dd>
           </div>
         ))}
       </dl>

@@ -86,8 +86,9 @@ const boomLengths = (parts: Part[]) =>
 
 /** Bench thrust in newtons and arm of each lift motor. */
 const motorLoads = (arms: RotorArm[], parts: Part[]) =>
-  arms.map(({ id, armM }) => ({
+  arms.map(({ id, armM, betweenM }) => ({
     armM,
+    betweenM,
     forceN: (parts.find((part) => part.id === id)?.benchKg ?? 0) * GRAVITY_MPS2,
   }));
 
@@ -99,7 +100,7 @@ const hardestMotor = (arms: RotorArm[], parts: Part[]) =>
 
 /** The hardest bending from a motor at full bench thrust, and both tubes' mass. */
 export function boomLoad(tube: Tube, arms: RotorArm[], parts: Part[]) {
-  const { armM, forceN } = hardestMotor(arms, parts);
+  const { armM, betweenM, forceN } = hardestMotor(arms, parts);
   const momentNm = forceN * armM;
   const stressMpa = bendingMpa(tube, momentNm);
   const lengthM = boomLengths(parts).reduce((sum, length) => sum + length, 0);
@@ -108,7 +109,7 @@ export function boomLoad(tube: Tube, arms: RotorArm[], parts: Part[]) {
     momentNm,
     stressMpa,
     share: stressMpa / tube.material.strengthMpa,
-    ...endLoad(tube, forceN, armM),
+    ...endLoad(tube, forceN, armM, betweenM),
     kg: tubeKg(tube, lengthM),
   };
 }
@@ -127,8 +128,8 @@ export function boomChecks(tube: Tube, arms: RotorArm[], parts: Part[]) {
   // A lighter motor on a longer arm can use more of its movement limit.
   const moving = motorLoads(arms, parts)
     .filter(({ armM }) => armM > 0)
-    .map(({ forceN, armM }) => {
-      const end = endLoad(tube, forceN, armM);
+    .map(({ forceN, armM, betweenM }) => {
+      const end = endLoad(tube, forceN, armM, betweenM);
       const allowedMm = armM * MOVEMENT_SHARE * MM_PER_M;
       return { ...end, allowedMm, used: end.movesMm / allowedMm };
     })
@@ -169,7 +170,9 @@ export const boomEntries = ({ outerMm, wallMm, material }: Tube) => ({
 export function boomNeeds(
   parts: Part[],
   wing: Surface | null,
-  thickness: number | null
+  thickness: number | null,
+  /** The front wing of a tandem. */
+  front?: Surface
 ): string[] {
   const lifts = parts.filter(liftsInHover);
   const needs = [
@@ -182,7 +185,7 @@ export function boomNeeds(
   if (needs.length || !wing) return needs;
   if (boomPairs(parts).length < 2)
     return ["a front and a rear motor on each side"];
-  return hardestMotor(rotorArms(parts, wing), parts).armM > 0
+  return hardestMotor(rotorArms(parts, wing, front), parts).armM > 0
     ? []
     : ["lift motors that stand clear of the wing"];
 }
@@ -195,10 +198,12 @@ export function boomNeeds(
 export function suggestBooms(
   parts: Part[],
   wing: Surface | null,
-  thickness: number | null
+  thickness: number | null,
+  /** The front wing of a tandem. */
+  front?: Surface
 ): BoomOption[] {
-  if (!wing || boomNeeds(parts, wing, thickness).length) return [];
-  const arms = rotorArms(parts, wing);
+  if (!wing || boomNeeds(parts, wing, thickness, front).length) return [];
+  const arms = rotorArms(parts, wing, front);
   const longest = Math.max(...boomLengths(parts));
   const passing = SOLD_TUBES.filter(({ longestM }) => longestM >= longest)
     .map((tube) => ({ tube, check: boomChecks(tube, arms, parts) }))
@@ -228,11 +233,19 @@ export function suggestBooms(
 }
 
 /** Deepest point of the wing section where a boom passes, on the thinner side. */
-export const wingDepthMm = (parts: Part[], wing: Surface, thickness: number) =>
+export const wingDepthMm = (
+  parts: Part[],
+  wing: Surface,
+  thickness: number,
+  /** The front wing of a tandem. */
+  front?: Surface
+) =>
   Math.min(
-    ...boomPairs(parts).map(([{ point }]) => {
-      const tip = wing.stations[wing.stations.length - 1].y;
-      const { chord } = sectionAt(wing, Math.min(tip, Math.abs(point[1])));
-      return chord * thickness * MM_PER_M;
-    })
+    ...boomPairs(parts).flatMap(([{ point }]) =>
+      (front ? [wing, front] : [wing]).map((on) => {
+        const tip = on.stations[on.stations.length - 1].y;
+        const { chord } = sectionAt(on, Math.min(tip, Math.abs(point[1])));
+        return chord * thickness * MM_PER_M;
+      })
+    )
   );

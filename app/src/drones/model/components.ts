@@ -30,6 +30,12 @@ const LAYOUT_PARTS: Record<string, Component[]> = {
     { id: "foreplane", parent: "body", label: "Foreplane" },
     { id: "fin", parent: "body", label: "Fin" },
   ],
+  tandem: [
+    { id: "body", parent: null, label: "Body" },
+    { id: "wing", parent: "body", label: "Rear wing" },
+    { id: "frontWing", parent: "body", label: "Front wing" },
+    { id: "fin", parent: "body", label: "Fin" },
+  ],
   conventional: [
     { id: "body", parent: null, label: "Body" },
     { id: "wing", parent: "body", label: "Main wing" },

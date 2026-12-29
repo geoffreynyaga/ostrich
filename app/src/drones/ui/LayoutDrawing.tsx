@@ -17,6 +17,12 @@ const HALVES: Record<string, ReactNode> = {
       <path d="M0 10Q9 20 9 44V118L4 130H0" />
     </>
   ),
+  tandem: (
+    <>
+      <path fill={WING} d="M9 30L120 34V46L9 50M9 92L120 96V108L9 112" />
+      <path d="M0 10Q9 20 9 44V118L4 130H0" />
+    </>
+  ),
   conventional: (
     <>
       <path fill={WING} d="M10 50L122 55V70L10 74M7 112L42 116V127L5 128" />

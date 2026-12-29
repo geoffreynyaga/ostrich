@@ -3,6 +3,7 @@ import {
   exposedArea,
   FIN,
   FOREPLANE,
+  FRONT_WING,
   geometryOf,
   TAILPLANE,
   type Body,
@@ -48,7 +49,11 @@ import {
   ribsKg,
 } from "./ribs";
 import { lengthOf, readSpar, sparLine, sparRoom } from "./spar";
-import { sectionHeights, surfaceThickness } from "./section";
+import {
+  incidenceRise,
+  sectionHeights,
+  surfaceThickness,
+} from "./section";
 import type { Draft } from "./study";
 import { MM_PER_M, tubeKg } from "./tube";
 import { solveLattice } from "./vortexLattice";
@@ -227,14 +232,16 @@ function horizontalSurfaceExport(
   wingThickness: number
 ) {
   const [root] = surface.stations;
-  const { centre } = seatOf(surface, body);
+  const rootZMm = (seatOf(surface, body).centre + root.z) * MM_PER_M;
   const thickness = surfaceThickness(surface, wingThickness);
+  const incidenceDeg = surface.incidenceDeg ?? 0;
+  const edgeRiseMm = incidenceRise(incidenceDeg, 0) * root.chord * MM_PER_M;
   return {
-    rootLeadingEdgeMm: [root.x * MM_PER_M, 0, centre * MM_PER_M] as Point,
-    rootZMm: centre * MM_PER_M,
+    rootLeadingEdgeMm: [root.x * MM_PER_M, 0, rootZMm + edgeRiseMm] as Point,
+    rootZMm,
     thicknessShare: thickness,
     thicknessMm: thickness * root.chord * MM_PER_M,
-    incidenceDeg: 0,
+    incidenceDeg,
     twistDeg: 0,
     dihedralDeg: panelTiltsDeg(surface.stations)[0],
     tipShape: "flat" as const,
@@ -256,6 +263,7 @@ export function surfacesExport(draft: Draft, geometry: Geometry) {
   const wingSeat = seatOf(wing, body);
   const tailplane = surfaces.find(({ id }) => id === TAILPLANE.id) ?? null;
   const foreplane = surfaces.find(({ id }) => id === FOREPLANE.id) ?? null;
+  const frontWing = surfaces.find(({ id }) => id === FRONT_WING.id) ?? null;
   const fin = surfaces.find(({ id }) => id === FIN.id) ?? null;
 
   const finData = (() => {
@@ -297,6 +305,9 @@ export function surfacesExport(draft: Draft, geometry: Geometry) {
       : null,
     ...(foreplane
       ? { foreplane: horizontalSurfaceExport(foreplane, body, thickness) }
+      : {}),
+    ...(frontWing
+      ? { frontWing: horizontalSurfaceExport(frontWing, body, thickness) }
       : {}),
     fin: finData,
   };
@@ -370,6 +381,10 @@ export function ribsExport(
   };
 }
 
+/** Height of a boom's axis at `x`. */
+const boomZAt = (from: Point, to: Point, x: number) =>
+  from[2] + ((x - from[0]) / (to[0] - from[0])) * (to[2] - from[2]);
+
 function boomThroughWing(
   from: Point,
   to: Point,
@@ -382,8 +397,8 @@ function boomThroughWing(
   const { x: le, chord, z: wingZ } = stationAt(wing.stations, absY);
   const [minX, maxX] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
   if (maxX <= le || minX >= le + chord) return false;
-  const z = (from[2] + to[2]) / 2;
-  const heightsAt = sectionHeights(wing.airfoil, thickness);
+  const z = boomZAt(from, to, le + chord / 2);
+  const heightsAt = sectionHeights(wing.airfoil, thickness, wing.incidenceDeg);
   const sample = (at: number) => heightsAt(at);
   const [bottom, top] = [0.25, 0.35, 0.5].reduce(
     ([lo, hi], at) => {
@@ -401,7 +416,9 @@ export function boomsExport(
   wing: Surface,
   body: Body | null,
   thickness: number,
-  parts: Part[]
+  parts: Part[],
+  /** The front wing of a tandem. */
+  front?: Surface
 ) {
   const reading = readBoom(preview);
   if (reading.status !== "ok") return [];
@@ -429,6 +446,9 @@ export function boomsExport(
       fromCentrelineMm: absY * MM_PER_M,
       fromBodySideMm: rootSide !== null ? (absY - rootSide) * MM_PER_M : null,
       throughWing: boomThroughWing(from, to, wing, thickness),
+      ...(front && {
+        throughFrontWing: boomThroughWing(from, to, front, thickness),
+      }),
       overhangMm: frontSize ? frontSize[0] / 2 : null,
       kg: tubeKg(tube, lengthM),
     };
@@ -735,7 +755,7 @@ export function conflictsExport(
     const sparX = sparFrom[0] + t * (sparTo[0] - sparFrom[0]);
     const sparZ = sparFrom[2] + t * (sparTo[2] - sparFrom[2]);
     const [minX, maxX] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
-    const boomZ = (from[2] + to[2]) / 2;
+    const boomZ = boomZAt(from, to, sparX);
     if (
       sparX >= minX &&
       sparX <= maxX &&

@@ -4,7 +4,7 @@ import type { AeroSurfaceInput } from "../../api/aerodynamicsLab";
 import { analyzeAerodynamicsLab } from "../../compute/aerodynamicsLab";
 import type { AirfoilSection } from "../../domain/airfoil";
 import { tauAtChordRatio } from "../../domain/controlEffectiveness";
-import { aileronSpan } from "./aileronSpan";
+import { aileronSpan, elevatorReach } from "./aileronSpan";
 import { selectedAirfoil } from "./airfoil";
 import {
   AILERON_CHORD_PCT,
@@ -13,7 +13,7 @@ import {
   AILERON_OUTER_PCT,
   ELEVATOR_CHORD_PCT,
 } from "./controlFields";
-import type { Geometry, Surface } from "./designFields";
+import { foreplaneOf, hasBody, type Geometry, type Surface } from "./designFields";
 import { coordinate, type Part } from "./equipment";
 import { MAX_LIFT } from "./evidenceFields";
 import {
@@ -26,6 +26,7 @@ import {
 import { latticeShape } from "./geometry";
 import { LAYOUT } from "./layoutFields";
 import { seatOf } from "./mesh";
+import { isWing } from "./section";
 import type { StepNeed } from "./stability";
 import type { Draft } from "./study";
 import { sectionAt } from "./vortexLattice";
@@ -40,8 +41,8 @@ export const CG_TARGET: NumberField = {
   label: "CG target",
   unit: "% MAC",
   optional: true,
-  schema: z.number().min(-100).max(200),
-  hint: `Where the balance point should sit, as a share of the mean chord from its leading edge. Leave blank for ${DEFAULT_TARGET_PCT}% with a tail behind the wing. A flying wing, blended body or canard has no default, so its limits alone apply.`,
+  schema: z.number().min(-1000).max(200),
+  hint: `Where the balance point should sit, as a share of the mean chord from its leading edge. Leave blank for ${DEFAULT_TARGET_PCT}% with a tail behind the wing. A flying wing, blended body, canard or tandem has no default, so its limits alone apply.`,
 };
 
 export const cgKeys = ["cgForwardMm", "cgAftMm"] as const;
@@ -74,9 +75,13 @@ type Trim = {
   deflectionDeg: number;
   chordRatio: number;
   tau: number;
+  /** How far out it reaches, as a share of the half span. */
+  reach?: number;
   /** Shares of the half span, and the wing chord there. Set on elevons only. */
   elevon?: { inner: number; outer: number; chordM: number };
 };
+
+type TrimName = "elevator" | "foreplane" | "front wing" | "elevon";
 
 export interface CalculatedLimits {
   forwardMm: number | null;
@@ -86,24 +91,32 @@ export interface CalculatedLimits {
   marginPct: number;
   marginCite: string;
   /** The control at its limit in the forward case. */
-  trim: { name: "elevator" | "foreplane" | "elevon"; deg: number } | null;
+  trim: { name: TrimName; deg: number } | null;
 }
 
 const roleOf = (surface: Surface, wing: Surface): AeroSurfaceInput["role"] => {
   if (surface === wing) return "wing";
-  return surface.id === "foreplane" ? "foreplane" : "tail";
+  return foreplaneOf([surface]) ? "foreplane" : "tail";
 };
 
-const surfacesOf = ({ wing, surfaces, body }: Geometry): AeroSurfaceInput[] =>
+/**
+ * The wings and level tail as the shared vortex lattice takes them. It gives
+ * the first wing its angle of no lift itself, so only a front wing carries one.
+ */
+export const surfacesOf = (
+  { wing, surfaces, body }: Geometry,
+  zeroLiftAlphaDeg: number
+): AeroSurfaceInput[] =>
   [wing!, ...surfaces.filter(({ vertical }) => !vertical)].map((surface) => ({
     id: surface.id,
     label: surface.label,
     role: roleOf(surface, wing!),
     ...latticeShape(surface.stations),
-    rootZ: seatOf(surface, body).centre,
-    incidenceDeg: 0,
+    rootZ: seatOf(surface, body).centre + surface.stations[0].z,
+    incidenceDeg: surface.incidenceDeg ?? 0,
     twistDeg: 0,
-    zeroLiftAlphaDeg: 0,
+    zeroLiftAlphaDeg:
+      surface !== wing && isWing(surface) ? zeroLiftAlphaDeg : 0,
   }));
 
 interface Case {
@@ -131,7 +144,6 @@ function solve({
   trim,
   maxLift,
 }: Case): { neutralX: number; forwardX: number | null } {
-  const wing = surfaces[0];
   // Coefficients of an incompressible lattice do not depend on speed or height.
   const flow = (spanFraction?: number) =>
     analyzeAerodynamicsLab({
@@ -151,7 +163,7 @@ function solve({
           ? { surfaceId: trim.surfaceId, spanFraction }
           : undefined,
     }).baseline;
-  const level = flow(trim?.elevon?.outer ?? 1);
+  const level = flow(trim?.elevon?.outer ?? trim?.reach ?? 1);
   const { neutralX } = level;
   const { cm, clAlpha, cmAlpha, clControl, cmControl } = level.stability;
   if (
@@ -177,7 +189,7 @@ function solve({
     (section.moment *
       2 *
       level.strips
-        .filter(({ surfaceId }) => surfaceId === wing.id)
+        .filter(({ surfaceId }) => isWing({ id: surfaceId }))
         .reduce((sum, { chord, width }) => sum + chord ** 2 * width, 0)) /
     (level.referenceAreaM2 * level.referenceMacM);
   const turned = trim.tau * ((trim.deflectionDeg * Math.PI) / 180);
@@ -212,15 +224,17 @@ function trimOf(
   wing: Surface,
   surfaces: AeroSurfaceInput[],
   parts: Part[]
-): { trim: Trim | null; name: "elevator" | "foreplane" | "elevon" } {
+): { trim: Trim | null; name: TrimName } {
   const valueOr = (field: NumberField, blank: number) => {
     const reading = readNumber(draft, field);
     if (reading.status === "ok") return reading.value;
     return reading.status === "missing" ? blank : null;
   };
-  const plane = surfaces.find(({ role }) => role !== "wing");
+  const plane = geometry.surfaces.find(({ vertical }) => !vertical);
   if (plane) {
-    const name = plane.role === "foreplane" ? "foreplane" : "elevator";
+    const ahead = foreplaneOf([plane]);
+    const behindName = ahead ? "foreplane" : "elevator";
+    const name = isWing(plane) ? "front wing" : behindName;
     const pct = valueOr(ELEVATOR_CHORD_PCT, BLANK.elevatorChordPct);
     const tau = pct === null ? null : tauAtChordRatio(pct / 100);
     return {
@@ -231,9 +245,10 @@ function trimOf(
           : {
               surfaceId: plane.id,
               deflectionDeg:
-                name === "foreplane" ? ELEVATOR_DOWN_DEG : -ELEVATOR_UP_DEG,
+                ahead ? ELEVATOR_DOWN_DEG : -ELEVATOR_UP_DEG,
               chordRatio: pct / 100,
               tau,
+              reach: elevatorReach(draft, plane, parts),
             },
     };
   }
@@ -284,8 +299,10 @@ export function calculatedLimits(
     trim: null,
   };
   const { wing, mac, spanM, liftingM2 } = geometry;
-  const needsPlane = layout === "conventional" || layout === "canard";
-  const surfaces = wing ? surfacesOf(geometry) : [];
+  const section = chosenSection(draft);
+  const surfaces = wing
+    ? surfacesOf(geometry, section?.theory.zeroLiftAlphaDeg ?? 0)
+    : [];
   if (!layout)
     return {
       ...open,
@@ -296,7 +313,7 @@ export function calculatedLimits(
     !mac ||
     spanM === null ||
     liftingM2 === null ||
-    (needsPlane && surfaces.length < 2)
+    (hasBody(draft) && surfaces.length < 2)
   )
     return {
       ...open,
@@ -304,12 +321,11 @@ export function calculatedLimits(
         {
           path: "design",
           label: "Design",
-          need: wing ? "tail or foreplane dimensions" : "wing dimensions",
+          need: wing ? "tail, foreplane or front wing dimensions" : "wing dimensions",
         },
       ],
     };
 
-  const section = chosenSection(draft);
   const { trim, name } = trimOf(draft, geometry, wing, surfaces, parts);
   const lift = readNumber(draft, MAX_LIFT);
   const maxLift = lift.status === "ok" ? lift.value : null;

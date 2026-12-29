@@ -15,9 +15,9 @@ import {
 import type { Evaluation } from "./evaluate";
 import { readChoice, readText, toText } from "./fields";
 import type { Point } from "./mesh";
-import { bodyCutAt, stationAt } from "./geometry";
+import { bodyCutAt, sideArea, stationAt } from "./geometry";
 import { ENVELOPE, envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
-import { camberAt, sectionLoop, SMOOTH_SECTION } from "./section";
+import { camberAt, isWing, sectionLoop, SMOOTH_SECTION } from "./section";
 import type { Draft } from "./study";
 
 import {
@@ -52,6 +52,11 @@ import { readSpar } from "./spar";
 import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
 import { boomDrop, jointWidthMm, tubesBeside } from "./wingTubes";
 export { motorCount } from "./powerSystem";
+
+const BOOM_ROUNDS = 8;
+
+/** Payload of a tandem behind its front wing, as a share of the wing spacing. */
+const TANDEM_PAYLOAD = 0.33;
 
 export const dimensions = ["length", "width", "height"] as const;
 export const positiveMm = z.number().positive();
@@ -352,6 +357,7 @@ export function equipment(
   const root = wing.stations[0].chord;
   const half = wing.stations[wing.stations.length - 1].y;
   const foreplane = geometry.surfaces.find(({ id }) => id === FOREPLANE.id);
+  const frontWing = geometry.surfaces.find(isWing);
   const nose = body?.noseX ?? 0;
   const bay = body ? body.length : root;
   const plan = payloadPlan(draft);
@@ -470,12 +476,20 @@ export function equipment(
     0,
     body ? 0 : camberAt(wing.airfoil, fraction) * root,
   ];
+  /** Where a tandem balances, so that dropping its payload moves the balance little. */
+  const balanced = frontWing
+    ? (frontWing.stations[0].x * (1 - TANDEM_PAYLOAD) +
+        frontWing.stations[0].chord / 4 -
+        nose) /
+      bay
+    : null;
+  const payloadAt = balanced ?? 0.22;
   add(
     "battery",
     petrol ? "Lift and electronics battery" : "Main battery",
     "battery",
     "Battery",
-    centre(0.49)
+    centre(frontWing ? 0.22 : 0.49)
   );
   if (petrol) add("fuel", "Fuel tank", "fuel", "Fuel", centre(0.36));
   const wingAt = (y: number, fraction: number): Point => {
@@ -537,14 +551,14 @@ export function equipment(
         );
       }
     else {
-      const [x] = centre(0.22);
+      const [x] = centre(payloadAt);
       const under = body ? underside(body, x, length) : below * root;
       add(
         mount === "belly" ? "payloadBelly" : "payload",
         name,
         kind,
         "Payload",
-        mount === "belly" ? [x, 0, under - height / 2] : centre(0.22)
+        mount === "belly" ? [x, 0, under - height / 2] : centre(payloadAt)
       );
     }
   }
@@ -556,8 +570,8 @@ export function equipment(
     "Flight controller + GPS",
     "computer",
     "Avionics",
-    // A foreplane moves the neutral point ahead of the wing, so balance needs weight in the nose.
-    centre(foreplane ? 0.13 : 0.68),
+    // A foreplane or front wing moves the neutral point forward, so balance needs weight in the nose.
+    centre(foreplane || frontWing ? 0.13 : 0.68),
     414 / avionicsG
   );
   if (companion)
@@ -663,8 +677,15 @@ export function equipment(
     centre(0.94),
     (300 + 42 - powerboardG) / (116 + 300 + 42)
   );
+  const quarters = [wing, ...(frontWing ? [frontWing] : [])].map(
+    ({ stations }) => ({
+      x: stations[0].x + stations[0].chord / 4,
+      area: sideArea(stations),
+    })
+  );
   add("structure", "Airframe mass centre", "structure", "Structure", [
-    root / 4,
+    quarters.reduce((sum, { x, area }) => sum + x * area, 0) /
+      quarters.reduce((sum, { area }) => sum + area, 0),
     0,
     0,
   ]);
@@ -707,12 +728,18 @@ export function equipment(
     );
     const reach = radius * (1 + ROTOR_GAP);
     const inner = Math.min(half, (body?.width ?? 0) / 2 + reach);
-    const edgesAt = (y: number, fraction: number) => {
-      const beside = Math.min(half, Math.abs(y));
-      return [beside - radius, beside + radius].map(
-        (at) => wingAt(Math.min(half, Math.max(0, at)), fraction)[0]
-      );
+    const edgesAt = (y: number, fraction: number, on = wing) => {
+      const tip = on.stations[on.stations.length - 1].y;
+      const beside = Math.min(tip, Math.abs(y));
+      return [beside - radius, beside + radius].map((at) => {
+        const { x, chord } = stationAt(
+          on.stations,
+          Math.min(tip, Math.max(0, at))
+        );
+        return x + fraction * chord;
+      });
     };
+    const foremostWing = frontWing ?? wing;
     const tail = geometry.surfaces.find(({ id }) => id === TAILPLANE.id);
     const tailOutline = tail && halfSurfacePolygon(tail);
     const foreTip = foreplane
@@ -729,14 +756,15 @@ export function equipment(
             .filter(
               (part) =>
                 part.point[0] >
-                  Math.min(...edgesAt(part.point[1], 0)) - 2 * reach &&
+                  Math.min(...edgesAt(part.point[1], 0, foremostWing)) -
+                    2 * reach &&
                 Math.abs(part.point[1] - y) < reach + drawnRadius(part) - 1e-9
             )
             .map((part) => part.point[0] - (drawnSize(part)?.[0] ?? 0) / 2000)
         ) - reach;
       return Math.min(
         foremost,
-        Math.min(...edgesAt(y, 0)) - reach,
+        Math.min(...edgesAt(y, 0, foremostWing)) - reach,
         // Balances the hover, as the centre of gravity is ahead of the wing.
         foreplane ? foreRear + reach : Infinity
       );
@@ -824,6 +852,27 @@ export function equipment(
     const forward = [0, 2].map((i) => entered(frontId(i), "x", suggestedFront));
     const squareY =
       Math.abs(rearward[0] + rearward[1] - forward[0] - forward[1]) / 4;
+    /** Height of a boom at `x`, on the straight line past each wing it meets. */
+    const boomHeight = (y: number, x: number) => {
+      const passing = (on: Surface, slope: number) => {
+        const tip = on.stations[on.stations.length - 1].y;
+        const at = stationAt(on.stations, Math.min(tip, y));
+        const drop =
+          mounted === "under" && geometry.thickness
+            ? boomDrop(on, geometry.thickness, y, boomMm ?? 0, slope)
+            : 0;
+        return { x: at.x + at.chord / 2, z: at.z - drop };
+      };
+      if (!frontWing) return passing(wing, 0).z;
+      // The room below each wing depends on the slope, so the two settle together.
+      let slope = 0;
+      for (let round = 0; round < BOOM_ROUNDS; round++) {
+        const [rear, front] = [wing, frontWing].map((on) => passing(on, slope));
+        slope = (rear.z - front.z) / (rear.x - front.x);
+      }
+      const rear = passing(wing, slope);
+      return rear.z + (x - rear.x) * slope;
+    };
     const carried = {
       boomMm,
       boomMaterial,
@@ -843,11 +892,7 @@ export function equipment(
         ? [suggestedFront, suggestedRear]
         : boomSpanAt(beside);
       const x = inFront ? frontX : rearX;
-      const boomZ =
-        wingAt(beside, 0)[2] -
-        (mounted === "under" && geometry.thickness
-          ? boomDrop(wing, geometry.thickness, beside, boomMm ?? 0)
-          : 0);
+      const boomZ = boomHeight(beside, x);
       if (tilts && inFront) {
         add(
           frontId(i),

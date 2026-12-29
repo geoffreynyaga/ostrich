@@ -45,6 +45,7 @@ import {
   DIHEDRAL,
   FIN,
   FOREPLANE,
+  FRONT_WING,
   OUTER_DIHEDRAL,
   OUTER_SWEEP,
   OUTLINE,
@@ -149,6 +150,8 @@ const ids = (surface: typeof FIN) =>
     surface.tip,
     surface.sweep,
     surface.position,
+    ...(surface.drop ? [surface.drop] : []),
+    ...(surface.incidence ? [surface.incidence] : []),
   ].map(({ id }) => id);
 const each = (keys: string[], when: string) =>
   Object.fromEntries(keys.map((key) => [key, when]));
@@ -190,11 +193,12 @@ export const WHEN: Record<string, string> = {
       ...ids(FIN),
       WING_HOLD.id,
     ],
-    "layout is conventional or canard"
+    "layout is conventional, canard or tandem"
   ),
   [BODY_SECTIONS.id]: "bodyShape is sections",
   ...each(ids(TAILPLANE), "layout is conventional"),
   ...each(ids(FOREPLANE), "layout is canard"),
+  ...each(ids(FRONT_WING), "layout is tandem"),
   [PROPULSION_SHARE.id]: NO_KIT,
   ...each(
     [SPECIFIC_ENERGY.id, PACK_POWER.id],
@@ -247,7 +251,7 @@ export const WHEN: Record<string, string> = {
   [COST_LIFT.id]: "lift is separate or tilt",
   ...each(
     RUDDER_FIELDS.map(({ id }) => id),
-    "layout is conventional or canard, and lift is not tail-sitter"
+    "layout is conventional, canard or tandem, and lift is not tail-sitter"
   ),
 };
 
@@ -372,6 +376,8 @@ const surfaceFields = (surface: typeof FIN) => [
   surface.tip,
   surface.sweep,
   surface.position,
+  ...(surface.drop ? [surface.drop] : []),
+  ...(surface.incidence ? [surface.incidence] : []),
 ];
 
 /** Every entry the app reads, in the order it is worth settling them. */
@@ -461,6 +467,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       BODY_SECTIONS,
       ...surfaceFields(TAILPLANE),
       ...surfaceFields(FOREPLANE),
+      ...surfaceFields(FRONT_WING),
       ...surfaceFields(FIN),
     ].map(entryOf),
   },
@@ -648,6 +655,10 @@ export const DERIVED_FIELDS: [string, string][] = [
     "Present on canard layouts with the same fields as `tailplane`.",
   ],
   [
+    "frontWing",
+    "Present on tandem layouts with the same fields as `tailplane`. `wing` is then the rear wing.",
+  ],
+  [
     "fin",
     "Fin `rootLeadingEdgeMm`, `baseZMm`, `tipZMm`, `footZMm`, `thicknessShare`, `thicknessMm`, `tipShape` and `basis` (or `null`).",
   ],
@@ -660,6 +671,14 @@ export const DERIVED_FIELDS: [string, string][] = [
     "Wing ribs: `formula`, `eachSideY`, `thicknessMm`, `material`, `outline`, `skinAllowanceMm`, `sparHoleMm`, `sparHoleClearanceMm`, `kg` and `boomRibIndexes` (or `null`).",
   ],
   [
+    "frontSpar",
+    "Present on tandem layouts, for the front wing, with the same fields as `spar`.",
+  ],
+  [
+    "frontRibs",
+    "Present on tandem layouts, for the front wing, with the same fields as `ribs`.",
+  ],
+  [
     "tailRibs",
     "Rib sets for the tailplane, foreplane and fin (`on`, `bothSides`, `places`, `thicknessMm`, `material`, `formula`, `estimated`).",
   ],
@@ -669,7 +688,7 @@ export const DERIVED_FIELDS: [string, string][] = [
   ],
   [
     "booms",
-    "Lift booms: `from`, `to`, `outerMm`, `wallMm`, `material`, `lengthMm`, `fromCentrelineMm`, `fromBodySideMm`, `throughWing`, `overhangMm` and `kg`.",
+    "Lift booms: `from`, `to`, `outerMm`, `wallMm`, `material`, `lengthMm`, `fromCentrelineMm`, `fromBodySideMm`, `throughWing`, `throughFrontWing` on tandem layouts, `overhangMm` and `kg`.",
   ],
   [
     "landingGear",
@@ -689,7 +708,7 @@ export const DERIVED_FIELDS: [string, string][] = [
   ],
   [
     "clearancesMm",
-    "`liftPropeller` minimum horizontal clearances to `wing`, `body` and `tail` (or `null`).",
+    "`liftPropeller` minimum horizontal clearances to `wing`, `body` and `tail`, and to `frontWing` on tandem layouts (or `null`).",
   ],
   [
     "conflicts",

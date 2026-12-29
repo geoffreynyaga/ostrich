@@ -1,10 +1,7 @@
 import { useAtomValue } from "jotai";
 import { useMemo } from "react";
 
-import type {
-  AeroSurfaceInput,
-  VerticalTailInput,
-} from "../../api/aerodynamicsLab";
+import type { VerticalTailInput } from "../../api/aerodynamicsLab";
 import type { AerodynamicsLabSeed } from "../../components/aerodynamics/useAerodynamicsLab";
 import { selectedAirfoil } from "../model/airfoil";
 import { ALTITUDE_UNIT, altitudeProfile } from "../model/altitudeFields";
@@ -14,11 +11,11 @@ import {
   hasBreak,
   OUTER_DIHEDRAL,
 } from "../model/designFields";
+import { surfacesOf } from "../model/balanceLimits";
 import { balance, equipment, setupId } from "../model/equipment";
 import { readChoice, readNumber } from "../model/fields";
 import {
   areaHeight,
-  latticeShape,
   meanChord,
   sideArea,
 } from "../model/geometry";
@@ -26,7 +23,7 @@ import { LAYOUT } from "../model/layoutFields";
 import { seatOf } from "../model/mesh";
 import { problemWith } from "../model/requirements";
 import { CRUISE_SPEED } from "../model/sizingFields";
-import { solveLattice } from "../model/vortexLattice";
+import { angleFor, solveLattice } from "../model/vortexLattice";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 
@@ -66,8 +63,10 @@ export function useAerodynamicsSeed() {
     if (hasBreak(draft) && problemWith(draft, OUTER_DIHEDRAL)) {
       designMissing.push("outer wing dihedral");
     }
-    if (layout === "canard" && !geometry.liftingM2) {
-      designMissing.push("foreplane dimensions");
+    if (geometry.wing && !geometry.liftingM2) {
+      designMissing.push(
+        layout === "tandem" ? "front wing dimensions" : "foreplane dimensions"
+      );
     }
     if (designMissing.length > 0) {
       gaps.push({
@@ -153,32 +152,7 @@ export function useAerodynamicsSeed() {
     }
     const { zeroLiftAlphaDeg } = section.theory;
 
-    const surfaces: AeroSurfaceInput[] = [
-      {
-        id: geometry.wing.id,
-        label: geometry.wing.label,
-        role: "wing",
-        ...latticeShape(geometry.wing.stations),
-        rootZ: seatOf(geometry.wing, geometry.body).centre,
-        incidenceDeg: 0,
-        twistDeg: 0,
-        zeroLiftAlphaDeg: 0,
-      },
-      ...geometry.surfaces
-        .filter((s) => !s.vertical)
-        .map(
-          (s): AeroSurfaceInput => ({
-            id: s.id,
-            label: s.label,
-            role: s.id === "foreplane" ? "foreplane" : "tail",
-            ...latticeShape(s.stations),
-            rootZ: seatOf(s, geometry.body).centre,
-            incidenceDeg: 0,
-            twistDeg: 0,
-            zeroLiftAlphaDeg: 0,
-          })
-        ),
-    ];
+    const surfaces = surfacesOf(geometry, zeroLiftAlphaDeg);
 
     let verticalTail: VerticalTailInput | undefined;
     const fin = geometry.surfaces.find((s) => s.vertical);
@@ -203,7 +177,7 @@ export function useAerodynamicsSeed() {
     let initialAlphaDeg = 0;
     if (cruiseLeg && baseLattice && baseLattice.liftSlope > 0) {
       const trimAlpha =
-        (cruiseLeg.liftCoefficient / baseLattice.liftSlope) * (180 / Math.PI) +
+        angleFor(baseLattice, cruiseLeg.liftCoefficient) * (180 / Math.PI) +
         zeroLiftAlphaDeg;
       if (Number.isFinite(trimAlpha)) {
         initialAlphaDeg = Math.max(-6, Math.min(14, trimAlpha));

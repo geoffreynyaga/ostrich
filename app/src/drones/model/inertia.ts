@@ -3,6 +3,7 @@ import { exposedArea, type Geometry } from "./designFields";
 import type { Part } from "./equipment";
 import { bodyWettedArea } from "./geometry";
 import { normalOf, partFaces, type Face, type Point } from "./mesh";
+import { isWing } from "./section";
 
 /**
  * Airframe weight per unit area: exposed planform for the wing and tails,
@@ -44,10 +45,10 @@ function airframe(
   const { wing, surfaces, body } = geometry;
   const share = (id: string) => {
     if (id === "body") return WEIGHT_PER_AREA.body * bodyWettedArea(body!);
-    const isWing = id === wing?.id;
-    const surface = isWing ? wing : surfaces.find((part) => part.id === id)!;
+    const surface = [wing!, ...surfaces].find((part) => part.id === id)!;
     return (
-      WEIGHT_PER_AREA[isWing ? "wing" : "tail"] * exposedArea(surface, body)
+      WEIGHT_PER_AREA[isWing(surface) ? "wing" : "tail"] *
+      exposedArea(surface, body)
     );
   };
   const spread = partFaces(geometry, thickness).flatMap(({ id, faces }) => {
