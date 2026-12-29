@@ -1,1 +1,1 @@
-export { downloadJson } from "../../components/download";
+export { downloadFile, downloadJson } from "../../components/download";

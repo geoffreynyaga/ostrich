@@ -268,3 +268,14 @@ test("plan guides distinguish the gap from the root position and show hidden ove
   await user.type(input, "0.3{Enter}");
   expect(screen.queryByText(/tailplane overlaps the wing/)).toBeNull();
 });
+
+test("the photo view offers its places and a picture to keep", async () => {
+  const user = userEvent.setup();
+  renderDrones("/design", testStudy(RECTANGLE));
+  await user.click(await screen.findByRole("button", { name: "Photo" }));
+  const clouds = screen.getByRole("button", { name: "Clouds" });
+  await user.click(clouds);
+  expect(clouds).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Save picture" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Dimensions" })).toBeNull();
+});
