@@ -199,6 +199,8 @@ export function solveLattice(
     for (let i = 1; i < edges.length; i++) {
       const [inner, outer] = [edges[i - 1], edges[i]];
       if (outer > tipOf(surface) + 1e-9) break;
+      // Two halves that do not meet have nothing between them.
+      if (outer <= surface.stations[0].y + 1e-9) continue;
       const y = controls[i - 1];
       const tilt = tiltAt(surface.stations, y);
       strips.push({

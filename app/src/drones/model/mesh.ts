@@ -182,7 +182,12 @@ function surfaceFaces(
           ),
       ];
     }
-    if (!vertical) return [...skin(rings), cap];
+    if (!vertical)
+      return [
+        ...skin(rings),
+        cap,
+        ...(root.y > 0 ? [outward(rings[0], average(last))] : []),
+      ];
     // The fin carries on down into the body, where the body hides it.
     const foot = rings[0].map(([x, y]): Point => [x, y, centre]);
     return [...skin(base > centre ? [foot, ...rings] : rings), cap];
@@ -289,7 +294,7 @@ export function outlinesOf({ wing, surfaces, body }: Geometry): Point[][] {
           .map(({ x, y, z, chord }) => at(x + chord, y, z, side))
           .reverse(),
       ];
-      return vertical
+      return vertical || stations[0].y > 0
         ? sidesOf(part).map(edge)
         : [[...edge(1), ...edge(-1).reverse()]];
     });

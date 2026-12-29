@@ -455,10 +455,20 @@ export const VTAIL = surface(
   false,
   {
     span: "Tip to tip, measured flat as seen from above.",
-    root: "On the centreline, where the two halves meet.",
-    tip: "At the outer end. On an inverted V-tail this end sits on the boom.",
+    root: "On the centreline, where the two halves meet. Leaning tails have it at the top.",
+    tip: "At the outer end. On an inverted V-tail and on leaning tails this end sits on the boom.",
   },
   TAILPLANE.id
+);
+export const VTAIL_GAP = number(
+  "vTailGap",
+  "Gap between the tails",
+  "%",
+  z
+    .number()
+    .positive("Enter a gap above zero, or choose an inverted V-tail.")
+    .lt(100, "Enter a gap below 100, so the tails lean towards each other."),
+  "Space between the tops of the two leaning tails, as a share of the distance between the booms."
 );
 export const VTAIL_ANGLE = number(
   "vTailAngle",
@@ -596,6 +606,7 @@ export function designGroups(draft: Draft): FieldGroup[] {
         tip,
         sweep,
         ...(vee ? [VTAIL_ANGLE] : []),
+        ...(tailOf(draft) === "leaning" ? [VTAIL_GAP] : []),
         position,
       ],
     });
@@ -612,7 +623,7 @@ export interface Surface {
   vertical: boolean;
   /** Name of its section, which has a thickness of its own. */
   airfoil: string;
-  /** Root to tip along one side, or up the fin. */
+  /** Root to tip along one side, or up the fin. Leaning tails start off the centreline. */
   stations: Station[];
   /** Height of its root above the wing root, when the body does not set it. */
   seatZ?: number;
@@ -752,6 +763,7 @@ function boomedTail(
   all: (...fields: NumberField[]) => number[] | null
 ): Required<Pick<Geometry, "surfaces" | "booms">> | null {
   const vee = isVee(draft);
+  const leaning = tailOf(draft) === "leaning";
   const part = vee ? VTAIL : BOOM_FIN;
   const share = readNumber(draft, FIN_BELOW);
   if (!vee && share.status !== "ok" && share.status !== "missing") return null;
@@ -761,10 +773,11 @@ function boomedTail(
     part.tip,
     part.sweep,
     part.position,
-    vee ? VTAIL_ANGLE : part.span
+    vee ? VTAIL_ANGLE : part.span,
+    ...(leaning ? [VTAIL_GAP] : [])
   );
   if (!values) return null;
-  const [spacing, root, tip, sweep, position, size] = values;
+  const [spacing, root, tip, sweep, position, size, gapPct = 0] = values;
   const y = spacing / 2;
   const below = share.status === "ok" ? (size * share.value) / 100 : 0;
   const reading = readBoom(draft);
@@ -784,13 +797,13 @@ function boomedTail(
   const surfaces: Surface[] = [];
   let end: Station;
   if (vee) {
-    const stations = stationsOf(start, [
+    const stations = stationsOf({ ...start, y: (y * gapPct) / 100 }, [
       { y, chord: tip, sweepDeg: sweep, dihedralDeg: -size },
     ]);
     end = stations[1];
     surfaces.push({
       id: VTAIL.id,
-      label: "Inverted V-tail",
+      label: leaning ? "Leaning tail" : "Inverted V-tail",
       vertical: false,
       airfoil: TAIL_AIRFOIL,
       stations,

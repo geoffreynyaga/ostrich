@@ -52,6 +52,7 @@ const TAIL_PARTS: Record<Tail, Component[] | null> = {
     { id: "tailplane", parent: "fin", label: "Tailplane" },
   ],
   "inverted-v": [{ ...V_TAIL, parent: "booms", label: "Inverted V-tail" }],
+  leaning: [{ ...V_TAIL, parent: "booms", label: "Leaning tails" }],
 };
 
 /** The parts the chosen layout, launch and landing call for. */

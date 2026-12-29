@@ -274,7 +274,7 @@ export function ribPlan(
     };
   const half = thicknessMm / 2 / MM_PER_M;
   const tip = stations[stations.length - 1].y - half;
-  const side = (body ? bodySide(body, stations[0]) : 0) + half;
+  const side = (body ? bodySide(body, stations[0]) : stations[0].y) + half;
   if (tip <= side + EPS)
     return {
       status: "invalid",

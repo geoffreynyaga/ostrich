@@ -107,7 +107,8 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   u: U-tail. On two booms, tailplane low.
         //   inverted-u: Inverted U-tail. On two booms, tailplane on top.
         //   inverted-v: Inverted V-tail. On two booms, joined at the top.
-        // "tail": "body | v | u | inverted-u | inverted-v",
+        //   leaning: Leaning tails. On two booms, not joined.
+        // "tail": "body | v | u | inverted-u | inverted-v | leaning",
         // Vertical lift arrangement. Needed when launch is vtol. What holds the aircraft up before the wing does. VTOL alone does not say this, and each arrangement passes through a different transition to cruise.
         //   separate: Separate lift rotors. Lift rotors stop in cruise.
         //   tilt: Tilting front rotors. The front pair lifts, then tilts to push. The rear pair only lifts.
@@ -340,7 +341,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "finSweep": "0",
         // Fin position, m. Needed when layout is canard, or layout is conventional and tail is left out or body. How far its root leading edge is behind the wing root leading edge.
         "finPosition": "1.028075",
-        // Distance between booms, m (above 0). Needed when tail is u, inverted-u or inverted-v. From the middle of one boom to the middle of the other. The fins, the tailplane and any lift motors all follow it, so they always line up. It has to leave room for the body and the propeller.
+        // Distance between booms, m (above 0). Needed when tail is u, inverted-u, inverted-v or leaning. From the middle of one boom to the middle of the other. The fins, the tailplane and any lift motors all follow it, so they always line up. It has to leave room for the body and the propeller.
         //   Usual: 1.1 times the propeller diameter or more.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables 11.8 to 11.17.
         // "boomSpacing": "m",
@@ -358,21 +359,23 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "boomFinBelow": "%",
         // V-tail span, m (above 0). Needed when tail is v. Tip to tip, measured flat as seen from above.
         // "vTailSpan": "m",
-        // V-tail root chord, m (above 0). Needed when tail is v or inverted-v. On the centreline, where the two halves meet.
+        // V-tail root chord, m (above 0). Needed when tail is v, inverted-v or leaning. On the centreline, where the two halves meet. Leaning tails have it at the top.
         // "vTailRoot": "m",
-        // V-tail tip chord, m (above 0). Needed when tail is v or inverted-v. At the outer end. On an inverted V-tail this end sits on the boom.
+        // V-tail tip chord, m (above 0). Needed when tail is v, inverted-v or leaning. At the outer end. On an inverted V-tail and on leaning tails this end sits on the boom.
         // "vTailTip": "m",
-        // V-tail sweep, degrees (above -90, below 90). Needed when tail is v or inverted-v. Leading-edge sweep, positive backwards.
+        // V-tail sweep, degrees (above -90, below 90). Needed when tail is v, inverted-v or leaning. Leading-edge sweep, positive backwards.
         // "vTailSweep": "degrees",
-        // V-tail position, m. Needed when tail is v or inverted-v. How far its root leading edge is behind the wing root leading edge.
+        // V-tail position, m. Needed when tail is v, inverted-v or leaning. How far its root leading edge is behind the wing root leading edge.
         // "vTailPosition": "m",
-        // V-tail angle, degrees (above 0, below 90). Needed when tail is v or inverted-v. Slope of each half from level. A steeper V does more of the work of a fin and less of the work of a tailplane.
+        // V-tail angle, degrees (above 0, below 90). Needed when tail is v, inverted-v or leaning. Slope of each half from level. A steeper V does more of the work of a fin and less of the work of a tailplane.
         //   Usual: Near 45.
         //   Source: Angle whose tangent is the square root of fin area over tailplane area, Raymer, Aircraft Design, 6th ed., page 160.
         // "vTailAngle": "degrees",
+        // Gap between the tails, % (above 0, below 100). Needed when tail is leaning. Space between the tops of the two leaning tails, as a share of the distance between the booms.
+        // "vTailGap": "%",
 
         // ----- Motors, battery and equipment -----
-        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2, or as 1 when tail is u, inverted-u or inverted-v. One goes on the body, at the end that engineMount names, and two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.
+        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2, or as 1 when tail is u, inverted-u, inverted-v or leaning. One goes on the body, at the end that engineMount names, and two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.
         "motorCount": "1",
         // Matched motor, propeller, controller and battery, from the table under Power systems.
         //   Ignored when propulsionType is reciprocating.
@@ -408,22 +411,22 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   tube: One tube through the body. The spar runs through, with a peg behind it.
         //   tubes: Two tubes through the body. Common on small foam aircraft.
         "wingHold": "frames",
-        // Parts in each wing. Needed when lift is separate or tilt, or tail is u, inverted-u or inverted-v. Two parts are shorter to carry, and to mould or print, and they meet at the lift boom. The joint adds mass and has to pass the bending on. No span is known above which a wing has to be split, so go by your transport case and the size of your mould or printer.
+        // Parts in each wing. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Two parts are shorter to carry, and to mould or print, and they meet at the lift boom. The joint adds mass and has to pass the bending on. No span is known above which a wing has to be split, so go by your transport case and the size of your mould or printer.
         //   one: One part. Body to tip.
         //   two: An inner and an outer part. They join at the lift boom.
         "wingParts": "two",
-        // Boom meets the wing. Needed when lift is separate or tilt, or tail is u, inverted-u or inverted-v. A boom inside the wing takes the place of the spar there, so the spar stops on each side of it and a joint piece carries the load around. A boom under the wing leaves the spar whole, and the lift motors sit lower.
+        // Boom meets the wing. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. A boom inside the wing takes the place of the spar there, so the spar stops on each side of it and a joint piece carries the load around. A boom under the wing leaves the spar whole, and the lift motors sit lower.
         //   between: Between the two parts. Inside a wing-shaped joint piece.
         //   under: Under the wing. Clamped in a saddle.
         "boomMount": "between",
-        // Boom material. Needed when lift is separate or tilt, or tail is u, inverted-u or inverted-v. What the two tubes that carry the lift motors or the tail are made of. It sets their stiffness, strength and mass.
+        // Boom material. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. What the two tubes that carry the lift motors or the tail are made of. It sets their stiffness, strength and mass.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
         "boomMaterial": "carbon",
-        // Boom outside diameter, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u or inverted-v. Each tube runs from the front lift motor to the rear one on its side, and on to a tail that stands on booms. Without lift motors it starts at the wing. A wider tube bends far less for the same mass.
+        // Boom outside diameter, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Each tube runs from the front lift motor to the rear one on its side, and on to a tail that stands on booms. Without lift motors it starts at the wing. A wider tube bends far less for the same mass.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
         "boomOuter": "25",
-        // Boom wall thickness, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u or inverted-v. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
+        // Boom wall thickness, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
         //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
         "boomWall": "1.4",

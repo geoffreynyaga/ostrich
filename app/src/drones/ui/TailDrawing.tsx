@@ -12,6 +12,7 @@ const TAILS: Record<string, ReactNode> = {
   u: <path d={`M0 ${LOW}H${OUT}V${HIGH}`} />,
   "inverted-u": <path d={`M0 ${HIGH}H${OUT}V${LOW}`} />,
   "inverted-v": <path d={`M0 ${HIGH}L${OUT} ${LOW}`} />,
+  leaning: <path d={`M16 ${HIGH + 8}L${OUT} ${LOW}`} />,
 };
 
 /** Each kind of tail from behind. The proportions are not a design. */
