@@ -3,6 +3,7 @@ import { controlPlan, type ControlSurface } from "../model/controlSurfaces";
 import {
   BODY,
   BOOM_SPACING,
+  FIN,
   FOREPLANE,
   ROOT_CHORD,
   SPAN,
@@ -340,7 +341,7 @@ export function DesignFigure({
   const { body, booms } = geometry;
   // A tail on two booms is placed by the foot of its fins.
   const placed =
-    (booms && geometry.surfaces.find((part) => part.pairY)) ?? plane;
+    (booms && geometry.surfaces.find(({ id }) => id === FIN.id)) ?? plane;
   const root = wing.stations[0];
   const edge = across(half);
   const reference = gapMode ? root.chord : 0;

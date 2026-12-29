@@ -270,10 +270,28 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "panel3Dihedral": "degrees",
         // Fourth panel dihedral, degrees (above -90, below 90). Needed when outline is four, or layout is bwb and blendedOutline is four. Upward tilt from level of the panel outside this break. Leave it blank to keep the angle of the panel inside it. A different angle bends the spar at the break, so the two parts need an angled joiner there.
         // "panel4Dihedral": "degrees",
+        // Wing tip. Winglets lower the drag that comes with lift, most at low speed and with a short wing. They add skin, weight and bending in the wing, and only the skin is counted here. Set at the wrong angle to the air they save nothing. For tips that lean outwards, use another wing panel with a steep dihedral. Raymer, Aircraft Design, 6th ed., sections 7.8 and 12.6.
+        //   plain: Plain. Cut off square.
+        //   winglets: Winglets. Upright at each tip.
+        // "wingTip": "plain | winglets",
+        // Winglet height, m (above 0). Needed when wingTip is winglets. From the wing tip up. It raises the aspect ratio A that sets the drag from lift to A x (1 + height / span)^2, which holds for a well shaped winglet.
+        //   Usual: The tip chord of the wing or more.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 7.8 and Eq. 12.11.
+        // "wingletHeight": "m",
+        // Winglet root chord, % (above 0, up to 100). Needed when wingTip is winglets. Depth of the winglet where it meets the wing, as a share of the tip chord. Both end at the same trailing edge.
+        //   Usual: 70, which starts it at the thickest part of the wing section.
+        //   Source: Raymer, Aircraft Design, 6th ed., Fig. 7.34.
+        // "wingletRoot": "%",
+        // Winglet tip chord, % (above 0). Needed when wingTip is winglets. Depth at the top of the winglet, as a share of its root chord.
+        // "wingletTip": "%",
+        // Winglet sweep, degrees (above -90, below 90). Needed when wingTip is winglets. Leading-edge sweep, positive backwards.
+        //   Usual: About the same as the wing.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 7.8.
+        // "wingletSweep": "degrees",
         // Airfoil. Shape of the wing section. Section thickness makes it thicker or thinner and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
         //   clark-y, or a NACA 4- or 5-digit number such as 4412 or 23112.
         "airfoilDesignation": "clark-y",
-        // Section thickness, % (above 0, below 100). Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
+        // Section thickness, % (above 0, below 100). Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane, fin and winglets use a symmetric NACA 0012 section (12% thickness).
         "thickness": "15",
         // Body shape. Needed when layout is conventional or canard. Cross-sections give the body a nose, flat sides and a tail, which packs square equipment better than an ellipse.
         //   sections: Cross-sections. Rounded boxes from nose to tail.
@@ -753,7 +771,7 @@ When a person exports a study from Ostrich, the JSON file includes a top-level `
 | axes | Origin at the wing root leading edge; X points aft, Y right and Z up. |
 | terms | Short definitions for `stations`, `sections`, `ribs`, `controls`, `parts` and `airfoils`. |
 | estimates | Unconfirmed values used to draw the aircraft (`id`, `label`, `value`, `unit`, `basis`). |
-| geometry | Planform geometry of the wing, body and tail surfaces, plus `mac`, `areaM2`, `spanM`, `wettedM2` and `thickness`. |
+| geometry | Planform geometry of the wing, body, tail surfaces and any winglets, plus `mac`, `areaM2`, `spanM`, `wettedM2` and `thickness`. |
 | airfoils | Airfoil section `coordinates` as `[x, z]` chord fractions (upper surface then lower), scaled to thickness. |
 | body | Body `sectionShape`, `interpolation`, `noseEnd`, `tailEnd`, `volumeM3`, `wettedM2`, `sections` and 40 interpolated `cuts` in mm, and `tailBoom` (or `null`). |
 | wing | `rootLeadingEdgeMm`, `mount` (`high`, `mid` or `low`), `bodySideYMm`, `exposedAreaM2`, `centreSection`, `quarterChordXMm`, `incidenceDeg`, `twistDeg` and `tipShape`. |

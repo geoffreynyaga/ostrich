@@ -25,6 +25,7 @@ import { LAYOUT } from "../model/layoutFields";
 import { seatOf } from "../model/mesh";
 import { problemWith } from "../model/requirements";
 import { CRUISE_SPEED } from "../model/sizingFields";
+import { isVee } from "../model/tail";
 import { solveLattice } from "../model/vortexLattice";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -181,7 +182,8 @@ export function useAerodynamicsSeed() {
 
     let verticalTail: VerticalTailInput | undefined;
     const fin = geometry.surfaces.find((s) => s.vertical);
-    if (fin && geometry.mac) {
+    // Winglets alone would leave out what a V-tail adds.
+    if (fin && !isVee(draft) && geometry.mac) {
       const height = fin.stations[fin.stations.length - 1].y;
       const oneFinM2 = sideArea(fin.stations);
       const { x, chord } = meanChord(fin.stations);
