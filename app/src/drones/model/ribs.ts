@@ -3,7 +3,7 @@ import { z } from "zod";
 import { boomPairs } from "./boom";
 import type { Body, Geometry, Surface, TailBooms } from "./designFields";
 import type { Part } from "./equipment";
-import { liftsInHover } from "./hover";
+import { liftsInHover, partsOn } from "./hover";
 import {
   readChoice,
   readNumber,
@@ -16,7 +16,12 @@ import { bodyWidthAt, sideArea, stationAt, type Station } from "./geometry";
 import { coveringOf } from "./materials";
 import { MATERIAL_ID } from "./layoutFields";
 import { seatOf, sidesOf, type Face, type Point } from "./mesh";
-import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
+import {
+  isWing,
+  sectionLoop,
+  SMOOTH_SECTION,
+  surfaceThickness,
+} from "./section";
 import { readSpar, sparFitsAt, sparPlaneAxes } from "./spar";
 import type { Draft } from "./study";
 import { MM_PER_M, TUBE_MATERIALS } from "./tube";
@@ -425,12 +430,12 @@ export function ribSets(
     if (!on) return [];
     const formula = ribCount(on);
     const hinged = controls.find((control) => control.on.id === on.id);
-    if (on.id === "wing")
+    if (isWing(on))
       return [
         {
           on,
           formula,
-          plan: ribPlan(on, body, parts, ribs, hinged, booms),
+          plan: ribPlan(on, body, partsOn(on, parts), ribs, hinged, booms),
         },
       ];
     const gapMm = foam
@@ -460,7 +465,8 @@ function outlineAt(
   return sectionLoop(
     on.airfoil,
     surfaceThickness(on, thickness),
-    SMOOTH_SECTION
+    SMOOTH_SECTION,
+    on.incidenceDeg
   ).map(([along, up]): Point =>
     on.vertical
       ? [x + along * chord, side * (on.pairY ?? 0) + up * chord, base + y]
@@ -535,7 +541,7 @@ export function ribsKg(
   const area = places.reduce((sum, y) => {
     const cutout =
       spar.status === "ok" &&
-      on.id === "wing" &&
+      isWing(on) &&
       ribHasSparHole(on, thickness, y, thicknessMm, spar.tube.outerMm)
         ? (Math.PI / 4) *
           (spar.tube.outerMm / MM_PER_M) ** 2 *

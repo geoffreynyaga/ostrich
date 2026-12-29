@@ -1,4 +1,4 @@
-import { aileronSpan, boomBands, spansMeet } from "./aileronSpan";
+import { aileronSpan, boomBands, elevatorReach, spansMeet } from "./aileronSpan";
 import {
   AILERON_CHORD_PCT,
   AILERON_INNER_PCT,
@@ -25,7 +25,13 @@ import { readNumber, toText, type NumberField } from "./fields";
 import { bendsOf, stationAt } from "./geometry";
 import { seatOf, sidesOf, type Point } from "./mesh";
 import { bodySide } from "./ribs";
-import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
+import {
+  isWing,
+  incidenceRise,
+  sectionLoop,
+  SMOOTH_SECTION,
+  surfaceThickness,
+} from "./section";
 import type { Draft } from "./study";
 import { isVee, onBooms } from "./tail";
 import { MM_PER_M } from "./tube";
@@ -78,9 +84,10 @@ function surfaceOn(
   const at = (y: number): Point => {
     const { x, chord, z } = stationAt(on.stations, y);
     const aft = x + share * chord;
+    const rise = incidenceRise(on.incidenceDeg ?? 0, share) * chord;
     return on.vertical
       ? [aft, on.pairY ?? 0, base + y]
-      : [aft, y, centre + z];
+      : [aft, y, centre + z + rise];
   };
   const inMm = (measure: (y: number) => number) =>
     ends.map((y) => measure(y) * MM_PER_M) as [number, number];
@@ -150,13 +157,19 @@ export function controlSurfaces(
       ...surfaceOn(
         tail,
         body,
-        [coveredTo(tail, body), tail.stations[tail.stations.length - 1].y],
+        [
+          coveredTo(tail, body),
+          tail.stations[tail.stations.length - 1].y *
+            elevatorReach(draft, tail, parts),
+        ],
         numOr(draft, ELEVATOR_CHORD_PCT, 35)
       ),
       maxDeflectionDeg: ELEVATOR_TRAVEL,
       estimated: {
         ...blanks({ chord: ELEVATOR_CHORD_PCT }),
-        span: "The full span outside the body. Keane et al., section 13.6.2",
+        span: isWing(tail)
+          ? "From the body to the lift booms, or to the tip without them"
+          : "The full span outside the body. Keane et al., section 13.6.2",
         maxDeflection: ELEVATOR_BASIS,
       },
     });
@@ -227,7 +240,8 @@ export function controlLines(
     const loop = sectionLoop(
       on.airfoil,
       surfaceThickness(on, thickness),
-      SMOOTH_SECTION
+      SMOOTH_SECTION,
+      on.incidenceDeg
     );
     const { base, centre } = seatOf(on, body);
     const [from, to] = hinge.map(([x]) => x);

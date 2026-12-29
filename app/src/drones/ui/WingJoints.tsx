@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 
 import type { HintSpec } from "../../components/sheet/Hint";
 import { selectedAirfoil } from "../model/airfoil";
-import { hasBody, type Geometry } from "../model/designFields";
+import { eachWing, hasBody, type Geometry } from "../model/designFields";
 import type { Part } from "../model/equipment";
 import { readChoice, readNumber, toText } from "../model/fields";
+import { partsOn } from "../model/hover";
 import { hasBooms } from "../model/liftSystem";
 import { waitingWing } from "../model/requirements";
 import { LOAD_FACTOR, readSpar } from "../model/spar";
+import type { Tube } from "../model/tube";
+import type { CruiseLoad, Lattice } from "../model/vortexLattice";
 import { changeWing } from "../model/wingChange";
 import { BOOM_MOUNT, WING_HOLD, WING_PARTS } from "../model/wingFields";
 import { wingLoads, type PlaceLoad, type SparCheck } from "../model/wingLoads";
@@ -79,6 +82,104 @@ function JointSide({ label, side }: { label: string; side: SparCheck }) {
   );
 }
 
+/** The loads that the joints of one wing pass on. */
+function OneWing({
+  geometry,
+  parts,
+  lattice,
+  load,
+  loadFactor,
+  sectionMoment,
+  tube,
+  mount,
+  gText,
+}: {
+  geometry: Geometry;
+  parts: Part[];
+  lattice: Lattice;
+  load: CruiseLoad;
+  loadFactor: number;
+  sectionMoment: number;
+  tube: Tube | null;
+  mount: string | null;
+  gText: string;
+}) {
+  const { wing, body } = geometry;
+  const loads = wingLoads(
+    geometry,
+    partsOn(wing!, parts),
+    lattice,
+    load,
+    loadFactor,
+    sectionMoment,
+    tube
+  );
+  const hold = wing!.hold?.by;
+  const rearLabel =
+    hold === "tubes" ? "Rear tube force" : "Rear torque peg force";
+
+  const holdNotes: Record<string, string> = {
+    frames:
+      "Two body frames and a rear torque peg are drawn at nominal sizes. Frame strength is not calculated.",
+    tube: "The spar tube crosses the body, with a rear torque peg drawn at a nominal size.",
+    tubes:
+      "Two tubes cross the body. The rear tube is drawn at a nominal size and is not strength checked.",
+  };
+  const holdNote = hold ? holdNotes[hold] : null;
+
+  let jointSection: ReactNode = null;
+  if (loads.joint) {
+    jointSection = (
+      <div
+        className={
+          body && loads.body ? "border-t border-studio-fill pt-2.5" : ""
+        }
+      >
+        <p className="m-0 text-small font-medium text-ink">
+          At the boom joint ({gText})
+        </p>
+        <JointSide label="Inner side of joint" side={loads.joint.inner} />
+        <JointSide label="Outer side of joint" side={loads.joint.outer} />
+        <p className="m-0 mt-1.5 text-small text-ink-muted">
+          {mount === "under"
+            ? "The joint piece and boom saddle are drawn at a nominal size. Their strength is not calculated."
+            : "The joint piece is drawn at a nominal size. Its strength is not calculated."}
+        </p>
+      </div>
+    );
+  } else if (mount === "under") {
+    jointSection = (
+      <p className="m-0 text-small text-ink-muted">
+        The boom saddle is drawn at a nominal size. Its strength is not
+        calculated.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {wing!.label === "Wing" ? null : (
+        <p className="m-0 font-medium text-ink">{wing!.label}</p>
+      )}
+      {body && loads.body ? (
+        <div>
+          <p className="m-0 text-small font-medium text-ink">
+            At the body skin ({gText})
+          </p>
+          <LoadRows
+            load={loads.body}
+            rear={loads.rearN !== null ? [rearLabel, loads.rearN] : undefined}
+          />
+          {holdNote ? (
+            <p className="m-0 mt-1.5 text-small text-ink-muted">{holdNote}</p>
+          ) : null}
+        </div>
+      ) : null}
+      {jointSection}
+    </div>
+  );
+}
+
 function Results({
   geometry,
   parts,
@@ -89,7 +190,7 @@ function Results({
   cruise: ReturnType<typeof useCruiseLift>;
 }) {
   const { draft } = useStudy().study;
-  const { wing, thickness, body } = geometry;
+  const { wing, thickness } = geometry;
   const boomed = hasBooms(draft);
   if (!hasBody(draft) && !boomed)
     return (
@@ -122,77 +223,26 @@ function Results({
   const sectionMoment =
     selectedAirfoil(draft).section?.theory.momentCoefficientQuarterChord ?? 0;
   const tube = spar.status === "ok" ? spar.tube : null;
-  const loads = wingLoads(
-    geometry,
-    parts,
-    lattice,
-    load,
-    loadFactor,
-    sectionMoment,
-    tube
-  );
-  const hold = wing.hold?.by;
-  const rearLabel =
-    hold === "tubes" ? "Rear tube force" : "Rear torque peg force";
-  const gText =
-    factor.status === "ok" ? `${toText(loadFactor, 1)} g` : "1 g level flight";
-  const mount = readChoice(draft, BOOM_MOUNT);
-
-  const holdNotes: Record<string, string> = {
-    frames:
-      "Two body frames and a rear torque peg are drawn at nominal sizes. Frame strength is not calculated.",
-    tube: "The spar tube crosses the body, with a rear torque peg drawn at a nominal size.",
-    tubes:
-      "Two tubes cross the body. The rear tube is drawn at a nominal size and is not strength checked.",
-  };
-  const holdNote = hold ? holdNotes[hold] : null;
-
-  let jointSection: ReactNode = null;
-  if (loads.joint) {
-    jointSection = (
-      <div
-        className={
-          body && loads.body ? "border-t border-studio-fill pt-2.5" : ""
-        }
-      >
-        <p className="m-0 text-small font-medium text-ink">
-          At the boom joint ({gText})
-        </p>
-        <JointSide label="Inner side of joint" side={loads.joint.inner} />
-        <JointSide label="Outer side of joint" side={loads.joint.outer} />
-        <p className="m-0 mt-1.5 text-small text-ink-muted">
-          {mount === "under"
-            ? "The joint piece and boom saddle are drawn at a nominal size. Their strength is not calculated."
-            : "The joint piece is drawn at a nominal size. Its strength is not calculated."}
-        </p>
-      </div>
-    );
-  } else if (boomed && mount === "under") {
-    jointSection = (
-      <p className="m-0 text-small text-ink-muted">
-        The boom saddle is drawn at a nominal size. Its strength is not
-        calculated.
-      </p>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-3">
-      {body && loads.body ? (
-        <div>
-          <p className="m-0 text-small font-medium text-ink">
-            At the body skin ({gText})
-          </p>
-          <LoadRows
-            load={loads.body}
-            rear={loads.rearN !== null ? [rearLabel, loads.rearN] : undefined}
-          />
-          {holdNote ? (
-            <p className="m-0 mt-1.5 text-small text-ink-muted">{holdNote}</p>
-          ) : null}
-        </div>
-      ) : null}
-      {jointSection}
+    <div className="flex flex-col gap-4">
+      {eachWing(geometry).map((view) => (
+        <OneWing
+          key={view.wing!.id}
+          geometry={view}
+          parts={parts}
+          lattice={lattice}
+          load={load}
+          loadFactor={loadFactor}
+          sectionMoment={sectionMoment}
+          tube={tube}
+          mount={boomed ? readChoice(draft, BOOM_MOUNT) : null}
+          gText={
+            factor.status === "ok"
+              ? `${toText(loadFactor, 1)} g`
+              : "1 g level flight"
+          }
+        />
+      ))}
     </div>
   );
 }

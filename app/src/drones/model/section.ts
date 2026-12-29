@@ -6,11 +6,15 @@ export const TAIL_AIRFOIL = "0012";
 /** Thickness-to-chord ratio of the symmetric NACA 0012 tail surfaces. */
 export const TAIL_THICKNESS = 0.12;
 
-/** Thickness-to-chord ratio drawn on `surface`: the wing uses `wingThickness`, tail surfaces use 12% (NACA 0012). */
+/** Whether a surface is built as a wing. A tandem layout has two of them. */
+export const isWing = ({ id }: { id: string }): boolean =>
+  id === "wing" || id === "frontWing";
+
+/** Thickness-to-chord ratio drawn on `surface`: a wing uses `wingThickness`, tail surfaces use 12% (NACA 0012). */
 export const surfaceThickness = (
   surface: { id: string },
   wingThickness: number
-): number => (surface.id === "wing" ? wingThickness : TAIL_THICKNESS);
+): number => (isWing(surface) ? wingThickness : TAIL_THICKNESS);
 
 /** Pieces along the chord that make a section look smooth on screen. */
 export const SMOOTH_SECTION = 40;
@@ -71,19 +75,30 @@ const sideOf = ({ camber }: Sampled, offsets: Loop, thickness: number): Loop =>
   ]);
 
 /**
+ * How much incidence lifts a point at a share of the chord, over the chord. It
+ * turns about the quarter chord, and the chord seen from above stays as entered.
+ */
+export const incidenceRise = (incidenceDeg: number, fraction: number): number =>
+  Math.tan((incidenceDeg * Math.PI) / 180) * (0.25 - fraction);
+
+/**
  * The outline of an airfoil at `thickness` over the chord, along the top from
  * the leading edge and back underneath. The camber line is the airfoil's own.
  */
 export function sectionLoop(
   airfoil: string,
   thickness: number,
-  steps: number
+  steps: number,
+  incidenceDeg = 0
 ): Loop {
   const shape = sample(airfoil, steps);
-  return [
+  const loop = [
     ...sideOf(shape, shape.upper, thickness),
     ...sideOf(shape, shape.lower, thickness).slice(1, -1).reverse(),
   ];
+  return incidenceDeg
+    ? loop.map(([x, z]) => [x, z + incidenceRise(incidenceDeg, x)])
+    : loop;
 }
 
 /** Height of a line from the leading to the trailing edge, or null beyond it. */
@@ -98,14 +113,21 @@ function heightOn(line: Loop, fraction: number): number | null {
 }
 
 /** Heights of the lower and upper surface at a share of the chord, over it. */
-export function sectionHeights(airfoil: string, thickness: number) {
+export function sectionHeights(
+  airfoil: string,
+  thickness: number,
+  incidenceDeg = 0
+) {
   const shape = sample(airfoil, SMOOTH_SECTION);
   const top = sideOf(shape, shape.upper, thickness);
   const bottom = sideOf(shape, shape.lower, thickness);
-  return (fraction: number): [number, number] => [
-    heightOn(bottom, fraction) ?? 0,
-    heightOn(top, fraction) ?? 0,
-  ];
+  return (fraction: number): [number, number] => {
+    const rise = incidenceDeg ? incidenceRise(incidenceDeg, fraction) : 0;
+    return [
+      (heightOn(bottom, fraction) ?? 0) + rise,
+      (heightOn(top, fraction) ?? 0) + rise,
+    ];
+  };
 }
 
 /** Height of the middle of the section at a share of the chord, over it. */

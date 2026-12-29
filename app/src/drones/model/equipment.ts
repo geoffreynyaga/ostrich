@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { aileronSpan, boomGapM } from "./aileronSpan";
-import { AILERON_INNER_PCT, numOr } from "./controlFields";
+import { AILERON_CHORD_PCT, AILERON_INNER_PCT, numOr } from "./controlFields";
 import { circleToPolygonMm, halfSurfacePolygon } from "./discGeometry";
 import { RIB_SEPARATION_M } from "./ribs";
 import { readBoom } from "./boomFields";
@@ -9,6 +9,7 @@ import {
   FOREPLANE,
   WINGLET_ID,
   TAILPLANE,
+  VTAIL,
   type Body,
   type Geometry,
   type Surface,
@@ -16,9 +17,9 @@ import {
 import type { Evaluation } from "./evaluate";
 import { readChoice, readText, toText } from "./fields";
 import type { Point } from "./mesh";
-import { bodyCutAt, stationAt } from "./geometry";
+import { bodyCutAt, sideArea, stationAt } from "./geometry";
 import { ENVELOPE, envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
-import { camberAt, sectionLoop, SMOOTH_SECTION } from "./section";
+import { camberAt, isWing, sectionLoop, SMOOTH_SECTION } from "./section";
 import type { Draft } from "./study";
 import { onBooms } from "./tail";
 
@@ -54,11 +55,37 @@ import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
 import { boomDrop, jointWidthMm, tubesBeside } from "./wingTubes";
 export { motorCount } from "./powerSystem";
 
+const BOOM_ROUNDS = 8;
+
+/** Payload of a tandem behind its front wing, as a share of the wing spacing. */
+const TANDEM_PAYLOAD = 0.33;
+
+/** Payload of a tandem of wings, behind the root of the rear one in metres. */
+export const tandemPayloadX = (aheadM: number, chordM: number) =>
+  chordM / 4 - aheadM * (1 - TANDEM_PAYLOAD);
+
+/**
+ * Where a drone with its tail behind should balance, behind the wing root in
+ * metres. It is the middle of its limits at the starting tail volume.
+ */
+export const tailedBalanceX = (quarterX: number, meanChordM: number) =>
+  quarterX - 0.025 * meanChordM;
+
+/** Payload along the body when nothing sets it, as a share of the length. */
+export const PAYLOAD_SHARE = 0.22;
+/** Room between the payload and the parts on either side of it. */
+const PAYLOAD_GAP_M = 0.01;
+/** Closest the battery starts to the nose, as a share of the body length. */
+const BATTERY_FORE = 0.12;
+/** Closest the flight controller starts to the tail, as a share of the length. */
+const COMPUTER_AFT = 0.75;
+
 export const dimensions = ["length", "width", "height"] as const;
 export const positiveMm = z.number().positive();
-/** Usual place of an aileron servo, out along the half-span and aft. */
+/** Usual place of an aileron servo, out along the half-span. */
 const SERVO_PCT = 70;
-const SERVO_CHORD = 0.73;
+/** Room between an aileron servo and the hinge line behind it. */
+const SERVO_GAP_MM = 1;
 /** Parts a design can go without, by the ID of the part. */
 export const OPTIONAL_PARTS = {
   companion: "Companion computer",
@@ -270,6 +297,59 @@ function spread(
   }
 }
 
+/**
+ * Balances everything but the payload and fuel at `balanceX`, with the fuel just
+ * ahead of the payload. The battery slides ahead of them. The flight controller
+ * goes behind the payload or ahead of it, whichever balances closer.
+ */
+function slideToBalance(
+  parts: Part[],
+  balanceX: number,
+  payloadHalfM: number,
+  /** The furthest the battery and the flight controller may go. */
+  [foremostX, rearmostX]: [number, number],
+  /** Whether a part is where the app suggests, and so may move. */
+  isFree: (id: string) => boolean
+) {
+  const partOf = (id: string) => parts.find((part) => part.id === id);
+  const halfOf = (part?: Part) => ((part && drawnSize(part)?.[0]) ?? 0) / 2000;
+  const [battery, computer] = [partOf("battery")!, partOf("computer")!];
+  const fuel = partOf("fuel");
+  const beside = payloadHalfM + PAYLOAD_GAP_M;
+  if (fuel && isFree("fuel")) fuel.point[0] = balanceX - beside - halfOf(fuel);
+  const room = (part?: Part) => (part ? 2 * halfOf(part) + PAYLOAD_GAP_M : 0);
+  const momentOf = (part: Part, x = part.point[0]) =>
+    (part.kg ?? 0) * (x - balanceX);
+  const fixed = parts
+    .filter(
+      (part) =>
+        part !== battery &&
+        part !== computer &&
+        !["Payload", "Fuel"].includes(part.group)
+    )
+    .reduce((sum, part) => sum + momentOf(part), 0);
+  const slide = (part: Part, moment: number, low: number, high: number) =>
+    Math.max(low, Math.min(high, balanceX - moment / (part.kg || Infinity)));
+
+  const trials = (isFree("computer") ? [1, -1] : [0]).map((side) => {
+    const ahead = balanceX - beside - room(fuel);
+    let computerX = computer.point[0];
+    if (side > 0) computerX = balanceX + beside + halfOf(computer);
+    if (side < 0) computerX = ahead - halfOf(computer);
+    const aftmost = ahead - (side < 0 ? room(computer) : 0) - halfOf(battery);
+    const batteryX = isFree("battery")
+      ? slide(battery, fixed + momentOf(computer, computerX), foremostX, aftmost)
+      : battery.point[0];
+    const rest = fixed + momentOf(battery, batteryX);
+    if (side > 0) computerX = slide(computer, rest, computerX, rearmostX);
+    const off = Math.abs(rest + momentOf(computer, computerX));
+    return { computerX, batteryX, off };
+  });
+  const best = trials.reduce((a, b) => (b.off < a.off ? b : a));
+  computer.point[0] = best.computerX;
+  battery.point[0] = best.batteryX;
+}
+
 const halfWide = ([length, width, height]: Point): Point => [
   length,
   width / 2,
@@ -392,6 +472,7 @@ export function equipment(
   const root = wing.stations[0].chord;
   const half = wing.stations[wing.stations.length - 1].y;
   const foreplane = geometry.surfaces.find(({ id }) => id === FOREPLANE.id);
+  const frontWing = geometry.surfaces.find(isWing);
   const nose = body?.noseX ?? 0;
   const bay = body ? body.length : root;
   const plan = payloadPlan(draft);
@@ -510,12 +591,37 @@ export function equipment(
     0,
     body ? 0 : camberAt(wing.airfoil, fraction) * root,
   ];
+  const tailed = geometry.surfaces.some(
+    ({ id }) => id === TAILPLANE.id || id === VTAIL.id
+  );
+  /** Where a conventional drone should balance. Null for other layouts. */
+  const balanceX =
+    body && tailed && geometry.mac
+      ? tailedBalanceX(
+          geometry.mac.x + geometry.mac.chord / 4,
+          geometry.mac.chord
+        )
+      : null;
+  // Dropping the payload moves the balance little when it sits there.
+  let payloadX = nose + PAYLOAD_SHARE * bay;
+  if (balanceX !== null) payloadX = balanceX;
+  else if (frontWing)
+    payloadX = tandemPayloadX(
+      -frontWing.stations[0].x,
+      frontWing.stations[0].chord
+    );
+  const payloadAt = (payloadX - nose) / bay;
+  const outside = ["belly", "wing"].includes(readChoice(draft, MOUNT) ?? "");
+  const inside = plan.carriesLoad && !outside;
+  const payloadHalfM = inside
+    ? ((envelopeMm(draft) ?? startingEnvelope(preview)?.sizeMm)?.[0] ?? 0) / 2000
+    : 0;
   add(
     "battery",
     petrol ? "Lift and electronics battery" : "Main battery",
     "battery",
     "Battery",
-    centre(0.49)
+    centre(frontWing ? 0.22 : 0.49)
   );
   if (petrol) add("fuel", "Fuel tank", "fuel", "Fuel", centre(0.36));
   const wingAt = (y: number, fraction: number): Point => {
@@ -527,6 +633,20 @@ export function equipment(
     const [x, , z] = wingAt(y, fraction);
     const chord = wingAt(y, 1)[0] - wingAt(y, 0)[0];
     return [x, y, z + camberAt(wing.airfoil, fraction) * chord];
+  };
+  /** Just ahead of the hinge line of the aileron it drives. */
+  const servoAt = (y: number): Point => {
+    const [length, width] = AVIONICS_PARTS.servo.sizeMm.map((mm) => mm / 1000);
+    const hinge = 1 - numOr(preview, AILERON_CHORD_PCT, 25) / 100;
+    const hingeX = Math.min(
+      ...[-1, 1].map((end) => {
+        const out = Math.min(half, Math.abs(y) + (end * width) / 2);
+        return wingAt(out, hinge)[0];
+      })
+    );
+    const [edge] = wingAt(y, 0);
+    const middle = hingeX - length / 2 - SERVO_GAP_MM / 1000;
+    return inWingAt(y, (middle - edge) / (wingAt(y, 1)[0] - edge));
   };
   if (plan.carriesLoad) {
     const camera = draft.choices.payloadShape === "camera";
@@ -577,14 +697,14 @@ export function equipment(
         );
       }
     else {
-      const [x] = centre(0.22);
+      const [x] = centre(payloadAt);
       const under = body ? underside(body, x, length) : below * root;
       add(
         mount === "belly" ? "payloadBelly" : "payload",
         name,
         kind,
         "Payload",
-        mount === "belly" ? [x, 0, under - height / 2] : centre(0.22)
+        mount === "belly" ? [x, 0, under - height / 2] : centre(payloadAt)
       );
     }
   }
@@ -596,8 +716,8 @@ export function equipment(
     "Flight controller + GPS",
     "computer",
     "Avionics",
-    // A foreplane moves the neutral point ahead of the wing, so balance needs weight in the nose.
-    centre(foreplane ? 0.13 : 0.68),
+    // A foreplane or front wing moves the neutral point forward, so balance needs weight in the nose.
+    centre(foreplane || frontWing ? 0.13 : 0.68),
     414 / avionicsG
   );
   if (companion)
@@ -708,7 +828,7 @@ export function equipment(
       side < 0 ? "Left servo" : "Right servo",
       "servo",
       "Subsystems",
-      inWingAt((side * half * SERVO_PCT) / 100, SERVO_CHORD),
+      servoAt((side * half * SERVO_PCT) / 100),
       58 / (116 + 300 + 42)
     );
   }
@@ -731,11 +851,26 @@ export function equipment(
     centre(0.94),
     (300 + 42 - powerboardG) / (116 + 300 + 42)
   );
+  const quarters = [wing, ...(frontWing ? [frontWing] : [])].map(
+    ({ stations }) => ({
+      x: stations[0].x + stations[0].chord / 4,
+      area: sideArea(stations),
+    })
+  );
   add("structure", "Airframe mass centre", "structure", "Structure", [
-    root / 4,
+    quarters.reduce((sum, { x, area }) => sum + x * area, 0) /
+      quarters.reduce((sum, { area }) => sum + area, 0),
     0,
     0,
   ]);
+  if (balanceX !== null)
+    slideToBalance(
+      parts,
+      balanceX,
+      payloadHalfM,
+      [nose + BATTERY_FORE * bay, nose + COMPUTER_AFT * bay],
+      (id) => draft.choices[keyFor(id, "x")] === undefined
+    );
   const spar = readSpar(preview);
   spread(parts, body ? 0 : 1, (part) =>
     spar.status === "ok"
@@ -775,12 +910,18 @@ export function equipment(
     );
     const reach = radius * (1 + ROTOR_GAP);
     const inner = Math.min(half, (body?.width ?? 0) / 2 + reach);
-    const edgesAt = (y: number, fraction: number) => {
-      const beside = Math.min(half, Math.abs(y));
-      return [beside - radius, beside + radius].map(
-        (at) => wingAt(Math.min(half, Math.max(0, at)), fraction)[0]
-      );
+    const edgesAt = (y: number, fraction: number, on = wing) => {
+      const tip = on.stations[on.stations.length - 1].y;
+      const beside = Math.min(tip, Math.abs(y));
+      return [beside - radius, beside + radius].map((at) => {
+        const { x, chord } = stationAt(
+          on.stations,
+          Math.min(tip, Math.max(0, at))
+        );
+        return x + fraction * chord;
+      });
     };
+    const foremostWing = frontWing ?? wing;
     const tail = geometry.surfaces.find(({ id }) => id === TAILPLANE.id);
     const tailOutline = tail && halfSurfacePolygon(tail);
     const foreTip = foreplane
@@ -799,14 +940,15 @@ export function equipment(
             .filter(
               (part) =>
                 part.point[0] >
-                  Math.min(...edgesAt(part.point[1], 0)) - 2 * reach &&
+                  Math.min(...edgesAt(part.point[1], 0, foremostWing)) -
+                    2 * reach &&
                 Math.abs(part.point[1] - y) < reach + drawnRadius(part) - 1e-9
             )
             .map((part) => part.point[0] - (drawnSize(part)?.[0] ?? 0) / 2000)
         ) - reach;
       return Math.min(
         foremost,
-        Math.min(...edgesAt(y, 0)) - reach,
+        Math.min(...edgesAt(y, 0, foremostWing)) - reach,
         // Balances the hover, as the centre of gravity is ahead of the wing.
         foreplane ? foreRear + reach : Infinity
       );
@@ -913,6 +1055,27 @@ export function equipment(
     const forward = [0, 2].map((i) => entered(frontId(i), "x", suggestedFront));
     const squareY =
       Math.abs(rearward[0] + rearward[1] - forward[0] - forward[1]) / 4;
+    /** Height of a boom at `x`, on the straight line past each wing it meets. */
+    const boomHeight = (y: number, x: number) => {
+      const passing = (on: Surface, slope: number) => {
+        const tip = on.stations[on.stations.length - 1].y;
+        const at = stationAt(on.stations, Math.min(tip, y));
+        const drop =
+          mounted === "under" && geometry.thickness
+            ? boomDrop(on, geometry.thickness, y, boomMm ?? 0, slope)
+            : 0;
+        return { x: at.x + at.chord / 2, z: at.z - drop };
+      };
+      if (!frontWing) return passing(wing, 0).z;
+      // The room below each wing depends on the slope, so the two settle together.
+      let slope = 0;
+      for (let round = 0; round < BOOM_ROUNDS; round++) {
+        const [rear, front] = [wing, frontWing].map((on) => passing(on, slope));
+        slope = (rear.z - front.z) / (rear.x - front.x);
+      }
+      const rear = passing(wing, slope);
+      return rear.z + (x - rear.x) * slope;
+    };
     const carried = {
       boomMm,
       boomMaterial,
@@ -934,12 +1097,7 @@ export function equipment(
         ? [suggestedFront, suggestedRear]
         : boomSpanAt(beside);
       const x = inFront ? frontX : rearX;
-      const boomZ =
-        booms?.z ??
-        wingAt(beside, 0)[2] -
-        (mounted === "under" && geometry.thickness
-          ? boomDrop(wing, geometry.thickness, beside, boomMm ?? 0)
-          : 0);
+      const boomZ = booms?.z ?? boomHeight(beside, x);
       if (tilts && inFront) {
         add(
           frontId(i),
@@ -996,7 +1154,7 @@ export function equipment(
     if (SERVO_PCT <= aileronIn || SERVO_PCT >= aileronOut)
       for (const servo of parts.filter(({ kind }) => kind === "servo")) {
         const out = (half * (aileronIn + aileronOut)) / 200;
-        const at = inWingAt((servo.id === "left" ? -1 : 1) * out, SERVO_CHORD);
+        const at = servoAt((servo.id === "left" ? -1 : 1) * out);
         servo.point = axisKeys.map((axis, i) =>
           entered(servo.id, axis, at[i])
         ) as Point;

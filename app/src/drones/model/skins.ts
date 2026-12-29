@@ -57,7 +57,8 @@ function halfPatches(
   const loop = sectionLoop(
     airfoil,
     surfaceThickness(surface, thickness),
-    SMOOTH_SECTION
+    SMOOTH_SECTION,
+    surface.incidenceDeg
   );
   const tail = loop.findIndex(([along]) => along === 1);
   const sides = [
@@ -131,7 +132,12 @@ export function wingLength(
   [from, to]: [number | null, number],
   side: 1 | -1
 ): Patch[] {
-  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const loop = sectionLoop(
+    wing.airfoil,
+    thickness,
+    SMOOTH_SECTION,
+    wing.incidenceDeg
+  );
   const start = from ?? rootSide(wing, body, loop);
   const onSide = (rows: Point[][]) =>
     rows.map((row) => row.map(([x, y, z]): Point => [x, side * y, z]));

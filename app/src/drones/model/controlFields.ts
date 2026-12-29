@@ -159,7 +159,7 @@ export const RUDDER_FIELDS = [
 /** Why the aircraft has no rudder, or null when it has one. */
 export function noRudder(draft: Draft): string | null {
   const layout = readChoice(draft, LAYOUT);
-  if (layout !== "conventional" && layout !== "canard")
+  if (!["conventional", "canard", "tandem"].includes(layout ?? ""))
     return "This layout has no fin, so it has no rudder.";
   if (isVee(draft))
     return "The two halves of the V-tail also do the work of a rudder. Their controls are mixed, and the crosswind check does not cover them.";

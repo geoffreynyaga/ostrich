@@ -20,7 +20,7 @@ const DEGREES = Math.PI / 180;
 
 /** Stations from root to tip, for panels swept and tilted in degrees. */
 export function stationsOf(
-  root: { x: number; chord: number; y?: number },
+  root: { x: number; chord: number; y?: number; z?: number },
   panels: {
     y: number;
     chord: number;

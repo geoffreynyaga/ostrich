@@ -23,6 +23,7 @@ import { BODY_SECTIONS, readSections } from "./bodySections";
 import { readBoom } from "./boomFields";
 import { LAYOUT } from "./layoutFields";
 import {
+  isWing,
   perimeterOf,
   surfaceThickness,
   TAIL_AIRFOIL,
@@ -119,7 +120,7 @@ export const THICKNESS = number(
     .number()
     .positive("Enter a thickness above zero.")
     .lt(100, "Thickness is a share of the chord, so it stays under 100."),
-  "Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane, fin and winglets use a symmetric NACA 0012 section (12% thickness)."
+  "Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. A tandem layout has it on both wings. The tailplane, foreplane, fin and winglets use a symmetric NACA 0012 section (12% thickness)."
 );
 
 const PANEL_COUNTS = [
@@ -360,6 +361,10 @@ interface SurfaceFields {
   position: NumberField;
   /** +1 when `position` is measured aft of the wing, -1 when ahead of it. */
   side: 1 | -1;
+  /** How far the root is below that of the wing. */
+  drop?: NumberField;
+  /** Angle of its chord to that of the wing. */
+  incidence?: NumberField;
 }
 
 const surface = (
@@ -418,6 +423,30 @@ const surface = (
 };
 
 export const FOREPLANE = surface("foreplane", "Foreplane", -1);
+export const FRONT_WING: SurfaceFields & {
+  drop: NumberField;
+  incidence: NumberField;
+} = {
+  ...surface("frontWing", "Front wing", -1),
+  drop: number(
+    "frontWingDrop",
+    "Front wing drop",
+    "m",
+    z.number(),
+    "How far its root is below the rear wing root. A lower front wing keeps its wake off the rear wing.",
+    { cite: "Raymer, Aircraft Design, 6th ed., p. 853" }
+  ),
+  incidence: number(
+    "frontWingIncidence",
+    "Front wing incidence",
+    "°",
+    z
+      .number()
+      .min(-10, "Enter between -10 and 10 degrees.")
+      .max(10, "Enter between -10 and 10 degrees."),
+    "Angle of its chord to the rear wing's, positive nose up. More of it lifts the nose, so cruise needs less elevator."
+  ),
+};
 export const TAILPLANE = surface("tailplane", "Tailplane", 1);
 export const FIN = surface("fin", "Fin", 1, true);
 
@@ -498,6 +527,7 @@ export const BOOM_SPACING = number(
 
 const EXTRA_SURFACES: Record<string, SurfaceFields[]> = {
   canard: [FOREPLANE, FIN],
+  tandem: [FRONT_WING, FIN],
   conventional: [TAILPLANE, FIN],
 };
 
@@ -551,6 +581,10 @@ export function breakConflict(draft: Draft): string | null {
 export const hasWinglets = (draft: Draft): boolean =>
   readChoice(draft, WING_TIP) === "winglets";
 
+/** What the main wing is called, as the rear one of a tandem. */
+export const wingLabel = (draft: Draft) =>
+  readChoice(draft, LAYOUT) === "tandem" ? "Rear wing" : "Wing";
+
 export interface FieldGroup {
   title: string;
   fields: FieldSpec[];
@@ -561,7 +595,7 @@ export function designGroups(draft: Draft): FieldGroup[] {
   const breaks = breaksOf(draft);
   const groups: FieldGroup[] = [
     {
-      title: "Wing",
+      title: wingLabel(draft),
       fields: [
         outlineField(draft),
         SPAN,
@@ -594,7 +628,7 @@ export function designGroups(draft: Draft): FieldGroup[] {
     });
   const boomed = onBooms(draft);
   extraSurfaces(draft).forEach((part) => {
-    const { label, span, root, tip, sweep, position } = part;
+    const { label, span, root, tip, sweep, position, drop, incidence } = part;
     const vee = part === VTAIL;
     groups.push({
       title: boomed && !vee ? "Booms and fins" : label,
@@ -608,6 +642,8 @@ export function designGroups(draft: Draft): FieldGroup[] {
         ...(vee ? [VTAIL_ANGLE] : []),
         ...(tailOf(draft) === "leaning" ? [VTAIL_GAP] : []),
         position,
+        ...(drop ? [drop] : []),
+        ...(incidence ? [incidence] : []),
       ],
     });
   });
@@ -629,6 +665,8 @@ export interface Surface {
   seatZ?: number;
   /** How far each of two fins stands from the centreline, in metres. */
   pairY?: number;
+  /** Angle of its chord to that of the wing, about the quarter chord. */
+  incidenceDeg?: number;
   /** How a wing is fixed to the body. Left out without a body to fix it to. */
   hold?: {
     by: WingHold;
@@ -636,6 +674,25 @@ export interface Surface {
     readonly sparFrom: number;
   };
 }
+
+/** The lifting surface ahead of the main wing, of a canard or a tandem. */
+export const foreplaneOf = <Part extends { id: string }>(
+  surfaces: Part[]
+): Part | undefined =>
+  surfaces.find(({ id }) => id === FOREPLANE.id || id === FRONT_WING.id);
+
+/** The front one of the two wings of a tandem. */
+export const frontWingOf = ({ surfaces }: Geometry): Surface | undefined =>
+  surfaces.find(isWing);
+
+/**
+ * The geometry as seen from each wing, rear one first, so that what is built
+ * into one wing can be built into both.
+ */
+export const eachWing = (geometry: Geometry): Geometry[] => [
+  geometry,
+  ...geometry.surfaces.filter(isWing).map((wing) => ({ ...geometry, wing })),
+];
 
 export type Body = BodyLine;
 
@@ -664,7 +721,7 @@ export interface Geometry {
   spanM: number | null;
   /** The main wing alone. */
   areaM2: number | null;
-  /** The main wing and any foreplane. Null until a foreplane is entered. */
+  /** The main wing and any foreplane or front wing. Null until both are entered. */
   liftingM2: number | null;
   /** Span squared over the lifting area, Raymer section 4.3. */
   aspectRatio: number | null;
@@ -897,7 +954,7 @@ export function geometryOf(draft: Draft): Geometry {
     const [span, root, tip, sweep] = basic;
     wing = {
       id: "wing",
-      label: "Wing",
+      label: wingLabel(draft),
       vertical: false,
       airfoil: wingAirfoil(draft),
       stations: stationsOf(
@@ -939,25 +996,31 @@ export function geometryOf(draft: Draft): Geometry {
       part.root,
       part.tip,
       part.sweep,
-      part.position
+      part.position,
+      ...(part.drop ? [part.drop] : [])
     );
     const slope = part === VTAIL ? read(VTAIL_ANGLE) : 0;
     if (!values || slope === null) return [];
-    const [span, root, tip, sweep, position] = values;
+    const [span, root, tip, sweep, position, drop = 0] = values;
+    const lifts = isWing(part);
     return [
       {
         id: part.id,
         label: part.label,
         vertical: part.vertical,
-        airfoil: TAIL_AIRFOIL,
-        stations: stationsOf({ x: position * part.side, chord: root }, [
-          {
-            y: part.vertical ? span : span / 2,
-            chord: tip,
-            sweepDeg: sweep,
-            dihedralDeg: slope,
-          },
-        ]),
+        airfoil: lifts ? wingAirfoil(draft) : TAIL_AIRFOIL,
+        ...(part.incidence && { incidenceDeg: read(part.incidence) ?? 0 }),
+        stations: stationsOf(
+          { x: position * part.side, chord: root, z: -drop },
+          [
+            {
+              y: part.vertical ? span : span / 2,
+              chord: tip,
+              sweepDeg: sweep,
+              dihedralDeg: lifts ? (dihedral ?? 0) : slope,
+            },
+          ]
+        ),
       },
     ];
   });
@@ -972,13 +1035,14 @@ export function geometryOf(draft: Draft): Geometry {
   const booms = carried?.booms;
 
   const areaM2 = wing && 2 * sideArea(wing.stations);
-  const foreplane = surfaces.find(({ id }) => id === FOREPLANE.id);
+  const ahead = foreplaneOf(surfaces);
   let liftingM2 = areaM2;
-  if (areaM2 && wanted.includes(FOREPLANE))
-    liftingM2 = foreplane ? areaM2 + 2 * sideArea(foreplane.stations) : null;
+  if (areaM2 && foreplaneOf(wanted))
+    liftingM2 = ahead ? areaM2 + 2 * sideArea(ahead.stations) : null;
   const held = readChoice(draft, WING_HOLD) as WingHold | null;
   if (wing && body && thickness && held)
-    wing.hold = holdOf(held, wing, body, thickness);
+    for (const part of [wing, ...surfaces.filter(isWing)])
+      part.hold = holdOf(held, part, body, thickness);
   let wettedM2: number | null = null;
   if (
     readChoice(draft, LAYOUT) &&

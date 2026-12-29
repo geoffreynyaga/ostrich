@@ -101,10 +101,13 @@ export function DesignStep() {
       bleed={drawable && drawn.thickness !== null && isSolid(view.name)}
       summary={[
         { label: "Wing area", value: shown(geometry.areaM2, 3, " m²") },
-        ...(chosen === "canard"
+        ...(chosen === "canard" || chosen === "tandem"
           ? [
               {
-                label: "Wing and foreplane area",
+                label:
+                  chosen === "tandem"
+                    ? "Area of both wings"
+                    : "Wing and foreplane area",
                 value: shown(geometry.liftingM2, 3, " m²"),
               },
             ]

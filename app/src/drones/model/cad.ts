@@ -7,6 +7,7 @@ import {
   type Surface,
   type TailBooms,
   designFields,
+  eachWing,
 } from "./designFields";
 import { bendsOf } from "./geometry";
 import { setupId, type Part } from "./equipment";
@@ -20,6 +21,7 @@ import { hasBooms, hasLiftRotors } from "./liftSystem";
 import { sidesOf, type Face, type Point } from "./mesh";
 import { problemWith, waitingWing } from "./requirements";
 import { exportStudy } from "./revisions";
+import { isWing } from "./section";
 import { partSkins, wingLength, surfaceSlice, type Patch } from "./skins";
 import {
   readRibs,
@@ -35,6 +37,7 @@ import {
   bodyFrames,
   jointFittings,
   jointsOf,
+  nameOn,
   torquePegs,
   wingPieces,
   wingTubes,
@@ -115,18 +118,23 @@ function airframe(geometry: Geometry, parts: Part[]): CadBody[] {
   const { wing, thickness, body } = geometry;
   if (!wing || !thickness || geometry.wettedM2 === null)
     throw Error("Complete the airframe dimensions before exporting.");
-  const wings = wingPieces(geometry, parts).map(({ name, side, span }) =>
-    skinBody(
-      name,
-      side
-        ? wingLength(wing, thickness, body, span, side)
-        : ([1, -1] as const).flatMap((half) =>
-            wingLength(wing, thickness, body, span, half)
-          )
-    )
+  const wings = new Map(
+    eachWing(geometry).map((view) => [
+      view.wing!.label,
+      wingPieces(view, parts).map(({ name, side, span }) =>
+        skinBody(
+          nameOn(view, name),
+          side
+            ? wingLength(view.wing!, thickness, body, span, side)
+            : ([1, -1] as const).flatMap((half) =>
+                wingLength(view.wing!, thickness, body, span, half)
+              )
+        )
+      ),
+    ])
   );
-  return partSkins(geometry, thickness).flatMap(({ name, patches }) =>
-    name === wing.label ? wings : [skinBody(name, patches)]
+  return partSkins(geometry, thickness).flatMap(
+    ({ name, patches }) => wings.get(name) ?? [skinBody(name, patches)]
   );
 }
 
@@ -211,14 +219,14 @@ function gearBodies({ name, point, gear }: Part): CadBody[] {
 const bendsIn = ({ stations }: Surface, [from, to]: [number, number]) =>
   bendsOf(stations).some(({ y }) => y > from && y < to);
 
-/** Joint pieces, saddles, frames and pegs, each as a part of its own. */
-function fittings(
+/** The joint pieces that split one wing, each bored for the spar. */
+function jointPieces(
   geometry: Geometry,
   parts: Part[],
   spar: Tube | null
 ): CadBody[] {
   const { wing, thickness } = geometry;
-  const pieces = jointsOf(geometry, parts)
+  return jointsOf(geometry, parts)
     .filter(({ fits, span: [from, to] }) => fits && to > from)
     .map(({ side, y: middle, span }) => {
       const plane = sparPlaneAxes(wing!, middle);
@@ -229,7 +237,7 @@ function fittings(
           sparFitsAt(wing!, thickness!, y, spar.outerMm, plane)
         );
       return skinBody(
-        `Wing joint piece, ${side < 0 ? "left" : "right"}`,
+        nameOn(geometry, `Wing joint piece, ${side < 0 ? "left" : "right"}`),
         wingLength(wing!, thickness!, null, span, side),
         bored
           ? {
@@ -240,6 +248,15 @@ function fittings(
           : undefined
       );
     });
+}
+
+/** Joint pieces, saddles, frames and pegs, each as a part of its own. */
+function fittings(
+  geometry: Geometry,
+  parts: Part[],
+  spar: Tube | null
+): CadBody[] {
+  const pieces = eachWing(geometry).flatMap((view) => jointPieces(view, parts, spar));
   const solids = [
     ...jointFittings(geometry, parts).filter(({ kind }) => kind === "saddle"),
     ...bodyFrames(geometry),
@@ -286,14 +303,17 @@ function tailRibBodies(
 
 /** Each rib as a slice of the wing, numbered from the body outwards. */
 function ribBodies(
-  { wing, body, thickness }: Geometry,
+  geometry: Geometry,
   { plan }: RibSet,
   ribs: Ribs,
   sparTube: Tube | null,
   checks: string[]
 ): CadBody[] {
+  const { wing, body, thickness } = geometry;
   if (plan.status !== "ok") {
-    checks.push(`Wing ribs omitted from CAD. ${plan.message}`);
+    checks.push(
+      nameOn(geometry, `Wing ribs omitted from CAD. ${plan.message}`)
+    );
     return [];
   }
   const half = ribs.thicknessMm / 2000;
@@ -323,7 +343,7 @@ function ribBodies(
         }
       }
       return skinBody(
-        `Wing rib ${i + 1}, ${side < 0 ? "left" : "right"}`,
+        nameOn(geometry, `Wing rib ${i + 1}, ${side < 0 ? "left" : "right"}`),
         surfaceSlice(wing!, thickness!, body, [y - half, y + half], side),
         hole
       );
@@ -331,7 +351,10 @@ function ribBodies(
   );
   if (uncutRibs) {
     checks.push(
-      "Wing ribs omitted from CAD because the spar does not fit through every rib."
+      nameOn(
+        geometry,
+        "Wing ribs omitted from CAD because the spar does not fit through every rib."
+      )
     );
     return [];
   }
@@ -402,7 +425,7 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       } not confirmed.`
     );
   bodies.push(...fittings(geometry, placed, tube));
-  if (tube && !open.length && bendsOf(geometry.wing!.stations).length)
+  if (tube && !open.length && eachWing(geometry).some(({ wing }) => bendsOf(wing!.stations).length))
     checks.push(
       "The wing spar bends where the dihedral changes. The angled joiner between its two tubes is not drawn or strength checked. A wing joint piece at that place has no spar hole."
     );
@@ -410,22 +433,12 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   const controls = controlSurfaces(draft, geometry, parts);
   const ribs = readRibs(draft);
   if (ribs.status === "ok") {
-    const [main, ...tail] = ribSets(
-      draft,
-      geometry,
-      parts,
-      ribs.ribs,
-      controls
-    );
     bodies.push(
-      ...ribBodies(
-        geometry,
-        main,
-        ribs.ribs,
-        spar.status === "ok" ? spar.tube : null,
-        checks
-      ),
-      ...tail.flatMap((set) => tailRibBodies(geometry, set, ribs.ribs, checks))
+      ...ribSets(draft, geometry, parts, ribs.ribs, controls).flatMap((set) =>
+        isWing(set.on)
+          ? ribBodies({ ...geometry, wing: set.on }, set, ribs.ribs, tube, checks)
+          : tailRibBodies(geometry, set, ribs.ribs, checks)
+      )
     );
   } else if (ribs.status === "invalid")
     checks.push(`Wing ribs omitted from CAD. ${ribs.message}`);

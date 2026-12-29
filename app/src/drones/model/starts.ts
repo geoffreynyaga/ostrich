@@ -16,7 +16,14 @@ import {
 } from "./altitudeFields";
 import { COMMERCIAL_AIRCRAFT } from "./commercialAircraft";
 import { BODY_SECTIONS } from "./bodySections";
-import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boomFields";
+import {
+  BOOM_FIELDS,
+  BOOM_MATERIAL,
+  BOOM_OUTER,
+  BOOM_WALL,
+  boomEntries,
+  suggestBooms,
+} from "./boom";
 import {
   BODY,
   breaksOf,
@@ -25,6 +32,8 @@ import {
   DIHEDRAL,
   FIN,
   FOREPLANE,
+  FRONT_WING,
+  frontWingOf,
   geometryOf,
   hasBody,
   OUTLINE,
@@ -57,8 +66,16 @@ import {
   isPetrol,
   selectedEngine,
 } from "./engine";
-import { BLADE_GAP_M, drawnDrive, ROTOR_GAP } from "./equipment";
-import { evaluate, LAUNCH_MARGIN } from "./evaluate";
+import {
+  BLADE_GAP_M,
+  drawnDrive,
+  equipment,
+  PAYLOAD_SHARE,
+  ROTOR_GAP,
+  tailedBalanceX,
+  tandemPayloadX,
+} from "./equipment";
+import { evaluate, LAUNCH_MARGIN, type Evaluation } from "./evaluate";
 import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
 import {
   readChoice,
@@ -112,6 +129,7 @@ import {
   PAYLOAD_MASS,
   payloadPlan,
 } from "./payloadFields";
+import { motorCount } from "./powerSystem";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
 import { fieldsOf } from "./requirements";
 import {
@@ -274,6 +292,8 @@ const isTailless = (draft: Draft) =>
 
 const isCanard = (draft: Draft) => readChoice(draft, LAYOUT) === "canard";
 
+const isTandem = (draft: Draft) => readChoice(draft, LAYOUT) === "tandem";
+
 /** Raymer's low figure for packed avionics, in kg per cubic metre. */
 const PACKED_DENSITY = 480;
 
@@ -359,10 +379,13 @@ function startFlight(fill: Filler) {
     600,
     `Middle of 200 to 1900 for lithium-polymer, ${GUNDLACH} Table 8.2`
   );
-  const spar = `Wing spar of a 15 kg aircraft, ${KEANE} section 14.2`;
+  const tandem = isTandem(fill.draft);
+  const spar = tandem
+    ? `Wing spar of a 15 kg aircraft, ${KEANE} section 14.2, made smaller by the cube root of 2 because two wings share the bending`
+    : `Wing spar of a 15 kg aircraft, ${KEANE} section 14.2`;
   fill.choose(SPAR_MATERIAL, "carbon", spar);
-  fill.put(SPAR_OUTER, 20, spar);
-  fill.put(SPAR_WALL, 2, spar);
+  fill.put(SPAR_OUTER, tandem ? 16 : 20, spar);
+  fill.put(SPAR_WALL, tandem ? 1.6 : 2, spar);
   fill.put(LOAD_FACTOR, 4, `Usual choice, ${KEANE} section 11.3`);
   if (hasBooms(fill.draft)) {
     const tube = `Tail booms of a 15 kg aircraft, ${KEANE} Table 15.1`;
@@ -423,6 +446,9 @@ function startFlight(fill: Filler) {
   } else if (isCanard(fill.draft)) {
     maxLift = 1;
     maxLiftBasis = `Lower because the foreplane must stall before the wing, ${GUNDLACH} section 4.4.2. Set for 1.3 on the foreplane at a 10% static margin`;
+  } else if (isTandem(fill.draft)) {
+    maxLift = 1;
+    maxLiftBasis = `Lower because the front wing must stall before the rear one, ${GUNDLACH} section 4.4.3. Set for 1.3 on the front wing at a 5% static margin`;
   }
   fill.put(MAX_LIFT, maxLift, maxLiftBasis);
 }
@@ -461,12 +487,17 @@ function liftedMass(draft: Draft): number | null {
 /** Foreplane share of the lifting area, from Raymer's tail volume section. */
 const FOREPLANE_SHARE = 0.25;
 
+/** Main wing share of the lifting area. Raymer calls equal wings a tandem. */
+function mainWingShare(draft: Draft): number {
+  if (isTandem(draft)) return 0.5;
+  return isCanard(draft) ? 1 - FOREPLANE_SHARE : 1;
+}
+
 /** The wing and tail for one loaded mass, around whatever is entered. */
 function startShape(fill: Filler, massKg: number) {
   const tailless = isTailless(fill.draft);
   const stall = stallStart(fill.draft);
-  const wingShare = isCanard(fill.draft) ? 1 - FOREPLANE_SHARE : 1;
-  const area = (wingShare * massKg) / wingLoading(fill.draft);
+  const area = (mainWingShare(fill.draft) * massKg) / wingLoading(fill.draft);
 
   if (readChoice(fill.draft, LAYOUT) !== "bwb")
     fill.choose(OUTLINE, "straight", "The simplest wing to build");
@@ -595,7 +626,7 @@ function startShape(fill: Filler, massKg: number) {
     }))
   );
   const mean = meanChord(stations);
-  startBodyAndTail(fill, massKg, {
+  const size = {
     span,
     area:
       2 *
@@ -606,7 +637,9 @@ function startShape(fill: Filler, massKg: number) {
     chord: mean.chord,
     quarterX: mean.x + mean.chord / 4,
     stations,
-  });
+  };
+  if (isTandem(fill.draft)) startFrontWing(fill, size, { root, tip, sweep });
+  else startBodyAndTail(fill, massKg, size);
 }
 
 interface WingSize {
@@ -626,6 +659,17 @@ const FIN_ASPECT = 1.5;
 
 /** Main spar of Decode-1 to the bulkhead of its engine, Keane Table 11.3. */
 const REAR_BULKHEAD_M = 0.2;
+
+/** Root chord of a fin that starts `before` metres behind the balance point. */
+function finDepth(volumeM3: number, before: number): number {
+  let depth = 0;
+  for (let round = 0; round < 50; round += 1)
+    depth = Math.sqrt(volumeM3 / ((before + depth / 4) * FIN_ASPECT));
+  return depth;
+}
+
+/** Nose ahead of the front wing of a tandem, in chords, by where the motors are. */
+const NOSE_CHORDS = { onNose: 0.7, onWing: 1.9 };
 
 /**
  * Arm of a fin that ends where the body does, `room` behind the wing's quarter
@@ -655,6 +699,63 @@ const vtolLengthPerSpan =
   (vtolRatios[Math.floor((vtolRatios.length - 1) / 2)] +
     vtolRatios[Math.floor(vtolRatios.length / 2)]) /
   2;
+
+/** Width, height and outline of the body, around an internal payload box. */
+function startBodySection(
+  fill: Filler,
+  scale: number,
+  length: number,
+  /** Middle of the payload, as a share of the body length. */
+  payloadAt: number
+): number {
+  const sample = AIRFRAMES.find(({ id }) => id === "decode1")!;
+  const basis = `Scaled by span from Decode-1, ${KEANE} Tables ${sample.tables}`;
+  const box = envelopeMm(fill.draft);
+  const inside = readChoice(fill.draft, MOUNT) === "internal" && box;
+  const [boxLength, boxWidth, boxHeight] = (inside || [0, 0, 0]).map(
+    (side) => side / 1000
+  );
+  // The box corners just touch a round body whose ends close like an ellipse.
+  const offCentre = hasSections(fill.draft) ? 0 : Math.abs(2 * payloadAt - 1);
+  const furthest = offCentre + boxLength / length;
+  const around =
+    furthest < 1
+      ? Math.hypot(boxWidth, boxHeight) / Math.sqrt(1 - furthest ** 2)
+      : 0;
+  const [, height] = (
+    [
+      [BODY.width, sample.width],
+      [BODY.height, sample.height],
+    ] as const
+  ).map(([field, dimension]) => {
+    const scaled = dimension * scale;
+    return fill.put(
+      field,
+      threeFigures(Math.max(scaled, ROUNDING_ROOM * around)),
+      ROUNDING_ROOM * around > scaled
+        ? "Clearance for the internal payload box"
+        : basis
+    );
+  });
+  if (hasSections(fill.draft)) {
+    const own = referenceFuselage(fill.draft);
+    if (onBooms(fill.draft))
+      fill.choose(
+        BODY_SECTIONS,
+        SHORT_POD,
+        "Front of the Decode-1 body, from a picture in flight"
+      );
+    else
+      fill.choose(
+        BODY_SECTIONS,
+        (own ?? fuselageOf(USUAL_BODY)!).sections,
+        own
+          ? `${own.name}. ${own.note}`
+          : "Outline of the MakeFlyEasy Fighter, a survey aircraft with its motor on the nose"
+      );
+  }
+  return height;
+}
 
 function startBodyAndTail(
   fill: Filler,
@@ -699,47 +800,14 @@ function startBodyAndTail(
       : layoutBasis,
     !boomed
   );
-  const box = envelopeMm(fill.draft);
-  const inside = readChoice(fill.draft, MOUNT) === "internal" && box;
-  const [boxLength, boxWidth, boxHeight] = (inside || [0, 0, 0]).map(
-    (side) => side / 1000
-  );
-  // The box corners just touch a round body whose ends close like an ellipse.
-  const around =
-    boxLength < length
-      ? Math.hypot(boxWidth, boxHeight) /
-        Math.sqrt(1 - (boxLength / length) ** 2)
-      : 0;
-  for (const [field, dimension] of [
-    [BODY.width, sample.width],
-    [BODY.height, sample.height],
-  ] as const) {
-    const scaled = dimension * scale;
-    fill.put(
-      field,
-      threeFigures(Math.max(scaled, ROUNDING_ROOM * around)),
-      ROUNDING_ROOM * around > scaled
-        ? "Clearance for the internal payload box"
-        : basis
+  const startBody = (nose: number) =>
+    startBodySection(
+      fill,
+      scale,
+      length,
+      (nose + tailedBalanceX(quarterX, chord)) / length
     );
-  }
-  if (hasSections(fill.draft)) {
-    const own = referenceFuselage(fill.draft);
-    if (boomed)
-      fill.choose(
-        BODY_SECTIONS,
-        SHORT_POD,
-        "Front of the Decode-1 body, from a picture in flight"
-      );
-    else
-      fill.choose(
-        BODY_SECTIONS,
-        (own ?? fuselageOf(USUAL_BODY)!).sections,
-        own
-          ? `${own.name}. ${own.note}`
-          : "Outline of the MakeFlyEasy Fighter, a survey aircraft with its motor on the nose"
-      );
-  }
+  if (canard) startBodySection(fill, scale, length, PAYLOAD_SHARE);
 
   const surface = (
     part: typeof FIN,
@@ -791,7 +859,8 @@ function startBodyAndTail(
     return;
   }
   if (boomed) {
-    fill.put(BODY.nose, threeFigures(forward - quarterX), layoutBasis, false);
+    const ahead = threeFigures(forward - quarterX);
+    startBody(fill.put(BODY.nose, ahead, layoutBasis, false));
     startBoomTail(fill, massKg, {
       span,
       area,
@@ -816,11 +885,12 @@ function startBodyAndTail(
       threeFigures(quarterX + tailArm - base / 4),
       `Decode-1 spar spacing scaled to body length, ${KEANE} chapter 11`
     );
-    fill.put(
+    const nose = fill.put(
       BODY.nose,
       threeFigures(length - quarterX - tailArm - 0.75 * base),
       "The tail ends where the body does"
     );
+    startBody(nose);
     return;
   }
   const fin = startFin(tailArm);
@@ -831,10 +901,76 @@ function startBodyAndTail(
     tailArm,
     `Tail volume 0.5, aspect ratio 4, ${KEANE} chapters 4 and 11`
   );
-  fill.put(
+  const nose = fill.put(
     BODY.nose,
     threeFigures(length - quarterX - tailArm - 0.75 * Math.max(tail, fin)),
     "The tail ends where the body does"
+  );
+  startBody(nose);
+}
+
+/** Where a tandem of equal wings balances, behind the front wing as a share of their spacing. */
+const TANDEM_BALANCE = 0.4;
+
+/** Degrees that leave the elevator nearly level in cruise at that balance point. */
+const TANDEM_INCIDENCE = 4;
+
+/** The front wing, body and fin of a tandem. The front wing copies the rear one. */
+function startFrontWing(
+  fill: Filler,
+  { span, area, quarterX }: WingSize,
+  { root, tip, sweep }: { root: number; tip: number; sweep: number }
+) {
+  const sample = AIRFRAMES.find(({ id }) => id === "decode1")!;
+  const scale = span / sample.span;
+  const equal = `The same as the rear wing, ${RAYMER} section 6.5`;
+  fill.put(FRONT_WING.span, span, equal);
+  const frontRoot = fill.put(FRONT_WING.root, root, equal);
+  fill.put(FRONT_WING.tip, tip, equal);
+  fill.put(FRONT_WING.sweep, sweep, equal);
+  const spacing = fill.put(
+    FRONT_WING.position,
+    threeFigures(sample.sparDistance * scale),
+    `Decode-1 spar spacing scaled by span, ${KEANE} Tables ${sample.tables}`
+  );
+  // The fin stands behind the rear wing, and its arm starts at the balance point.
+  const volume = 0.04 * span * 2 * area;
+  const before = (1 - TANDEM_BALANCE) * spacing + root - quarterX;
+  const depth = threeFigures(finDepth(volume, before));
+  const fin = `Tail volume 0.04 on the area of both wings, ${KEANE} section 4.9`;
+  fill.put(FIN.span, threeFigures(FIN_ASPECT * depth), fin);
+  const finRoot = fill.put(FIN.root, depth, fin);
+  fill.put(FIN.tip, finRoot, "Untapered, the simplest to build");
+  fill.put(FIN.sweep, 0, "Unswept, the simplest to build");
+  const finX = fill.put(FIN.position, root, "Starts where the rear wing ends");
+  const nose =
+    frontRoot *
+    (motorCount(fill.draft) === 1 ? NOSE_CHORDS.onNose : NOSE_CHORDS.onWing);
+  fill.put(
+    BODY.nose,
+    threeFigures(spacing + nose),
+    "Balances the usual equipment ahead of the neutral point"
+  );
+  const length = fill.put(
+    BODY.length,
+    threeFigures(spacing + nose + finX + finRoot),
+    "From the nose to the end of the fin"
+  );
+  const height = startBodySection(
+    fill,
+    scale,
+    length,
+    (spacing + nose + tandemPayloadX(spacing, frontRoot)) / length
+  );
+  fill.put(
+    FRONT_WING.drop,
+    threeFigures(height / 4),
+    `A quarter of the body height. The front wing goes low and the rear one high, ${RAYMER} p. 853`
+  );
+  fill.put(
+    FRONT_WING.incidence,
+    TANDEM_INCIDENCE,
+    `Trims cruise with little elevator when the balance point is ${toText(100 * TANDEM_BALANCE, 0)}% of the way from the front wing to the rear one`
   );
 }
 
@@ -1029,13 +1165,44 @@ function startWingJoints(fill: Filler) {
     "two",
     "Shorter to carry and to make. Check your transport case and mould or printer size"
   );
-  fill.choose(
-    BOOM_MOUNT,
-    readChoice(fill.draft, WING_PARTS) === "one" ? "under" : "between",
-    readChoice(fill.draft, WING_PARTS) === "one"
-      ? "Leaves a wing in one part whole"
-      : `A joint piece holds both parts, the spar and the boom, ${KEANE} section 17.4.1`
+  const whole = readChoice(fill.draft, WING_PARTS) === "one";
+  const tandem = isTandem(fill.draft);
+  let mountBasis = `A joint piece holds both parts, the spar and the boom, ${KEANE} section 17.4.1`;
+  if (whole) mountBasis = "Leaves a wing in one part whole";
+  if (tandem)
+    mountBasis = "The boom is too thick to run through the two short chords";
+  fill.choose(BOOM_MOUNT, whole || tandem ? "under" : "between", mountBasis);
+}
+
+/**
+ * The booms of a tandem bend between the wings as well as past them, so their
+ * tube follows from where the motors stand and not from a published drone.
+ */
+function startTandemBooms(fill: Filler, entered: Draft, result: Evaluation) {
+  if (!isTandem(fill.draft) || !hasLiftRotors(fill.draft)) return;
+  const geometry = geometryOf(fill.draft);
+  const parts = equipment(fill.draft, geometry, result).map((part) => ({
+    ...part,
+    provisional: false,
+  }));
+  const [best] = suggestBooms(
+    parts,
+    geometry.wing,
+    geometry.thickness,
+    frontWingOf(geometry)
   );
+  if (!best) return;
+  const entries: Record<string, string> = boomEntries(best.tube);
+  for (const field of BOOM_FIELDS) {
+    const value = entries[field.id];
+    fill.starts.push({
+      field,
+      value,
+      basis: "Lightest tube on sale that holds these motors within the limits",
+    });
+    if (entered.choices[field.id] === undefined)
+      fill.draft = writeChoices(fill.draft, { [field.id]: value });
+  }
 }
 
 function startLandingGear(fill: Filler) {
@@ -1192,6 +1359,7 @@ export function startsOf(draft: Draft): Starts {
       massKg = result.loadedKg;
       if (change < MASS_TOLERANCE) {
         solved = true;
+        startTandemBooms(shape, draft, result);
         break;
       }
       missionStatus = "not-converged";

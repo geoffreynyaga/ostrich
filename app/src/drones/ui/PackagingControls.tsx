@@ -162,7 +162,7 @@ function limitHint(
   if (trim?.name === "elevon")
     control = `the elevons ${toText(trim.deg)}° up, the most entered on Controls, which leaves none for roll`;
   else if (trim)
-    control = `the ${trim.name === "foreplane" ? "foreplane flap" : "elevator"} at its limit of ${toText(trim.deg)}°`;
+    control = `the ${{ foreplane: "foreplane flap", "front wing": "front wing elevator", elevator: "elevator" }[trim.name]} at its limit of ${toText(trim.deg)}°`;
   return {
     label: "Forward CG limit",
     body: `The furthest forward balance point that still trims at the stall, with ${control}. Takeoff rotation can ask for more, but there are no landing gear entries to work it out. Large deflections lose some of this effect, so allow for that near the limit. Type a value to replace it.`,

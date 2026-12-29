@@ -8,6 +8,8 @@ const WINGS: Record<
     nose: number;
     lead: [number, number];
     trail: [number, number];
+    /** Leading edge of a front wing, which the front lift motors stand ahead of. */
+    front?: [number, number];
     at: [number, number];
     /** Distance out of an H of lift motors, and how far it reaches past a square one. */
     long: { out: number; ahead: number; behind: number };
@@ -33,6 +35,14 @@ const WINGS: Record<
     lead: [84, 98],
     trail: [114, 110],
     long: { out: 24, ahead: 0, behind: 6 },
+  },
+  tandem: {
+    nose: 10,
+    at: [9, 120],
+    lead: [92, 96],
+    trail: [112, 108],
+    front: [30, 34],
+    long: { out: 40, ahead: 0, behind: 0 },
   },
   conventional: {
     nose: 10,
@@ -112,7 +122,7 @@ export function MotorDrawing({
     line[0] +
     ((x - wing.at[0]) / (wing.at[1] - wing.at[0])) * (line[1] - line[0]);
   const ends = (at: number) => [
-    edge(wing.lead, at - LIFT_RADIUS) - LIFT_RADIUS - GAP,
+    edge(wing.front ?? wing.lead, at - LIFT_RADIUS) - LIFT_RADIUS - GAP,
     edge(wing.trail, at + LIFT_RADIUS) + LIFT_RADIUS + GAP,
   ];
   // Four cruise motors leave room for the lift motors only between them.

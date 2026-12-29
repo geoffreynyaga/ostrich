@@ -14,6 +14,7 @@ import {
   ribsKg,
 } from "../model/ribs";
 import { sidesOf } from "../model/mesh";
+import { isWing } from "../model/section";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "./ChoiceRows";
 import { EntryRow } from "./EntryRow";
@@ -75,7 +76,10 @@ function Results({ geometry, parts }: Props) {
     <>
       <dl className="m-0 flex flex-col gap-1.5 [&>div]:flex [&>div]:justify-between [&_dd]:m-0 [&_dd]:font-medium [&_dd]:text-ink">
         <div>
-          <dt>Ribs in the whole wing</dt>
+          <dt>
+            Ribs in the {others.some(({ on }) => isWing(on)) ? "rear" : "whole"}{" "}
+            wing
+          </dt>
           <dd>{2 * places.length}</dd>
         </div>
         <div>

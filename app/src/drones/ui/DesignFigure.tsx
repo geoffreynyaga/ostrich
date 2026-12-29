@@ -4,7 +4,7 @@ import {
   BODY,
   BOOM_SPACING,
   FIN,
-  FOREPLANE,
+  foreplaneOf,
   ROOT_CHORD,
   SPAN,
   TIP_CHORD,
@@ -45,7 +45,8 @@ function depthOf(part: Surface, thickness: number): [number, number] {
   const heights = sectionLoop(
     part.airfoil,
     surfaceThickness(part, thickness),
-    SMOOTH_SECTION
+    SMOOTH_SECTION,
+    part.incidenceDeg
   ).map(([, z]) => z);
   return [Math.min(...heights), Math.max(...heights)];
 }
@@ -351,7 +352,7 @@ export function DesignFigure({
   const left = across(-tip.y);
   const right = across(tip.y);
   const plane = geometry.surfaces.find((part) => !part.vertical);
-  const ahead = plane?.id === FOREPLANE.id;
+  const ahead = plane !== undefined && foreplaneOf([plane]) !== undefined;
   const side = ahead ? -1 : 1;
   const { body, booms } = geometry;
   // A tail on two booms is placed by the foot of its fins.

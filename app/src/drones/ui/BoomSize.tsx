@@ -15,12 +15,13 @@ import {
   wingDepthMm,
   type BoomOption,
 } from "../model/boom";
-import type { Geometry } from "../model/designFields";
+import { frontWingOf, type Geometry } from "../model/designFields";
 import type { Part } from "../model/equipment";
-import { isLocked, toText, writeChoices } from "../model/fields";
+import { isLocked, readChoice, toText, writeChoices } from "../model/fields";
 import { rotorArms } from "../model/hover";
 import { hasLiftRotors } from "../model/liftSystem";
 import { sizeLabel } from "../model/tubeCatalogue";
+import { BOOM_MOUNT } from "../model/wingFields";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "./ChoiceRows";
 import { Button } from "./controls";
@@ -73,14 +74,16 @@ function MotorLoads({ check }: { check: ReturnType<typeof boomChecks> }) {
   );
 }
 
-function Results({ parts, geometry: { wing, thickness, booms } }: Props) {
+function Results({ parts, geometry }: Props) {
+  const { wing, thickness, booms } = geometry;
+  const front = frontWingOf(geometry);
   const { draft } = useStudy().study;
   const lifted = hasLiftRotors(draft);
   const boom = readBoom(draft);
   if (boom.status === "invalid")
     return <p className="m-0 text-small text-accent-dark">{boom.message}</p>;
   const needs = [
-    ...(lifted ? boomNeeds(parts, wing, thickness) : []),
+    ...(lifted ? boomNeeds(parts, wing, thickness, front) : []),
     ...(boom.status === "open" ? ["a confirmed boom size and material"] : []),
   ];
   if (needs.length || boom.status === "open" || !wing || !thickness)
@@ -88,9 +91,9 @@ function Results({ parts, geometry: { wing, thickness, booms } }: Props) {
       <p className="m-0 text-small text-ink-muted">Needs {listOf(needs)}.</p>
     );
   const check = lifted
-    ? boomChecks(boom.tube, rotorArms(parts, wing), parts, booms)
+    ? boomChecks(boom.tube, rotorArms(parts, wing, front), parts, booms)
     : null;
-  const depthMm = wingDepthMm(parts, wing, thickness, booms);
+  const depthMm = wingDepthMm(parts, wing, thickness, front, booms);
   return (
     <>
       {check ? <MotorLoads check={check} /> : null}
@@ -105,7 +108,8 @@ function Results({ parts, geometry: { wing, thickness, booms } }: Props) {
           Loads from the tail are not checked.
         </p>
       ) : null}
-      {boom.tube.outerMm > depthMm ? (
+      {readChoice(draft, BOOM_MOUNT) !== "under" &&
+      boom.tube.outerMm > depthMm ? (
         <p className="m-0 mt-2 text-small text-accent-dark">
           The boom is thicker than the wing it passes through, which is{" "}
           {toText(depthMm, 1)} mm deep there.
@@ -180,7 +184,8 @@ function Option({
         Uses {percent(check.used.strength)} of strength,{" "}
         {percent(check.used.movement)} of movement
       </p>
-      {tube.outerMm > depthMm ? (
+      {readChoice(study.draft, BOOM_MOUNT) !== "under" &&
+      tube.outerMm > depthMm ? (
         <p className="m-0 text-small text-accent-dark">
           Thicker than the wing, which is {toText(depthMm, 1)} mm deep there.
         </p>
@@ -189,14 +194,13 @@ function Option({
   );
 }
 
-function Suggestions({
-  parts,
-  geometry: { wing, thickness, booms },
-}: Props) {
+function Suggestions({ parts, geometry }: Props) {
+  const { wing, thickness, booms } = geometry;
+  const front = frontWingOf(geometry);
   // The results above already name what is missing.
-  if (!wing || !thickness || boomNeeds(parts, wing, thickness).length)
+  if (!wing || !thickness || boomNeeds(parts, wing, thickness, front).length)
     return null;
-  const options = suggestBooms(parts, wing, thickness, booms);
+  const options = suggestBooms(parts, wing, thickness, front, booms);
   return (
     <PanelSection title="Suggested boom" hint={SUGGESTION_HINT}>
       {options.length ? (
@@ -211,7 +215,7 @@ function Suggestions({
                 key={`${option.tube.material.id} ${sizeLabel(option.tube)}`}
                 option={option}
                 suggested={i === 0}
-                depthMm={wingDepthMm(parts, wing, thickness, booms)}
+                depthMm={wingDepthMm(parts, wing, thickness, front, booms)}
               />
             ))}
           </ul>

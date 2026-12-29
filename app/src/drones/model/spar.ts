@@ -242,7 +242,7 @@ export function sparFitsAt(
   y: number,
   outerMm: number,
   plane = sparPlaneAxes(wing, y),
-  heightsAt = sectionHeights(wing.airfoil, thickness)
+  heightsAt = sectionHeights(wing.airfoil, thickness, wing.incidenceDeg)
 ): boolean {
   const radius = outerMm / 2000;
   const { from, to, major, minor, stretch } = plane;
@@ -280,7 +280,7 @@ export function sparFitsAt(
  * section curvature and every panel break.
  */
 export function sparRoom(wing: Surface, thickness: number) {
-  const heightsAt = sectionHeights(wing.airfoil, thickness);
+  const heightsAt = sectionHeights(wing.airfoil, thickness, wing.incidenceDeg);
   const line = sparLine(wing);
   const start = line[0][1];
   const tip = line[line.length - 1][1];

@@ -98,11 +98,22 @@ export const bendingMpa = (tube: Tube, momentNm: number) =>
 export const stiffnessNm2 = (tube: Tube) =>
   (tube.material.modulusGpa * secondMoment(tube)) / MM_PER_M;
 
-/** How far the free end of a tube held at the other end moves and tilts. */
-export function endLoad(tube: Tube, forceN: number, armM: number) {
+/**
+ * How far the free end of a tube moves and tilts. It is held at the other end,
+ * or rests on two supports `betweenM` apart with the same load beyond each. The
+ * bending between them is even, so each support turns by F a L / (2 E I).
+ */
+export function endLoad(
+  tube: Tube,
+  forceN: number,
+  armM: number,
+  betweenM = 0
+) {
   const stiffness = stiffnessNm2(tube);
+  const turned = (forceN * armM * betweenM) / (2 * stiffness);
   return {
-    movesMm: ((forceN * armM ** 3) / (3 * stiffness)) * MM_PER_M,
-    tiltsDeg: ((forceN * armM ** 2) / (2 * stiffness)) * (180 / Math.PI),
+    movesMm: ((forceN * armM ** 3) / (3 * stiffness) + turned * armM) * MM_PER_M,
+    tiltsDeg:
+      ((forceN * armM ** 2) / (2 * stiffness) + turned) * (180 / Math.PI),
   };
 }

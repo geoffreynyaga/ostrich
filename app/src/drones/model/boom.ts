@@ -96,7 +96,12 @@ export const boomTubes = (parts: Part[], booms?: TailBooms): BoomTube[] =>
           const half = (drawnSize(part)?.[0] ?? 0) / 2 / MM_PER_M;
           return part.point[0] + (end === "front" ? half : -half);
         });
-    const start = Math.min(from[0], ...endAt("front"));
+    // A lift motor holds its place on the boom. A bare front end does not.
+    const starts = endAt("front");
+    const start =
+      pair[0].kind === "boom" && starts.length
+        ? starts[0]
+        : Math.min(from[0], ...starts);
     const reach = Math.max(rear[0], booms?.toX ?? rear[0], ...endAt("rear"));
     const along = (x: number) =>
       from.map(
@@ -130,8 +135,9 @@ export const boomsKg = (tube: Tube, parts: Part[], booms?: TailBooms) =>
 
 /** Bench thrust in newtons and arm of each lift motor. */
 const motorLoads = (arms: RotorArm[], parts: Part[]) =>
-  arms.map(({ id, armM }) => ({
+  arms.map(({ id, armM, betweenM }) => ({
     armM,
+    betweenM,
     forceN: (parts.find((part) => part.id === id)?.benchKg ?? 0) * GRAVITY_MPS2,
   }));
 
@@ -148,7 +154,7 @@ export function boomLoad(
   parts: Part[],
   booms?: TailBooms
 ) {
-  const { armM, forceN } = hardestMotor(arms, parts);
+  const { armM, betweenM, forceN } = hardestMotor(arms, parts);
   const momentNm = forceN * armM;
   const stressMpa = bendingMpa(tube, momentNm);
   return {
@@ -156,7 +162,7 @@ export function boomLoad(
     momentNm,
     stressMpa,
     share: stressMpa / tube.material.strengthMpa,
-    ...endLoad(tube, forceN, armM),
+    ...endLoad(tube, forceN, armM, betweenM),
     kg: boomsKg(tube, parts, booms),
   };
 }
@@ -180,8 +186,8 @@ export function boomChecks(
   // A lighter motor on a longer arm can use more of its movement limit.
   const moving = motorLoads(arms, parts)
     .filter(({ armM }) => armM > 0)
-    .map(({ forceN, armM }) => {
-      const end = endLoad(tube, forceN, armM);
+    .map(({ forceN, armM, betweenM }) => {
+      const end = endLoad(tube, forceN, armM, betweenM);
       const allowedMm = armM * MOVEMENT_SHARE * MM_PER_M;
       return { ...end, allowedMm, used: end.movesMm / allowedMm };
     })
@@ -222,7 +228,9 @@ export const boomEntries = ({ outerMm, wallMm, material }: Tube) => ({
 export function boomNeeds(
   parts: Part[],
   wing: Surface | null,
-  thickness: number | null
+  thickness: number | null,
+  /** The front wing of a tandem. */
+  front?: Surface
 ): string[] {
   const lifts = parts.filter(liftsInHover);
   const needs = [
@@ -235,7 +243,7 @@ export function boomNeeds(
   if (needs.length || !wing) return needs;
   if (boomPairs(parts).length < 2)
     return ["a front and a rear motor on each side"];
-  return hardestMotor(rotorArms(parts, wing), parts).armM > 0
+  return hardestMotor(rotorArms(parts, wing, front), parts).armM > 0
     ? []
     : ["lift motors that stand clear of the wing"];
 }
@@ -249,10 +257,12 @@ export function suggestBooms(
   parts: Part[],
   wing: Surface | null,
   thickness: number | null,
+  /** The front wing of a tandem. */
+  front?: Surface,
   booms?: TailBooms
 ): BoomOption[] {
-  if (!wing || boomNeeds(parts, wing, thickness).length) return [];
-  const arms = rotorArms(parts, wing);
+  if (!wing || boomNeeds(parts, wing, thickness, front).length) return [];
+  const arms = rotorArms(parts, wing, front);
   const longest = Math.max(...boomLengths(parts, booms));
   const passing = SOLD_TUBES.filter(({ longestM }) => longestM >= longest)
     .map((tube) => ({ tube, check: boomChecks(tube, arms, parts, booms) }))
@@ -286,12 +296,16 @@ export const wingDepthMm = (
   parts: Part[],
   wing: Surface,
   thickness: number,
+  /** The front wing of a tandem. */
+  front?: Surface,
   booms?: TailBooms
 ) =>
   Math.min(
-    ...boomPairs(parts, booms).map(([{ point }]) => {
-      const tip = wing.stations[wing.stations.length - 1].y;
-      const { chord } = sectionAt(wing, Math.min(tip, Math.abs(point[1])));
-      return chord * thickness * MM_PER_M;
-    })
+    ...boomPairs(parts, booms).flatMap(([{ point }]) =>
+      (front ? [wing, front] : [wing]).map((on) => {
+        const tip = on.stations[on.stations.length - 1].y;
+        const { chord } = sectionAt(on, Math.min(tip, Math.abs(point[1])));
+        return chord * thickness * MM_PER_M;
+      })
+    )
   );

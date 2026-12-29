@@ -15,6 +15,7 @@ import {
   designFields,
   designGroups,
   geometryOf,
+  wingLabel,
 } from "./designFields";
 import { axisKeys } from "./equipment";
 import { clearChoice, isLocked, readNumber, toText } from "./fields";
@@ -113,7 +114,7 @@ export function resizeWing(
     toText(Number(preview.choices[id]) * factor, decimals);
 
   const follows = designGroups(preview)
-    .filter(({ title }) => title !== "Wing")
+    .filter(({ title }) => title !== wingLabel(preview))
     .flatMap(({ fields }) => fields)
     // The shape is in shares of the size, so it holds at any size.
     .filter(({ id }) => !KEPT_STYLE.has(id))

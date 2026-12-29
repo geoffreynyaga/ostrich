@@ -1,15 +1,16 @@
 import { readBoom } from "./boom";
-import type { Geometry } from "./designFields";
+import { eachWing, type Geometry } from "./designFields";
 import type { Part } from "./equipment";
 import { liftsInHover } from "./hover";
 import { readChoice } from "./fields";
+import { partsOn } from "./hover";
 import type { Point } from "./mesh";
 import { sectionLoop, SMOOTH_SECTION } from "./section";
 import { readSpar } from "./spar";
 import { stationAt } from "./geometry";
 import type { Draft } from "./study";
 import { MM_PER_M } from "./tube";
-import { jointsOf, sparTubes, type Joint } from "./wingBuild";
+import { jointsOf, nameOn, sparTubes, type Joint } from "./wingBuild";
 import { BOOM_MOUNT, WING_PARTS } from "./wingFields";
 import { wingPoint } from "./wingRoot";
 
@@ -41,7 +42,16 @@ const boomName = ({ side }: Joint, lifts: boolean) =>
   `${side < 0 ? "left" : "right"} ${lifts ? "lift" : "tail"} boom`;
 
 /** Where a boom, a spar and the wing get in each other's way. */
-export function wingClashes(draft: Draft, geometry: Geometry, parts: Part[]) {
+export const wingClashes = (draft: Draft, geometry: Geometry, parts: Part[]) =>
+  eachWing(geometry).flatMap((view) =>
+    clashesIn(
+      draft,
+      view,
+      view.wing ? partsOn(view.wing, parts) : parts
+    ).map(({ ids, message }) => ({ ids, message: nameOn(view, message) }))
+  );
+
+function clashesIn(draft: Draft, geometry: Geometry, parts: Part[]) {
   const { wing, thickness } = geometry;
   const boom = readBoom(draft);
   if (
@@ -55,7 +65,12 @@ export function wingClashes(draft: Draft, geometry: Geometry, parts: Part[]) {
   const spar = readSpar(draft);
   const spars =
     spar.status === "ok" ? sparTubes(geometry, parts, spar.tube.outerMm) : [];
-  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const loop = sectionLoop(
+    wing.airfoil,
+    thickness,
+    SMOOTH_SECTION,
+    wing.incidenceDeg
+  );
   const tail = loop.findIndex(([x]) => x === 1);
   const upper = loop.slice(0, tail + 1);
   const lower = [loop[0], ...loop.slice(tail).reverse()];

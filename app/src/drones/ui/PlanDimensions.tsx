@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import {
   FIN,
   FOREPLANE,
+  FRONT_WING,
   TAILPLANE,
   tailPosition,
   type Geometry,
@@ -35,7 +36,9 @@ export function usePlanDimensions(geometry: Geometry) {
   const position = tailPosition(draft);
   /** The entry that sets how far the tail is behind the wing. */
   const isTail = (field?: NumberField) =>
-    field === position && field !== FOREPLANE.position;
+    field === position &&
+    field !== FOREPLANE.position &&
+    field !== FRONT_WING.position;
   const gapMode = isTail(edit?.field) && !!edit?.gap;
   const linked = edit?.field === TAILPLANE.position && tail && fin;
   const reading = edit && readText(edit.text, edit.field.schema);

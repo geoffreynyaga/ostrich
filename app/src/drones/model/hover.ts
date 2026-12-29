@@ -8,6 +8,10 @@ import { sectionAt } from "./vortexLattice";
 export const liftsInHover = ({ kind, tilts }: Pick<Part, "kind" | "tilts">) =>
   kind === "lift" || Boolean(tilts);
 
+/** The parts that meet `wing`. Only the lift booms reach the front wing of a tandem. */
+export const partsOn = (wing: Pick<Surface, "id">, parts: Part[]): Part[] =>
+  wing.id === "wing" ? parts : parts.filter(liftsInHover);
+
 const hoverRotorsOf = (parts: Part[]) =>
   parts.filter((part) => liftsInHover(part) && part.propDiameterMm);
 
@@ -244,9 +248,11 @@ export function hoverRotors(
 
 export interface RotorArm {
   id: string;
-  /** Rotor axis to the nearest edge of the wing, along the boom. */
+  /** Rotor axis to the nearest edge of a wing, along the boom. */
   armM: number;
-  /** Shortest plan-view distance from blade tip to the wing outline. Negative when overlapping. */
+  /** Length of the boom between the two wings of a tandem, or zero. */
+  betweenM: number;
+  /** Shortest plan-view distance from blade tip to a wing outline. Negative when overlapping. */
   wingGapM: number;
   /** Blade tip to blade tip of the nearest other lift rotor. */
   rotorGapM: number;
@@ -307,21 +313,37 @@ function signedWingDist(
 }
 
 /** Distances that set the boom length and plan-view clearances, seen from above. */
-export function rotorArms(parts: Part[], wing: Surface): RotorArm[] {
+export function rotorArms(
+  parts: Part[],
+  wing: Surface,
+  /** The front wing of a tandem. */
+  front?: Surface
+): RotorArm[] {
   const rotors = hoverRotorsOf(parts);
-  const outline = wingOutline(wing);
+  const wings = (front ? [wing, front] : [wing]).map((on) => ({
+    on,
+    outline: wingOutline(on),
+  }));
   return rotors.map(({ id, point: [x, y], propDiameterMm }) => {
-    const { x: front, chord } = sectionAt(wing, Math.abs(y));
-    const armM = Math.max(front - x, x - front - chord, 0);
+    const [rear, ahead] = wings.map(({ on }) => sectionAt(on, Math.abs(y)));
+    const armM = Math.min(
+      ...[rear, ...(ahead ? [ahead] : [])].map(({ x: edge, chord }) =>
+        Math.max(edge - x, x - edge - chord, 0)
+      )
+    );
+    const betweenM = ahead ? Math.max(0, rear.x - ahead.x - ahead.chord) : 0;
     const radius = propDiameterMm! / 2000;
-    const wingGapM = signedWingDist(wing, outline, x, y) - radius;
+    const wingGapM =
+      Math.min(
+        ...wings.map(({ on, outline }) => signedWingDist(on, outline, x, y))
+      ) - radius;
     const gaps = rotors
       .filter((other) => other.id !== id)
       .map(
         ({ point, propDiameterMm: across }) =>
           Math.hypot(point[0] - x, point[1] - y) - radius - across! / 2000
       );
-    return { id, armM, wingGapM, rotorGapM: Math.min(...gaps) };
+    return { id, armM, betweenM, wingGapM, rotorGapM: Math.min(...gaps) };
   });
 }
 

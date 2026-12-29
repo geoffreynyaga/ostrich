@@ -136,9 +136,18 @@ test("the guide covers every top-level key in an exported derived payload", () =
   const canardDerived = studyFile(canard, startsOf(canard.draft), null)
     .derived!;
 
+  const tandem = createStudy("Tandem", {
+    launch: "hand",
+    layout: "tandem",
+    span: "2",
+  });
+  const tandemDerived = studyFile(tandem, startsOf(tandem.draft), null)
+    .derived!;
+
   const exportedKeys = new Set([
     ...Object.keys(vtolDerived),
     ...Object.keys(canardDerived),
+    ...Object.keys(tandemDerived),
   ]);
   const documentedKeys = DERIVED_FIELDS.map(([key]) => key);
   expect(documentedKeys.sort()).toEqual([...exportedKeys].sort());

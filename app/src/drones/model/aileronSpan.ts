@@ -4,10 +4,11 @@ import {
   AILERON_OUTER_PCT,
   LEAST_SPAN_PCT,
 } from "./controlFields";
-import type { Geometry, TailBooms } from "./designFields";
+import type { Geometry, Surface, TailBooms } from "./designFields";
 import type { Part } from "./equipment";
 import { readNumber, type NumberField } from "./fields";
 import { bodySide, readRibs, RIB_SEPARATION_M } from "./ribs";
+import { isWing } from "./section";
 import type { Draft } from "./study";
 import { MM_PER_M } from "./tube";
 
@@ -94,4 +95,19 @@ export function aileronSpan(
     )
     .sort((a, b) => rollMoment(b) - rollMoment(a));
   return clear[0] ?? usual;
+}
+
+/**
+ * How far out the elevator reaches, as a share of the half-span. It takes the
+ * whole span of a tail, and stops short of the lift booms on a front wing.
+ */
+export function elevatorReach(
+  draft: Draft,
+  { stations, id }: Pick<Surface, "id" | "stations">,
+  parts: Part[]
+): number {
+  const tip = stations[stations.length - 1].y;
+  if (!isWing({ id })) return 1;
+  const booms = boomBands(parts).map(({ span: [from] }) => from);
+  return Math.min(tip, ...booms.map((from) => from - boomGapM(draft))) / tip;
 }

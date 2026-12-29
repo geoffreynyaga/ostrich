@@ -1,4 +1,10 @@
-import { FOREPLANE, TAILPLANE, type Geometry } from "./designFields";
+import {
+  FOREPLANE,
+  FRONT_WING,
+  frontWingOf,
+  TAILPLANE,
+  type Geometry,
+} from "./designFields";
 import { circleToPolygonMm, halfSurfacePolygon } from "./discGeometry";
 import type { Draft } from "./study";
 import { aileronSpan, boomBands, boomGapM } from "./aileronSpan";
@@ -25,6 +31,7 @@ export function clearancesExport(geometry: Geometry, parts: Part[]) {
   const wingPoly = halfSurfacePolygon(wing);
   const bodyPoly = body ? bodyLoop(body) : null;
   const tail = surfaces.find(({ id }) => id === TAILPLANE.id) ?? null;
+  const front = frontWingOf(geometry);
   const tailPoly = tail ? halfSurfacePolygon(tail) : null;
 
   const minOver = (poly: [number, number][]) =>
@@ -39,6 +46,7 @@ export function clearancesExport(geometry: Geometry, parts: Part[]) {
       wing: minOver(wingPoly),
       body: bodyPoly ? minOver(bodyPoly) : null,
       tail: tailPoly ? minOver(tailPoly) : null,
+      ...(front && { frontWing: minOver(halfSurfacePolygon(front)) }),
     },
   };
 }
@@ -64,11 +72,11 @@ export function rotorWarnings(geometry: Geometry, parts: Part[], draft: Draft) {
       );
   }
   const outlines: [string, [number, number][]][] = [
-    ["wing", halfSurfacePolygon(geometry.wing)],
+    [geometry.wing.label.toLowerCase(), halfSurfacePolygon(geometry.wing)],
   ];
   if (geometry.body) outlines.push(["body", bodyLoop(geometry.body)]);
   for (const surface of geometry.surfaces) {
-    if (surface.id === TAILPLANE.id || surface.id === FOREPLANE.id)
+    if ([TAILPLANE.id, FOREPLANE.id, FRONT_WING.id].includes(surface.id))
       outlines.push([surface.label.toLowerCase(), halfSurfacePolygon(surface)]);
   }
   for (const part of parts) {
