@@ -42,7 +42,7 @@ export function balanceCheck(
     )
   );
   const cgs = loads.map(balance);
-  const range = cgRange(draft, geometry);
+  const range = cgRange(draft, geometry, loads[0]);
   return {
     geometry,
     loads,

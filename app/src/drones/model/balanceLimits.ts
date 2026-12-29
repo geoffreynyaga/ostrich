@@ -4,6 +4,7 @@ import type { AeroSurfaceInput } from "../../api/aerodynamicsLab";
 import { analyzeAerodynamicsLab } from "../../compute/aerodynamicsLab";
 import type { AirfoilSection } from "../../domain/airfoil";
 import { tauAtChordRatio } from "../../domain/controlEffectiveness";
+import { aileronSpan } from "./aileronSpan";
 import { selectedAirfoil } from "./airfoil";
 import {
   AILERON_CHORD_PCT,
@@ -13,7 +14,7 @@ import {
   ELEVATOR_CHORD_PCT,
 } from "./controlFields";
 import type { Geometry, Surface } from "./designFields";
-import { coordinate } from "./equipment";
+import { coordinate, type Part } from "./equipment";
 import { MAX_LIFT } from "./evidenceFields";
 import {
   readChoice,
@@ -62,8 +63,6 @@ const ELEVATOR_DOWN_DEG = 20;
 /** The blank values named in the hints of Controls. */
 const BLANK = {
   elevatorChordPct: 35,
-  elevonInnerPct: 60,
-  elevonOuterPct: 95,
   elevonChordPct: 25,
   elevonDeg: 20,
 };
@@ -209,8 +208,10 @@ function chosenSection(draft: Draft): AirfoilSection | null {
 /** The surface that trims the aircraft, moved to its limit. */
 function trimOf(
   draft: Draft,
+  geometry: Geometry,
   wing: Surface,
-  surfaces: AeroSurfaceInput[]
+  surfaces: AeroSurfaceInput[],
+  parts: Part[]
 ): { trim: Trim | null; name: "elevator" | "foreplane" | "elevon" } {
   const valueOr = (field: NumberField, blank: number) => {
     const reading = readNumber(draft, field);
@@ -237,8 +238,9 @@ function trimOf(
     };
   }
   const tip = wing.stations[wing.stations.length - 1].y;
-  const inner = valueOr(AILERON_INNER_PCT, BLANK.elevonInnerPct);
-  const outer = valueOr(AILERON_OUTER_PCT, BLANK.elevonOuterPct);
+  const [blankInner, blankOuter] = aileronSpan(draft, geometry, parts);
+  const inner = valueOr(AILERON_INNER_PCT, blankInner);
+  const outer = valueOr(AILERON_OUTER_PCT, blankOuter);
   const pct = valueOr(AILERON_CHORD_PCT, BLANK.elevonChordPct);
   const deg = valueOr(AILERON_MAX_DEFLECTION, BLANK.elevonDeg);
   const tau = pct === null ? null : tauAtChordRatio(pct / 100);
@@ -269,7 +271,8 @@ function trimOf(
 /** Balance limits worked out from the airframe, with what is still missing. */
 export function calculatedLimits(
   draft: Draft,
-  geometry: Geometry
+  geometry: Geometry,
+  parts: Part[]
 ): CalculatedLimits {
   const layout = readChoice(draft, LAYOUT);
   const margin = layout === "conventional" ? MARGIN_PCT.tail : MARGIN_PCT.other;
@@ -307,7 +310,7 @@ export function calculatedLimits(
     };
 
   const section = chosenSection(draft);
-  const { trim, name } = trimOf(draft, wing, surfaces);
+  const { trim, name } = trimOf(draft, geometry, wing, surfaces, parts);
   const lift = readNumber(draft, MAX_LIFT);
   const maxLift = lift.status === "ok" ? lift.value : null;
   const needs: StepNeed[] = [];
@@ -365,8 +368,12 @@ export interface CgRange {
 }
 
 /** The limits in force. An entered one replaces the calculated one. */
-export function cgRange(draft: Draft, geometry: Geometry): CgRange {
-  const calculated = calculatedLimits(draft, geometry);
+export function cgRange(
+  draft: Draft,
+  geometry: Geometry,
+  parts: Part[]
+): CgRange {
+  const calculated = calculatedLimits(draft, geometry, parts);
   const [forward, aft] = cgKeys.map((key) =>
     draft.provisional.includes(key)
       ? { status: "missing" as const }

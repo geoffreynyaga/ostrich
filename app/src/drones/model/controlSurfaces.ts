@@ -1,9 +1,11 @@
+import { aileronSpan, boomBands, spansMeet } from "./aileronSpan";
 import {
   AILERON_CHORD_PCT,
   AILERON_INNER_PCT,
   AILERON_MAX_DEFLECTION,
   AILERON_OUTER_PCT,
   ELEVATOR_CHORD_PCT,
+  LEAST_SPAN_PCT,
   noRudder,
   numOr,
   RUDDER_CHORD_PCT,
@@ -48,8 +50,6 @@ export interface ControlSurface {
 /** Elevator travel, Sadraey, Aircraft Design, Table 12.3, p. 637. */
 const ELEVATOR_TRAVEL = { up: 25, down: 20 };
 const ELEVATOR_BASIS = "Sadraey, Aircraft Design, Table 12.3, p. 637";
-/** The least span of a control surface, as a share of what carries it. */
-const LEAST_SPAN_PCT = 5;
 
 function surfaceOn(
   on: Surface,
@@ -83,11 +83,13 @@ function surfaceOn(
 /**
  * Where every control surface is, how large it is and how far it turns. The
  * drawings, the ribs and the exported file all read this. A blank entry takes
- * its usual value and is named in `estimated`.
+ * its usual value and is named in `estimated`. The lift booms among `parts`
+ * move a blank aileron end.
  */
 export function controlSurfaces(
   draft: Draft,
-  { wing, body, surfaces }: Geometry
+  { wing, body, surfaces }: Geometry,
+  parts: Part[]
 ): ControlSurface[] {
   const blanks = (named: Record<string, NumberField>) =>
     Object.fromEntries(
@@ -102,11 +104,7 @@ export function controlSurfaces(
   if (wing) {
     const half = wing.stations[wing.stations.length - 1].y;
     const side = body ? bodySide(body, wing.stations[0]) : 0;
-    const inner = numOr(draft, AILERON_INNER_PCT, 60);
-    const outer = Math.min(
-      100,
-      Math.max(inner + LEAST_SPAN_PCT, numOr(draft, AILERON_OUTER_PCT, 95))
-    );
+    const [inner, outer] = aileronSpan(draft, { wing, body }, parts);
     const travel = numOr(draft, AILERON_MAX_DEFLECTION, 20);
     found.push({
       id: "aileron",
@@ -256,6 +254,21 @@ export const controlPlan = (controls: ControlSurface[]): [number, number][][] =>
     ];
     return [right, right.map(([x, y]): [number, number] => [x, -y])];
   });
+
+/** The lift booms that cross the aileron or elevon, as one message. */
+export function boomsOnAileron(controls: ControlSurface[], parts: Part[]) {
+  const aileron = controls.find(({ id }) => id === "aileron");
+  if (!aileron) return null;
+  const crossing = boomBands(parts).filter(({ span }) =>
+    spansMeet(aileron.ends, span)
+  );
+  if (!crossing.length) return null;
+  const name = aileron.label.toLowerCase();
+  return {
+    ids: crossing.flatMap(({ ids }) => ids),
+    message: `The lift booms cross the ${name}s. Move the ends of the ${name}s or the lift motors.`,
+  };
+}
 
 /**
  * Servos whose box, as drawn, reaches behind the hinge line of the aileron or

@@ -77,8 +77,8 @@ export function DesignViews({
   const cg = check?.cgs[0] ?? null;
   const { thickness } = geometry;
   const controls = useMemo(
-    () => controlSurfaces(starts.preview, geometry),
-    [starts, geometry]
+    () => controlSurfaces(starts.preview, geometry, motors),
+    [starts, geometry, motors]
   );
   const solid = isSolid(view.name);
 

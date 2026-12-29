@@ -138,10 +138,14 @@ test("battery travel intersects launch and landing moments and removes obstacles
     [100, 200],
   ]);
   expect(
-    cgRange(writeChoices(limits, { cgForwardMm: "250" }), geometry)
+    cgRange(
+      writeChoices(limits, { cgForwardMm: "250" }),
+      geometry,
+      loads[0]
+    )
   ).toMatchObject({ crossed: true });
   expect(
-    cgRange({ ...limits, provisional: ["cgAftMm"] }, geometry)
+    cgRange({ ...limits, provisional: ["cgAftMm"] }, geometry, loads[0])
   ).toMatchObject({ typed: { forward: true, aft: false } });
   expect(
     batteryTravel(

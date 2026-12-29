@@ -1,5 +1,6 @@
 import { controlSurfaces } from "../model/controlSurfaces";
 import { geometryOf } from "../model/designFields";
+import { equipment } from "../model/equipment";
 import { useCompareRows } from "../state/useCompareRows";
 import { useStudy } from "../state/StudyProvider";
 import { CalculationGate } from "../ui/CalculationGate";
@@ -16,7 +17,8 @@ export function CompareStep() {
   const { result } = rows[0].judged;
   const shapes = rows.map(({ id, label, judged: { draft } }) => {
     const geometry = geometryOf(draft);
-    return { id, label, geometry, controls: controlSurfaces(draft, geometry) };
+    const parts = equipment(draft, geometry, null);
+    return { id, label, geometry, controls: controlSurfaces(draft, geometry, parts) };
   });
   const reach = Math.max(
     ...shapes

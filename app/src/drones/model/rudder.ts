@@ -68,7 +68,7 @@ export function rudderCheck(
     status: "unavailable",
     message,
   });
-  const rudder = controlSurfaces(draft, geometry).find(
+  const rudder = controlSurfaces(draft, geometry, []).find(
     ({ id }) => id === "rudder"
   );
   const { body, areaM2, spanM } = geometry;

@@ -7,7 +7,7 @@ import { equipment, type Part } from "../model/equipment";
 import type { ChoiceField } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, MATERIAL_ID } from "../model/layoutFields";
-import { startsOf } from "../model/starts";
+import { roughMasses, startsOf } from "../model/starts";
 import { createStudy } from "../model/study";
 import { MaterialTag } from "./MaterialTag";
 import { planReach, PlanView } from "./PlanView";
@@ -25,12 +25,21 @@ interface Sketch {
  */
 function sketchOf({ name, choices }: ExistingDesign): Sketch {
   const { draft } = createStudy(name, choices);
-  const { preview } = startsOf(draft);
+  const starts = startsOf(draft);
+  const { preview } = starts;
   const geometry = geometryOf(preview);
+  const parts = equipment(
+    draft,
+    geometry,
+    null,
+    false,
+    preview,
+    roughMasses(starts)
+  );
   const drives = equipment(draft, geometry, null).filter(
     ({ propDiameterMm, provisional }) => propDiameterMm && !provisional
   );
-  return { geometry, drives, controls: controlSurfaces(preview, geometry) };
+  return { geometry, drives, controls: controlSurfaces(preview, geometry, parts) };
 }
 
 /** Existing designs for one launch method, each shown by its photo or drawn from above. */

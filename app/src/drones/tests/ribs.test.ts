@@ -34,7 +34,7 @@ const wing = geometry.wing!;
 const parts = equipment(draft, geometry, null);
 const reading = readRibs(draft);
 const { ribs } = reading as { ribs: Ribs };
-const aileron = controlSurfaces(draft, geometry).find(
+const aileron = controlSurfaces(draft, geometry, parts).find(
   ({ id }) => id === "aileron"
 )!;
 
@@ -460,7 +460,7 @@ test("aileron ribs keep clear of parts, the aileron and each other", () => {
 const setsOf = (choices: Record<string, string>) => {
   const study = writeChoices(draft, choices);
   const drawn = geometryOf(study);
-  return ribSets(study, drawn, parts, ribs, controlSurfaces(study, drawn)).map(
+  return ribSets(study, drawn, parts, ribs, controlSurfaces(study, drawn, parts)).map(
     ({ on, plan, formula }) => ({
       id: on.id,
       tip: on.stations[on.stations.length - 1].y,

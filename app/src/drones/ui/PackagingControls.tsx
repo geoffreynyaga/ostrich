@@ -187,7 +187,10 @@ export function BalanceLimits({
   const {
     study: { draft, id },
   } = useStudy();
-  const range = useMemo(() => cgRange(draft, geometry), [draft, geometry]);
+  const range = useMemo(
+    () => cgRange(draft, geometry, loads[0]),
+    [draft, geometry, loads]
+  );
   const { calculated, target, crossed } = range;
   const travel = batteryTravel(draft, geometry, loads, range);
   const invalid =

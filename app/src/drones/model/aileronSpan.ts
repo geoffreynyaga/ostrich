@@ -1,0 +1,83 @@
+import { boomPairs } from "./boom";
+import {
+  AILERON_INNER_PCT,
+  AILERON_OUTER_PCT,
+  LEAST_SPAN_PCT,
+} from "./controlFields";
+import type { Geometry } from "./designFields";
+import type { Part } from "./equipment";
+import { readNumber, type NumberField } from "./fields";
+import { bodySide } from "./ribs";
+import type { Draft } from "./study";
+import { MM_PER_M } from "./tube";
+
+export type Span = [number, number];
+
+const USUAL: Span = [60, 95];
+/** Room between a boom, or its joint piece, and the end of an aileron. */
+const BOOM_GAP_MM = 10;
+
+/** Where each lift boom and its joint piece cross the wing, in metres out. */
+export const boomBands = (parts: Part[]) =>
+  boomPairs(parts.filter(({ invalid }) => !invalid)).map(
+    ([{ id, boomMm, jointMm, point }, rear]) => {
+      const reach = Math.max(boomMm ?? 0, jointMm ?? 0) / 2 / MM_PER_M;
+      const outs = [point, rear.point].map(([, y]) => Math.abs(y));
+      return {
+        ids: [id, rear.id],
+        span: [Math.min(...outs) - reach, Math.max(...outs) + reach] as Span,
+      };
+    }
+  );
+
+export const spansMeet = (a: Span, b: Span) =>
+  a[0] < b[1] - 1e-9 && a[1] > b[0] + 1e-9;
+
+/**
+ * Both ends of the aileron or elevon, in percent of the half-span. An entered
+ * end stays. A blank one takes its usual place, or one clear of the lift booms
+ * on the side of them that gives the most roll moment.
+ */
+export function aileronSpan(
+  draft: Draft,
+  { wing, body }: Pick<Geometry, "wing" | "body">,
+  parts: Part[]
+): Span {
+  const entry = (field: NumberField) => {
+    const reading = readNumber(draft, field);
+    return reading.status === "ok" ? reading.value : null;
+  };
+  const inner = entry(AILERON_INNER_PCT);
+  const outer = entry(AILERON_OUTER_PCT);
+  const from = inner ?? USUAL[0];
+  const usual: Span = [
+    from,
+    Math.min(100, Math.max(from + LEAST_SPAN_PCT, outer ?? USUAL[1])),
+  ];
+  const bands = boomBands(parts);
+  if (!wing || !bands.length || (inner !== null && outer !== null))
+    return usual;
+
+  const pct = (metres: number) =>
+    (100 * metres) / wing.stations[wing.stations.length - 1].y;
+  const gap = pct(BOOM_GAP_MM / MM_PER_M);
+  const low = pct(Math.min(...bands.map(({ span }) => span[0]))) - gap;
+  const high = pct(Math.max(...bands.map(({ span }) => span[1]))) + gap;
+  if (!spansMeet(usual, [low, high])) return usual;
+
+  const side = body ? pct(bodySide(body, wing.stations[0])) : 0;
+  const end = outer ?? low;
+  const rollMoment = ([a, b]: Span) => b ** 2 - a ** 2;
+  const clear = (
+    [
+      [inner ?? Math.max(side, end - (USUAL[1] - USUAL[0])), end],
+      [inner ?? Math.max(USUAL[0], high), outer ?? USUAL[1]],
+    ] as Span[]
+  )
+    .filter(
+      (span) =>
+        span[1] - span[0] >= LEAST_SPAN_PCT && !spansMeet(span, [low, high])
+    )
+    .sort((a, b) => rollMoment(b) - rollMoment(a));
+  return clear[0] ?? usual;
+}
