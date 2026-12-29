@@ -69,7 +69,8 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
   values(TAIL).map((tail) =>
     draftOf({ launch: "hand", layout: "conventional", tail })
   ),
-  draftOf({ launch: "hand", layout: "conventional", outline: "four" })
+  draftOf({ launch: "hand", layout: "conventional", outline: "four" }),
+  draftOf({ launch: "hand", layout: "conventional", wingTip: "winglets" })
 );
 
 // Run `vitest run src/drones/tests/agentGuide.test.ts -u` after a change here.

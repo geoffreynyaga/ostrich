@@ -1,6 +1,11 @@
 import { useDeferredValue, useMemo, useState } from "react";
 
-import { breakConflict, designGroups, geometryOf } from "../model/designFields";
+import {
+  breakConflict,
+  designGroups,
+  geometryOf,
+  hasWinglets,
+} from "../model/designFields";
 import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
@@ -105,6 +110,14 @@ export function DesignStep() {
             ]
           : []),
         { label: "Aspect ratio", value: shown(geometry.aspectRatio, 2) },
+        ...(hasWinglets(draft)
+          ? [
+              {
+                label: "Aspect ratio with winglets",
+                value: shown(geometry.effectiveAspect, 2),
+              },
+            ]
+          : []),
         { label: "Mean chord", value: shown(geometry.mac?.chord, 3, " m") },
         { label: "Wetted area", value: shown(geometry.wettedM2, 3, " m²") },
       ]}

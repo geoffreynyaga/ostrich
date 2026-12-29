@@ -26,6 +26,7 @@ import {
   perimeterOf,
   surfaceThickness,
   TAIL_AIRFOIL,
+  TAIL_THICKNESS,
 } from "./section";
 import type { Draft } from "./study";
 import { isVee, onBooms, tailOf } from "./tail";
@@ -118,7 +119,7 @@ export const THICKNESS = number(
     .number()
     .positive("Enter a thickness above zero.")
     .lt(100, "Thickness is a share of the chord, so it stays under 100."),
-  "Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness)."
+  "Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane, fin and winglets use a symmetric NACA 0012 section (12% thickness)."
 );
 
 const PANEL_COUNTS = [
@@ -232,6 +233,64 @@ export const [
     dihedral: OUTER_DIHEDRAL,
   },
 ] = WING_BREAKS;
+
+export const WING_TIP: ChoiceField = {
+  id: "wingTip",
+  kind: "choice",
+  label: "Wing tip",
+  step: "design",
+  fallback: "plain",
+  hint: "Winglets lower the drag that comes with lift, most at low speed and with a short wing. They add skin, weight and bending in the wing, and only the skin is counted here. Set at the wrong angle to the air they save nothing. For tips that lean outwards, use another wing panel with a steep dihedral. Raymer, Aircraft Design, 6th ed., sections 7.8 and 12.6.",
+  options: [
+    { value: "plain", label: "Plain", note: "Cut off square" },
+    { value: "winglets", label: "Winglets", note: "Upright at each tip" },
+  ],
+};
+export const WINGLET = {
+  height: number(
+    "wingletHeight",
+    "Winglet height",
+    "m",
+    size,
+    "From the wing tip up. It raises the aspect ratio A that sets the drag from lift to A × (1 + height ÷ span)², which holds for a well shaped winglet.",
+    {
+      typical: "The tip chord of the wing or more",
+      cite: "Raymer, Aircraft Design, 6th ed., section 7.8 and Eq. 12.11",
+    }
+  ),
+  root: number(
+    "wingletRoot",
+    "Winglet root chord",
+    "%",
+    z
+      .number()
+      .positive("Enter a share above zero.")
+      .max(100, "A winglet cannot be longer than the wing tip under it."),
+    "Depth of the winglet where it meets the wing, as a share of the tip chord. Both end at the same trailing edge.",
+    {
+      typical: "70, which starts it at the thickest part of the wing section",
+      cite: "Raymer, Aircraft Design, 6th ed., Fig. 7.34",
+    }
+  ),
+  tip: number(
+    "wingletTip",
+    "Winglet tip chord",
+    "%",
+    z.number().positive("Enter a share above zero."),
+    "Depth at the top of the winglet, as a share of its root chord."
+  ),
+  sweep: number(
+    "wingletSweep",
+    "Winglet sweep",
+    "°",
+    angle,
+    "Leading-edge sweep, positive backwards.",
+    {
+      typical: "About the same as the wing",
+      cite: "Raymer, Aircraft Design, 6th ed., section 7.8",
+    }
+  ),
+};
 
 const bodyNumber = (...entry: Parameters<typeof number>): NumberField => ({
   ...number(...entry),
@@ -466,6 +525,9 @@ export function breakConflict(draft: Draft): string | null {
     : null;
 }
 
+export const hasWinglets = (draft: Draft): boolean =>
+  readChoice(draft, WING_TIP) === "winglets";
+
 export interface FieldGroup {
   title: string;
   fields: FieldSpec[];
@@ -488,6 +550,13 @@ export function designGroups(draft: Draft): FieldGroup[] {
         DIHEDRAL,
         ...breaks.map(({ dihedral }) => dihedral),
         THICKNESS,
+      ],
+    },
+    {
+      title: "Wing tips",
+      fields: [
+        WING_TIP,
+        ...(hasWinglets(draft) ? Object.values(WINGLET) : []),
       ],
     },
   ];
@@ -574,6 +643,8 @@ export interface Geometry {
   liftingM2: number | null;
   /** Span squared over the lifting area, Raymer section 4.3. */
   aspectRatio: number | null;
+  /** The one that sets the drag from lift, which winglets raise. */
+  effectiveAspect: number | null;
   mac: { chord: number; x: number } | null;
   /** Section thickness as a share of the chord. */
   thickness: number | null;
@@ -630,6 +701,29 @@ function holdOf(
       from ??= sparStart(wing, body, thickness, sparAxis(wing));
       return from;
     },
+  };
+}
+
+export const WINGLET_ID = "winglet";
+
+/** The upright surface at each end of the wing, level with its trailing edge. */
+function wingletOn(
+  { stations }: Surface,
+  [height, rootShare, tipShare, sweepDeg]: number[]
+): Surface {
+  const end = stations[stations.length - 1];
+  const chord = (end.chord * rootShare) / 100;
+  return {
+    id: WINGLET_ID,
+    label: "Winglet",
+    vertical: true,
+    airfoil: TAIL_AIRFOIL,
+    stations: stationsOf({ x: end.x + end.chord - chord, chord }, [
+      { y: height, chord: (chord * tipShare) / 100, sweepDeg },
+    ]),
+    seatZ: end.z,
+    // Its outer side is level with the end of the span.
+    pairY: end.y - (TAIL_THICKNESS * chord) / 2,
   };
 }
 
@@ -838,7 +932,14 @@ export function geometryOf(draft: Draft): Geometry {
       },
     ];
   });
-  const surfaces = carried?.surfaces ?? ownSurfaces;
+  const tailSurfaces = carried?.surfaces ?? ownSurfaces;
+  const wingletSizes = hasWinglets(draft)
+    ? all(WINGLET.height, WINGLET.root, WINGLET.tip, WINGLET.sweep)
+    : [];
+  const surfaces =
+    wing && wingletSizes?.length
+      ? [...tailSurfaces, wingletOn(wing, wingletSizes)]
+      : tailSurfaces;
   const booms = carried?.booms;
 
   const areaM2 = wing && 2 * sideArea(wing.stations);
@@ -855,7 +956,8 @@ export function geometryOf(draft: Draft): Geometry {
     wing &&
     dihedrals.every((angleDeg) => angleDeg !== null) &&
     thickness !== null &&
-    (boomed ? booms?.outerMm : surfaces.length === wanted.length) &&
+    wingletSizes &&
+    (boomed ? booms?.outerMm : tailSurfaces.length === wanted.length) &&
     (body || !hasBody(draft))
   )
     wettedM2 =
@@ -870,6 +972,7 @@ export function geometryOf(draft: Draft): Geometry {
       (booms ? boomsWettedArea(booms) : 0);
 
   const spanM = read(SPAN);
+  const aspectRatio = liftingM2 && spanM ? spanM ** 2 / liftingM2 : null;
   return {
     wing,
     body,
@@ -878,7 +981,11 @@ export function geometryOf(draft: Draft): Geometry {
     spanM,
     areaM2,
     liftingM2,
-    aspectRatio: liftingM2 && spanM ? spanM ** 2 / liftingM2 : null,
+    aspectRatio,
+    effectiveAspect:
+      aspectRatio && spanM && wingletSizes
+        ? aspectRatio * (1 + (wingletSizes[0] ?? 0) / spanM) ** 2
+        : null,
     mac: wing && meanChord(wing.stations),
     thickness,
     wettedM2,

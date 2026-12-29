@@ -10,6 +10,8 @@ import {
   TAILPLANE,
   tailPosition,
   TIP_CHORD,
+  WINGLET,
+  WINGLET_ID,
   type Geometry,
   type Surface,
 } from "./designFields";
@@ -193,8 +195,23 @@ export function dragHandles(draft: Draft, geometry: Geometry): DragHandle[] {
     ];
   };
 
+  const wingletHandles = ({ stations, pairY = 0, seatZ = 0 }: Surface) => {
+    const [root, tip] = stations;
+    return [
+      {
+        id: "winglet-front",
+        at: [tip.x, pairY, seatZ + tip.y] as Point,
+        axes: [
+          ...length(WINGLET.height, "z", tip.y),
+          ...angle(WINGLET.sweep, "x", root, tip),
+        ],
+      },
+    ];
+  };
+
   const boomHandles = (): DragHandle[] => {
-    const tail = surfaces.at(-1)?.stations[0];
+    const tail = surfaces.filter(({ id }) => id !== WINGLET_ID).at(-1)
+      ?.stations[0];
     if (!booms || !tail) return [];
     return [
       {
@@ -210,6 +227,7 @@ export function dragHandles(draft: Draft, geometry: Geometry): DragHandle[] {
 
   return [
     ...(wing ? wingHandles(wing) : []),
+    ...surfaces.filter(({ id }) => id === WINGLET_ID).flatMap(wingletHandles),
     ...(booms ? boomHandles() : surfaces.flatMap(tailHandles)),
   ].filter(({ axes }) => axes.length > 0);
 }

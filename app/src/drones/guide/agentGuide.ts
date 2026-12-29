@@ -56,6 +56,8 @@ import {
   VTAIL,
   VTAIL_ANGLE,
   WING_BREAKS,
+  WING_TIP,
+  WINGLET,
 } from "../model/designFields";
 import { DESIGNS, type ExistingDesign } from "../model/designs";
 import {
@@ -200,6 +202,10 @@ export const WHEN: Record<string, string> = {
   ),
   [OUTLINE.id]: "layout is not bwb",
   [BLENDED_OUTLINE.id]: "layout is bwb",
+  ...each(
+    Object.values(WINGLET).map(({ id }) => id),
+    "wingTip is winglets"
+  ),
   ...Object.assign(
     {},
     ...WING_BREAKS.map((entries, index) =>
@@ -489,6 +495,8 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       ...WING_BREAKS.map(({ sweep }) => sweep),
       DIHEDRAL,
       ...WING_BREAKS.map(({ dihedral }) => dihedral),
+      WING_TIP,
+      ...Object.values(WINGLET),
       AIRFOIL,
       THICKNESS,
       BODY_SHAPE,
@@ -665,7 +673,7 @@ export const DERIVED_FIELDS: [string, string][] = [
   ],
   [
     "geometry",
-    "Planform geometry of the wing, body and tail surfaces, plus `mac`, `areaM2`, `spanM`, `wettedM2` and `thickness`.",
+    "Planform geometry of the wing, body, tail surfaces and any winglets, plus `mac`, `areaM2`, `spanM`, `wettedM2` and `thickness`.",
   ],
   [
     "airfoils",
@@ -924,6 +932,7 @@ const PLAIN: [RegExp, string][] = [
   [/°/g, "degrees"],
   [/±/g, "+/- "],
   [/×/g, "x"],
+  [/÷/g, "/"],
   [/²/g, "^2"],
   [/³/g, "^3"],
   [/[·–—−]/g, "-"],

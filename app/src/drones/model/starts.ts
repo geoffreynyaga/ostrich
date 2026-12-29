@@ -35,8 +35,10 @@ import {
   THICKNESS,
   TIP_CHORD,
   VTAIL,
+  WINGLET,
   VTAIL_ANGLE,
   hasSections,
+  hasWinglets,
 } from "./designFields";
 import { densityKgM3 } from "./energy";
 import {
@@ -568,6 +570,20 @@ function startShape(fill: Filler, massKg: number) {
     threeFigures(1.2 * span),
     `A fifth over the span, the usual study range in ${RAYMER} chapter 19`
   );
+  if (hasWinglets(fill.draft)) {
+    fill.put(WINGLET.height, tip, `The tip chord, ${RAYMER} section 7.8`);
+    fill.put(
+      WINGLET.root,
+      70,
+      `From the thickest part of the wing section, ${RAYMER} Fig. 7.34`
+    );
+    fill.put(WINGLET.tip, 40, `Taper 0.4, ${RAYMER} section 4.3`);
+    fill.put(
+      WINGLET.sweep,
+      sweeps[sweeps.length - 1],
+      `The same as the wing, ${RAYMER} section 7.8`
+    );
+  }
   if (tailless) return;
 
   const stations = stationsOf(

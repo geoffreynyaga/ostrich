@@ -9,6 +9,7 @@ import {
   THICKNESS,
   TIP_CHORD,
   WING_BREAKS,
+  WING_TIP,
   breaksOf,
   designFields,
   designGroups,
@@ -35,6 +36,7 @@ const KEPT_STYLE = new Set<string>([
   BLENDED_OUTLINE.id,
   DIHEDRAL.id,
   THICKNESS.id,
+  WING_TIP.id,
 ]);
 
 /** Airframe sizing dimensions (wing, body, tail) that follow mission mass. */
@@ -112,7 +114,7 @@ export function resizeWing(
     .filter(({ title }) => title !== "Wing")
     .flatMap(({ fields }) => fields)
     // The shape is in shares of the size, so it holds at any size.
-    .filter(({ id }) => id !== BODY_SHAPE.id && id !== BODY_SECTIONS.id)
+    .filter(({ id }) => !KEPT_STYLE.has(id))
     .map(({ id }) => id);
   let next = [...follows, ...positionsIn(draft)]
     .filter((id) => !isLocked(draft, id))
