@@ -1,3 +1,4 @@
+import type { DrivePlace } from "../model/powerSystem";
 import { LayoutDrawing } from "./LayoutDrawing";
 
 /** Where each layout's nose and main wing edges lie, in drawing units. */
@@ -89,6 +90,7 @@ export function MotorDrawing({
   framed = false,
   booms = false,
   pusher = false,
+  place = "wing",
 }: {
   layout: string;
   /** Motors that only push. */
@@ -102,6 +104,8 @@ export function MotorDrawing({
   booms?: boolean;
   /** Whether a motor on the centreline pushes from behind the body. */
   pusher?: boolean;
+  /** Where a pair of cruise motors sits. */
+  place?: DrivePlace;
 }) {
   const wing = WINGS[layout] ?? WINGS.conventional;
   const edge = (line: [number, number], x: number) =>
@@ -124,11 +128,17 @@ export function MotorDrawing({
     ends(out)[0] - stretch.ahead,
     ends(out)[1] + stretch.behind,
   ];
-  const pushers = DRIVES[drives].map((x) =>
-    lift && !wide ? Math.sign(x) * OUTSIDE : x
-  );
+  const boomEnd = booms && drives === 2 ? place : "wing";
+  const pushers = DRIVES[drives].map((x) => {
+    if (boomEnd !== "wing") return Math.sign(x) * out;
+    return lift && !wide ? Math.sign(x) * OUTSIDE : x;
+  });
+  const boomFront = lift ? front - LIFT_RADIUS : edge(wing.lead, out) - 3 * GAP;
   const tailEnd = booms ? POD_END : BODY_END;
   const placeOf = (x: number) => {
+    if (boomEnd === "front") return `translate(${x} ${boomFront - GAP})`;
+    if (boomEnd === "rear")
+      return `translate(${x} ${BODY_END + 2 * GAP}) scale(1 -1)`;
     if (x)
       return `translate(${x} ${edge(wing.lead, Math.abs(x) - PUSH_RADIUS) - GAP})`;
     return pusher
@@ -159,6 +169,11 @@ export function MotorDrawing({
           fill="none"
         />
       ) : null}
+      {boomEnd === "front"
+        ? pushers.map((x) => (
+            <path key={x} d={`M${x} ${boomFront}V60`} strokeWidth="4" />
+          ))
+        : null}
       {lift === "tilt"
         ? null
         : pushers.map((x) => (

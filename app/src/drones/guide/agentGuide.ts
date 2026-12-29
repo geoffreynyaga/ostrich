@@ -106,7 +106,7 @@ import {
   PAYLOAD_EVENT,
   PAYLOAD_MASS,
 } from "../model/payloadFields";
-import { counts } from "../model/powerSystem";
+import { counts, DRIVE_PLACE } from "../model/powerSystem";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "../model/rangeFields";
 import { commercialWing } from "../model/referenceAirframes";
 import { exportStudy } from "../model/revisions";
@@ -261,6 +261,7 @@ export const WHEN: Record<string, string> = {
     `${PROPULSION_TYPE.id} is battery, or lift is separate`
   ),
   [ENGINE_MOUNT.id]: `the cruise motors or engine include one on the centreline, and ${PETROL} or tail is not body`,
+  [DRIVE_PLACE.id]: `${ON_BOOMS}, motorCount is 2, ${PROPULSION_TYPE.id} is battery and lift is not tilt`,
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
     [WING_PARTS, BOOM_MOUNT, ...BOOM_FIELDS].map(({ id }) => id),
@@ -305,6 +306,7 @@ const ALL_COST_FIELDS = [
 ];
 
 const OPTIONAL = new Set([
+  DRIVE_PLACE.id,
   PROPULSION_TYPE.id,
   ENGINE_MOUNT.id,
   LIFT_BATTERY.id,
@@ -525,10 +527,11 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       other(
         "motorCount",
         [
-          `Motors used in cruise: ${counts.join(", ")}. Optional, taken as 2, or as 1 when ${ON_BOOMS}. One goes on the body, at the end that ${ENGINE_MOUNT.id} names, and two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.`,
+          `Motors used in cruise: ${counts.join(", ")}. Optional, taken as 2, or as 1 when ${ON_BOOMS}. One goes on the body, at the end that ${ENGINE_MOUNT.id} names, and two or more along the wing. A pair can go on the ends of the tail booms, which ${DRIVE_PLACE.id} sets. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.`,
         ],
         counts.join(" | ")
       ),
+      entryOf(DRIVE_PLACE),
       other(
         "hardwareId",
         [

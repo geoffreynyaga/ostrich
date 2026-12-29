@@ -70,6 +70,12 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
     draftOf({ launch: "hand", layout: "conventional", tail })
   ),
   draftOf({ launch: "hand", layout: "conventional", outline: "four" }),
+  draftOf({
+    launch: "hand",
+    layout: "conventional",
+    tail: "leaning",
+    motorCount: "2",
+  }),
   draftOf({ launch: "hand", layout: "conventional", wingTip: "winglets" })
 );
 

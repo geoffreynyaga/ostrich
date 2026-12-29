@@ -5,7 +5,12 @@ import { isLocked, optionLabel, readChoice } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, LIFT_LAYOUT } from "../model/layoutFields";
 import { asksLiftLayout, squaresLift, tiltsFront } from "../model/liftSystem";
-import { counts, motorCount, pushes } from "../model/powerSystem";
+import {
+  counts,
+  drivePlaceOf,
+  motorCount,
+  pushes,
+} from "../model/powerSystem";
 import { onBooms } from "../model/tail";
 import { useStudy } from "../state/StudyProvider";
 import { CHOICE_TRACK } from "../../components/choiceOption";
@@ -89,6 +94,7 @@ export function MotorCards({
                 square={squaresLift(draft)}
                 booms={onBooms(draft)}
                 pusher={pushes(draft)}
+                place={drivePlaceOf(draft)}
               />
               <span className="mt-1 text-small font-medium leading-tight">
                 {NAMES[count]}

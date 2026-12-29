@@ -1,7 +1,7 @@
 import { GRAVITY_MPS2 } from "../../domain/constants";
 import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boomFields";
 import type { Surface, TailBooms } from "./designFields";
-import { aboveBoom, type Part } from "./equipment";
+import { aboveBoom, drawnSize, type Part } from "./equipment";
 import type { Point } from "./mesh";
 import { toText } from "./fields";
 import { liftsInHover, rotorArms, type RotorArm } from "./hover";
@@ -84,10 +84,32 @@ export const boomTubes = (parts: Part[], booms?: TailBooms): BoomTube[] =>
       const [x, y, z] = part.point;
       return [x, y, z - aboveBoom(part, boomMm) / MM_PER_M];
     });
-    const reach = booms ? Math.max(rear[0], booms.toX) : rear[0];
-    const share = (reach - from[0]) / (rear[0] - from[0] || 1);
-    const to = from.map((n, i) => n + share * (rear[i] - n)) as Point;
-    return [{ from, to, outerMm: boomMm, material: boomMaterial }];
+    // Each boom goes on to its cruise motor, with the motor on its end.
+    const endAt = (end: Part["boomEnd"]) =>
+      parts
+        .filter(
+          (part) =>
+            part.boomEnd === end &&
+            Math.sign(part.point[1]) === Math.sign(from[1])
+        )
+        .map((part) => {
+          const half = (drawnSize(part)?.[0] ?? 0) / 2 / MM_PER_M;
+          return part.point[0] + (end === "front" ? half : -half);
+        });
+    const start = Math.min(from[0], ...endAt("front"));
+    const reach = Math.max(rear[0], booms?.toX ?? rear[0], ...endAt("rear"));
+    const along = (x: number) =>
+      from.map(
+        (n, i) => n + ((x - from[0]) / (rear[0] - from[0] || 1)) * (rear[i] - n)
+      ) as Point;
+    return [
+      {
+        from: along(start),
+        to: along(reach),
+        outerMm: boomMm,
+        material: boomMaterial,
+      },
+    ];
   });
 
 export const lengthOfBoom = ({ from, to }: Pick<BoomTube, "from" | "to">) =>

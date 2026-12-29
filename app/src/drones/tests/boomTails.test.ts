@@ -27,6 +27,7 @@ import { meshOf, outlinesOf, partFaces, seatOf } from "../model/mesh";
 import { clashes } from "../model/packaging";
 import { discsOf } from "../model/propellerClearance";
 import {
+  changeDrivePlace,
   changeEngineMount,
   changeLiftSide,
   changeTail,
@@ -246,6 +247,78 @@ test("booms put the cruise motor behind the body, and it can move to the nose", 
   expect(xOf(equipment(nose, geometry, null))).toBeLessThan(
     body!.noseX + 0.05
   );
+});
+
+describe.each(cases)("motors on the boom ends, %s", (kind, launch) => {
+  const survey = DESIGNS.find(({ id }) => id === "vtol-survey")!.choices;
+  const pair = (place: string) => {
+    const open = kind === "VTOL"
+      ? changeTail(
+          createStudy("Test", { ...survey, motorCount: "2" }).draft,
+          "leaning"
+        )
+      : builtWith({ ...launch, tail: "leaning", motorCount: "2" }).draft;
+    const cleared = Object.fromEntries(
+      Object.entries(open.choices).filter(([id]) => id !== BOOM_SPACING.id)
+    );
+    return settled(changeDrivePlace({ ...open, choices: cleared }, place));
+  };
+
+  test.each(["front", "rear"])("a %s pair sits on the booms", (place) => {
+    const built = pair(place);
+    const { geometry, parts } = built;
+    const motors = parts.filter(({ kind: part }) => part === "motor");
+    expect(motors).toHaveLength(2);
+    const tubes = boomTubes(parts, geometry.booms);
+    for (const motor of motors) {
+      const { sizeMm, estimate, point, pusher } = motor;
+      expect(Math.abs(point[1])).toBeCloseTo(geometry.booms!.y, 9);
+      expect(point[2]).toBeCloseTo(geometry.booms!.z, 9);
+      expect(Boolean(pusher)).toBe(place === "rear");
+      const half = (sizeMm ?? estimate!.sizeMm)[0] / 2000;
+      const tube = tubes.find(({ from }) => from[1] * point[1] > 0)!;
+      if (place === "front")
+        expect(tube.from[0]).toBeCloseTo(point[0] + half, 6);
+      else expect(tube.to[0]).toBeCloseTo(point[0] - half, 6);
+    }
+    expect(problems(built)).toEqual(problems(pair("wing")));
+  });
+
+  test("the wing is still the usual place", () => {
+    const built = pair("wing");
+    const motors = built.parts.filter(({ kind: part }) => part === "motor");
+    motors.forEach(({ boomEnd }) => expect(boomEnd).toBeUndefined());
+  });
+});
+
+test("front motors turn ahead of the lift rotors and keep the hover level", () => {
+  const survey = DESIGNS.find(({ id }) => id === "vtol-survey")!.choices;
+  const { draft } = createStudy("Test", { ...survey, motorCount: "2" });
+  const { parts } = settled(
+    changeDrivePlace(changeTail(draft, "inverted-u"), "front")
+  );
+  const lifts = parts.filter(liftsInHover);
+  const reach = lifts[0].propDiameterMm! / 2000;
+  const foremost = Math.min(...lifts.map(({ point }) => point[0])) - reach;
+  parts
+    .filter(({ boomEnd }) => boomEnd)
+    .flatMap(discsOf)
+    .forEach(({ level }) => expect(level).toBeLessThan(foremost));
+  const middle = lifts.reduce((sum, { point }) => sum + point[0], 0) / 4;
+  const rest = parts.filter(
+    ({ group, kg }) => kg && group !== "Lift rotors"
+  );
+  const mass = rest.reduce((sum, { kg }) => sum + kg!, 0);
+  const balanced =
+    rest.reduce((sum, { kg, point }) => sum + kg! * point[0], 0) / mass;
+  expect(middle).toBeCloseTo(balanced, 2);
+});
+
+test("moving the motors drops the positions entered for the old place", () => {
+  const { draft } = builtWith({ ...RUNWAY, tail: "u", motorCount: "2" });
+  expect(draft.choices["equipment.motor0.x"]).toBeDefined();
+  const moved = changeDrivePlace(draft, "rear");
+  expect(moved.choices["equipment.motor0.x"]).toBeUndefined();
 });
 
 test.each(["body", "inverted-u", "inverted-v"])(

@@ -17,7 +17,7 @@ import {
 } from "../model/fields";
 import { BATTERIES } from "../model/hardware";
 import { selectedLift } from "../model/liftSystem";
-import { mountField } from "../model/powerSystem";
+import { DRIVE_PLACE, mountField } from "../model/powerSystem";
 import type { Draft } from "../model/study";
 import { SELECT } from "./controls";
 import { massLabel } from "./PartsList";
@@ -62,7 +62,8 @@ function Picker({
         )}
         {field.options.map(({ value: option, label, note }) => (
           <option key={option} value={option}>
-            {option === field.fallback || field.id === ENGINE_MOUNT.id
+            {option === field.fallback ||
+            [ENGINE_MOUNT.id, DRIVE_PLACE.id].includes(field.id)
               ? label
               : `${label}, ${note}`}
           </option>
@@ -85,6 +86,23 @@ export function MountPicker({
       field={mountField(draft)}
       draft={draft}
       write={(choices) => onMount(choices[ENGINE_MOUNT.id])}
+    />
+  );
+}
+
+/** Where a pair of cruise motors goes on an aircraft with tail booms. */
+export function DrivePlacePicker({
+  draft,
+  onPlace,
+}: {
+  draft: Draft;
+  onPlace: (place: string) => void;
+}) {
+  return (
+    <Picker
+      field={DRIVE_PLACE}
+      draft={draft}
+      write={(choices) => onPlace(choices[DRIVE_PLACE.id])}
     />
   );
 }

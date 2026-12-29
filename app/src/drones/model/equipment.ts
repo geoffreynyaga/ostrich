@@ -7,6 +7,7 @@ import { RIB_SEPARATION_M } from "./ribs";
 import { readBoom } from "./boomFields";
 import {
   FOREPLANE,
+  WINGLET_ID,
   TAILPLANE,
   type Body,
   type Geometry,
@@ -47,7 +48,7 @@ import {
   type SizeEstimate,
 } from "./referenceParts";
 import { landingGear, type GearPair } from "./landingGear";
-import { motorCount, pushes } from "./powerSystem";
+import { drivePlaceOf, motorCount, pushes } from "./powerSystem";
 import { readSpar } from "./spar";
 import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
 import { boomDrop, jointWidthMm, tubesBeside } from "./wingTubes";
@@ -84,6 +85,7 @@ export const setupId = (draft: Draft) =>
     tiltsFront(draft) && "tilt",
     squaresLift(draft) && "x",
     onBooms(draft) && "tail-booms",
+    drivePlaceOf(draft) !== "wing" && `boom-${drivePlaceOf(draft)}`,
     liftsBelow(draft) && "below",
     hasLiftRotors(draft) && draft.choices[LIFT_ID],
     ...optionalParts.filter((id) => isFitted(draft, id)),
@@ -123,6 +125,8 @@ export interface Part {
   tilts?: true;
   /** Whether the propeller turns behind the engine. */
   pusher?: boolean;
+  /** Which end of a tail boom a cruise motor sits on. */
+  boomEnd?: "front" | "rear";
   /** Whether its distance out follows from the fore and aft spacing. */
   square?: boolean;
   /** Axes that follow from the booms that carry the tail. */
@@ -632,26 +636,48 @@ export function equipment(
       { pusher }
     );
   }
+  const { booms: tailBooms } = geometry;
+  const tailSurfaces = geometry.surfaces.filter(
+    ({ id }) => id !== WINGLET_ID
+  );
+  const drivePlace = drivePlaceOf(draft);
+  const boomEnd = tailBooms && drivePlace !== "wing" ? drivePlace : null;
+  const driveLength = (driveShown?.sizeMm[0] ?? 0) / 1000;
+  const besideBoom = Math.max(0.05, (tailBooms?.jointMm ?? 0) / 2000 + 0.02);
   for (let i = 0; i < motors && !tilts && !petrol; i++) {
     const centreline = motors === 1 || (motors === 3 && i === 2);
     const clear = body ? body.width / 2 + sweptM * (1 + ROTOR_GAP) : 0;
     // The lift motors take the inner wing, so a pair starts outside them.
     const near = i < 2 && !(hasLiftRotors(draft) && motors < 4);
     const out = Math.min(half, Math.max(half * (near ? 0.32 : 0.68), clear));
-    const y = centreline ? 0 : (i % 2 ? 1 : -1) * out;
+    const from = boomEnd ? tailBooms!.y : out;
+    const y = centreline ? 0 : (i % 2 ? 1 : -1) * from;
     const suffix = motors === 1 ? "" : " " + (i + 1);
     const mount: Point = centreline ? [nose, 0, 0] : wingAt(y, 0);
-    const pusher = centreline && pushes(draft);
-    if (pusher)
+    const pusher = boomEnd === "rear" || (centreline && pushes(draft));
+    if (pusher && centreline)
       mount[0] += bay + (driveShown?.sizeMm[0] ?? 0) / 2000;
     else if (kit) mount[0] -= kit.motor.sizeMm[0] / 2000;
     if (!centreline && driveShown) {
       // The blades turn ahead of the wing over the whole width they sweep.
-      const edges = [out - sweptM, out + sweptM].map(
+      const edges = [from - sweptM, from + sweptM].map(
         (at) => wingAt(Math.min(half, Math.max(0, at)), 0)[0]
       );
       const front = Math.min(...edges) - BLADE_GAP_M;
       mount[0] = Math.min(mount[0], front + driveShown.sizeMm[0] / 2000);
+    }
+    if (boomEnd) mount[2] = tailBooms!.z;
+    if (boomEnd === "rear") {
+      // The blades turn behind the boom and every tail edge.
+      const aft = Math.max(
+        ...tailSurfaces.flatMap(({ stations }) =>
+          stations.map(({ x, chord }) => x + chord)
+        )
+      );
+      mount[0] = Math.max(
+        tailBooms!.toX + driveLength / 2,
+        aft + BLADE_GAP_M - driveLength / 2
+      );
     }
     add(
       "motor" + i,
@@ -660,14 +686,19 @@ export function equipment(
       "Propulsion",
       mount,
       driveShare,
-      pusher ? { pusher } : {}
+      {
+        ...(pusher && { pusher }),
+        ...(boomEnd && { boomEnd, derived: ["y", "z"] as const }),
+      }
     );
     add(
       "esc" + i,
       "ESC" + suffix,
       "esc",
       "Propulsion",
-      centreline ? centre(0.35) : inWingAt(y, 0.4),
+      centreline
+        ? centre(0.35)
+        : inWingAt(y + (boomEnd ? Math.sign(y) * besideBoom : 0), 0.4),
       359 / 1201 / motors
     );
   }
@@ -756,7 +787,9 @@ export function equipment(
       ? foreplane.stations[foreplane.stations.length - 1].y
       : 0;
     const foreRear = foreplane ? behind(foreplane) : -Infinity;
-    const wingMotors = parts.filter(({ kind }) => kind === "motor");
+    const wingMotors = parts.filter(
+      (part) => part.kind === "motor" && !part.boomEnd
+    );
     const aftAt = (y: number, inFront: boolean) => {
       if (!inFront) return Math.max(...edgesAt(y, 1)) + reach;
       // Without a clear place along the wing, the front pair goes further ahead.
@@ -780,6 +813,10 @@ export function equipment(
     };
     // Gundlach pp. 136–137: allow the propeller radius plus clearance.
     // The extra 10% of radius is a layout allowance, not a certified limit.
+    const { booms } = geometry;
+    const tailFront = Math.min(
+      ...tailSurfaces.flatMap(({ stations }) => stations.map(({ x }) => x))
+    );
     const boomSpanAt = (y: number): [number, number] => {
       const frontMax = aftAt(y, true);
       const rearMin = aftAt(y, false);
@@ -799,8 +836,32 @@ export function equipment(
         frontX = Math.min(frontMax, foreRear + reach);
         rearX = Math.max(rearMin, 2 * cgX - frontX);
       }
+      // The rear rotor stops short of a tail that stands on the booms.
+      if (booms)
+        rearX = Math.max(rearMin, Math.min(rearX, tailFront - reach));
       return [frontX, rearX];
     };
+    const entered = (
+      id: string,
+      axis: Axis,
+      suggested: number
+    ) => {
+      const entry = readText(draft.choices[keyFor(id, axis)] ?? "", coordinate);
+      return entry.status === "ok" ? entry.value / 1000 : suggested;
+    };
+    const frontId = (i: number) => (tilts ? "tilt" + i / 2 : "lift" + i);
+    const pulling = parts.filter((part) => part.boomEnd === "front");
+    // Motors ahead of the lift rotors move the balance point that places both.
+    for (let round = 0; pulling.length && round < 20; round += 1) {
+      const [frontX] = boomSpanAt(booms!.y);
+      for (const [i, motor] of pulling.entries()) {
+        const clearX = entered(frontId(2 * i), "x", frontX) - reach;
+        const x = entered(motor.id, "x", clearX);
+        if (totalMass > 0 && motor.kg)
+          cgX += (motor.kg * (x - motor.point[0])) / totalMass;
+        motor.point = [x, motor.point[1], motor.point[2]];
+      }
+    }
     const drives = wingMotors.filter(
       ({ point: [x, y] }) =>
         x > boomSpanAt(Math.max(inner, Math.abs(y)))[0] - reach
@@ -815,7 +876,6 @@ export function equipment(
       (half * numOr(preview, AILERON_INNER_PCT, 70)) / 100 -
       Math.max(boomMm ?? 0, jointMm ?? 0) / 2000 -
       boomGapM(preview);
-    const { booms } = geometry;
     const out = booms?.y ?? boomStation(
       [inner, half],
       [
@@ -849,15 +909,6 @@ export function equipment(
       }
     );
     const [suggestedFront, suggestedRear] = boomSpanAt(out);
-    const entered = (
-      id: string,
-      axis: Axis,
-      suggested: number
-    ) => {
-      const entry = readText(draft.choices[keyFor(id, axis)] ?? "", coordinate);
-      return entry.status === "ok" ? entry.value / 1000 : suggested;
-    };
-    const frontId = (i: number) => (tilts ? "tilt" + i / 2 : "lift" + i);
     const rearward = [1, 3].map((i) => entered("lift" + i, "x", suggestedRear));
     const forward = [0, 2].map((i) => entered(frontId(i), "x", suggestedFront));
     const squareY =

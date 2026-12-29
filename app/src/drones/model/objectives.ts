@@ -11,6 +11,7 @@ import {
 import { LAYOUT, TAIL } from "./layoutFields";
 import { LIMITS, MASS_LIMIT, SPAN_LIMIT } from "./limitFields";
 import { LIFT_ID } from "./liftSystem";
+import { DRIVE_PLACE } from "./powerSystem";
 import { BSFC_G_KWH, PROPULSION_TYPE } from "./sizingFields";
 import type { Draft } from "./study";
 import { asksTail, onBooms, tailOf } from "./tail";
@@ -219,6 +220,7 @@ export function withAssemblyOf(draft: Draft, other: Draft): Draft {
       ENGINE.id,
       ENGINE_INSTALL_KG.id,
       ENGINE_MOUNT.id,
+      DRIVE_PLACE.id,
       LIFT_BATTERY.id,
       BSFC_G_KWH.id,
       "payloadShape",

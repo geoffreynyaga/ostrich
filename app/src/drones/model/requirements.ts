@@ -6,7 +6,9 @@ import { DRAG_FIELDS } from "./dragBuildup";
 import { ENVELOPE_FIELDS } from "./envelope";
 import {
   activeSizingGroups,
+  asksDrivePlace,
   asksMount,
+  DRIVE_PLACE,
   mountField,
   powerFields,
 } from "./powerSystem";
@@ -173,6 +175,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
     .filter((field) => field.kind === "number"),
   ...petrolFields(draft).filter(({ step }) => step === "equipment"),
   ...(asksMount(draft) ? [mountField(draft)] : []),
+  ...(asksDrivePlace(draft) ? [DRIVE_PLACE] : []),
   ...DRAG_FIELDS,
   ...CONSTRAINT_FIELDS,
   ...powerFields(draft, ENERGY_FIELDS),

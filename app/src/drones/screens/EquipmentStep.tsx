@@ -49,8 +49,10 @@ import { roughMasses } from "../model/starts";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import {
+  asksDrivePlace,
   asksMount,
   changeDriveCount,
+  changeDrivePlace,
   changeEngineMount,
 } from "../model/powerSystem";
 import { readRibs, ribFaces, ribSets } from "../model/ribs";
@@ -72,7 +74,11 @@ import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
 import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
-import { EnginePicker, MountPicker } from "../ui/EnginePicker";
+import {
+  DrivePlacePicker,
+  EnginePicker,
+  MountPicker,
+} from "../ui/EnginePicker";
 import { EntryRow } from "../ui/EntryRow";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LandingGear } from "../ui/LandingGear";
@@ -335,6 +341,11 @@ export function EquipmentStep() {
       ...current,
       draft: changeEngineMount(current.draft, mount),
     }));
+  const changePlace = (place: string) =>
+    update((current) => ({
+      ...current,
+      draft: changeDrivePlace(current.draft, place),
+    }));
   const changeMotors = async (count: string) => {
     setChanging(true);
     try {
@@ -590,6 +601,9 @@ export function EquipmentStep() {
               <>
                 {asksMount(draft) ? (
                   <MountPicker draft={draft} onMount={changeMount} />
+                ) : null}
+                {asksDrivePlace(draft) ? (
+                  <DrivePlacePicker draft={draft} onPlace={changePlace} />
                 ) : null}
                 <HardwarePicker
                   draft={draft}

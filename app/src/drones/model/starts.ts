@@ -98,7 +98,7 @@ import {
   selectedLift,
 } from "./liftSystem";
 import { SPAN_LIMIT } from "./limitFields";
-import { pushes } from "./powerSystem";
+import { drivePlaceOf, pushes } from "./powerSystem";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
 import {
   collects,
@@ -909,6 +909,7 @@ function startBoomTail(
   );
   const propeller = (drive?.propDiameterMm ?? 0) / 1000;
   const behind = pushes(draft) ? propeller : 0;
+  const atEnds = drivePlaceOf(draft) === "wing" ? 0 : propeller;
   const lift = hasLiftRotors(draft)
     ? (selectedLift(draft) ??
       drawnLift(selectedHardware(draft), massKg, tiltsFront(draft)))
@@ -921,6 +922,7 @@ function startBoomTail(
   const clear = Math.max(
     BOOMS_PER_PROPELLER * behind,
     behind && behind + reading(BOOM_OUTER) / 1000 + 2 * BLADE_GAP_M,
+    atEnds && atEnds * (1 + ROTOR_GAP) + reading(BODY.width),
     lift ? 2 * reach + Math.max(reading(BODY.width), behind) : 0
   );
   const slopeAt = (arm: number) => (vee ? veeOf(wing, arm).slope : 0);
@@ -961,6 +963,8 @@ function startBoomTail(
   const first = sizeAt(arm);
   let source = `${BOOMS_PER_PROPELLER} times the propeller diameter, ${KEANE} Tables 11.8 to 11.17`;
   if (first.fromTail) source = `Tail aspect ratio 4, ${KEANE} Table 11.1`;
+  else if (atEnds > 2 * reach)
+    source = `Cruise propellers clear of the body, ${GUNDLACH} section 4.6`;
   else if (lift)
     source = `Lift rotors clear of the body and the propeller, ${GUNDLACH} section 4.6`;
   const spacing = fill.put(BOOM_SPACING, threeFigures(first.spacing), source);

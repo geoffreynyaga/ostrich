@@ -35,6 +35,39 @@ export const motorCount = (draft: Draft) => {
   return Number(countSchema.safeParse(draft.choices.motorCount).data ?? usual);
 };
 
+export type DrivePlace = "wing" | "front" | "rear";
+/** Where a pair of cruise motors goes when two booms carry the tail. */
+export const DRIVE_PLACE: ChoiceField = {
+  id: "drivePlace",
+  kind: "choice",
+  step: "equipment",
+  label: "Motor position",
+  fallback: "wing",
+  hint: "Where the two cruise motors sit. At the front ends of the booms the propellers pull, and on a vertical takeoff aircraft they turn ahead of the lift rotors. At the rear ends they push behind the tail, which moves the balance point aft. The booms grow to reach them.",
+  options: [
+    { value: "wing", label: "Wing", note: "The propellers pull" },
+    {
+      value: "front",
+      label: "Front ends of the booms",
+      note: "The propellers pull",
+    },
+    {
+      value: "rear",
+      label: "Rear ends of the booms",
+      note: "The propellers push",
+    },
+  ],
+};
+export const asksDrivePlace = (draft: Draft) =>
+  onBooms(draft) &&
+  !tiltsFront(draft) &&
+  !isPetrol(draft) &&
+  motorCount(draft) === 2;
+export const drivePlaceOf = (draft: Draft): DrivePlace =>
+  asksDrivePlace(draft)
+    ? ((readChoice(draft, DRIVE_PLACE) as DrivePlace | null) ?? "wing")
+    : "wing";
+
 /** Whether a cruise motor on the centreline can go at either end. */
 export const asksMount = (draft: Draft) =>
   !tiltsFront(draft) &&
@@ -162,6 +195,15 @@ export function changeEngineMount(draft: Draft, mount: string): Draft {
       : withoutPositions(draft, new RegExp(`^${part}\\.[xyz]$`));
   return writeChoices(moved, { [ENGINE_MOUNT.id]: mount });
 }
+
+/** Moves the pair of cruise motors, which take their suggested places there. */
+export const changeDrivePlace = (draft: Draft, place: string): Draft =>
+  writeChoices(
+    place === readChoice(draft, DRIVE_PLACE)
+      ? draft
+      : withoutPositions(draft, /^(?:motor|esc)\d\.[xyz]$/),
+    { [DRIVE_PLACE.id]: place }
+  );
 
 /** Drops the entered positions that `which` matches, unless they are locked. */
 function withoutPositions(draft: Draft, which: RegExp): Draft {

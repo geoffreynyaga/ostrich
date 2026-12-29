@@ -1,6 +1,12 @@
 import { AIRFOIL_FORMAT } from "./airfoil";
 import { SECTIONS_FORMAT } from "./bodySections";
-import { counts, changeDriveCount, changeEngineMount } from "./powerSystem";
+import {
+  counts,
+  changeDriveCount,
+  changeDrivePlace,
+  changeEngineMount,
+  DRIVE_PLACE,
+} from "./powerSystem";
 import { ENGINE_MOUNT, isPetrol, ruledOut } from "./engine";
 import { HARDWARE } from "./hardware";
 import { hasLiftRotors, LIFT_ID, LIFT_SYSTEMS, tiltsFront } from "./liftSystem";
@@ -241,8 +247,11 @@ export async function reviewProposal(
     ? changeDriveCount(draft, count)
     : draft;
   const mount = changes[ENGINE_MOUNT.id]?.value;
-  const baseDraft =
+  const mounted =
     mount === undefined ? counted : changeEngineMount(counted, String(mount));
+  const place = changes[DRIVE_PLACE.id]?.value;
+  const baseDraft =
+    place === undefined ? mounted : changeDrivePlace(mounted, String(place));
   const next = writeChoices(
     baseDraft,
     Object.fromEntries(

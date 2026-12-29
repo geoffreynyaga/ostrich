@@ -375,8 +375,13 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "vTailGap": "%",
 
         // ----- Motors, battery and equipment -----
-        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2, or as 1 when tail is u, inverted-u, inverted-v or leaning. One goes on the body, at the end that engineMount names, and two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.
+        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2, or as 1 when tail is u, inverted-u, inverted-v or leaning. One goes on the body, at the end that engineMount names, and two or more along the wing. A pair can go on the ends of the tail booms, which drivePlace sets. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.
         "motorCount": "1",
+        // Motor position. Optional, used when tail is u, inverted-u, inverted-v or leaning, motorCount is 2, propulsionType is battery and lift is not tilt. Where the two cruise motors sit. At the front ends of the booms the propellers pull, and on a vertical takeoff aircraft they turn ahead of the lift rotors. At the rear ends they push behind the tail, which moves the balance point aft. The booms grow to reach them.
+        //   wing: Wing. The propellers pull.
+        //   front: Front ends of the booms. The propellers pull.
+        //   rear: Rear ends of the booms. The propellers push.
+        // "drivePlace": "wing | front | rear",
         // Matched motor, propeller, controller and battery, from the table under Power systems.
         //   Ignored when propulsionType is reciprocating.
         //   Leave out to size the battery from its specific energy instead.
