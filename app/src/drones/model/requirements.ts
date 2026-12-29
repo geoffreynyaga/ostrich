@@ -24,6 +24,7 @@ import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
 import { landingField, landingOf, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT, LIFT_LAYOUT } from "./layoutFields";
+import { gearFields } from "./landingGear";
 import { hasLiftRotors } from "./liftSystem";
 import { LIMITS } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
@@ -153,6 +154,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   AIRFOIL,
   ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
   ...wingFieldsOf(draft),
+  ...gearFields(draft),
   ...sparFields(draft),
   ...ribFields(draft),
   ...controlFields(draft),

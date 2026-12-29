@@ -66,6 +66,17 @@ import { OPTIONAL_PARTS } from "../model/equipment";
 import { LAUNCH_SPEED, MAX_LIFT } from "../model/evidenceFields";
 import type { FieldSpec, NumberField } from "../model/fields";
 import { BATTERIES, HARDWARE } from "../model/hardware";
+import {
+  GEAR,
+  GEAR_CLEARANCE,
+  GEAR_FIELDS,
+  LEG_ANGLE,
+  LEG_MATERIAL,
+  LEG_THICKNESS,
+  LEG_WIDTH,
+  PROPELLER_STOP,
+  TOUCHDOWN,
+} from "../model/landingGear";
 import { LANDING, LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, LIFT_LAYOUT, MATERIAL_ID } from "../model/layoutFields";
 import { LIMITS, MASS_LIMIT } from "../model/limitFields";
@@ -203,8 +214,22 @@ export const WHEN: Record<string, string> = {
   ),
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
-    [LIFT_LAYOUT, WING_PARTS, BOOM_MOUNT, ...BOOM_FIELDS].map(({ id }) => id),
+    [
+      LIFT_LAYOUT,
+      WING_PARTS,
+      BOOM_MOUNT,
+      GEAR,
+      GEAR_CLEARANCE,
+      ...BOOM_FIELDS,
+    ].map(({ id }) => id),
     "lift is separate or tilt"
+  ),
+  [PROPELLER_STOP.id]: `lift is separate, and ${PROPULSION_TYPE.id} is battery`,
+  ...each(
+    [TOUCHDOWN, LEG_ANGLE, LEG_WIDTH, LEG_THICKNESS, LEG_MATERIAL].map(
+      ({ id }) => id
+    ),
+    `lift is separate or tilt, and ${GEAR.id} is legs`
   ),
   ...each(
     [SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(({ id }) => id),
@@ -489,6 +514,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       ),
       ...[WING_HOLD, WING_PARTS, BOOM_MOUNT].map(entryOf),
       ...BOOM_FIELDS.map(entryOf),
+      ...GEAR_FIELDS.map(entryOf),
       ...[SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(entryOf),
       ...[RIB_MATERIAL, RIB_GAP_BODY, RIB_GAP_TIP, RIB_THICKNESS].map(entryOf),
       other(
@@ -507,6 +533,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "  With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.",
         "  A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.",
         "  With liftLayout x no lift motor has a y. It is half the front to rear spacing.",
+        "  The landing gear has only an x, in gearFront and gearRear. The rest follows from its height.",
         "  A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.",
         "  Leave them all out unless the person gave positions. The app suggests a layout to confirm.",
       ]),

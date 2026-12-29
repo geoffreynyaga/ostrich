@@ -299,7 +299,7 @@ test("the front motor warning gives the position that fixes it", async () => {
   const study = testStudy(draftOf(survey).choices);
   renderDrones("/equipment", study);
   expect(
-    await screen.findByText(/Front lift motors at 1\.69 times their load/)
+    await screen.findByText(/Front lift motors at 1\.67 times their load/)
   ).toBeInTheDocument();
   expect(
     screen.getByText(/The cause is motor position, not the CG/)

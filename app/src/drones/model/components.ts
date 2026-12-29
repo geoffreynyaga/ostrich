@@ -1,7 +1,9 @@
 import { ruledOut } from "./engine";
 import { optionLabel, readChoice } from "./fields";
+import { GEAR } from "./landingGear";
 import { landingField, landingOf, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
+import { hasLiftRotors } from "./liftSystem";
 import { PROPULSION_TYPE } from "./sizingFields";
 import type { Draft } from "./study";
 
@@ -55,6 +57,13 @@ export function componentsOf(draft: Draft): Component[] {
     landingOf(draft) === "wheels"
   )
     extra.push({ id: "landing-gear", parent: root, label: "Landing gear" });
+  const gear = hasLiftRotors(draft) && readChoice(draft, GEAR);
+  if (gear)
+    extra.push({
+      id: "landing-gear",
+      parent: root,
+      label: gear === "legs" ? "Landing legs" : "Landing studs",
+    });
   if (landingOf(draft) === "parachute")
     extra.push({ id: "parachute", parent: root, label: "Parachute" });
   return [...parts, ...extra];

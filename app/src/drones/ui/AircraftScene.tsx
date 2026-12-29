@@ -939,11 +939,12 @@ function createScene(host: HTMLDivElement, props: Props) {
     const radii = current.parts.map((part) =>
       liftsInHover(part) ? (part.propDiameterMm ?? 0) / 2000 : 0
     );
-    ground =
-      lowest -
-      (current.hover
-        ? Math.max(span * 0.02, ...radii.map((radius) => WASH_RADII * radius))
-        : span * 0.02);
+    const gear = current.parts.find((part) => part.gear)?.gear;
+    if (current.hover)
+      ground =
+        lowest -
+        Math.max(span * 0.02, ...radii.map((radius) => WASH_RADII * radius));
+    else ground = gear ? gear.gear.groundZ : lowest - span * 0.02;
     placeFloor(focus, ground, span);
     sun.position
       .copy(focus)

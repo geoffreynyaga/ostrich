@@ -55,6 +55,7 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
                 lift: "separate",
                 sparMaterial: "none",
                 ribMaterial: "none",
+                landingGear: payloadEvent === "retain" ? "legs" : "studs",
               }),
             })
           )

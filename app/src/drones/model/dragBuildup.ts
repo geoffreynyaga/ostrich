@@ -11,6 +11,7 @@ import { boomPairs, readBoom } from "./boom";
 import { geometryOf, type Surface } from "./designFields";
 import { densityKgM3 } from "./energy";
 import { equipment } from "./equipment";
+import type { Evaluation } from "./evaluate";
 import { readChoice, readNumber, type NumberField } from "./fields";
 import {
   bodyWettedArea,
@@ -19,6 +20,7 @@ import {
   sideArea,
   trueArea,
 } from "./geometry";
+import { frontArea } from "./landingGear";
 import { LAUNCH } from "./launchFields";
 import {
   hasLiftRotors,
@@ -113,6 +115,11 @@ export interface DragBlocked {
   step?: "airfoil";
 }
 
+/** Drag over frontal area of a flat spring leg and of a round strut, and what their interference adds. Raymer 6th ed., Table 12.6 and p. 430. */
+const LEG_CD = 1.4;
+const STUD_CD = 1.17;
+const GEAR_INTERFERENCE = 1.2;
+
 /** Mixed laminar (Blasius) + turbulent (Prandtl-Schlichting) flat-plate Cf. */
 export function mixedSkinFriction(
   re: number,
@@ -159,7 +166,11 @@ function surfaceMidSweepDeg(surface: Surface): number {
  * Component parasite drag build-up in SI adapted for fixed-wing and VTOL UAVs
  * (Raymer Ch. 12 & Gundlach Ch. 5). Excludes manned cockpit and piston cooling drag.
  */
-export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
+export function dragBuildup(
+  draft: Draft,
+  /** Sizes the landing gear, which is left out without it. */
+  result: Evaluation | null = null
+): DragBuildup | DragBlocked {
   if (airfoilProblem(draft))
     return {
       status: "blocked",
@@ -295,7 +306,7 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
   // VTOL lift booms and stopped lift propellers in forward cruise.
   if (hasLiftRotors(draft)) {
     const boom = readBoom(draft);
-    const parts = equipment(draft, geometry, null);
+    const parts = equipment(draft, geometry, result);
     const pairs = boomPairs(parts);
     if (boom.status === "ok" && pairs.length > 0) {
       const boomLen = pairs.reduce(
@@ -320,6 +331,26 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
         wettedM2: swet,
         cd0,
         note: `${pairs.length} booms, ${LIFT_ROTORS} pods`,
+      });
+    }
+
+    const pairsOfFeet = parts.flatMap(({ gear }) => gear ?? []);
+    if (pairsOfFeet.length) {
+      const frontalM2 = pairsOfFeet.reduce(
+        (sum, pair) => sum + frontArea(pair),
+        0
+      );
+      const studs = pairsOfFeet[0].type === "studs";
+      const cdPi = studs ? STUD_CD : LEG_CD;
+      items.push({
+        id: "landing-gear",
+        label: studs ? "Landing studs" : "Landing legs",
+        reynolds: null,
+        cf: null,
+        formFactor: null,
+        wettedM2: null,
+        cd0: (GEAR_INTERFERENCE * cdPi * frontalM2) / sRef,
+        note: `CDπ = ${cdPi}, frontal ${(frontalM2 * 1e4).toFixed(0)} cm², Q = ${GEAR_INTERFERENCE}`,
       });
     }
 

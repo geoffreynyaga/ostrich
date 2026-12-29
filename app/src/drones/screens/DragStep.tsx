@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
 import {
   createColumnHelper,
@@ -10,6 +11,7 @@ import {
 import { DRAG_FIELDS, dragBuildup, type DragItem } from "../model/dragBuildup";
 import { toText, writeChoices } from "../model/fields";
 import { FRICTION } from "../model/sizingFields";
+import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { Button } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
@@ -25,7 +27,11 @@ const formatRe = (re: number | null) => {
 export function DragStep() {
   const { study, update } = useStudy();
   const { draft } = study;
-  const result = useMemo(() => dragBuildup(draft), [draft]);
+  const flight = useAtomValue(assemblyAtom);
+  const result = useMemo(
+    () => dragBuildup(draft, flight.status === "ok" ? flight : null),
+    [draft, flight]
+  );
   const ok = result.status === "ok" ? result : null;
 
   const columns = useMemo(

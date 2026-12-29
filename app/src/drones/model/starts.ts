@@ -65,6 +65,13 @@ import {
 } from "./fields";
 import { fuselageOf } from "./fuselages";
 import { meanChord, stationsOf } from "./geometry";
+import {
+  GEAR,
+  LEG_ANGLE,
+  LEG_MATERIAL,
+  LEG_WIDTH,
+  TOUCHDOWN,
+} from "./landingGear";
 import { LAUNCH } from "./launchFields";
 import {
   referenceDimensions,
@@ -703,6 +710,34 @@ function startWingJoints(fill: Filler) {
   );
 }
 
+function startLandingGear(fill: Filler) {
+  if (!hasLiftRotors(fill.draft)) return;
+  const petrol = isPetrol(fill.draft);
+  fill.choose(
+    GEAR,
+    petrol ? "legs" : "studs",
+    petrol
+      ? "The engine runs on the ground with its propeller turning"
+      : "The cruise motor stays off on the ground"
+  );
+  fill.put(
+    TOUCHDOWN,
+    1.5,
+    `A hard landing, ${RAYMER} section 11.4, and ArduPilot's default descent speed above 6 m`
+  );
+  fill.put(LEG_ANGLE, 35, "Lean of bent carbon legs sold for model aircraft");
+  fill.put(
+    LEG_WIDTH,
+    40,
+    "Rule of thumb, not a published figure. Legs sold for small model engines are 20 to 25 mm wide"
+  );
+  fill.choose(
+    LEG_MATERIAL,
+    "carbon",
+    "Takes a harder landing than aluminium for its mass"
+  );
+}
+
 function startRibs(fill: Filler) {
   const { spanM, wing } = geometryOf(fill.draft);
   if (!spanM || !wing) return;
@@ -767,6 +802,7 @@ export function startsOf(draft: Draft): Starts {
   startPayload(mission);
   startFlight(mission);
   startWingJoints(mission);
+  startLandingGear(mission);
   mission.put(REACH, 20, `The usual study range in ${RAYMER} chapter 19`);
   mission.choose(METHOD, "evolution", "Finds better designs in the same tries");
 
