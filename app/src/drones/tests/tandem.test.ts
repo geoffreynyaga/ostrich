@@ -140,6 +140,10 @@ describe.each<[string, Record<string, string>]>([
   ["thrown by hand", { launch: "hand", landing: "belly", payloadMass: "0.45" }],
   ["with one motor", { motorCount: "1" }],
   ["with four lift rotors", VTOL],
+  [
+    "with four lift rotors and a 10 kg payload",
+    { ...VTOL, [LIFT_ID]: "vl6013-210-22-12s", payloadMass: "10" },
+  ],
 ])("a tandem %s", (_, choices) => {
   const { draft, geometry, result, parts, landed } = tandem(choices);
   const front = frontWingOf(geometry)!;
@@ -174,10 +178,7 @@ describe.each<[string, Record<string, string>]>([
   });
 
   test("has no part that hits another", () => {
-    const hits = clashes(draft, geometry, parts).filter(
-      ({ message }) => message !== "Payload extends outside the body."
-    );
-    expect(hits).toEqual([]);
+    expect(clashes(draft, geometry, parts)).toEqual([]);
     expect(result.status).toBe("ok");
   });
 });

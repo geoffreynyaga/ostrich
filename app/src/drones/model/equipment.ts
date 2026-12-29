@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { aileronSpan, boomGapM } from "./aileronSpan";
-import { AILERON_INNER_PCT, numOr } from "./controlFields";
+import { AILERON_CHORD_PCT, AILERON_INNER_PCT, numOr } from "./controlFields";
 import { circleToPolygonMm, halfSurfacePolygon } from "./discGeometry";
 import { RIB_SEPARATION_M } from "./ribs";
 import { readBoom } from "./boom";
@@ -58,11 +58,27 @@ const BOOM_ROUNDS = 8;
 /** Payload of a tandem behind its front wing, as a share of the wing spacing. */
 const TANDEM_PAYLOAD = 0.33;
 
+/**
+ * Middle of a payload inside the body, as a share of the body length. In a
+ * tandem it is where the aircraft balances, so that dropping it moves the
+ * balance little. Lengths in metres, each ahead of the rear wing.
+ */
+export const payloadShare = (
+  noseM: number,
+  bodyM: number,
+  /** The front wing of a tandem. */
+  front?: { aheadM: number; chordM: number }
+): number =>
+  front
+    ? (noseM - front.aheadM * (1 - TANDEM_PAYLOAD) + front.chordM / 4) / bodyM
+    : 0.22;
+
 export const dimensions = ["length", "width", "height"] as const;
 export const positiveMm = z.number().positive();
-/** Usual place of an aileron servo, out along the half-span and aft. */
+/** Usual place of an aileron servo, out along the half-span. */
 const SERVO_PCT = 70;
-const SERVO_CHORD = 0.73;
+/** Room between an aileron servo and the hinge line behind it. */
+const SERVO_GAP_MM = 1;
 /** Parts a design can go without, by the ID of the part. */
 export const OPTIONAL_PARTS = {
   companion: "Companion computer",
@@ -476,14 +492,14 @@ export function equipment(
     0,
     body ? 0 : camberAt(wing.airfoil, fraction) * root,
   ];
-  /** Where a tandem balances, so that dropping its payload moves the balance little. */
-  const balanced = frontWing
-    ? (frontWing.stations[0].x * (1 - TANDEM_PAYLOAD) +
-        frontWing.stations[0].chord / 4 -
-        nose) /
-      bay
-    : null;
-  const payloadAt = balanced ?? 0.22;
+  const payloadAt = payloadShare(
+    -nose,
+    bay,
+    frontWing && {
+      aheadM: -frontWing.stations[0].x,
+      chordM: frontWing.stations[0].chord,
+    }
+  );
   add(
     "battery",
     petrol ? "Lift and electronics battery" : "Main battery",
@@ -501,6 +517,20 @@ export function equipment(
     const [x, , z] = wingAt(y, fraction);
     const chord = wingAt(y, 1)[0] - wingAt(y, 0)[0];
     return [x, y, z + camberAt(wing.airfoil, fraction) * chord];
+  };
+  /** Just ahead of the hinge line of the aileron it drives. */
+  const servoAt = (y: number): Point => {
+    const [length, width] = AVIONICS_PARTS.servo.sizeMm.map((mm) => mm / 1000);
+    const hinge = 1 - numOr(preview, AILERON_CHORD_PCT, 25) / 100;
+    const hingeX = Math.min(
+      ...[-1, 1].map((end) => {
+        const out = Math.min(half, Math.abs(y) + (end * width) / 2);
+        return wingAt(out, hinge)[0];
+      })
+    );
+    const [edge] = wingAt(y, 0);
+    const middle = hingeX - length / 2 - SERVO_GAP_MM / 1000;
+    return inWingAt(y, (middle - edge) / (wingAt(y, 1)[0] - edge));
   };
   if (plan.carriesLoad) {
     const camera = draft.choices.payloadShape === "camera";
@@ -654,7 +684,7 @@ export function equipment(
       side < 0 ? "Left servo" : "Right servo",
       "servo",
       "Subsystems",
-      inWingAt((side * half * SERVO_PCT) / 100, SERVO_CHORD),
+      servoAt((side * half * SERVO_PCT) / 100),
       58 / (116 + 300 + 42)
     );
   }
@@ -940,7 +970,7 @@ export function equipment(
     if (SERVO_PCT <= aileronIn || SERVO_PCT >= aileronOut)
       for (const servo of parts.filter(({ kind }) => kind === "servo")) {
         const out = (half * (aileronIn + aileronOut)) / 200;
-        const at = inWingAt((servo.id === "left" ? -1 : 1) * out, SERVO_CHORD);
+        const at = servoAt((servo.id === "left" ? -1 : 1) * out);
         servo.point = axisKeys.map((axis, i) =>
           entered(servo.id, axis, at[i])
         ) as Point;
