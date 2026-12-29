@@ -18,7 +18,7 @@ import {
   bodyWidthAt,
   meanChord,
   sideArea,
-  trueArea,
+  trueSideArea,
 } from "./geometry";
 import { frontArea } from "./landingGear";
 import { LAUNCH } from "./launchFields";
@@ -251,7 +251,7 @@ export function dragBuildup(
         : 0;
     const exposed = surface.vertical
       ? sideArea(surface.stations, 0)
-      : trueArea(2 * sideArea(surface.stations, covered), surface.dihedralDeg);
+      : 2 * trueSideArea(surface.stations, covered);
     const surfaceTc = surfaceThickness(surface, tc);
     const swet = perimeterOf(surface.airfoil, surfaceTc) * exposed;
     const re = (rho * speedMps * mac) / mu;

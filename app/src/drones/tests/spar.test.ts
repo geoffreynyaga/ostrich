@@ -2,6 +2,7 @@ import { geometryOf } from "../model/designFields";
 import { DESIGNS } from "../model/designs";
 import { equipment } from "../model/equipment";
 import { writeChoices } from "../model/fields";
+import { stationsOf } from "../model/geometry";
 import { clashes } from "../model/packaging";
 import { fieldsOf } from "../model/requirements";
 import {
@@ -56,11 +57,9 @@ test("inclined wings reduce the spar diameter that fits symmetrically for dihedr
   const makeWing = (dihedralDeg: number) => ({
     ...wing!,
     airfoil: "0012",
-    dihedralDeg,
-    stations: [
-      { y: 0, x: 0, chord: 0.4 },
-      { y: 1, x: 0, chord: 0.2 },
-    ],
+    stations: stationsOf({ x: 0, chord: 0.4 }, [
+      { y: 1, chord: 0.2, sweepDeg: 0, dihedralDeg },
+    ]),
   });
   const level = sparRoom(makeWing(0), 0.12);
   const up = sparRoom(makeWing(20), 0.12);
@@ -77,11 +76,10 @@ test("inclined wings reduce the spar diameter that fits symmetrically for dihedr
 test("a cranked wing checks panel breaks where a straight spar leaves the quarter chord", () => {
   const cranked = {
     ...wing!,
-    dihedralDeg: 0,
     stations: [
-      { y: 0, x: 0, chord: 0.3 },
-      { y: 0.43, x: 0.06, chord: 0.3 },
-      { y: 1, x: 0, chord: 0.3 },
+      { y: 0, x: 0, z: 0, chord: 0.3 },
+      { y: 0.43, x: 0.06, z: 0, chord: 0.3 },
+      { y: 1, x: 0, z: 0, chord: 0.3 },
     ],
   };
   const room = sparRoom(cranked, 0.12);

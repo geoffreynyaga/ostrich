@@ -4,7 +4,7 @@ import { aboveBoom, type Part } from "./equipment";
 import { bodyCutAt, cutRing, stationAt } from "./geometry";
 import type { Face, Point } from "./mesh";
 import { sectionLoop, SMOOTH_SECTION } from "./section";
-import { sparAt, sparLine } from "./spar";
+import { sparBetween, sparLine, sparPlaneAxes } from "./spar";
 import type { BoomMount } from "./wingFields";
 import { MM_PER_M } from "./tube";
 import { meetsSkin, wingPoint } from "./wingRoot";
@@ -94,6 +94,13 @@ export interface WingTube {
 
 const HALVES = [-1, 1] as const;
 
+/** By how many pieces a boom and a change of dihedral cut the spar into. */
+const PIECE_NAMES = [
+  ["Wing spar"],
+  ["Inner wing spar", "Outer wing spar"],
+  ["Inner wing spar", "Middle wing spar", "Outer wing spar"],
+];
+
 /** The spar of each wing, in the pieces it is cut into. */
 export function sparTubes(
   geometry: Geometry,
@@ -103,29 +110,33 @@ export function sparTubes(
   const { wing } = geometry;
   if (!wing) return [];
   const joints = jointsOf(geometry, parts);
-  const [from, to] = sparLine(wing);
-  const along = to.map((n, i) => n - from[i]);
-  const length = Math.hypot(...along);
-  const endReachMm =
-    length > 0 ? (outerMm / 2) * (Math.hypot(along[0], along[2]) / length) : 0;
+  const from = sparLine(wing)[0][1];
+  const tip = wing.stations[wing.stations.length - 1].y;
   return HALVES.flatMap((side) => {
-    const piece = (name: string, a: number, b: number): WingTube => ({
-      name: `${name}, ${sideName(side)}`,
-      from: onSide(sparAt(wing, a), side),
-      to: onSide(sparAt(wing, b), side),
+    const joint = splitOn(joints, side);
+    /** Room beside a boom for the square end of the tube that stops there. */
+    const gap = (y: number) => {
+      if (joint?.mount !== "between") return 0;
+      const [ax, , az] = sparPlaneAxes(wing, y).axis;
+      const endReachMm = (outerMm / 2) * Math.hypot(ax, az);
+      return (joint.boomMm / 2 + WALL_MM + endReachMm) / MM_PER_M;
+    };
+    const lines = joint
+      ? [
+          sparBetween(wing, from, joint.y - gap(joint.span[0])),
+          sparBetween(wing, joint.y + gap(joint.span[1]), tip),
+        ]
+      : [sparBetween(wing, from, tip)];
+    const pieces = lines.flatMap((line) =>
+      line.slice(1).map((to, i): [Point, Point] => [line[i], to])
+    );
+    return pieces.map(([a, b], i) => ({
+      name: `${PIECE_NAMES[pieces.length - 1][i]}, ${sideName(side)}`,
+      from: onSide(a, side),
+      to: onSide(b, side),
       outerMm,
       spar: true,
-    });
-    const joint = splitOn(joints, side);
-    if (!joint) return [piece("Wing spar", from[1], to[1])];
-    const gap =
-      joint.mount === "between"
-        ? (joint.boomMm / 2 + WALL_MM + endReachMm) / MM_PER_M
-        : 0;
-    return [
-      piece("Inner wing spar", from[1], joint.y - gap),
-      piece("Outer wing spar", joint.y + gap, to[1]),
-    ];
+    }));
   });
 }
 

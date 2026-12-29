@@ -12,7 +12,14 @@ import {
   type Surface,
 } from "../model/designFields";
 import { toText } from "../model/fields";
-import { bodyCutAt, bodyCuts, bodyLoop, cutRing } from "../model/geometry";
+import {
+  bendsOf,
+  bodyCutAt,
+  bodyCuts,
+  bodyLoop,
+  cutRing,
+  panelTiltsDeg,
+} from "../model/geometry";
 import { seatOf, type Point } from "../model/mesh";
 import type { BalanceMark } from "./sceneBalance";
 import {
@@ -41,8 +48,7 @@ function depthOf(part: Surface, thickness: number): [number, number] {
   return [Math.min(...heights), Math.max(...heights)];
 }
 
-const riseOf = (part: Surface) =>
-  tipOf(part).y * Math.tan((part.dihedralDeg * Math.PI) / 180);
+const riseOf = (part: Surface) => tipOf(part).z;
 
 const finBase = (part: Surface, { body }: Geometry) => seatOf(part, body).base;
 
@@ -67,9 +73,7 @@ function extent(shape: Geometry, view: "plan" | "front") {
           part.vertical
             ? [-(finBase(part, shape) + tipOf(part).y)]
             : part.stations.flatMap((s) => {
-                const up =
-                  seatOf(part, body).centre +
-                  s.y * Math.tan((part.dihedralDeg * Math.PI) / 180);
+                const up = seatOf(part, body).centre + s.z;
                 return depthOf(part, shape.thickness ?? 0).map(
                   (height) => -up - height * s.chord
                 );
@@ -189,6 +193,7 @@ export function DesignFigure({
   const { wing } = geometry;
   const { dimension, editor, gapMode } = usePlanDimensions(geometry);
   if (!wing) return null;
+  const tilts = panelTiltsDeg(wing.stations);
   const sizes = [geometry, ...(parent?.wing ? [parent] : [])].map((shape) =>
     extent(shape, view)
   );
@@ -223,7 +228,6 @@ export function DesignFigure({
       return `M${centre} ${down(-base)}V${down(-base - y)}`;
     }
     if (shape.thickness) {
-      const angle = Math.tan((part.dihedralDeg * Math.PI) / 180);
       const { centre: seat } = seatOf(part, shape.body);
       const sections = [
         ...part.stations
@@ -238,12 +242,15 @@ export function DesignFigure({
           (s) =>
             across(s.y) +
             "," +
-            down(-seat - Math.abs(s.y) * angle - height * s.chord)
+            down(-seat - s.z - height * s.chord)
         );
       return "M" + [...side(top), ...side(bottom).reverse()].join("L") + "Z";
     }
-    const tip = down(-riseOf(part));
-    return `M${across(-y)} ${tip}L${centre} ${down(0)}L${across(y)} ${tip}`;
+    const right = part.stations.map((s) => [s.y, down(-s.z)]);
+    const left = right.slice(1).map(([out, z]) => [-out, z]);
+    return `M${[...left.reverse(), ...right]
+      .map(([out, z]) => `${across(out)} ${z}`)
+      .join("L")}`;
   };
 
   const drawing = (shape: Geometry, ghost: boolean) => {
@@ -440,8 +447,24 @@ export function DesignFigure({
               {toText(2 * tip.y)} m
             </text>
             <text x={right + 8} y={down(-riseOf(wing)) + 4} fill="#5a6068">
-              {toText(wing.dihedralDeg)}°
+              {toText(tilts[tilts.length - 1], 2)}°
             </text>
+            {bendsOf(wing.stations).map((bend) => (
+              <text
+                key={bend.y}
+                x={across(bend.y / 2)}
+                y={
+                  down(
+                    -bend.z / 2 -
+                      depthOf(wing, geometry.thickness ?? 0)[1] * bend.chord
+                  ) - 10
+                }
+                textAnchor="middle"
+                fill="#5a6068"
+              >
+                {toText(tilts[wing.stations.indexOf(bend) - 1], 2)}°
+              </text>
+            ))}
           </>
         )}
       </svg>

@@ -4,6 +4,8 @@ export const aeroStationSchema = z.object({
   y: z.number().finite().nonnegative("Spanwise station must be 0 or greater."),
   x: z.number().finite("Leading-edge station must be finite."),
   chord: z.number().finite().positive("Chord must be greater than zero."),
+  /** Dihedral of the panel ending here. The surface value when left out. */
+  dihedralDeg: z.number().finite().gt(-85).lt(85).optional(),
 });
 
 export const aeroSurfaceInputSchema = z

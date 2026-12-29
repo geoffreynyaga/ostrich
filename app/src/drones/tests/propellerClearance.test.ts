@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { geometryOf } from "../model/designFields";
 import { DESIGNS } from "../model/designs";
 import { drawnSize, equipment, type Part } from "../model/equipment";
+import { stationAt } from "../model/geometry";
 import type { Point } from "../model/mesh";
 import { airframeHits } from "../model/propellerClearance";
 import { startsOf } from "../model/starts";
@@ -32,7 +33,7 @@ test("a lift rotor clears the wing until its tip reaches the leading edge", () =
   expect(y).toBe(0);
   const out = 0.8;
   const level =
-    out * Math.tan((geometry.wing!.dihedralDeg * Math.PI) / 180) - 0.02;
+    stationAt(geometry.wing!.stations, out).z - 0.02;
   expect(hitsWith("lift", [x - RADIUS_M - 0.01, out, level])).toEqual([]);
   expect(hitsWith("lift", [x - RADIUS_M + 0.01, out, level])).toEqual([
     "Rotor has a propeller that hits the wing.",
@@ -66,10 +67,9 @@ test("a lift rotor near the curved leading edge matches the smooth displayed win
     wing: {
       ...geometry.wing!,
       airfoil: "0012",
-      dihedralDeg: 0,
       stations: [
-        { y: 0, x: 0, chord: 0.4 },
-        { y: 1, x: 0, chord: 0.4 },
+        { y: 0, x: 0, z: 0, chord: 0.4 },
+        { y: 1, x: 0, z: 0, chord: 0.4 },
       ],
     },
   };

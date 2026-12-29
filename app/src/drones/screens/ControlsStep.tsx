@@ -10,6 +10,7 @@ import {
 } from "../model/controlFields";
 import { controlAnalysis } from "../model/controls";
 import {
+  bendOnAileron,
   boomsOnAileron,
   controlSurfaces,
   servosOnHinge,
@@ -106,7 +107,7 @@ export function ControlsStep() {
   const rudder = ok?.rudder.status === "ok" ? ok.rudder : null;
   const rudderNote =
     ok && ok.rudder.status !== "ok" ? ok.rudder.message : noRudder(draft);
-  const { geometry, controls, onHinge, crossing } = useMemo(() => {
+  const { geometry, controls, onHinge, crossing, bend } = useMemo(() => {
     const drawn = geometryOf(starts.preview);
     const parts = equipment(
       draft,
@@ -122,6 +123,7 @@ export function ControlsStep() {
       controls: found,
       onHinge: servosOnHinge(found, parts),
       crossing: boomsOnAileron(found, parts),
+      bend: bendOnAileron(found),
     };
   }, [draft, starts, assembly]);
   const aileronName = controls[0]?.label.toLowerCase();
@@ -130,6 +132,7 @@ export function ControlsStep() {
   );
   const troubled =
     crossing !== null ||
+    bend !== null ||
     onHinge.length > 0 ||
     rudder?.holds === false ||
     ok?.rollTargetMet === false ||
@@ -158,6 +161,7 @@ export function ControlsStep() {
                 {crossing.message}
               </Todo>
             ) : null}
+            {bend ? <Todo>{bend}</Todo> : null}
             {onHinge.map(({ id, message }) => (
               <Todo key={id}>{message}</Todo>
             ))}

@@ -66,7 +66,7 @@ export function insideWing({ wing, thickness }: Geometry, part: Part) {
   if (!wing || !thickness || !part.sizeMm) return null;
   const [x, y, z] = part.point;
   const [dx, dy, dz] = part.sizeMm.map((n) => n / 2000);
-  const { stations, dihedralDeg } = wing;
+  const { stations } = wing;
   const heightsAt = sectionHeights(wing.airfoil, thickness);
   const inner = Math.max(0, Math.abs(y) - dy);
   const outer = Math.abs(y) + dy;
@@ -81,7 +81,7 @@ export function insideWing({ wing, thickness }: Geometry, part: Part) {
     const t = (at - a.y) / (b.y - a.y);
     const chord = a.chord + t * (b.chord - a.chord);
     const edge = a.x + t * (b.x - a.x);
-    const up = z - at * Math.tan((dihedralDeg * Math.PI) / 180);
+    const up = z - (a.z + t * (b.z - a.z));
     return Array.from({ length: CHORDWISE_CHECKS + 1 }, (_, i) => {
       const along = x - dx + (2 * dx * i) / CHORDWISE_CHECKS;
       return heightsAt((along - edge) / chord);

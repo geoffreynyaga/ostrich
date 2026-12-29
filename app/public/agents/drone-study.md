@@ -230,10 +230,12 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "sweep": "0",
         // Outer sweep, degrees (above -90, below 90). Needed when outline is cranked, or layout is bwb. Leading-edge sweep from the break to the tip.
         // "outerSweep": "degrees",
-        // Dihedral, degrees (above -90, below 90). Upward tilt of each half from level. Negative droops the tips.
+        // Dihedral, degrees (above -90, below 90). Upward tilt of each half from level. Negative droops the tips. With a break, this is the inner panel.
         //   Usual: Unswept: 5 to 7 for a low wing, 0 to 2 for a high one. Swept: 3 to 7 low, -5 to -2 high.
         //   Source: Raymer, Aircraft Design, 6th ed., Table 4.2.
         "dihedral": "2",
+        // Outer dihedral, degrees (above -90, below 90). Needed when outline is cranked, or layout is bwb. Upward tilt from level of the panel from the break to the tip. Leave it blank to keep the angle of the inner panel. A different angle bends the spar at the break, so the two parts need an angled joiner there.
+        // "outerDihedral": "degrees",
         // Airfoil. Shape of the wing section. Section thickness makes it thicker or thinner and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
         //   clark-y, or a NACA 4- or 5-digit number such as 4412 or 23112.
         "airfoilDesignation": "clark-y",
@@ -376,7 +378,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
         //   none: No tube spar. The wing is held by its skin or by another kind of spar, which is not checked here.
         "sparMaterial": "carbon",
-        // Spar outside diameter, mm (above 0). Needed when sparMaterial is not none. One straight tube in each wing, at a quarter of the chord out to the tip. It begins at the skin of the body when the wings are held by frames, and at the centreline when a tube runs through. It has to fit inside the wing all the way.
+        // Spar outside diameter, mm (above 0). Needed when sparMaterial is not none. One straight tube in each wing, at a quarter of the chord out to the tip. It bends only where the dihedral changes. It begins at the skin of the body when the wings are held by frames, and at the centreline when a tube runs through. It has to fit inside the wing all the way.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, sections 14.1 and 14.2.
         "sparOuter": "20",
         // Spar wall thickness, mm (above 0). Needed when sparMaterial is not none. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
@@ -695,7 +697,7 @@ When a person exports a study from Ostrich, the JSON file includes a top-level `
 | tailplane | Tailplane `rootLeadingEdgeMm`, `rootZMm`, `thicknessShare`, `thicknessMm`, `incidenceDeg`, `twistDeg`, `dihedralDeg` and `tipShape` (or `null`). |
 | foreplane | Present on canard layouts with the same fields as `tailplane`. |
 | fin | Fin `rootLeadingEdgeMm`, `baseZMm`, `tipZMm`, `footZMm`, `thicknessShare`, `thicknessMm`, `tipShape` and `basis` (or `null`). |
-| spar | Wing spar `rightHalf` endpoints in m, `outerMm`, `wallMm`, `material`, `largestFitMm` and `kg` for both halves (or `null`). |
+| spar | Wing spar `rightHalf` points in m from its start to the tip, with one more where the dihedral changes, `outerMm`, `wallMm`, `material`, `largestFitMm` and `kg` for both halves (or `null`). |
 | ribs | Wing ribs: `formula`, `eachSideY`, `thicknessMm`, `material`, `outline`, `skinAllowanceMm`, `sparHoleMm`, `sparHoleClearanceMm`, `kg` and `boomRibIndexes` (or `null`). |
 | tailRibs | Rib sets for the tailplane, foreplane and fin (`on`, `bothSides`, `places`, `thicknessMm`, `material`, `formula`, `estimated`). |
 | controls | `surfaces` (each control surface in neutral with `id`, `on`, `bothSides`, span/chord/hinge/deflection geometry and `estimated`) and `noRudder`. |

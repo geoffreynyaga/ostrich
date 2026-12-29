@@ -1,6 +1,12 @@
 import type { Geometry, Surface } from "./designFields";
 import type { Part } from "./equipment";
-import { sparLine, sparPlaneAxes, strengthUsed, stripsBeyond } from "./spar";
+import {
+  lengthOf,
+  sparBetween,
+  sparPlaneAxes,
+  strengthUsed,
+  stripsBeyond,
+} from "./spar";
 import type { Tube } from "./tube";
 import type { CruiseLoad, Lattice } from "./vortexLattice";
 import { sectionAt } from "./vortexLattice";
@@ -32,19 +38,20 @@ export function loadAt(
   sectionMoment: number,
   from: number
 ): PlaceLoad {
+  // Torque is about the straight length of spar that begins or ends here.
   const {
     from: root,
-    to: tip,
+    to: end,
     axis: [, ay],
-    stretch,
-  } = sparPlaneAxes(wing);
+  } = sparPlaneAxes(wing, from);
   const load: PlaceLoad = { shearN: 0, momentNm: 0, torqueNm: 0 };
   for (const { index, y, width } of stripsBeyond(wing, strips, from)) {
     const force = loadFactor * newtonsPerMetre[index] * width;
     const { x, chord } = sectionAt(wing, y);
-    const sparX = root[0] + ((tip[0] - root[0]) * y) / tip[1];
+    const sparX =
+      root[0] + ((end[0] - root[0]) * (y - root[1])) / (end[1] - root[1]);
     load.shearN += force;
-    load.momentNm += force * (y - from) * stretch;
+    load.momentNm += force * lengthOf(sparBetween(wing, from, y));
     load.torqueNm +=
       force * (sparX - (x + QUARTER * chord)) * ay +
       pressurePa * sectionMoment * chord ** 2 * width;
@@ -87,7 +94,8 @@ export function wingLoads(
       strength: tube && strengthUsed(tube, load.momentNm),
     };
   };
-  const attached = body && body.width / 2 < sparLine(wing)[1][1];
+  const attached = body &&
+    body.width / 2 < wing.stations[wing.stations.length - 1].y;
   const skin = attached ? meetsSkin(wing, body, [QUARTER, 0])[1] : null;
   const held = skin === null ? null : at(skin);
   let rearN: number | null = null;

@@ -2,7 +2,8 @@ import { AIRFOIL } from "./airfoil";
 import { boomPairs, readBoom } from "./boom";
 import { controlSurfaces } from "./controlSurfaces";
 import { liftsInHover } from "./hover";
-import { type Geometry, designFields } from "./designFields";
+import { type Geometry, type Surface, designFields } from "./designFields";
+import { bendsOf } from "./geometry";
 import { aboveBoom, setupId, type Part } from "./equipment";
 import { selectedEngine } from "./engine";
 import { selectedHardware } from "./hardware";
@@ -21,7 +22,7 @@ import {
   type Ribs,
   type RibSet,
 } from "./ribs";
-import { readSpar, sparFitsAt, sparLine, sparPlaneAxes } from "./spar";
+import { readSpar, sparAt, sparFitsAt, sparPlaneAxes } from "./spar";
 import type { Draft, StudyRecord } from "./study";
 import type { Tube } from "./tube";
 import {
@@ -199,6 +200,10 @@ function gearBodies({ name, point, gear }: Part): CadBody[] {
   });
 }
 
+/** Whether the dihedral changes between two distances out, in metres. */
+const bendsIn = ({ stations }: Surface, [from, to]: [number, number]) =>
+  bendsOf(stations).some(({ y }) => y > from && y < to);
+
 /** Joint pieces, saddles, frames and pegs, each as a part of its own. */
 function fittings(
   geometry: Geometry,
@@ -206,13 +211,13 @@ function fittings(
   spar: Tube | null
 ): CadBody[] {
   const { wing, thickness } = geometry;
-  const plane = spar ? sparPlaneAxes(wing!) : null;
   const pieces = jointsOf(geometry, parts)
     .filter(({ fits, span: [from, to] }) => fits && to > from)
-    .map(({ side, span }) => {
+    .map(({ side, y: middle, span }) => {
+      const plane = sparPlaneAxes(wing!, middle);
       const bored =
         spar &&
-        plane &&
+        !bendsIn(wing!, span) &&
         span.every((y) =>
           sparFitsAt(wing!, thickness!, y, spar.outerMm, plane)
         );
@@ -284,25 +289,24 @@ function ribBodies(
     return [];
   }
   const half = ribs.thicknessMm / 2000;
-  const plane = sparTube ? sparPlaneAxes(wing!) : null;
-  const sparOriginMm = sparTube ? mm(sparLine(wing!)[0]) : null;
   let uncutRibs = false;
   const bodies = ([-1, 1] as const).flatMap((side) =>
     plan.places.map((y, i) => {
       let hole: CadHole | undefined;
-      if (sparTube && plane && sparOriginMm) {
+      if (sparTube) {
         if (
           ribHasSparHole(
             wing!,
             thickness!,
             y,
             ribs.thicknessMm,
-            sparTube.outerMm,
-            plane
+            sparTube.outerMm
           )
         ) {
+          const plane = sparPlaneAxes(wing!, y);
+          const [px, py, pz] = mm(sparAt(wing!, y));
           hole = {
-            point: [sparOriginMm[0], side * sparOriginMm[1], sparOriginMm[2]],
+            point: [px, side * py, pz],
             axis: [plane.axis[0], side * plane.axis[1], plane.axis[2]],
             radiusMm: sparTube.outerMm / 2,
           };
@@ -390,6 +394,10 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       } not confirmed.`
     );
   bodies.push(...fittings(geometry, placed, tube));
+  if (tube && !open.length && bendsOf(geometry.wing!.stations).length)
+    checks.push(
+      "The wing spar bends where the dihedral changes. The angled joiner between its two tubes is not drawn or strength checked. A wing joint piece at that place has no spar hole."
+    );
   checks.push(...wingChecks(geometry, placed));
   const controls = controlSurfaces(draft, geometry, parts);
   const ribs = readRibs(draft);

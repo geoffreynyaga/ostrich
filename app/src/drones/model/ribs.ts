@@ -11,7 +11,7 @@ import {
   type NumberField,
 } from "./fields";
 import type { ControlSurface } from "./controlSurfaces";
-import { bodyWidthAt, sideArea, type Station } from "./geometry";
+import { bodyWidthAt, sideArea, stationAt, type Station } from "./geometry";
 import { coveringOf } from "./materials";
 import { MATERIAL_ID } from "./layoutFields";
 import { seatOf, type Face, type Point } from "./mesh";
@@ -442,9 +442,8 @@ function outlineAt(
   side: 1 | -1,
   body: Body | null
 ): Face {
-  const { x, chord } = sectionAt(on, y);
+  const { x, chord, z } = stationAt(on.stations, y);
   const { base, centre } = seatOf(on, body);
-  const z = centre + y * Math.tan((on.dihedralDeg * Math.PI) / 180);
   return sectionLoop(
     on.airfoil,
     surfaceThickness(on, thickness),
@@ -452,7 +451,7 @@ function outlineAt(
   ).map(([along, up]): Point =>
     on.vertical
       ? [x + along * chord, up * chord, base + y]
-      : [x + along * chord, side * y, z + up * chord]
+      : [x + along * chord, side * y, centre + z + up * chord]
   );
 }
 
@@ -493,9 +492,10 @@ export function ribHasSparHole(
   thickness: number,
   y: number,
   thicknessMm: number,
-  outerMm: number,
-  plane = sparPlaneAxes(wing)
+  outerMm: number
 ): boolean {
+  // One straight hole goes through a rib, even where the spar bends beside it.
+  const plane = sparPlaneAxes(wing, y);
   const half = thicknessMm / 2 / MM_PER_M;
   return (
     sparFitsAt(wing, thickness, y - half, outerMm, plane) &&
@@ -516,21 +516,17 @@ export function ribsKg(
   { material, thicknessMm }: Ribs
 ): number {
   const spar = readSpar(draft);
-  const plane =
-    spar.status === "ok" && on.id === "wing" ? sparPlaneAxes(on) : null;
-  const hole =
-    spar.status === "ok" && plane
-      ? (Math.PI / 4) * (spar.tube.outerMm / MM_PER_M) ** 2 * plane.stretch
-      : 0;
   const shape = areaOf(
     sectionLoop(on.airfoil, surfaceThickness(on, thickness), SMOOTH_SECTION)
   );
   const area = places.reduce((sum, y) => {
     const cutout =
       spar.status === "ok" &&
-      plane &&
-      ribHasSparHole(on, thickness, y, thicknessMm, spar.tube.outerMm, plane)
-        ? hole
+      on.id === "wing" &&
+      ribHasSparHole(on, thickness, y, thicknessMm, spar.tube.outerMm)
+        ? (Math.PI / 4) *
+          (spar.tube.outerMm / MM_PER_M) ** 2 *
+          sparPlaneAxes(on, y).stretch
         : 0;
     return sum + Math.max(0, shape * sectionAt(on, y).chord ** 2 - cutout);
   }, 0);

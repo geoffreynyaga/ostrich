@@ -104,7 +104,7 @@ function drawnAircraft(
     axes: "The origin is the wing root leading edge. X points aft, Y right and Z up.",
     terms: {
       stations:
-        "Leading edge and chord from the root to one tip. The other side mirrors them. For a fin, y is the height.",
+        "Leading edge, chord and height above the root, from the root to one tip. The height comes from the dihedral of each panel. The other side mirrors them. For a fin, y is the height.",
       sections:
         "Body cross-sections. at is a share of the length, width of the widest point, height and rise of the tallest point, and corner of half the shorter side.",
       ribs: "Distance of the middle of each rib from the centreline, or up from the root of a fin. formula is what the rib count formula gives from root to tip.",

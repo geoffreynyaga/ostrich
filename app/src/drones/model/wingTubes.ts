@@ -87,8 +87,13 @@ export function tubesBeside(
   const { wing, body } = geometry;
   if (!wing || (body && !wing.hold)) return [];
   const rear = rearLine(geometry, outerMm);
+  const spar = sparLine(wing);
   return [
-    { name: "wing spar", line: sparLine(wing), outerMm },
+    ...spar.slice(1).map((to, i) => ({
+      name: "wing spar",
+      line: [spar[i], to] as [Point, Point],
+      outerMm,
+    })),
     ...(rear ? [{ name: "rear wing tube", ...rear }] : []),
   ].flatMap(({ name, line, outerMm: size }) => {
     const box = tubeBox(line, size, part);

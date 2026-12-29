@@ -8,6 +8,7 @@ import {
   type FieldSpec,
   type NumberField,
 } from "./fields";
+import { bendsOf, stationAt } from "./geometry";
 import type { Point } from "./mesh";
 import { camberAt, sectionHeights } from "./section";
 import type { Draft } from "./study";
@@ -47,7 +48,7 @@ export const SPAR_OUTER: NumberField = {
   label: "Spar outside diameter",
   unit: "mm",
   schema: positive,
-  hint: "One straight tube in each wing, at a quarter of the chord out to the tip. It begins at the skin of the body when the wings are held by frames, and at the centreline when a tube runs through. It has to fit inside the wing all the way.",
+  hint: "One straight tube in each wing, at a quarter of the chord out to the tip. It bends only where the dihedral changes. It begins at the skin of the body when the wings are held by frames, and at the centreline when a tube runs through. It has to fit inside the wing all the way.",
   cite: `${KEANE}, sections 14.1 and 14.2`,
 };
 export const SPAR_WALL: NumberField = {
@@ -92,32 +93,69 @@ export const readSpar = (draft: Draft): TubeReading | { status: "none" } => {
 
 const QUARTER = 0.25;
 
-/** The right spar axis, following the camber line at quarter chord at each end. */
-function sparAxis({ airfoil, stations, dihedralDeg }: Surface): [Point, Point] {
+/**
+ * The right spar axis from the centreline to the tip. It is straight between
+ * points on the camber line at quarter chord, at each end and at each place
+ * where the dihedral changes.
+ */
+export function sparAxis({ airfoil, stations }: Surface): Point[] {
   const up = camberAt(airfoil, QUARTER);
-  const root = stations[0];
-  const tip = stations[stations.length - 1];
   return [
-    [root.x + QUARTER * root.chord, 0, up * root.chord],
-    [
-      tip.x + QUARTER * tip.chord,
-      tip.y,
-      tip.y * Math.tan((dihedralDeg * Math.PI) / 180) + up * tip.chord,
-    ],
-  ];
+    stations[0],
+    ...bendsOf(stations),
+    stations[stations.length - 1],
+  ].map(({ x, y, z, chord }) => [x + QUARTER * chord, y, z + up * chord]);
+}
+
+/** The straight length of the right spar at `y`. At a bend, the inner one. */
+function sparLengthAt(wing: Surface, y: number): [Point, Point] {
+  const axis = sparAxis(wing);
+  const found = axis.findIndex((at, i) => i > 0 && at[1] >= y - 1e-9);
+  const end = found < 0 ? axis.length - 1 : found;
+  return [axis[end - 1], axis[end]];
 }
 
 /** The point of the right spar `y` metres out. */
 export function sparAt(wing: Surface, y: number): Point {
-  const [from, to] = sparAxis(wing);
-  return from.map((n, i) => n + ((to[i] - n) * y) / to[1]) as Point;
+  const [from, to] = sparLengthAt(wing, y);
+  return from.map(
+    (n, i) => n + ((to[i] - n) * (y - from[1])) / (to[1] - from[1])
+  ) as Point;
 }
 
-/** The right spar, from where it begins to the tip, in metres. */
-export const sparLine = (wing: Surface): [Point, Point] => [
-  sparAt(wing, wing.hold?.sparFrom ?? 0),
-  sparAxis(wing)[1],
+/**
+ * The right spar between two distances out, in metres. It has a point at each
+ * end and at each bend.
+ */
+export const sparBetween = (
+  wing: Surface,
+  from: number,
+  to: number
+): Point[] => [
+  sparAt(wing, from),
+  ...sparAxis(wing)
+    .slice(1, -1)
+    .filter(([, y]) => y > from + 1e-9 && y < to - 1e-9),
+  sparAt(wing, to),
 ];
+
+/** The right spar, from where it begins to the tip, in metres. */
+export const sparLine = (wing: Surface): Point[] =>
+  sparBetween(
+    wing,
+    wing.hold?.sparFrom ?? 0,
+    wing.stations[wing.stations.length - 1].y
+  );
+
+/** Length along a line through several points. */
+export const lengthOf = (line: Point[]): number =>
+  line
+    .slice(1)
+    .reduce(
+      (sum, to, i) =>
+        sum + Math.hypot(...to.map((n, axis) => n - line[i][axis])),
+      0
+    );
 
 /** Something with a place in metres and a size in mm. */
 export interface Solid {
@@ -171,10 +209,11 @@ const FIT_HALVINGS = 28;
 
 /**
  * Unit-radius cross-section of the right half of the spar in a vertical plane
- * `y = const`, as two orthogonal axes in (x, z) and their semi-lengths.
+ * `y = const`, as two orthogonal axes in (x, z) and their semi-lengths. The
+ * axes are those of the straight length at `y`, from `from` to `to`.
  */
-export function sparPlaneAxes(wing: Surface) {
-  const [from, to] = sparAxis(wing);
+export function sparPlaneAxes(wing: Surface, y: number) {
+  const [from, to] = sparLengthAt(wing, y);
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   const dz = to[2] - from[2];
@@ -202,16 +241,17 @@ export function sparFitsAt(
   thickness: number,
   y: number,
   outerMm: number,
-  plane = sparPlaneAxes(wing),
+  plane = sparPlaneAxes(wing, y),
   heightsAt = sectionHeights(wing.airfoil, thickness)
 ): boolean {
   const radius = outerMm / 2000;
   const { from, to, major, minor, stretch } = plane;
   const [xCenter, zCenter] = [0, 2].map(
-    (axis) => from[axis] + ((to[axis] - from[axis]) * y) / to[1]
+    (axis) =>
+      from[axis] + ((to[axis] - from[axis]) * (y - from[1])) / (to[1] - from[1])
   );
-  const { x: front, chord } = sectionAt(wing, y);
-  const up = zCenter - y * Math.tan((wing.dihedralDeg * Math.PI) / 180);
+  const { x: front, chord, z } = stationAt(wing.stations, y);
+  const up = zCenter - z;
   const peakAngle = Math.atan2(minor[1], major[1] * stretch);
   const angles = [
     ...Array.from(
@@ -240,22 +280,23 @@ export function sparFitsAt(
  * section curvature and every panel break.
  */
 export function sparRoom(wing: Surface, thickness: number) {
-  const plane = sparPlaneAxes(wing);
   const heightsAt = sectionHeights(wing.airfoil, thickness);
-  const { from, to } = plane;
-  const start = sparLine(wing)[0][1];
+  const line = sparLine(wing);
+  const start = line[0][1];
+  const tip = line[line.length - 1][1];
   const stations = [
     ...new Set([
       ...Array.from(
         { length: STEPS + 1 },
-        (_, step) => start + ((to[1] - start) * step) / STEPS
+        (_, step) => start + ((tip - start) * step) / STEPS
       ),
       ...wing.stations.map(({ y }) => y).filter((y) => y > start),
     ]),
   ].sort((a, b) => a - b);
   return stations
     .map((y) => {
-      const xCenter = from[0] + ((to[0] - from[0]) * y) / to[1];
+      const plane = sparPlaneAxes(wing, y);
+      const [xCenter] = sparAt(wing, y);
       const { x: front, chord } = sectionAt(wing, y);
       const [bottom, top] = heightsAt((xCenter - front) / chord);
       const localMm = (top - bottom) * chord * 1000;
@@ -275,7 +316,8 @@ export function sparRoom(wing: Surface, thickness: number) {
 /**
  * Bending of a uniform spar held where it begins, at the skin of the body or on
  * the centreline. Each strip of lift is a point force, and what the forces do
- * adds up. Keane et al., Table 14.1.
+ * adds up. A bent spar is taken as straight with the same length, held stiffly
+ * at the bend. Keane et al., Table 14.1.
  */
 export function sparLoad(
   tube: Tube,
@@ -284,15 +326,15 @@ export function sparLoad(
   newtonsPerMetre: number[],
   loadFactor: number
 ) {
-  const [from, to] = sparLine(wing);
-  const lengthM = Math.hypot(...to.map((n, i) => n - from[i]));
-  const longer = lengthM / (to[1] - from[1]);
+  const line = sparLine(wing);
+  const from = line[0][1];
+  const lengthM = lengthOf(line);
   const stiffness = stiffnessNm2(tube);
   let momentNm = 0;
   let tipM = 0;
-  for (const { index, y, width } of stripsBeyond(wing, strips, from[1])) {
+  for (const { index, y, width } of stripsBeyond(wing, strips, from)) {
     const force = loadFactor * newtonsPerMetre[index] * width;
-    const out = (y - from[1]) * longer;
+    const out = lengthOf(sparBetween(wing, from, y));
     momentNm += force * out;
     tipM += (force * out ** 2 * (3 * lengthM - out)) / (6 * stiffness);
   }

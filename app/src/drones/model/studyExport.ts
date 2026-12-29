@@ -22,8 +22,10 @@ import {
   bodyCuts,
   bodyVolume,
   bodyWettedArea,
+  panelTiltsDeg,
   raisedTailX,
   sideArea,
+  stationAt,
 } from "./geometry";
 import { selectedHardware } from "./hardware";
 import { partInertia } from "./inertia";
@@ -45,11 +47,11 @@ import {
   ribHasSparHole,
   ribsKg,
 } from "./ribs";
-import { readSpar, sparLine, sparPlaneAxes, sparRoom } from "./spar";
+import { lengthOf, readSpar, sparLine, sparRoom } from "./spar";
 import { sectionHeights, surfaceThickness } from "./section";
 import type { Draft } from "./study";
 import { MM_PER_M, tubeKg } from "./tube";
-import { sectionAt, solveLattice } from "./vortexLattice";
+import { solveLattice } from "./vortexLattice";
 
 const BODY_EXPORT_CUTS = 40;
 const EPS = 1e-6;
@@ -234,7 +236,7 @@ function horizontalSurfaceExport(
     thicknessMm: thickness * root.chord * MM_PER_M,
     incidenceDeg: 0,
     twistDeg: 0,
-    dihedralDeg: surface.dihedralDeg,
+    dihedralDeg: panelTiltsDeg(surface.stations)[0],
     tipShape: "flat" as const,
   };
 }
@@ -305,15 +307,13 @@ export function sparExport(preview: Draft, wing: Surface, thickness: number) {
   const spar = readSpar(preview);
   if (spar.status !== "ok") return null;
   const rightHalf = sparLine(wing);
-  const [from, to] = rightHalf;
-  const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
   return {
     rightHalf,
     outerMm: spar.tube.outerMm,
     wallMm: spar.tube.wallMm,
     material: spar.tube.material.id,
     largestFitMm: sparRoom(wing, thickness).depthMm,
-    kg: 2 * tubeKg(spar.tube, lengthM),
+    kg: 2 * tubeKg(spar.tube, lengthOf(rightHalf)),
   };
 }
 
@@ -345,18 +345,15 @@ export function ribsExport(
 ) {
   if (plan.status !== "ok") return null;
   const spar = readSpar(preview);
-  const plane = spar.status === "ok" ? sparPlaneAxes(wing) : null;
   const hasHole =
     spar.status === "ok" &&
-    plane !== null &&
     plan.places.some((y) =>
       ribHasSparHole(
         wing,
         thickness,
         y,
         ribs.thicknessMm,
-        spar.tube.outerMm,
-        plane
+        spar.tube.outerMm
       )
     );
   return {
@@ -382,10 +379,9 @@ function boomThroughWing(
   const absY = Math.abs(from[1]);
   const tipY = wing.stations[wing.stations.length - 1].y;
   if (absY > tipY) return false;
-  const { x: le, chord } = sectionAt(wing, absY);
+  const { x: le, chord, z: wingZ } = stationAt(wing.stations, absY);
   const [minX, maxX] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
   if (maxX <= le || minX >= le + chord) return false;
-  const wingZ = absY * Math.tan((wing.dihedralDeg * Math.PI) / 180);
   const z = (from[2] + to[2]) / 2;
   const heightsAt = sectionHeights(wing.airfoil, thickness);
   const sample = (at: number) => heightsAt(at);
@@ -727,15 +723,15 @@ export function conflictsExport(
   booms: ReturnType<typeof boomsExport>
 ) {
   if (!spar || !booms.length) return [];
-  const [sparFrom, sparTo] = spar.rightHalf;
-  if (!(sparTo[1] > 0)) return [];
   const hits: { between: [string, string]; at: Point }[] = [];
   for (const boom of booms) {
     const { from, to, outerMm } = boom;
     const y = from[1];
     const absY = Math.abs(y);
-    if (absY > sparTo[1]) continue;
-    const t = absY / sparTo[1];
+    const end = spar.rightHalf.findIndex((at, i) => i > 0 && at[1] >= absY);
+    if (end < 0) continue;
+    const [sparFrom, sparTo] = [spar.rightHalf[end - 1], spar.rightHalf[end]];
+    const t = (absY - sparFrom[1]) / (sparTo[1] - sparFrom[1]);
     const sparX = sparFrom[0] + t * (sparTo[0] - sparFrom[0]);
     const sparZ = sparFrom[2] + t * (sparTo[2] - sparFrom[2]);
     const [minX, maxX] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];

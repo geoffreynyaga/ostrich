@@ -371,8 +371,8 @@ test("CAD omits the rib set when the spar cannot pass through it", () => {
 const plank = (halfM: number, chord: number) => ({
   ...wing,
   stations: [
-    { y: 0, x: 0, chord },
-    { y: halfM, x: 0, chord },
+    { y: 0, x: 0, z: 0, chord },
+    { y: halfM, x: 0, z: 0, chord },
   ],
 });
 

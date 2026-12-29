@@ -1,5 +1,11 @@
 import type { Body, Geometry, Surface } from "./designFields";
-import { bodyCutAt, bodyCuts, stationsBetween, type BodyCut } from "./geometry";
+import {
+  bodyCutAt,
+  bodyCuts,
+  stationAt,
+  stationsBetween,
+  type BodyCut,
+} from "./geometry";
 import {
   dot,
   normalOf,
@@ -9,7 +15,6 @@ import {
 } from "./mesh";
 import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
 import { chordParameters } from "./spline";
-import { sectionAt } from "./vortexLattice";
 import { rootFace, wingPoint } from "./wingRoot";
 
 /** A four-sided piece of smooth surface through a grid of points, in metres. */
@@ -47,7 +52,7 @@ function halfPatches(
   { base, centre }: ReturnType<typeof seatOf>,
   side: 1 | -1
 ): Patch[] {
-  const { airfoil, stations, vertical, dihedralDeg } = surface;
+  const { airfoil, stations, vertical } = surface;
   const loop = sectionLoop(
     airfoil,
     surfaceThickness(surface, thickness),
@@ -58,14 +63,13 @@ function halfPatches(
     loop.slice(0, tail + 1),
     [loop[0], ...loop.slice(tail).reverse()],
   ];
-  const slope = Math.tan((dihedralDeg * Math.PI) / 180);
   return sides.flatMap((outline) => {
-    const cuts = stations.map(({ x, y, chord }) =>
+    const cuts = stations.map(({ x, y, z, chord }) =>
       outline.map(
         ([along, out]): Point =>
           vertical
             ? [x + along * chord, out * chord, base + y]
-            : [x + along * chord, side * y, centre + y * slope + out * chord]
+            : [x + along * chord, side * y, centre + z + out * chord]
       )
     );
     // The fin carries on down into the body, where the body hides it.
@@ -103,7 +107,7 @@ export function surfaceSlice(
   return halfPatches(
     {
       ...surface,
-      stations: [from, to].map((y) => ({ y, ...sectionAt(surface, y) })),
+      stations: [from, to].map((y) => stationAt(surface.stations, y)),
     },
     thickness,
     // Seated at its own base, a slice of the fin does not reach into the body.
