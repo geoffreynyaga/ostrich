@@ -63,7 +63,7 @@ import {
   isPetrol,
   selectedEngine,
 } from "./engine";
-import { equipment } from "./equipment";
+import { equipment, payloadShare } from "./equipment";
 import { evaluate, LAUNCH_MARGIN, type Evaluation } from "./evaluate";
 import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
 import {
@@ -635,7 +635,9 @@ const vtolLengthPerSpan =
 function startBodySection(
   fill: Filler,
   scale: number,
-  length: number
+  length: number,
+  /** Middle of the payload, as a share of the body length. */
+  payloadAt: number
 ): number {
   const sample = AIRFRAMES.find(({ id }) => id === "decode1")!;
   const basis = `Scaled by span from Decode-1, ${KEANE} Tables ${sample.tables}`;
@@ -645,10 +647,11 @@ function startBodySection(
     (side) => side / 1000
   );
   // The box corners just touch a round body whose ends close like an ellipse.
+  const offCentre = hasSections(fill.draft) ? 0 : Math.abs(2 * payloadAt - 1);
+  const furthest = offCentre + boxLength / length;
   const around =
-    boxLength < length
-      ? Math.hypot(boxWidth, boxHeight) /
-        Math.sqrt(1 - (boxLength / length) ** 2)
+    furthest < 1
+      ? Math.hypot(boxWidth, boxHeight) / Math.sqrt(1 - furthest ** 2)
       : 0;
   const [, height] = (
     [
@@ -709,7 +712,8 @@ function startBodyAndTail(
       ? `Span × ${toText(vtolLengthPerSpan, 3)}, the median length-to-span ratio of ${vtolRatios.length} conventional electric VTOL aircraft in the catalogue`
       : layoutBasis
   );
-  startBodySection(fill, scale, length);
+  const payloadAt = payloadShare(0, length);
+  startBodySection(fill, scale, length, payloadAt);
 
   const surface = (
     part: typeof FIN,
@@ -823,7 +827,12 @@ function startFrontWing(
     threeFigures(spacing + nose + finX + finRoot),
     "From the nose to the end of the fin"
   );
-  const height = startBodySection(fill, scale, length);
+  const height = startBodySection(
+    fill,
+    scale,
+    length,
+    payloadShare(spacing + nose, length, { aheadM: spacing, chordM: frontRoot })
+  );
   fill.put(
     FRONT_WING.drop,
     threeFigures(height / 4),
