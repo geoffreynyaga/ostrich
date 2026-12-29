@@ -2,9 +2,10 @@ import { GRAVITY_MPS2 } from "../../domain/constants";
 import { readChoice } from "./fields";
 import { packVolts, type Hardware } from "./hardware";
 import { LAUNCH } from "./launchFields";
-import { LIFT, LIFT_LAYOUT } from "./layoutFields";
+import { LIFT, LIFT_LAYOUT, LIFT_SIDE } from "./layoutFields";
 import type { Point } from "./mesh";
 import type { Draft } from "./study";
+import { onBooms } from "./tail";
 
 /** One motor, propeller and controller that only lift the aircraft. */
 export interface LiftSystem {
@@ -330,9 +331,21 @@ export const hasLiftRotors = (draft: Draft) =>
 export const tiltsFront = (draft: Draft) =>
   hasLiftRotors(draft) && readChoice(draft, LIFT) === "tilt";
 
+/** Whether two booms run fore and aft from the wing. */
+export const hasBooms = (draft: Draft) =>
+  hasLiftRotors(draft) || onBooms(draft);
+
+/** Whether there is a layout to choose. A tail on booms sets the distance. */
+export const asksLiftLayout = (draft: Draft) =>
+  hasLiftRotors(draft) && !onBooms(draft);
+
 /** Whether the four lift motors keep to the corners of a square. */
 export const squaresLift = (draft: Draft) =>
-  hasLiftRotors(draft) && readChoice(draft, LIFT_LAYOUT) === "x";
+  asksLiftLayout(draft) && readChoice(draft, LIFT_LAYOUT) === "x";
+
+/** Whether the motors that only lift hang under their booms, propeller down. */
+export const liftsBelow = (draft: Draft) =>
+  hasLiftRotors(draft) && readChoice(draft, LIFT_SIDE) === "below";
 
 /** Motors that only lift. A tilting front pair leaves the rear two. */
 export const liftMotors = (draft: Draft) =>

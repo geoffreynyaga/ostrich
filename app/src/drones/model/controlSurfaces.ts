@@ -13,14 +13,15 @@ import {
   RUDDER_MAX_DEFLECTION,
   RUDDER_UPPER_PCT,
 } from "./controlFields";
-import type { Body, Geometry, Surface } from "./designFields";
+import type { Body, Geometry, Surface, TailBooms } from "./designFields";
 import { drawnSize, type Part } from "./equipment";
 import { readNumber, toText, type NumberField } from "./fields";
 import { bendsOf, stationAt } from "./geometry";
-import { seatOf, type Point } from "./mesh";
+import { seatOf, sidesOf, type Point } from "./mesh";
 import { bodySide } from "./ribs";
 import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
 import type { Draft } from "./study";
+import { isVee } from "./tail";
 import { MM_PER_M } from "./tube";
 import { sectionAt } from "./vortexLattice";
 
@@ -52,6 +53,12 @@ export interface ControlSurface {
 const ELEVATOR_TRAVEL = { up: 25, down: 20 };
 const ELEVATOR_BASIS = "Sadraey, Aircraft Design, Table 12.3, p. 637";
 
+/** How far out the body covers the root of a level surface, in metres. */
+const coveredTo = (on: Surface, body: Body | null) =>
+  on.vertical || !body || on.seatZ !== undefined
+    ? 0
+    : bodySide(body, on.stations[0]);
+
 function surfaceOn(
   on: Surface,
   body: Body | null,
@@ -60,12 +67,14 @@ function surfaceOn(
 ) {
   const { base, centre } = seatOf(on, body);
   const share = 1 - chordPct / 100;
-  const inset = on.vertical || !body ? 0 : bodySide(body, on.stations[0]);
+  const inset = coveredTo(on, body);
   const raise = on.vertical ? base - centre : 0;
   const at = (y: number): Point => {
     const { x, chord, z } = stationAt(on.stations, y);
     const aft = x + share * chord;
-    return on.vertical ? [aft, 0, base + y] : [aft, y, centre + z];
+    return on.vertical
+      ? [aft, on.pairY ?? 0, base + y]
+      : [aft, y, centre + z];
   };
   const inMm = (measure: (y: number) => number) =>
     ends.map((y) => measure(y) * MM_PER_M) as [number, number];
@@ -83,12 +92,12 @@ function surfaceOn(
 /**
  * Where every control surface is, how large it is and how far it turns. The
  * drawings, the ribs and the exported file all read this. A blank entry takes
- * its usual value and is named in `estimated`. The lift booms among `parts`
+ * its usual value and is named in `estimated`. The booms among `parts`
  * move a blank aileron end.
  */
 export function controlSurfaces(
   draft: Draft,
-  { wing, body, surfaces }: Geometry,
+  { wing, body, surfaces, booms }: Geometry,
   parts: Part[]
 ): ControlSurface[] {
   const blanks = (named: Record<string, NumberField>) =>
@@ -104,7 +113,11 @@ export function controlSurfaces(
   if (wing) {
     const half = wing.stations[wing.stations.length - 1].y;
     const side = body ? bodySide(body, wing.stations[0]) : 0;
-    const [inner, outer] = aileronSpan(draft, { wing, body }, parts);
+    const [inner, outer] = aileronSpan(
+      draft,
+      { wing, body, booms },
+      parts
+    );
     const travel = numOr(draft, AILERON_MAX_DEFLECTION, 20);
     found.push({
       id: "aileron",
@@ -125,14 +138,13 @@ export function controlSurfaces(
     });
   }
   if (tail) {
-    const side = body ? bodySide(body, tail.stations[0]) : 0;
     found.push({
       id: "elevator",
-      label: "Elevator",
+      label: isVee(draft) ? "Ruddervator" : "Elevator",
       ...surfaceOn(
         tail,
         body,
-        [side, tail.stations[tail.stations.length - 1].y],
+        [coveredTo(tail, body), tail.stations[tail.stations.length - 1].y],
         numOr(draft, ELEVATOR_CHORD_PCT, 35)
       ),
       maxDeflectionDeg: ELEVATOR_TRAVEL,
@@ -222,7 +234,7 @@ export function controlLines(
       }),
       ...end(outer),
     ];
-    return (on.vertical ? [1] : [1, -1]).flatMap((side) =>
+    return sidesOf(on).flatMap((side) =>
       [0, 1].map((skin) =>
         path.map(([y, aft]): Point => {
           const { x, chord, z } = stationAt(on.stations, y);
@@ -230,7 +242,7 @@ export function controlLines(
           const off =
             skinsAt(loop, share)[skin] * chord + (skin ? -CLEAR_M : CLEAR_M);
           return on.vertical
-            ? [aft, off, base + y]
+            ? [aft, side * (on.pairY ?? 0) + off, base + y]
             : [aft, side * y, centre + z + off];
         })
       )
@@ -254,18 +266,22 @@ export const controlPlan = (controls: ControlSurface[]): [number, number][][] =>
     return [right, right.map(([x, y]): [number, number] => [x, -y])];
   });
 
-/** The lift booms that cross the aileron or elevon, as one message. */
-export function boomsOnAileron(controls: ControlSurface[], parts: Part[]) {
+/** The booms that cross the aileron or elevon, as one message. */
+export function boomsOnAileron(
+  controls: ControlSurface[],
+  parts: Part[],
+  booms?: TailBooms
+) {
   const aileron = controls.find(({ id }) => id === "aileron");
   if (!aileron) return null;
-  const crossing = boomBands(parts).filter(({ span }) =>
+  const crossing = boomBands(parts, booms).filter(({ span }) =>
     spansMeet(aileron.ends, span)
   );
   if (!crossing.length) return null;
   const name = aileron.label.toLowerCase();
   return {
     ids: crossing.flatMap(({ ids }) => ids),
-    message: `The lift booms cross the ${name}s. Move the ends of the ${name}s or the lift motors.`,
+    message: `The ${booms ? "" : "lift "}booms cross the ${name}s. Move the ends of the ${name}s or the ${booms ? "booms" : "lift motors"}.`,
   };
 }
 

@@ -54,14 +54,13 @@ export function rotorWarnings(geometry: Geometry, parts: Part[], draft: Draft) {
   );
   const targetGap = boomGapM(draft);
   for (const {
-    ids,
+    side,
     span: [lo, hi],
-  } of boomBands(parts)) {
+  } of boomBands(parts, geometry.booms)) {
     const gap = Math.max(inner - hi, lo - outer);
-    const y = parts.find((part) => part.id === ids[0])!.point[1];
     if (gap < targetGap - 1e-9)
       warnings.push(
-        `${y < 0 ? "Left" : "Right"} boom fitting needs ${((targetGap - gap) * 1000).toFixed(1)} mm more space for the rib and aileron or elevon clearance. Review the motor positions and control span.`
+        `${side} boom fitting needs ${((targetGap - gap) * 1000).toFixed(1)} mm more space for the rib and aileron or elevon clearance. Review the motor positions and control span.`
       );
   }
   const outlines: [string, [number, number][]][] = [

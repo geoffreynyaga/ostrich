@@ -25,16 +25,28 @@ const HALVES: Record<string, ReactNode> = {
   ),
 };
 
+/** The right-hand half of a conventional layout with its tail on two booms. */
+const boomedHalf = (out: number) => (
+  <>
+    <path fill={WING} d={`M10 50L122 55V70L10 74M0 116H${out}V128H0`} />
+    <path d={`M${out} 60V130`} strokeWidth="4" />
+    <path d="M0 10Q10 20 10 44V74L6 88H0" />
+  </>
+);
+
 /** Arrangement of surfaces only. The proportions are not a design. */
 export function LayoutDrawing({
   layout,
+  boomsOut,
   children,
 }: {
   layout: string;
+  /** How far out the booms that carry the tail are, when there are any. */
+  boomsOut?: number;
   /** Marks over the aircraft. They get room above and below it. */
   children?: ReactNode;
 }) {
-  const half = HALVES[layout];
+  const half = boomsOut ? boomedHalf(boomsOut) : HALVES[layout];
   return (
     <svg
       viewBox={children ? "-135 -4 270 160" : "-150 0 300 142"}

@@ -1,9 +1,8 @@
-import type { Geometry } from "./designFields";
+import { surfaceName, type Geometry, type TailBooms } from "./designFields";
 import type { Part } from "./equipment";
 import { liftsInHover } from "./hover";
 import { partFaces, SMOOTH, type Point } from "./mesh";
-
-const NAMES: Record<string, string> = { body: "fuselage" };
+import { MM_PER_M } from "./tube";
 
 /** Ways a propeller turns. Level lifts, and upright pushes. A tilting one does both. */
 export const turns = ({ kind, tilts }: Part): ("level" | "upright")[] => {
@@ -13,16 +12,18 @@ export const turns = ({ kind, tilts }: Part): ("level" | "upright")[] => {
 
 /** The flat discs that the blades of a part sweep, in metres. */
 export function discsOf(part: Part) {
-  const { kind, point, sizeMm, propDiameterMm, pusher } = part;
+  const { kind, point, sizeMm, propDiameterMm, pusher, below } = part;
   if (!sizeMm || !propDiameterMm) return [];
   return turns(part).map((turn) => {
-    // A lift rotor turns on top of its motor, a pusher behind, others ahead.
+    // A lift rotor turns above or under its motor, a pusher behind, others ahead.
     const level = turn === "level";
     const axis = level ? 2 : 0;
     const lengthMm = sizeMm[kind === "lift" ? 2 : 0];
+    const positive = (level && !below) || pusher;
     return {
       axis,
-      level: point[axis] + ((level || pusher ? 1 : -1) * lengthMm) / 2000,
+      level:
+        point[axis] + ((positive ? 1 : -1) * lengthMm) / 2000,
       centre: point,
       radius: propDiameterMm / 2000,
     };
@@ -93,6 +94,19 @@ function enters(face: Point[], { point, sizeMm }: Part) {
   return left.length > 0;
 }
 
+/** Whether an upright disc between the tail booms reaches one of them. */
+const meetsBoom = (
+  { axis, level, centre: [, y, z], radius }: ReturnType<typeof discsOf>[number],
+  { y: out, z: boomZ, fromX, toX, outerMm = 0 }: TailBooms
+) =>
+  axis === 0 &&
+  level > fromX &&
+  level < toX &&
+  [-1, 1].some(
+    (side) =>
+      Math.hypot(side * out - y, boomZ - z) < radius + outerMm / 2 / MM_PER_M
+  );
+
 /**
  * The parts of the airframe that each propeller, or a motor on a lift boom,
  * runs into. Uses the same smooth mesh displayed on screen. Any other motor is
@@ -105,9 +119,23 @@ export function airframeHits(geometry: Geometry, parts: Part[]) {
   });
   if (!swept.length || !geometry.thickness) return [];
   const airframe = partFaces(geometry, geometry.thickness, SMOOTH);
-  return swept.flatMap(({ part, discs }) =>
-    airframe.flatMap(({ id, faces }) => {
-      const name = NAMES[id] ?? id;
+  const names = new Map(
+    [geometry.wing!, ...geometry.surfaces].map((on) => [on.id, surfaceName(on)])
+  );
+  const { booms } = geometry;
+  return swept.flatMap(({ part, discs }) => [
+    ...(booms &&
+    !liftsInHover(part) &&
+    discs.some((disc) => meetsBoom(disc, booms))
+      ? [
+          {
+            ids: [part.id],
+            message: `${part.name} has a propeller that hits a tail boom. Increase the distance between the booms.`,
+          },
+        ]
+      : []),
+    ...airframe.flatMap(({ id, faces }) => {
+      const name = names.get(id) ?? "fuselage";
       const message = faces.some((face) =>
         discs.some((disc) => crosses(face, disc))
       )
@@ -116,6 +144,6 @@ export function airframeHits(geometry: Geometry, parts: Part[]) {
           ? `${part.name} touches the ${name}.`
           : null;
       return message ? [{ ids: [part.id], message }] : [];
-    })
-  );
+    }),
+  ]);
 }

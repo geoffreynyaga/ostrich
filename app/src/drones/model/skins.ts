@@ -11,6 +11,7 @@ import {
   normalOf,
   rootSide,
   seatOf,
+  sidesOf,
   type Point,
 } from "./mesh";
 import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
@@ -52,7 +53,7 @@ function halfPatches(
   { base, centre }: ReturnType<typeof seatOf>,
   side: 1 | -1
 ): Patch[] {
-  const { airfoil, stations, vertical } = surface;
+  const { airfoil, stations, vertical, pairY = 0 } = surface;
   const loop = sectionLoop(
     airfoil,
     surfaceThickness(surface, thickness),
@@ -68,7 +69,7 @@ function halfPatches(
       outline.map(
         ([along, out]): Point =>
           vertical
-            ? [x + along * chord, out * chord, base + y]
+            ? [x + along * chord, side * pairY + out * chord, base + y]
             : [x + along * chord, side * y, centre + z + out * chord]
       )
     );
@@ -89,10 +90,11 @@ function halfPatches(
 const surfacePatches = (
   surface: Surface,
   thickness: number,
-  body: Body | null
+  body: Body | null,
+  sides = sidesOf(surface)
 ) =>
-  (surface.vertical ? [1 as const] : [1 as const, -1 as const]).flatMap(
-    (side) => halfPatches(surface, thickness, seatOf(surface, body), side)
+  sides.flatMap((side) =>
+    halfPatches(surface, thickness, seatOf(surface, body), side)
   );
 
 /** The slice of one half of a surface between two distances out, in metres. */
@@ -230,8 +232,17 @@ export const partSkins = (
   ...(body ? [{ name: "Fuselage", patches: bodyPatches(body) }] : []),
   ...[wing, ...surfaces]
     .filter((part) => part !== null)
-    .map((part) => ({
-      name: part.label,
-      patches: surfacePatches(part, thickness, body),
-    })),
+    .flatMap((part) =>
+      part.pairY
+        ? sidesOf(part).map((side) => ({
+            name: `${part.label}, ${side < 0 ? "left" : "right"}`,
+            patches: surfacePatches(part, thickness, body, [side]),
+          }))
+        : [
+            {
+              name: part.label,
+              patches: surfacePatches(part, thickness, body),
+            },
+          ]
+    ),
 ];

@@ -14,8 +14,13 @@ import {
   type Face,
   type Point,
 } from "../model/mesh";
-import { boomPairs } from "../model/boom";
-import { aboveBoom, drawnSize, type Part } from "../model/equipment";
+import { boomTubes } from "../model/boom";
+import {
+  axisKeys,
+  drawnSize,
+  enteredAxes,
+  type Part,
+} from "../model/equipment";
 import { liftsInHover } from "../model/hover";
 import { toText } from "../model/fields";
 import { bodyFrames, jointFittings } from "../model/wingBuild";
@@ -689,16 +694,16 @@ function createScene(host: HTMLDivElement, props: Props) {
     dispose(tubes);
     for (const { from, to, outerMm, material } of current.tubes ?? [])
       layTube(new T.Vector3(...from), new T.Vector3(...to), outerMm, material);
-    for (const pair of boomPairs(current.parts)) {
-      const { boomMm, boomMaterial } = pair[0];
-      if (!boomMm) continue;
-      const [from, to] = pair.map((part) => {
-        const drop = aboveBoom(part, boomMm) / 1000;
-        const at = gear.getObjectByName(part.id)!.position.clone();
-        return at.setZ(at.z - drop);
-      });
-      layTube(from, to, boomMm, boomMaterial);
-    }
+    // A motor being dragged is ahead of its entry, so the drawing is read.
+    const placed = current.parts.map((part) => ({
+      ...part,
+      point: gear.getObjectByName(part.id)!.position.toArray() as Point,
+    }));
+    for (const { from, to, outerMm, material } of boomTubes(
+      placed,
+      current.geometry.booms
+    ))
+      layTube(new T.Vector3(...from), new T.Vector3(...to), outerMm, material);
   }
   /** Ribs, and what holds the parts of the wing to each other and the body. */
   function layPlates() {
@@ -873,11 +878,10 @@ function createScene(host: HTMLDivElement, props: Props) {
       const diameter = part.propDiameterMm ?? part.estimate?.propDiameterMm;
       if (!liftsInHover(part) || !diameter) continue;
       const column = wash(diameter / 2000);
+      const height = drawnSize(part)?.[part.tilts ? 0 : 2] ?? 0;
       column.position
         .set(...part.point)
-        .setZ(
-          part.point[2] + (drawnSize(part)?.[part.tilts ? 0 : 2] ?? 0) / 2000
-        );
+        .setZ(part.point[2] + ((part.below ? -1 : 1) * height) / 2000);
       washes.add(column);
     }
   }
@@ -987,6 +991,7 @@ function createScene(host: HTMLDivElement, props: Props) {
         part.propDiameterMm,
         part.propPitchMm,
         part.pusher,
+        part.below,
         unit,
       ]);
     for (const child of [...gear.children]) {
@@ -1088,7 +1093,10 @@ function createScene(host: HTMLDivElement, props: Props) {
       moved = true;
       point.sub(offset);
       const part = current.parts.find(({ id }) => id === drag!.name);
-      if (part?.square) point.y = drag.position.y;
+      const free = part ? enteredAxes(part) : axisKeys;
+      axisKeys.forEach((axis) => {
+        if (!free.includes(axis)) point[axis] = drag!.position[axis];
+      });
       if (current.rail && drag.name === "battery") drag.position.x = point.x;
       else drag.position.copy(point);
       drag.updateMatrixWorld(true);

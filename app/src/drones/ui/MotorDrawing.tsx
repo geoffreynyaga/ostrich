@@ -44,6 +44,9 @@ const WINGS: Record<
 const LIFT_RADIUS = 13;
 const PUSH_RADIUS = 14;
 const GAP = 4;
+/** Where a conventional body ends, and a short one ahead of booms. */
+const BODY_END = 130;
+const POD_END = 88;
 
 /** Distance out of a cruise pair that has lift motors inside it. */
 const OUTSIDE = 84;
@@ -84,6 +87,8 @@ export function MotorDrawing({
   lift,
   square = false,
   framed = false,
+  booms = false,
+  pusher = false,
 }: {
   layout: string;
   /** Motors that only push. */
@@ -93,6 +98,10 @@ export function MotorDrawing({
   square?: boolean;
   /** Whether to outline the shape the lift motors make. */
   framed?: boolean;
+  /** Whether two booms carry the tail. */
+  booms?: boolean;
+  /** Whether a motor on the centreline pushes from behind the body. */
+  pusher?: boolean;
 }) {
   const wing = WINGS[layout] ?? WINGS.conventional;
   const edge = (line: [number, number], x: number) =>
@@ -118,8 +127,19 @@ export function MotorDrawing({
   const pushers = DRIVES[drives].map((x) =>
     lift && !wide ? Math.sign(x) * OUTSIDE : x
   );
+  const tailEnd = booms ? POD_END : BODY_END;
+  const placeOf = (x: number) => {
+    if (x)
+      return `translate(${x} ${edge(wing.lead, Math.abs(x) - PUSH_RADIUS) - GAP})`;
+    return pusher
+      ? `translate(0 ${tailEnd + GAP}) scale(1 -1)`
+      : `translate(0 ${wing.nose - GAP})`;
+  };
   return (
-    <LayoutDrawing layout={WINGS[layout] ? layout : "conventional"}>
+    <LayoutDrawing
+      layout={WINGS[layout] ? layout : "conventional"}
+      boomsOut={booms ? out : undefined}
+    >
       {lift
         ? [-out, out].map((x) => (
             <g key={x}>
@@ -144,9 +164,7 @@ export function MotorDrawing({
         : pushers.map((x) => (
             <g
               key={x}
-              transform={`translate(${x} ${
-                x ? edge(wing.lead, Math.abs(x) - PUSH_RADIUS) - GAP : wing.nose - GAP
-              })`}
+              transform={placeOf(x)}
             >
               <path d="M0 0V9" strokeWidth="6" />
               <g className={lift ? "motor-push-late" : undefined}>

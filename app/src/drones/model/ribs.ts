@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import type { Body, Geometry, Surface } from "./designFields";
+import { boomPairs } from "./boom";
+import type { Body, Geometry, Surface, TailBooms } from "./designFields";
 import type { Part } from "./equipment";
 import { liftsInHover } from "./hover";
 import {
@@ -14,7 +15,7 @@ import type { ControlSurface } from "./controlSurfaces";
 import { bodyWidthAt, sideArea, stationAt, type Station } from "./geometry";
 import { coveringOf } from "./materials";
 import { MATERIAL_ID } from "./layoutFields";
-import { seatOf, type Face, type Point } from "./mesh";
+import { seatOf, sidesOf, type Face, type Point } from "./mesh";
 import { sectionLoop, SMOOTH_SECTION, surfaceThickness } from "./section";
 import { readSpar, sparFitsAt, sparPlaneAxes } from "./spar";
 import type { Draft } from "./study";
@@ -197,7 +198,7 @@ const EPS = 1e-9;
 const edgesOf = (parts: Part[], kinds: Part["kind"][]): [number, number][] =>
   parts.flatMap(
     ({ kind, point: [, y], sizeMm, estimate, boomMm, jointMm, tilts }) => {
-      const width = liftsInHover({ kind, tilts })
+      const width = liftsInHover({ kind, tilts }) || kind === "boom"
         ? (jointMm ?? boomMm)
         : (sizeMm ?? estimate?.sizeMm)?.[1];
       if (!kinds.includes(kind) || !width) return [];
@@ -259,7 +260,8 @@ export function ribPlan(
   body: Body | null,
   parts: Part[],
   { gapsMm, thicknessMm }: Ribs,
-  hinged?: Pick<ControlSurface, "ends">
+  hinged?: Pick<ControlSurface, "ends">,
+  booms?: TailBooms
 ): RibPlan {
   if (
     !(thicknessMm > 0) ||
@@ -279,7 +281,11 @@ export function ribPlan(
       message: "Wing span outboard of the body is too narrow for these ribs.",
     };
 
-  const armIntervals = edgesOf(parts, ["lift", "motor"]);
+  const lifts = parts.some(liftsInHover);
+  const armIntervals = edgesOf(
+    booms && !lifts ? [...parts, ...boomPairs([], booms).flat()] : parts,
+    ["lift", "motor", "boom"]
+  );
   const boxIntervals = edgesOf(parts, ["servo", "esc"]);
   const blocked = mergeIntervals(
     [...armIntervals, ...boxIntervals].map(([a, b]): [number, number] => [
@@ -388,9 +394,10 @@ export function ribPlaces(
   body: Body | null,
   parts: Part[],
   ribs: Ribs,
-  hinged?: Pick<ControlSurface, "ends">
+  hinged?: Pick<ControlSurface, "ends">,
+  booms?: TailBooms
 ): number[] {
-  const plan = ribPlan(wing, body, parts, ribs, hinged);
+  const plan = ribPlan(wing, body, parts, ribs, hinged, booms);
   return plan.status === "ok" ? plan.places : [];
 }
 
@@ -408,7 +415,7 @@ export interface RibSet {
  */
 export function ribSets(
   draft: Draft,
-  { wing, body, surfaces }: Geometry,
+  { wing, body, surfaces, booms }: Geometry,
   parts: Part[],
   ribs: Ribs,
   controls: ControlSurface[]
@@ -419,13 +426,19 @@ export function ribSets(
     const formula = ribCount(on);
     const hinged = controls.find((control) => control.on.id === on.id);
     if (on.id === "wing")
-      return [{ on, formula, plan: ribPlan(on, body, parts, ribs, hinged) }];
+      return [
+        {
+          on,
+          formula,
+          plan: ribPlan(on, body, parts, ribs, hinged, booms),
+        },
+      ];
     const gapMm = foam
       ? on.stations[on.stations.length - 1].y * MM_PER_M
       : formula.gapMm;
     const plan = ribPlan(
       on,
-      on.vertical ? null : body,
+      on.vertical || on.seatZ !== undefined ? null : body,
       [],
       { ...ribs, gapsMm: [gapMm, gapMm] },
       hinged
@@ -450,12 +463,12 @@ function outlineAt(
     SMOOTH_SECTION
   ).map(([along, up]): Point =>
     on.vertical
-      ? [x + along * chord, up * chord, base + y]
+      ? [x + along * chord, side * (on.pairY ?? 0) + up * chord, base + y]
       : [x + along * chord, side * y, centre + z + up * chord]
   );
 }
 
-/** Every rib of a fin, or of both halves of any other surface, as flat faces. */
+/** Every rib of each fin, or of both halves of another surface, as faces. */
 export function ribFaces(
   on: Surface,
   thickness: number,
@@ -464,7 +477,7 @@ export function ribFaces(
   body: Body | null
 ): Face[] {
   const half = thicknessMm / 2 / MM_PER_M;
-  return (on.vertical ? [1 as const] : ([1, -1] as const)).flatMap((side) =>
+  return sidesOf(on).flatMap((side) =>
     places.flatMap((y) => {
       const [inner, outer] = [y - half, y + half].map((at) =>
         outlineAt(on, thickness, at, side, body)
@@ -504,7 +517,7 @@ export function ribHasSparHole(
 }
 
 /**
- * Mass of the ribs of a fin, or of both halves of any other surface. Each is
+ * Mass of the ribs of each fin, or of both halves of any other surface. Each is
  * solid. A wing rib is less the oblique cylinder removed for the spar where
  * the spar fits inside the rib.
  */
@@ -530,6 +543,6 @@ export function ribsKg(
         : 0;
     return sum + Math.max(0, shape * sectionAt(on, y).chord ** 2 - cutout);
   }, 0);
-  const sides = on.vertical ? 1 : 2;
+  const sides = sidesOf(on).length;
   return (sides * area * material.density * thicknessMm) / MM_PER_M;
 }

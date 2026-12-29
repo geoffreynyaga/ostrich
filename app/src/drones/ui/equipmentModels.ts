@@ -237,12 +237,16 @@ export function measuredModel(part: Part, pointSize: number) {
   // Motors are modelled facing forward, so a lift motor is turned to face up.
   const upright = part.kind === "lift";
   const [length, width, height] = size;
+  // Under a boom the whole motor hangs upside down.
+  const held = new T.Group();
+  if (part.below) held.rotation.x = Math.PI;
+  asset.add(held);
   const model = part.gear
     ? gearModel(part.gear)
     : partModel(part.kind, upright ? [height, width, length] : size);
   if (part.pusher) model.rotation.z = Math.PI;
   if (upright) model.rotation.y = Math.PI / 2;
-  asset.add(model);
+  held.add(model);
   const diameterMm = part.propDiameterMm ?? part.estimate?.propDiameterMm;
   if (diameterMm) {
     const blades = propeller(
@@ -255,7 +259,7 @@ export function measuredModel(part: Part, pointSize: number) {
       blades.rotation.y = Math.PI / 2;
       blades.position.z = height / 2;
     } else blades.position.x = ((part.pusher ? 1 : -1) * length) / 2;
-    asset.add(blades);
+    held.add(blades);
   }
   if (!part.sizeMm && sizeMm) {
     const box = new T.LineSegments(

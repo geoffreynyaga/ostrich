@@ -38,7 +38,7 @@ export interface Joint {
   boomMm: number;
   /** The axis of the boom from front to rear, on its own side. */
   boom: [Point, Point];
-  /** The lift motors on it. */
+  /** The lift motors on it, or the ends of a boom without them. */
   ids: string[];
   /** Whether the joint piece has room between the body and the tip. */
   fits: boolean;
@@ -46,11 +46,14 @@ export interface Joint {
 
 const sideName = (side: number) => (side < 0 ? "left" : "right");
 
-/** Where each lift boom meets the wing, left then right. */
-export function jointsOf({ wing, body }: Geometry, parts: Part[]): Joint[] {
+/** Where each boom meets the wing, left then right. */
+export function jointsOf(
+  { wing, body, booms }: Geometry,
+  parts: Part[]
+): Joint[] {
   if (!wing) return [];
   const tip = wing.stations[wing.stations.length - 1].y;
-  return boomPairs(parts).flatMap((pair) => {
+  return boomPairs(parts, booms).flatMap((pair) => {
     const [{ boomMm, boomMount, jointMm, point }] = pair;
     if (!boomMm || !boomMount) return [];
     const y = Math.abs(point[1]);

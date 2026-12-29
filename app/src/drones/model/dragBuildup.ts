@@ -7,22 +7,20 @@ import {
   airfoilProblem,
   speedOfSoundMps,
 } from "./airfoil";
-import { boomPairs, readBoom } from "./boom";
-import { geometryOf, type Surface } from "./designFields";
+import { boomTubes, lengthOfBoom, readBoom } from "./boom";
+import { exposedArea, geometryOf, type Surface } from "./designFields";
 import { densityKgM3 } from "./energy";
 import { equipment } from "./equipment";
 import type { Evaluation } from "./evaluate";
 import { readChoice, readNumber, type NumberField } from "./fields";
 import {
   bodyWettedArea,
-  bodyWidthAt,
   meanChord,
-  sideArea,
-  trueSideArea,
 } from "./geometry";
 import { frontArea } from "./landingGear";
 import { LAUNCH } from "./launchFields";
 import {
+  hasBooms,
   hasLiftRotors,
   LIFT_ROTORS,
   liftMotors,
@@ -32,6 +30,7 @@ import { envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
 import { perimeterOf, surfaceThickness } from "./section";
 import { CRUISE_SPEED, FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
+import { tailOf, type Tail } from "./tail";
 
 const pct = z
   .number()
@@ -119,6 +118,18 @@ export interface DragBlocked {
 const LEG_CD = 1.4;
 const STUD_CD = 1.17;
 const GEAR_INTERFERENCE = 1.2;
+
+/**
+ * Interference factor of the tail surfaces, Raymer, 6th ed., page 425. A tail
+ * on booms has the corners of an H-tail, and an inverted V is taken as a V.
+ */
+const TAIL_INTERFERENCE: Record<Tail, number> = {
+  body: 1.04,
+  v: 1.03,
+  u: 1.08,
+  "inverted-u": 1.08,
+  "inverted-v": 1.03,
+};
 
 /** Mixed laminar (Blasius) + turbulent (Prandtl-Schlichting) flat-plate Cf. */
 export function mixedSkinFriction(
@@ -244,14 +255,7 @@ export function dragBuildup(
 
   const addSurface = (surface: Surface, interference: number) => {
     const mac = meanChord(surface.stations).chord;
-    const root = surface.stations[0];
-    const covered =
-      !surface.vertical && geometry.body
-        ? bodyWidthAt(geometry.body, root.x + root.chord / 2) / 2
-        : 0;
-    const exposed = surface.vertical
-      ? sideArea(surface.stations, 0)
-      : 2 * trueSideArea(surface.stations, covered);
+    const exposed = exposedArea(surface, geometry.body);
     const surfaceTc = surfaceThickness(surface, tc);
     const swet = perimeterOf(surface.airfoil, surfaceTc) * exposed;
     const re = (rho * speedMps * mac) / mu;
@@ -279,7 +283,7 @@ export function dragBuildup(
 
   const wingMacRe = addSurface(geometry.wing, 1.0);
   for (const surface of geometry.surfaces) {
-    addSurface(surface, 1.04);
+    addSurface(surface, TAIL_INTERFERENCE[tailOf(draft)]);
   }
 
   if (geometry.body) {
@@ -303,34 +307,34 @@ export function dragBuildup(
     });
   }
 
-  // VTOL lift booms and stopped lift propellers in forward cruise.
-  if (hasLiftRotors(draft)) {
+  // Booms and stopped lift propellers in forward cruise.
+  const lifted = hasLiftRotors(draft);
+  if (hasBooms(draft)) {
     const boom = readBoom(draft);
-    const parts = equipment(draft, geometry, result);
-    const pairs = boomPairs(parts);
-    if (boom.status === "ok" && pairs.length > 0) {
-      const boomLen = pairs.reduce(
-        (sum, [front, rear]) =>
-          sum + Math.hypot(...front.point.map((at, i) => rear.point[i] - at)),
-        0
-      );
+    const parts = lifted ? equipment(draft, geometry, result) : [];
+    const tubes = boomTubes(
+      parts.map((part) => ({ ...part, boomMm: part.boomMm ?? 1 })),
+      geometry.booms
+    );
+    if (boom.status === "ok" && tubes.length > 0) {
+      const boomLen = tubes.reduce((sum, tube) => sum + lengthOfBoom(tube), 0);
       const d = boom.tube.outerMm / 1000;
       const swet = Math.PI * d * boomLen;
-      const re = (rho * speedMps * (boomLen / pairs.length)) / mu;
+      const re = (rho * speedMps * (boomLen / tubes.length)) / mu;
       const cf = mixedSkinFriction(re, mach, 0.1);
-      const ff = fuselageFormFactor(boomLen / pairs.length / d);
+      const ff = fuselageFormFactor(boomLen / tubes.length / d);
       // Add modest frontal drag for boom ends + motor pods (Raymer Table 12.6).
-      const podArea = LIFT_ROTORS * (Math.PI * (d * 1.5) ** 2);
+      const podArea = (lifted ? LIFT_ROTORS : 0) * (Math.PI * (d * 1.5) ** 2);
       const cd0 = (cf * ff * 1.1 * swet + 0.35 * podArea) / sRef;
       items.push({
         id: "booms",
-        label: "VTOL booms and pods",
+        label: lifted ? "VTOL booms and pods" : "Tail booms",
         reynolds: re,
         cf,
         formFactor: ff,
         wettedM2: swet,
         cd0,
-        note: `${pairs.length} booms, ${LIFT_ROTORS} pods`,
+        note: `${tubes.length} booms${lifted ? `, ${LIFT_ROTORS} pods` : ""}`,
       });
     }
 

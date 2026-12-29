@@ -14,7 +14,7 @@ import { designFields } from "../model/designFields";
 import { evaluate } from "../model/evaluate";
 import type { ChoiceField } from "../model/fields";
 import { LANDING, LAUNCH } from "../model/launchFields";
-import { LAYOUT } from "../model/layoutFields";
+import { LAYOUT, TAIL } from "../model/layoutFields";
 import { PROFILE } from "../model/missionFields";
 import { PAYLOAD_EVENT, PAYLOAD_MASS } from "../model/payloadFields";
 import { fieldsOf, openSteps } from "../model/requirements";
@@ -64,6 +64,10 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
         )
       )
     )
+  )
+).concat(
+  values(TAIL).map((tail) =>
+    draftOf({ launch: "hand", layout: "conventional", tail })
   )
 );
 

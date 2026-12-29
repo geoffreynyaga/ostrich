@@ -1,6 +1,7 @@
 import { readBoom } from "./boom";
 import type { Geometry } from "./designFields";
 import type { Part } from "./equipment";
+import { liftsInHover } from "./hover";
 import { readChoice } from "./fields";
 import type { Point } from "./mesh";
 import { sectionLoop, SMOOTH_SECTION } from "./section";
@@ -36,8 +37,8 @@ export function lineGap([a, b]: [Point, Point], [c, d]: [Point, Point]) {
 const axisAt = ({ boom: [front, rear] }: Joint, x: number) =>
   front[2] + ((x - front[0]) / (rear[0] - front[0])) * (rear[2] - front[2]);
 
-const boomName = ({ side }: Joint) =>
-  `${side < 0 ? "left" : "right"} lift boom`;
+const boomName = ({ side }: Joint, lifts: boolean) =>
+  `${side < 0 ? "left" : "right"} ${lifts ? "lift" : "tail"} boom`;
 
 /** Where a boom, a spar and the wing get in each other's way. */
 export function wingClashes(draft: Draft, geometry: Geometry, parts: Part[]) {
@@ -59,10 +60,13 @@ export function wingClashes(draft: Draft, geometry: Geometry, parts: Part[]) {
   const upper = loop.slice(0, tail + 1);
   const lower = [loop[0], ...loop.slice(tail).reverse()];
 
+  const lifts = parts.some(liftsInHover);
+  // Booms that carry the tail keep to one line, so only the tube can change.
+  const fixed = geometry.booms !== undefined;
   return jointsOf(geometry, parts).flatMap((joint) => {
     const { ids, side, y, span, mount, boomMm } = joint;
     const split = span[1] > span[0];
-    const name = boomName(joint);
+    const name = boomName(joint, lifts);
     if (split && !joint.fits)
       return [
         {
@@ -89,7 +93,7 @@ export function wingClashes(draft: Draft, geometry: Geometry, parts: Part[]) {
       messages.push(
         `The ${name} passes through the wing spar. ${
           mount === "under"
-            ? "Lower its lift motors or choose a thinner tube."
+            ? `${fixed ? "C" : "Lower its lift motors or c"}hoose a thinner tube.`
             : "Build each wing in two parts, or put the boom under the wing."
         }`
       );
@@ -101,7 +105,9 @@ export function wingClashes(draft: Draft, geometry: Geometry, parts: Part[]) {
         ([at, , z]) => axisAt(joint, at) + radius > z + 1e-6
       );
       if (sunk && !cut)
-        messages.push(`The ${name} cuts into the wing. Lower its lift motors.`);
+        messages.push(
+          `The ${name} cuts into the wing. ${fixed ? "Choose a thinner tube" : "Lower its lift motors"}.`
+        );
     } else {
       const deepest = upper.reduce(
         (best, on, i) =>
@@ -116,7 +122,7 @@ export function wingClashes(draft: Draft, geometry: Geometry, parts: Part[]) {
         messages.push(
           `The ${name} does not fit inside the wing, which is ${Math.floor(
             (top - bottom) * MM_PER_M
-          )} mm deep there. Choose a thinner tube, move its lift motors, or put the boom under the wing.`
+          )} mm deep there. Choose a thinner tube, ${fixed ? "" : "move its lift motors, "}or put the boom under the wing.`
         );
     }
     if (split)

@@ -208,7 +208,8 @@ export function clashes(
   );
   const crossing = boomsOnAileron(
     controlSurfaces(draft, geometry, known),
-    known
+    known,
+    geometry.booms
   );
   if (crossing) issues.push(crossing);
   return issues;

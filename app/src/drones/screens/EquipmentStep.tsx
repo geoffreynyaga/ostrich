@@ -38,6 +38,8 @@ import { liftsInHover } from "../model/hover";
 import { LIFT, LIFT_LAYOUT } from "../model/layoutFields";
 import { liftThatCloses } from "../model/evaluate";
 import {
+  asksLiftLayout,
+  hasBooms,
   hasLiftRotors,
   LIFT_ID,
   selectedLift,
@@ -46,7 +48,11 @@ import {
 import { roughMasses } from "../model/starts";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
-import { changeDriveCount, changeEngineMount } from "../model/powerSystem";
+import {
+  asksMount,
+  changeDriveCount,
+  changeEngineMount,
+} from "../model/powerSystem";
 import { readRibs, ribFaces, ribSets } from "../model/ribs";
 import { firstEstimate } from "../model/sizing";
 import {
@@ -66,7 +72,7 @@ import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
 import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
-import { EnginePicker } from "../ui/EnginePicker";
+import { EnginePicker, MountPicker } from "../ui/EnginePicker";
 import { EntryRow } from "../ui/EntryRow";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LandingGear } from "../ui/LandingGear";
@@ -324,6 +330,11 @@ export function EquipmentStep() {
         return current;
       return { ...current, draft: writeChoices(current.draft, changes) };
     });
+  const changeMount = (mount: string) =>
+    update((current) => ({
+      ...current,
+      draft: changeEngineMount(current.draft, mount),
+    }));
   const changeMotors = async (count: string) => {
     setChanging(true);
     try {
@@ -343,6 +354,10 @@ export function EquipmentStep() {
   };
 
   const lifted = hasLiftRotors(draft);
+  const sectionShown = (name: Section) => {
+    if (name === "booms") return hasBooms(draft);
+    return ["vtol", "gear"].includes(name) ? lifted : true;
+  };
   const petrol = isPetrol(draft);
   const alerts: ReactNode[] = [...(balanceAlerts ?? [])];
   if (lifted && !selectedLift(draft))
@@ -520,15 +535,17 @@ export function EquipmentStep() {
                   {optionLabel(LIFT, readChoice(draft, LIFT))}
                 </Link>
               </p>
-              <p className="m-0 mb-2 flex items-center justify-between gap-3 text-copy">
-                Lift motor layout
-                <Link
-                  className="text-ink underline"
-                  to={`/drones/${study.id}/layout`}
-                >
-                  {optionLabel(LIFT_LAYOUT, readChoice(draft, LIFT_LAYOUT))}
-                </Link>
-              </p>
+              {asksLiftLayout(draft) ? (
+                <p className="m-0 mb-2 flex items-center justify-between gap-3 text-copy">
+                  Lift motor layout
+                  <Link
+                    className="text-ink underline"
+                    to={`/drones/${study.id}/layout`}
+                  >
+                    {optionLabel(LIFT_LAYOUT, readChoice(draft, LIFT_LAYOUT))}
+                  </Link>
+                </p>
+              ) : null}
             </>
           ) : (
             <MotorCards
@@ -567,20 +584,20 @@ export function EquipmentStep() {
                 flightDraft={flightDraft}
                 result={ok}
                 write={write}
-                onMount={(mount) =>
-                  update((current) => ({
-                    ...current,
-                    draft: changeEngineMount(current.draft, mount),
-                  }))
-                }
+                onMount={changeMount}
               />
             ) : (
-              <HardwarePicker
-                draft={draft}
-                flightDraft={flightDraft}
-                result={ok}
-                write={write}
-              />
+              <>
+                {asksMount(draft) ? (
+                  <MountPicker draft={draft} onMount={changeMount} />
+                ) : null}
+                <HardwarePicker
+                  draft={draft}
+                  flightDraft={flightDraft}
+                  result={ok}
+                  write={write}
+                />
+              </>
             )}
           </div>
         </PanelSection>
@@ -681,7 +698,7 @@ export function EquipmentStep() {
         {place}
       </>
     ),
-    booms: <BoomSize parts={parts} />,
+    booms: <BoomSize parts={parts} geometry={exact} />,
     gear: (
       <>
         <LandingGear geometry={exact} loads={loads} cgs={cgs} />
@@ -793,9 +810,7 @@ export function EquipmentStep() {
             <div className="max-w-full self-center overflow-x-auto">
               <ViewChoice
                 label="Equipment sections"
-                options={SECTIONS.filter(({ id: name }) =>
-                  ["booms", "vtol", "gear"].includes(name) ? lifted : true
-                )}
+                options={SECTIONS.filter(({ id: name }) => sectionShown(name))}
                 value={section}
                 onChange={open}
               />

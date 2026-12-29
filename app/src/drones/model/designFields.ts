@@ -12,6 +12,7 @@ import {
   bodyWidthAt,
   meanChord,
   sideArea,
+  stationAt,
   stationsOf,
   trueSideArea,
   type BodyLine,
@@ -19,6 +20,7 @@ import {
 } from "./geometry";
 import { wingAirfoil } from "./airfoil";
 import { BODY_SECTIONS, readSections } from "./bodySections";
+import { readBoom } from "./boomFields";
 import { LAYOUT } from "./layoutFields";
 import {
   perimeterOf,
@@ -26,9 +28,18 @@ import {
   TAIL_AIRFOIL,
 } from "./section";
 import type { Draft } from "./study";
-import { WING_HOLD, type WingHold } from "./wingFields";
-import { sparAxis } from "./spar";
+import { isVee, onBooms, tailOf } from "./tail";
+import { MM_PER_M } from "./tube";
+import {
+  BOOM_MOUNT,
+  WING_HOLD,
+  WING_PARTS,
+  type BoomMount,
+  type WingHold,
+} from "./wingFields";
+import { readSpar, sparAt, sparAxis } from "./spar";
 import { sparStart } from "./wingRoot";
+import { boomDrop, jointWidthMm } from "./wingTubes";
 
 const number = (
   id: string,
@@ -230,12 +241,15 @@ const surface = (
   id: string,
   label: string,
   side: 1 | -1,
-  vertical = false
+  vertical = false,
+  hints: Partial<Record<"span" | "root" | "tip", string>> = {},
+  /** What the drawn surface is called, where it differs from the entries. */
+  drawnAs = id
 ): SurfaceFields => {
   const where = side === 1 ? "behind" : "ahead of";
   const spanLabel = vertical ? "height" : "span";
   return {
-    id,
+    id: drawnAs,
     label,
     vertical,
     side,
@@ -244,10 +258,23 @@ const surface = (
       `${label} ${spanLabel}`,
       "m",
       size,
-      vertical ? "From the top of the body to the tip." : "Tip to tip."
+      hints.span ??
+        (vertical ? "From the top of the body to the tip." : "Tip to tip.")
     ),
-    root: number(`${id}Root`, `${label} root chord`, "m", size, "At the base."),
-    tip: number(`${id}Tip`, `${label} tip chord`, "m", size, "At the tip."),
+    root: number(
+      `${id}Root`,
+      `${label} root chord`,
+      "m",
+      size,
+      hints.root ?? "At the base."
+    ),
+    tip: number(
+      `${id}Tip`,
+      `${label} tip chord`,
+      "m",
+      size,
+      hints.tip ?? "At the tip."
+    ),
     sweep: number(
       `${id}Sweep`,
       `${label} sweep`,
@@ -269,13 +296,73 @@ export const FOREPLANE = surface("foreplane", "Foreplane", -1);
 export const TAILPLANE = surface("tailplane", "Tailplane", 1);
 export const FIN = surface("fin", "Fin", 1, true);
 
+/** Each fin of a tail on two booms. */
+export const BOOM_FIN = surface(
+  "boomFin",
+  "Fin",
+  1,
+  true,
+  {
+    span: "From the boom to the tip. Both fins are the same.",
+    root: "At the boom. The tailplane of a U-tail has this chord.",
+    tip: "At the top. The tailplane of an inverted U-tail has this chord.",
+  },
+  FIN.id
+);
+/** Both halves of a V-tail, either way up. */
+export const VTAIL = surface(
+  "vTail",
+  "V-tail",
+  1,
+  false,
+  {
+    span: "Tip to tip, measured flat as seen from above.",
+    root: "On the centreline, where the two halves meet.",
+    tip: "At the outer end. On an inverted V-tail this end sits on the boom.",
+  },
+  TAILPLANE.id
+);
+export const VTAIL_ANGLE = number(
+  "vTailAngle",
+  "V-tail angle",
+  "°",
+  z
+    .number()
+    .positive("Enter an angle above zero.")
+    .lt(90, "Keep the angle under 90."),
+  "Slope of each half from level. A steeper V does more of the work of a fin and less of the work of a tailplane.",
+  {
+    typical: "Near 45",
+    cite: "Angle whose tangent is the square root of fin area over tailplane area, Raymer, Aircraft Design, 6th ed., page 160",
+  }
+);
+export const BOOM_SPACING = number(
+  "boomSpacing",
+  "Distance between booms",
+  "m",
+  size,
+  "From the middle of one boom to the middle of the other. The fins, the tailplane and any lift motors all follow it, so they always line up. It has to leave room for the body and the propeller.",
+  {
+    typical: "1.1 times the propeller diameter or more",
+    cite: "Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables 11.8 to 11.17",
+  }
+);
+
 const EXTRA_SURFACES: Record<string, SurfaceFields[]> = {
   canard: [FOREPLANE, FIN],
   conventional: [TAILPLANE, FIN],
 };
 
-const extraSurfaces = (draft: Draft): SurfaceFields[] =>
-  EXTRA_SURFACES[readChoice(draft, LAYOUT) ?? ""] ?? [];
+/** The surfaces besides the wing that have entries of their own. */
+function extraSurfaces(draft: Draft): SurfaceFields[] {
+  if (isVee(draft)) return [VTAIL];
+  if (onBooms(draft)) return [BOOM_FIN];
+  return EXTRA_SURFACES[readChoice(draft, LAYOUT) ?? ""] ?? [];
+}
+
+/** The entry that moves the whole tail fore and aft. */
+export const tailPosition = (draft: Draft): NumberField =>
+  (extraSurfaces(draft)[0] ?? TAILPLANE).position;
 
 export const hasBody = (draft: Draft) => extraSurfaces(draft).length > 0;
 
@@ -322,9 +409,23 @@ export function designGroups(draft: Draft): FieldGroup[] {
         ...(hasSections(draft) ? [BODY_SECTIONS] : []),
       ],
     });
-  extraSurfaces(draft).forEach(({ label, span, root, tip, sweep, position }) =>
-    groups.push({ title: label, fields: [span, root, tip, sweep, position] })
-  );
+  const boomed = onBooms(draft);
+  extraSurfaces(draft).forEach((part) => {
+    const { label, span, root, tip, sweep, position } = part;
+    const vee = part === VTAIL;
+    groups.push({
+      title: boomed && !vee ? "Booms and fins" : label,
+      fields: [
+        ...(boomed ? [BOOM_SPACING] : []),
+        ...(boomed && vee ? [] : [span]),
+        root,
+        tip,
+        sweep,
+        ...(vee ? [VTAIL_ANGLE] : []),
+        position,
+      ],
+    });
+  });
   return groups;
 }
 
@@ -339,6 +440,10 @@ export interface Surface {
   airfoil: string;
   /** Root to tip along one side, or up the fin. */
   stations: Station[];
+  /** Height of its root above the wing root, when the body does not set it. */
+  seatZ?: number;
+  /** How far each of two fins stands from the centreline, in metres. */
+  pairY?: number;
   /** How a wing is fixed to the body. Left out without a body to fix it to. */
   hold?: {
     by: WingHold;
@@ -349,12 +454,28 @@ export interface Surface {
 
 export type Body = BodyLine;
 
+/** The two booms that carry a tail, one on each side at the same height. */
+export interface TailBooms {
+  /** Distance out of the middle of each, in metres. */
+  y: number;
+  z: number;
+  /** Where each starts under or in the wing, and where it ends. */
+  fromX: number;
+  toX: number;
+  outerMm?: number;
+  material?: string;
+  mount?: BoomMount;
+  jointMm?: number;
+}
+
 export interface Geometry {
   /** Null until the outline of the wing is fully entered. */
   wing: Surface | null;
   /** Null when not entered yet, or when the layout has no separate body. */
   body: Body | null;
   surfaces: Surface[];
+  /** Left out when the body carries the tail, or until they are entered. */
+  booms?: TailBooms;
   spanM: number | null;
   /** The main wing alone. */
   areaM2: number | null;
@@ -369,13 +490,40 @@ export interface Geometry {
   wettedM2: number | null;
 }
 
+/** What a surface is called inside a sentence. */
+export const surfaceName = ({ label }: Pick<Surface, "label">) =>
+  label.startsWith("V-") ? label : label[0].toLowerCase() + label.slice(1);
+
+/**
+ * Area that works as a tailplane and as a fin. A V of total area S and slope Γ
+ * gives S cos²Γ and S sin²Γ, from Raymer, 6th ed., page 160.
+ */
+export function workingAreas({ vertical, pairY, stations }: Surface) {
+  const flat = sideArea(stations);
+  if (vertical) return { level: 0, upright: (pairY ? 2 : 1) * flat };
+  const [root, tip] = [stations[0], stations[stations.length - 1]];
+  const slope = Math.atan2(Math.abs(tip.z - root.z), tip.y - root.y);
+  return {
+    level: 2 * flat * Math.cos(slope),
+    upright: 2 * flat * Math.tan(slope) * Math.sin(slope),
+  };
+}
+
 /** Area of both sides, leaving out the strip that the body covers. */
 export function exposedArea(part: Surface, body: Body | null): number {
-  if (part.vertical) return sideArea(part.stations);
+  if (part.vertical)
+    return (part.pairY ? 2 : 1) * trueSideArea(part.stations);
   const [root] = part.stations;
-  const covered = body ? bodyWidthAt(body, root.x + root.chord / 2) / 2 : 0;
+  const clear = !body || part.seatZ !== undefined;
+  const covered = clear
+    ? 0
+    : bodyWidthAt(body, root.x + root.chord / 2) / 2;
   return 2 * trueSideArea(part.stations, covered);
 }
+
+/** Outside of both tubes behind the start of each, in square metres. */
+const boomsWettedArea = ({ outerMm = 0, fromX, toX }: TailBooms) =>
+  2 * Math.PI * (outerMm / MM_PER_M) * (toX - fromX);
 
 /** Worked out on first use, since a search builds many wings it never draws. */
 function holdOf(
@@ -390,6 +538,109 @@ function holdOf(
     get sparFrom() {
       from ??= sparStart(wing, body, thickness, sparAxis(wing));
       return from;
+    },
+  };
+}
+
+/** Where a tail boom starts, over the wing chord there. */
+const BOOM_START = 0.15;
+
+/** The tail on two booms, from one distance between them. */
+function boomedTail(
+  draft: Draft,
+  wing: Surface,
+  thickness: number | null,
+  all: (...fields: NumberField[]) => number[] | null
+): Required<Pick<Geometry, "surfaces" | "booms">> | null {
+  const vee = isVee(draft);
+  const part = vee ? VTAIL : BOOM_FIN;
+  const values = all(
+    BOOM_SPACING,
+    part.root,
+    part.tip,
+    part.sweep,
+    part.position,
+    vee ? VTAIL_ANGLE : part.span
+  );
+  if (!values) return null;
+  const [spacing, root, tip, sweep, position, size] = values;
+  const y = spacing / 2;
+  const reading = readBoom(draft);
+  const tube = reading.status === "ok" ? reading.tube : null;
+  const spar = readSpar(draft);
+  const mount = readChoice(draft, BOOM_MOUNT) as BoomMount | null;
+  const at = stationAt(
+    wing.stations,
+    Math.min(y, wing.stations[wing.stations.length - 1].y)
+  );
+  // Between the two parts of a wing the boom is level with the spar.
+  const boomZ =
+    mount === "under" && thickness
+      ? at.z - boomDrop(wing, thickness, at.y, tube?.outerMm ?? 0)
+      : sparAt(wing, at.y)[2];
+  const start = { x: position, chord: root };
+  const surfaces: Surface[] = [];
+  let end: Station;
+  if (vee) {
+    const stations = stationsOf(start, [
+      { y, chord: tip, sweepDeg: sweep, dihedralDeg: -size },
+    ]);
+    end = stations[1];
+    surfaces.push({
+      id: VTAIL.id,
+      label: "Inverted V-tail",
+      vertical: false,
+      airfoil: TAIL_AIRFOIL,
+      stations,
+      seatZ: boomZ - end.z,
+    });
+  } else {
+    const stations = stationsOf(start, [
+      { y: size, chord: tip, sweepDeg: sweep },
+    ]);
+    end = stations[0];
+    const raised = tailOf(draft) === "inverted-u";
+    const corner = stations[raised ? 1 : 0];
+    surfaces.push(
+      {
+        id: TAILPLANE.id,
+        label: TAILPLANE.label,
+        vertical: false,
+        airfoil: TAIL_AIRFOIL,
+        stations: stationsOf({ x: corner.x, chord: corner.chord }, [
+          { y, chord: corner.chord, sweepDeg: 0 },
+        ]),
+        seatZ: boomZ + (raised ? size : 0),
+      },
+      {
+        id: FIN.id,
+        label: FIN.label,
+        vertical: true,
+        airfoil: TAIL_AIRFOIL,
+        stations,
+        seatZ: boomZ,
+        pairY: y,
+      }
+    );
+  }
+  return {
+    surfaces,
+    booms: {
+      y,
+      z: boomZ,
+      fromX: at.x + BOOM_START * at.chord,
+      toX: end.x + end.chord,
+      ...(tube && { outerMm: tube.outerMm, material: tube.material.id }),
+      ...(mount && { mount }),
+      ...(mount &&
+        tube &&
+        readChoice(draft, WING_PARTS) === "two" && {
+          jointMm: jointWidthMm(
+            mount,
+            tube.outerMm,
+            spar.status === "ok" ? spar.tube.outerMm : 0
+          ),
+        }),
     },
   };
 }
@@ -471,8 +722,13 @@ export function geometryOf(draft: Draft): Geometry {
         }
       : null;
 
+  const percent = read(THICKNESS);
+  const thickness = percent === null ? null : percent / 100;
   const wanted = extraSurfaces(draft);
-  const surfaces = wanted.flatMap((part) => {
+  const boomed = onBooms(draft);
+  const carried =
+    boomed && wing ? boomedTail(draft, wing, thickness, all) : null;
+  const ownSurfaces = (boomed ? [] : wanted).flatMap((part): Surface[] => {
     const values = all(
       part.span,
       part.root,
@@ -480,7 +736,8 @@ export function geometryOf(draft: Draft): Geometry {
       part.sweep,
       part.position
     );
-    if (!values) return [];
+    const slope = part === VTAIL ? read(VTAIL_ANGLE) : 0;
+    if (!values || slope === null) return [];
     const [span, root, tip, sweep, position] = values;
     return [
       {
@@ -489,19 +746,24 @@ export function geometryOf(draft: Draft): Geometry {
         vertical: part.vertical,
         airfoil: TAIL_AIRFOIL,
         stations: stationsOf({ x: position * part.side, chord: root }, [
-          { y: part.vertical ? span : span / 2, chord: tip, sweepDeg: sweep },
+          {
+            y: part.vertical ? span : span / 2,
+            chord: tip,
+            sweepDeg: sweep,
+            dihedralDeg: slope,
+          },
         ]),
       },
     ];
   });
+  const surfaces = carried?.surfaces ?? ownSurfaces;
+  const booms = carried?.booms;
 
   const areaM2 = wing && 2 * sideArea(wing.stations);
   const foreplane = surfaces.find(({ id }) => id === FOREPLANE.id);
   let liftingM2 = areaM2;
   if (areaM2 && wanted.includes(FOREPLANE))
     liftingM2 = foreplane ? areaM2 + 2 * sideArea(foreplane.stations) : null;
-  const percent = read(THICKNESS);
-  const thickness = percent === null ? null : percent / 100;
   const held = readChoice(draft, WING_HOLD) as WingHold | null;
   if (wing && body && thickness && held)
     wing.hold = holdOf(held, wing, body, thickness);
@@ -512,7 +774,7 @@ export function geometryOf(draft: Draft): Geometry {
     dihedral !== null &&
     outerDihedral !== null &&
     thickness !== null &&
-    surfaces.length === wanted.length &&
+    (boomed ? booms?.outerMm : surfaces.length === wanted.length) &&
     (body || !hasBody(draft))
   )
     wettedM2 =
@@ -522,13 +784,16 @@ export function geometryOf(draft: Draft): Geometry {
           perimeterOf(part.airfoil, surfaceThickness(part, thickness)) *
             exposedArea(part, body),
         0
-      ) + (body ? bodyWettedArea(body) : 0);
+      ) +
+      (body ? bodyWettedArea(body) : 0) +
+      (booms ? boomsWettedArea(booms) : 0);
 
   const spanM = read(SPAN);
   return {
     wing,
     body,
     surfaces,
+    ...(booms && { booms }),
     spanM,
     areaM2,
     liftingM2,

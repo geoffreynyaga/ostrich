@@ -2,10 +2,10 @@ import { usePlanDimensions } from "./PlanDimensions";
 import { controlPlan, type ControlSurface } from "../model/controlSurfaces";
 import {
   BODY,
+  BOOM_SPACING,
   FOREPLANE,
   ROOT_CHORD,
   SPAN,
-  TAILPLANE,
   TIP_CHORD,
   type Body,
   type Geometry,
@@ -47,6 +47,9 @@ function depthOf(part: Surface, thickness: number): [number, number] {
   ).map(([, z]) => z);
   return [Math.min(...heights), Math.max(...heights)];
 }
+
+/** Where each fin stands across the aircraft. */
+const finPlaces = ({ pairY }: Surface) => (pairY ? [-pairY, pairY] : [0]);
 
 const riseOf = (part: Surface) => tipOf(part).z;
 
@@ -191,7 +194,7 @@ export function DesignFigure({
   balance?: BalanceMark | null;
 }) {
   const { wing } = geometry;
-  const { dimension, editor, gapMode } = usePlanDimensions(geometry);
+  const { dimension, editor, gapMode, position } = usePlanDimensions(geometry);
   if (!wing) return null;
   const tilts = panelTiltsDeg(wing.stations);
   const sizes = [geometry, ...(parent?.wing ? [parent] : [])].map((shape) =>
@@ -201,7 +204,10 @@ export function DesignFigure({
   const first = Math.min(...sizes.map((size) => size.first));
   const last = Math.max(...sizes.map((size) => size.last));
   const room =
-    HEIGHT - MARGIN.top - MARGIN.bottom - (view === "front" ? 40 : 0);
+    HEIGHT -
+    MARGIN.top -
+    MARGIN.bottom -
+    (view === "front" || geometry.booms ? 40 : 0);
   const scale = Math.min(
     (WIDTH / 2 - MARGIN.side) / half,
     last > first ? room / (last - first) : Infinity
@@ -214,7 +220,11 @@ export function DesignFigure({
   const planOf = (part: Surface) => {
     const [root] = part.stations;
     if (part.vertical)
-      return `M${centre} ${down(root.x)}V${down(root.x + root.chord)}`;
+      return finPlaces(part)
+        .map(
+          (y) => `M${across(y)} ${down(root.x)}V${down(root.x + root.chord)}`
+        )
+        .join("");
     const right = rightOutline(part);
     const left = right.map(({ x, y }) => ({ x, y: -y })).reverse();
     return `M${[...right, ...left]
@@ -225,7 +235,9 @@ export function DesignFigure({
     const { y } = tipOf(part);
     if (part.vertical) {
       const base = finBase(part, shape);
-      return `M${centre} ${down(-base)}V${down(-base - y)}`;
+      return finPlaces(part)
+        .map((at) => `M${across(at)} ${down(-base)}V${down(-base - y)}`)
+        .join("");
     }
     if (shape.thickness) {
       const { centre: seat } = seatOf(part, shape.body);
@@ -254,13 +266,36 @@ export function DesignFigure({
   };
 
   const drawing = (shape: Geometry, ghost: boolean) => {
-    const { body } = shape;
+    const { body, booms } = shape;
+    const tube = ((booms?.outerMm ?? 0) / 1000) * scale;
     const line = ghost
       ? { stroke: "#a6abb1", strokeDasharray: "5 4", fill: "none" }
       : { stroke: "#14171a", fill: "#fdfcfa" };
     const thick = ghost ? 1 : 2.4;
     return (
       <g strokeWidth={ghost ? 1 : 1.4} strokeLinejoin="round">
+        {booms
+          ? [-booms.y, booms.y].map((y) =>
+              view === "plan" ? (
+                <rect
+                  key={y}
+                  {...line}
+                  x={across(y) - tube / 2}
+                  y={down(booms.fromX)}
+                  width={tube}
+                  height={(booms.toX - booms.fromX) * scale}
+                />
+              ) : (
+                <circle
+                  key={y}
+                  {...line}
+                  cx={across(y)}
+                  cy={down(-booms.z)}
+                  r={tube / 2}
+                />
+              )
+            )
+          : null}
         {partsOf(shape).map((part) =>
           view === "plan" ? (
             <path
@@ -300,15 +335,19 @@ export function DesignFigure({
   const left = across(-tip.y);
   const right = across(tip.y);
   const plane = geometry.surfaces.find((part) => !part.vertical);
-  const position = plane?.id === FOREPLANE.id ? FOREPLANE : TAILPLANE;
-  const { body } = geometry;
+  const ahead = plane?.id === FOREPLANE.id;
+  const side = ahead ? -1 : 1;
+  const { body, booms } = geometry;
+  // A tail on two booms is placed by the foot of its fins.
+  const placed =
+    (booms && geometry.surfaces.find((part) => part.pairY)) ?? plane;
   const root = wing.stations[0];
   const edge = across(half);
   const reference = gapMode ? root.chord : 0;
   const tailRoot = plane?.stations[0];
   const overlap =
     tailRoot &&
-    position === TAILPLANE &&
+    !ahead &&
     tailRoot.x < root.chord &&
     tailRoot.x + tailRoot.chord > 0;
   return (
@@ -349,7 +388,9 @@ export function DesignFigure({
                 ),
                 ...controls.flatMap(({ on, hinge }) =>
                   on.vertical && hinge
-                    ? [`M${centre - 6} ${down(hinge[0][0])}h12`]
+                    ? finPlaces(on).map(
+                        (y) => `M${across(y) - 6} ${down(hinge[0][0])}h12`
+                      )
                     : []
                 ),
               ].join("")}
@@ -395,15 +436,26 @@ export function DesignFigure({
                 centre,
                 scale
               )}
-            {plane &&
+            {placed &&
               dimension(
-                position.position,
-                (plane.stations[0].x - reference) * position.side,
+                position,
+                (placed.stations[0].x - reference) * side,
                 down(reference),
-                down(plane.stations[0].x),
+                down(placed.stations[0].x),
                 edge + 94,
                 centre,
-                scale * position.side
+                scale * side
+              )}
+            {booms &&
+              dimension(
+                BOOM_SPACING,
+                2 * booms.y,
+                across(-booms.y),
+                across(booms.y),
+                HEIGHT - 10,
+                down(booms.toX),
+                scale,
+                true
               )}
             {cg && balance ? (
               <PlanBalance

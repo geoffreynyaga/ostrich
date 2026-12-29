@@ -6,6 +6,7 @@ import { LAYOUT, LIFT } from "./layoutFields";
 import { hasLiftRotors } from "./liftSystem";
 import { PROPULSION_TYPE } from "./sizingFields";
 import type { Draft } from "./study";
+import { onBooms, tailOf, type Tail } from "./tail";
 
 export interface Component {
   /** Fixed by the component's role, so later choices can refer to it. */
@@ -38,10 +39,35 @@ const LAYOUT_PARTS: Record<string, Component[]> = {
   ],
 };
 
+const BOOM_FINS: Component = { id: "fin", parent: "booms", label: "Fins" };
+const V_TAIL: Component = { id: "tailplane", parent: "body", label: "V-tail" };
+
+/** What replaces the tailplane and fin of a conventional layout. */
+const TAIL_PARTS: Record<Tail, Component[] | null> = {
+  body: null,
+  v: [V_TAIL],
+  u: [BOOM_FINS, { id: "tailplane", parent: "booms", label: "Tailplane" }],
+  "inverted-u": [
+    BOOM_FINS,
+    { id: "tailplane", parent: "fin", label: "Tailplane" },
+  ],
+  "inverted-v": [{ ...V_TAIL, parent: "booms", label: "Inverted V-tail" }],
+};
+
 /** The parts the chosen layout, launch and landing call for. */
 export function componentsOf(draft: Draft): Component[] {
-  const parts = LAYOUT_PARTS[readChoice(draft, LAYOUT) ?? ""];
-  if (!parts) return [];
+  const usual = LAYOUT_PARTS[readChoice(draft, LAYOUT) ?? ""];
+  if (!usual) return [];
+  const tail = TAIL_PARTS[tailOf(draft)];
+  const parts = tail
+    ? [
+        ...usual.slice(0, 2),
+        ...(onBooms(draft)
+          ? [{ id: "booms", parent: "wing", label: "Tail booms" }]
+          : []),
+        ...tail,
+      ]
+    : usual;
   const root = parts[0].id;
   const extra: Component[] = [];
   if (readChoice(draft, LAUNCH) === "vtol") {

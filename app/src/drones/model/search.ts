@@ -9,12 +9,13 @@ import {
   TAILPLANE,
   THICKNESS,
   TIP_CHORD,
+  workingAreas,
   type Geometry,
 } from "./designFields";
 import type { Evaluation } from "./evaluate";
 import { MAX_LIFT } from "./evidenceFields";
 import { readChoice, readNumber, toText, writeChoices } from "./fields";
-import { meanChord, sideArea, type Station } from "./geometry";
+import { meanChord, type Station } from "./geometry";
 import { judge, score, usedObjectives, OBJECTIVES } from "./objectives";
 import {
   HARDWARE_ID,
@@ -99,7 +100,7 @@ function tailVolume({ areaM2, mac, surfaces }: Geometry): number | null {
   if (!tail || !areaM2 || !mac) return null;
   const own = meanChord(tail.stations);
   const arm = own.x + own.chord / 4 - (mac.x + mac.chord / 4);
-  return (2 * sideArea(tail.stations) * arm) / (areaM2 * mac.chord);
+  return (workingAreas(tail).level * arm) / (areaM2 * mac.chord);
 }
 
 function tailReference(geometry: Geometry): Reference["tail"] {

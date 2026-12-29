@@ -148,13 +148,13 @@ test("a layout without a body keeps a continuous wing and disallows two parts wi
   expect(names).not.toContain("Front wing frame");
   expect(() => cadStep(assembly)).not.toThrow();
 
-  expect(ruledOut(draft, WING_PARTS.id, "two")).toMatch(/lift boom/i);
+  expect(ruledOut(draft, WING_PARTS.id, "two")).toMatch(/join at a boom/i);
 });
 
 test("without lift booms, two parts are unavailable with a reason and boom mount is not asked", () => {
   const { draft } = studyWith(handDesign.choices);
   expect(ruledOut(draft, WING_PARTS.id, "two")).toBe(
-    "The two parts join at a lift boom, and this aircraft has none."
+    "The two parts join at a boom, and this aircraft has none."
   );
   const asked = wingFieldsOf(draft).map(({ id }) => id);
   expect(asked).toContain("wingHold");

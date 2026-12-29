@@ -1,6 +1,6 @@
 import { controlPlan, type ControlSurface } from "../model/controlSurfaces";
-import type { Geometry } from "../model/designFields";
-import { boomPairs } from "../model/boom";
+import type { Geometry, TailBooms } from "../model/designFields";
+import { boomTubes } from "../model/boom";
 import type { Part } from "../model/equipment";
 import { bodyLoop } from "../model/geometry";
 import { outlinesOf } from "../model/mesh";
@@ -63,6 +63,7 @@ export function PlanView({
         No dimensions yet
       </div>
     );
+  const pairs = surfaces.filter(({ pairY }) => pairY);
   const level = surfaces.filter(({ vertical }) => !vertical);
   const [front, back] = lengthwise(geometry, drives);
   const middle = (front + back) / 2;
@@ -78,7 +79,7 @@ export function PlanView({
       strokeWidth="1.2"
       strokeLinejoin="round"
     >
-      <Booms drives={drives} />
+      <Booms drives={drives} tail={geometry.booms} />
       {outlinesOf({ ...geometry, surfaces: level })
         .reverse()
         .map((loop) => (
@@ -88,6 +89,14 @@ export function PlanView({
             d={`M${loop.map(([x, y]) => `${y} ${x}`).join("L")}Z`}
           />
         ))}
+      <path
+        vectorEffect="non-scaling-stroke"
+        d={pairs
+          .flatMap(({ pairY = 0, stations: [{ x, chord }] }) =>
+            [-pairY, pairY].map((y) => `M${y} ${x}V${x + chord}`)
+          )
+          .join("")}
+      />
       <path
         data-controls=""
         fill="none"
@@ -111,19 +120,18 @@ export function PlanView({
   );
 }
 
-/** A tube from the front to the rear lift motor on each side. */
-function Booms({ drives }: { drives: Part[] }) {
-  return boomPairs(drives).map(([front, rear]) => {
-    if (!front.boomMm) return null;
-    const width = front.boomMm / 1000;
+/** The tubes that carry the lift motors, the tail or both. */
+function Booms({ drives, tail }: { drives: Part[]; tail?: TailBooms }) {
+  return boomTubes(drives, tail).map(({ from, to, outerMm }) => {
+    const width = outerMm / 1000;
     return (
       <rect
-        key={front.id}
+        key={from[1]}
         vectorEffect="non-scaling-stroke"
-        x={front.point[1] - width / 2}
-        y={front.point[0]}
+        x={from[1] - width / 2}
+        y={from[0]}
         width={width}
-        height={rear.point[0] - front.point[0]}
+        height={to[0] - from[0]}
       />
     );
   });

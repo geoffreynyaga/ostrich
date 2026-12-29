@@ -1060,7 +1060,11 @@ function solveConfiguration(
     inRoll.cn += 2 * finLoad * aft * up;
   }
 
-  const withFin = (value: number) => (options.verticalTail ? value : null);
+  // The lattice already holds the side force on the sloping halves of a V-tail.
+  const hasFin =
+    options.verticalTail !== undefined ||
+    strips.some(({ role, tilt }) => role === "tail" && tilt !== 0);
+  const withFin = (value: number) => (hasFin ? value : null);
   const stability: VlmStabilityDerivatives = {
     cm: pitchLoads(gammaCurrent).moment,
     clAlpha: liftSlopePerRad,

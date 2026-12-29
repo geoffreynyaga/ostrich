@@ -7,7 +7,7 @@ import {
   ELEVATOR_CHORD_PCT,
   numOr,
 } from "./controlFields";
-import { geometryOf } from "./designFields";
+import { geometryOf, workingAreas } from "./designFields";
 import { balance, equipment } from "./equipment";
 import { evaluate } from "./evaluate";
 import { readChoice } from "./fields";
@@ -137,7 +137,6 @@ export function controlAnalysis(
 
   // Empennage volumes (Keane §4.9 / Raymer §6.5)
   const hTail = geometry.surfaces.find((surf) => !surf.vertical);
-  const vTail = geometry.surfaces.find((surf) => surf.vertical);
   const wingAcX = geometry.mac.x + 0.25 * mac;
 
   const surfaceArea = (surf: typeof wing) => {
@@ -152,12 +151,16 @@ export function controlAnalysis(
   const surfaceAcX = (surf: typeof wing) =>
     surf.stations[0].x + 0.25 * surf.stations[0].chord;
 
-  const horizontalTailVolume = hTail
-    ? (surfaceArea(hTail) * Math.abs(surfaceAcX(hTail) - wingAcX)) / (s * mac)
-    : null;
-  const verticalTailVolume = vTail
-    ? (surfaceArea(vTail) * Math.abs(surfaceAcX(vTail) - wingAcX)) / (s * b)
-    : null;
+  const volume = (works: "level" | "upright", over: number) =>
+    geometry.surfaces.reduce(
+      (sum, surf) =>
+        sum +
+        (workingAreas(surf)[works] * Math.abs(surfaceAcX(surf) - wingAcX)) /
+          (s * over),
+      0
+    ) || null;
+  const horizontalTailVolume = volume("level", mac);
+  const verticalTailVolume = volume("upright", b);
 
   // Longitudinal CG & static margin from Equipment
   const partsLanding = equipment(draft, geometry, ev, true);

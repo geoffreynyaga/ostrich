@@ -4,7 +4,7 @@ import { aileronSpan, boomGapM } from "./aileronSpan";
 import { AILERON_INNER_PCT, numOr } from "./controlFields";
 import { circleToPolygonMm, halfSurfacePolygon } from "./discGeometry";
 import { RIB_SEPARATION_M } from "./ribs";
-import { readBoom } from "./boom";
+import { readBoom } from "./boomFields";
 import {
   FOREPLANE,
   TAILPLANE,
@@ -19,14 +19,13 @@ import { bodyCutAt, stationAt } from "./geometry";
 import { ENVELOPE, envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
 import { camberAt, sectionLoop, SMOOTH_SECTION } from "./section";
 import type { Draft } from "./study";
+import { onBooms } from "./tail";
 
 import {
   ENGINE,
-  ENGINE_MOUNT,
   FUEL_KG_PER_LITRE,
   isPetrol,
   LIFT_BATTERY,
-  pushes,
   selectedEngine,
   selectedLiftBattery,
 } from "./engine";
@@ -37,6 +36,7 @@ import {
   LIFT_ID,
   LIFT_ROTORS,
   liftMotors,
+  liftsBelow,
   selectedLift,
   squaresLift,
   tiltsFront,
@@ -47,7 +47,7 @@ import {
   type SizeEstimate,
 } from "./referenceParts";
 import { landingGear, type GearPair } from "./landingGear";
-import { motorCount } from "./powerSystem";
+import { motorCount, pushes } from "./powerSystem";
 import { readSpar } from "./spar";
 import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
 import { boomDrop, jointWidthMm, tubesBeside } from "./wingTubes";
@@ -77,12 +77,14 @@ export const setupId = (draft: Draft) =>
       ? [
           "petrol",
           draft.choices[ENGINE.id],
-          readChoice(draft, ENGINE_MOUNT),
+          pushes(draft) ? "pusher" : "tractor",
           draft.choices[LIFT_BATTERY.id],
         ]
-      : [draft.choices.hardwareId]),
+      : [draft.choices.hardwareId, pushes(draft) && "pusher"]),
     tiltsFront(draft) && "tilt",
     squaresLift(draft) && "x",
+    onBooms(draft) && "tail-booms",
+    liftsBelow(draft) && "below",
     hasLiftRotors(draft) && draft.choices[LIFT_ID],
     ...optionalParts.filter((id) => isFitted(draft, id)),
   ]
@@ -103,7 +105,8 @@ export type Kind =
   | "cargo"
   | "structure"
   | "systems"
-  | "gear";
+  | "gear"
+  | "boom";
 export interface Part {
   id: string;
   name: string;
@@ -122,6 +125,10 @@ export interface Part {
   pusher?: boolean;
   /** Whether its distance out follows from the fore and aft spacing. */
   square?: boolean;
+  /** Axes that follow from the booms that carry the tail. */
+  derived?: readonly Axis[];
+  /** Whether it hangs under its boom with the propeller facing down. */
+  below?: true;
   /** Highest static bench thrust of a motor that lifts, once it is chosen. */
   benchKg?: number | null;
   /** Outside diameter of the tube that carries a lift motor. */
@@ -139,6 +146,7 @@ export interface Part {
 }
 export const coordinate = z.number().finite();
 export const axisKeys = ["x", "y", "z"] as const;
+type Axis = (typeof axisKeys)[number];
 /** The rear lift motor on the same boom as each front one. */
 const BOOM_REAR: Record<string, string> = {
   lift0: "lift1",
@@ -153,12 +161,19 @@ const BOOM_REAR: Record<string, string> = {
 export const keyFor = (id: string, axis: string) =>
   `equipment.${(axis === "y" && BOOM_REAR[id]) || id}.${axis}`;
 /** The axes of a part that are entered rather than worked out. */
-export const enteredAxes = ({ square, gear }: Pick<Part, "square" | "gear">) =>
-  axisKeys.filter((axis) => (gear ? axis === "x" : !(square && axis === "y")));
+export const enteredAxes = ({
+  square,
+  gear,
+  derived,
+}: Pick<Part, "square" | "gear" | "derived">) =>
+  axisKeys.filter((axis) => {
+    if (gear) return axis === "x";
+    return !(square && axis === "y") && !derived?.includes(axis);
+  });
 export const placement = (
   id: string,
   point: Point,
-  axes: readonly (typeof axisKeys)[number][] = axisKeys
+  axes: readonly Axis[] = axisKeys
 ) =>
   Object.fromEntries(
     axes.map((axis) => [
@@ -184,9 +199,14 @@ export function balance(parts: Part[]): Point | null {
 export const drawnSize = (part: Part) =>
   part.sizeMm ?? part.estimate?.sizeMm ?? null;
 
-/** Height of a motor above its boom in mm. A tilting one sits on the tube's end. */
+/**
+ * Height of a motor above its boom in mm, negative when it hangs below. A
+ * tilting one sits on the tube's end.
+ */
 export const aboveBoom = (part: Part, boomMm: number) =>
-  part.tilts ? 0 : ((drawnSize(part)?.[2] ?? 0) + boomMm) / 2;
+  part.tilts || part.kind === "boom"
+    ? 0
+    : ((part.below ? -1 : 1) * ((drawnSize(part)?.[2] ?? 0) + boomMm)) / 2;
 
 type Solid = Pick<Part, "point" | "sizeMm">;
 
@@ -206,7 +226,10 @@ const behind = ({ stations }: Surface) =>
 export const ROTOR_GAP = 0.1;
 
 /** Half an inch between blades and airframe, as 14 CFR 23.925(d) asked for. */
-const BLADE_GAP_M = 0.0127;
+export const BLADE_GAP_M = 0.0127;
+
+/** Motor and propeller over the whole electric drive. */
+const DRIVE_SHARE = (690 + 152) / 1201;
 
 const SPREAD_STEP = 0.005;
 const SPREAD_TRIES = 200;
@@ -331,6 +354,19 @@ function startingEnvelope(preview: Draft): SizeEstimate | null {
         propDiameterMm: null,
         confirmable: false,
       };
+}
+
+/** The cruise motor or engine to draw, chosen or judged from its mass. */
+export function drawnDrive(draft: Draft, driveKg: number | null) {
+  const engine = isPetrol(draft) ? selectedEngine(draft) : null;
+  if (engine)
+    return { propDiameterMm: engine.propDiameterMm, sizeMm: engine.boxMm };
+  if (isPetrol(draft)) return null;
+  const kit = selectedHardware(draft);
+  if (kit)
+    return { propDiameterMm: kit.propDiameterMm, sizeMm: kit.motor.sizeMm };
+  const share = DRIVE_SHARE / motorCount(draft);
+  return estimateSize("motor", driveKg === null ? null : driveKg * share);
 }
 
 // Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
@@ -579,12 +615,9 @@ export function equipment(
   );
   const tilts = tiltsFront(draft);
   const square = squaresLift(draft);
-  const driveShare = (690 + 152) / 1201 / motors;
+  const driveShare = DRIVE_SHARE / motors;
   const driveKg = budgets.get("Propulsion") ?? roughKg.Propulsion ?? null;
-  const electricShown = kit
-    ? { propDiameterMm: kit.propDiameterMm, sizeMm: kit.motor.sizeMm }
-    : estimateSize("motor", driveKg === null ? null : driveKg * driveShare);
-  const driveShown = petrol ? engineShown : electricShown;
+  const driveShown = drawnDrive(draft, driveKg);
   const sweptM = (driveShown?.propDiameterMm ?? 0) / 2000;
   if (petrol) {
     const pusher = pushes(draft);
@@ -608,7 +641,10 @@ export function equipment(
     const y = centreline ? 0 : (i % 2 ? 1 : -1) * out;
     const suffix = motors === 1 ? "" : " " + (i + 1);
     const mount: Point = centreline ? [nose, 0, 0] : wingAt(y, 0);
-    if (kit) mount[0] -= kit.motor.sizeMm[0] / 2000;
+    const pusher = centreline && pushes(draft);
+    if (pusher)
+      mount[0] += bay + (driveShown?.sizeMm[0] ?? 0) / 2000;
+    else if (kit) mount[0] -= kit.motor.sizeMm[0] / 2000;
     if (!centreline && driveShown) {
       // The blades turn ahead of the wing over the whole width they sweep.
       const edges = [out - sweptM, out + sweptM].map(
@@ -623,7 +659,8 @@ export function equipment(
       "motor",
       "Propulsion",
       mount,
-      driveShare
+      driveShare,
+      pusher ? { pusher } : {}
     );
     add(
       "esc" + i,
@@ -778,7 +815,8 @@ export function equipment(
       (half * numOr(preview, AILERON_INNER_PCT, 70)) / 100 -
       Math.max(boomMm ?? 0, jointMm ?? 0) / 2000 -
       boomGapM(preview);
-    const out = boomStation(
+    const { booms } = geometry;
+    const out = booms?.y ?? boomStation(
       [inner, half],
       [
         (y) => {
@@ -813,7 +851,7 @@ export function equipment(
     const [suggestedFront, suggestedRear] = boomSpanAt(out);
     const entered = (
       id: string,
-      axis: (typeof axisKeys)[number],
+      axis: Axis,
       suggested: number
     ) => {
       const entry = readText(draft.choices[keyFor(id, axis)] ?? "", coordinate);
@@ -830,20 +868,23 @@ export function equipment(
       boomMount: mounted ?? undefined,
       jointMm,
       square,
+      ...(booms && { derived: ["y", "z"] as const }),
     };
+    const below = liftsBelow(draft);
     for (let i = 0; i < LIFT_ROTORS; i++) {
       const side = i < 2 ? -1 : 1;
       const inFront = i % 2 === 0;
       const sideName = side < 0 ? "left" : "right";
-      const y = square
-        ? side * squareY
-        : entered(side < 0 ? "lift1" : "lift3", "y", side * out);
+      let y = side * out;
+      if (square) y = side * squareY;
+      else if (!booms) y = entered(side < 0 ? "lift1" : "lift3", "y", y);
       const beside = Math.min(half, Math.abs(y));
       const [frontX, rearX] = square
         ? [suggestedFront, suggestedRear]
         : boomSpanAt(beside);
       const x = inFront ? frontX : rearX;
       const boomZ =
+        booms?.z ??
         wingAt(beside, 0)[2] -
         (mounted === "under" && geometry.thickness
           ? boomDrop(wing, geometry.thickness, beside, boomMm ?? 0)
@@ -885,9 +926,18 @@ export function equipment(
         `Lift motor, ${inFront ? "front" : "rear"} ${sideName}`,
         "lift",
         "Lift rotors",
-        [x, y, boomZ + ((boomMm ?? 0) + liftShown.sizeMm[2]) / 2000],
+        [
+          x,
+          y,
+          boomZ +
+            ((below ? -1 : 1) * ((boomMm ?? 0) + liftShown.sizeMm[2])) / 2000,
+        ],
         1 / liftMotors(draft),
-        { ...carried, benchKg: lift?.test.thrustKg ?? null }
+        {
+          ...carried,
+          ...(below && { below }),
+          benchKg: lift?.test.thrustKg ?? null,
+        }
       );
     }
     // The servos follow an aileron that the booms have moved.

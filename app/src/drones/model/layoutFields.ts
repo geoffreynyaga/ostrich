@@ -30,6 +30,31 @@ export const LAYOUT: ChoiceField = {
   ],
 };
 
+/** Asked of a conventional layout only. */
+export const TAIL: ChoiceField = {
+  id: "tail",
+  kind: "choice",
+  label: "Tail",
+  step: "layout",
+  fallback: "body",
+  hint: "What the tail looks like and what carries it. Tail booms leave the end of the body free for a pusher propeller, and are usually heavier than a body that reaches the tail. An inverted U holds the tailplane above the air from the propeller. A V does the work of a tailplane and a fin with two surfaces, but needs their controls mixed. Raymer, Aircraft Design, 6th ed., pages 99 to 101. Gudmundsson, General Aviation Aircraft Design, section 11.3.",
+  options: [
+    { value: "body", label: "Tailplane and fin", note: "On the body" },
+    { value: "v", label: "V-tail", note: "On the body" },
+    { value: "u", label: "U-tail", note: "On two booms, tailplane low" },
+    {
+      value: "inverted-u",
+      label: "Inverted U-tail",
+      note: "On two booms, tailplane on top",
+    },
+    {
+      value: "inverted-v",
+      label: "Inverted V-tail",
+      note: "On two booms, joined at the top",
+    },
+  ],
+};
+
 /** What the airframe is made of, as plain words. No result depends on it. */
 export const MATERIAL_ID = "material";
 
@@ -56,6 +81,20 @@ export const LIFT: ChoiceField = {
       label: "Tail-sitter",
       note: "The whole aircraft pitches over",
     },
+  ],
+};
+
+/** Needed only when motors that do not tilt lift the aircraft. */
+export const LIFT_SIDE: ChoiceField = {
+  id: "liftSide",
+  kind: "choice",
+  label: "Lift motor side",
+  step: "layout",
+  fallback: "above",
+  hint: "Which side of the booms the lift motors sit on. Under the boom the propeller faces down, so its wash leaves without meeting the boom, but the landing gear has to be taller to keep the blades off the ground. Each motor still pushes the aircraft up. Front motors that tilt sit on the end of the boom either way.",
+  options: [
+    { value: "above", label: "On top", note: "Propellers face up" },
+    { value: "below", label: "Underneath", note: "Propellers face down" },
   ],
 };
 

@@ -1,10 +1,15 @@
-import { BOOM_FIELDS } from "./boom";
+import { BOOM_FIELDS } from "./boomFields";
 import { CONSTRAINT_FIELDS } from "./constraints";
 import { controlFields } from "./controlFields";
 import { costFieldsFor } from "./cost";
 import { DRAG_FIELDS } from "./dragBuildup";
 import { ENVELOPE_FIELDS } from "./envelope";
-import { activeSizingGroups, powerFields } from "./powerSystem";
+import {
+  activeSizingGroups,
+  asksMount,
+  mountField,
+  powerFields,
+} from "./powerSystem";
 import {
   ALTITUDE_UNIT,
   altitudeProfile,
@@ -23,9 +28,9 @@ import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
 import { landingField, landingOf, LAUNCH } from "./launchFields";
-import { LAYOUT, LIFT, LIFT_LAYOUT } from "./layoutFields";
+import { LAYOUT, LIFT, LIFT_LAYOUT, LIFT_SIDE, TAIL } from "./layoutFields";
 import { gearFields } from "./landingGear";
-import { hasLiftRotors } from "./liftSystem";
+import { asksLiftLayout, hasBooms, hasLiftRotors } from "./liftSystem";
 import { LIMITS } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
 import {
@@ -44,6 +49,7 @@ import { petrolFields } from "./engine";
 import { ribFields } from "./ribs";
 import { sparFields } from "./spar";
 import type { Draft } from "./study";
+import { asksTail } from "./tail";
 import {
   asksStationTime,
   REQUIRED_TIME,
@@ -61,7 +67,9 @@ export function requiredFields(draft: Draft): FieldSpec[] {
     landingField(draft) ?? false,
     LAYOUT,
     readChoice(draft, LAUNCH) === "vtol" && LIFT,
-    hasLiftRotors(draft) && LIFT_LAYOUT,
+    asksTail(draft) && TAIL,
+    asksLiftLayout(draft) && LIFT_LAYOUT,
+    hasLiftRotors(draft) && LIFT_SIDE,
     ROLE,
     PROFILE,
     hasPhase(draft, "outbound") && OUTBOUND_KM,
@@ -140,7 +148,7 @@ export function missionConflicts(draft: Draft): Conflict[] {
 /** How the wings are built and fixed, where there is a choice. */
 export const wingFieldsOf = (draft: Draft): FieldSpec[] => [
   ...(hasBody(draft) ? [WING_HOLD] : []),
-  ...(hasLiftRotors(draft) ? [WING_PARTS, BOOM_MOUNT] : []),
+  ...(hasBooms(draft) ? [WING_PARTS, BOOM_MOUNT] : []),
 ];
 
 /** Those of them that nobody has settled yet. */
@@ -152,7 +160,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...requiredFields(draft),
   ...designFields(draft),
   AIRFOIL,
-  ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
+  ...(hasBooms(draft) ? BOOM_FIELDS : []),
   ...wingFieldsOf(draft),
   ...gearFields(draft),
   ...sparFields(draft),
@@ -162,6 +170,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
     .flatMap(({ fields }) => fields)
     .filter((field) => field.kind === "number"),
   ...petrolFields(draft).filter(({ step }) => step === "equipment"),
+  ...(asksMount(draft) ? [mountField(draft)] : []),
   ...DRAG_FIELDS,
   ...CONSTRAINT_FIELDS,
   ...powerFields(draft, ENERGY_FIELDS),

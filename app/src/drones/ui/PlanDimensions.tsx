@@ -1,6 +1,12 @@
 import { useRef, useState } from "react";
 
-import { FIN, TAILPLANE, type Geometry } from "../model/designFields";
+import {
+  FIN,
+  FOREPLANE,
+  TAILPLANE,
+  tailPosition,
+  type Geometry,
+} from "../model/designFields";
 import {
   isLocked,
   readText,
@@ -26,11 +32,15 @@ export function usePlanDimensions(geometry: Geometry) {
   const drag = useRef<{ start: number; factor: number } | null>(null);
   const fin = geometry.surfaces.find((part) => part.id === FIN.id);
   const tail = geometry.surfaces.find((part) => part.id === TAILPLANE.id);
-  const gapMode = edit?.field === TAILPLANE.position && !!edit.gap;
+  const position = tailPosition(draft);
+  /** The entry that sets how far the tail is behind the wing. */
+  const isTail = (field?: NumberField) =>
+    field === position && field !== FOREPLANE.position;
+  const gapMode = isTail(edit?.field) && !!edit?.gap;
   const linked = edit?.field === TAILPLANE.position && tail && fin;
   const reading = edit && readText(edit.text, edit.field.schema);
   const root = geometry.wing?.stations[0].chord ?? 0;
-  const position =
+  const placed =
     reading?.status === "ok" ? reading.value + (edit?.gap ? root : 0) : null;
   const locked = (field: NumberField) =>
     isLocked(draft, field.id) ||
@@ -41,13 +51,13 @@ export function usePlanDimensions(geometry: Geometry) {
       className="mt-3 flex flex-wrap items-center justify-center gap-3 text-copy"
       onSubmit={(event) => {
         event.preventDefault();
-        if (position === null || locked(edit.field)) return;
+        if (placed === null || locked(edit.field)) return;
         const changes: Record<string, string> = {
-          [edit.field.id]: edit.gap ? toText(position, 8) : edit.text.trim(),
+          [edit.field.id]: edit.gap ? toText(placed, 8) : edit.text.trim(),
         };
         if (linked && tail && fin) {
           changes[FIN.position.id] = toText(
-            fin.stations[0].x + position - tail.stations[0].x
+            fin.stations[0].x + placed - tail.stations[0].x
           );
         }
         update((current) => ({
@@ -57,7 +67,7 @@ export function usePlanDimensions(geometry: Geometry) {
         setEdit(null);
       }}
     >
-      {edit.field === TAILPLANE.position && (
+      {isTail(edit.field) && (
         <select
           aria-label="Measure from"
           className={SELECT}
@@ -68,7 +78,7 @@ export function usePlanDimensions(geometry: Geometry) {
               ...edit,
               gap,
               text:
-                position === null ? "" : toText(position - (gap ? root : 0), 8),
+                placed === null ? "" : toText(placed - (gap ? root : 0), 8),
             });
           }}
         >
@@ -131,9 +141,9 @@ export function usePlanDimensions(geometry: Geometry) {
     horizontal = false
   ) {
     const disabled = locked(field);
-    const gap = gapMode && field === TAILPLANE.position;
+    const gap = gapMode && isTail(field);
     const tailLabel = gap ? "Clear gap" : "Wing to tail";
-    const label = field === TAILPLANE.position ? tailLabel : field.label;
+    const label = isTail(field) ? tailLabel : field.label;
     const cursor = horizontal ? "ew-resize" : "ns-resize";
     const active = edit?.field === field;
     const begin = () => {
@@ -257,5 +267,5 @@ export function usePlanDimensions(geometry: Geometry) {
       </g>
     );
   }
-  return { dimension, editor, gapMode };
+  return { dimension, editor, gapMode, position };
 }

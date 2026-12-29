@@ -184,13 +184,13 @@ export function useAerodynamicsSeed() {
     const fin = geometry.surfaces.find((s) => s.vertical);
     if (fin && geometry.mac) {
       const height = fin.stations[fin.stations.length - 1].y;
-      const areaM2 = sideArea(fin.stations);
+      const oneFinM2 = sideArea(fin.stations);
       const { x, chord } = meanChord(fin.stations);
       const wingQuarterX = geometry.mac.x + 0.25 * geometry.mac.chord;
       verticalTail = {
-        areaM2,
+        areaM2: (fin.pairY ? 2 : 1) * oneFinM2,
         armM: x + 0.25 * chord - (cgPoint?.[0] ?? wingQuarterX),
-        aspectRatio: height ** 2 / areaM2,
+        aspectRatio: height ** 2 / oneFinM2,
         // The lattice puts the wing root at the datum when no balance is set.
         heightM:
           seatOf(fin, geometry.body).base +

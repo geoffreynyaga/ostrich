@@ -1,16 +1,31 @@
 import { configurationConflicts } from "../model/components";
 import { readChoice, writeChoices } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
-import { LAYOUT, LIFT, LIFT_LAYOUT } from "../model/layoutFields";
-import { hasLiftRotors, squaresLift, tiltsFront } from "../model/liftSystem";
+import {
+  LAYOUT,
+  LIFT,
+  LIFT_LAYOUT,
+  LIFT_SIDE,
+  TAIL,
+} from "../model/layoutFields";
+import {
+  asksLiftLayout,
+  hasLiftRotors,
+  squaresLift,
+  tiltsFront,
+} from "../model/liftSystem";
+import { changeLiftSide, changeTail, pushes } from "../model/powerSystem";
+import { asksTail, onBooms } from "../model/tail";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceCards } from "../ui/ChoiceCards";
 import { ComponentTree } from "../ui/ComponentTree";
 import { ButtonLink, Notice } from "../ui/controls";
 import { LayoutDrawing } from "../ui/LayoutDrawing";
+import { LiftSideDrawing } from "../ui/LiftSideDrawing";
 import { MotorDrawing } from "../ui/MotorDrawing";
 import { Segmented } from "../ui/Segmented";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
+import { TailDrawing } from "../ui/TailDrawing";
 
 export function LayoutStep() {
   const { study, update } = useStudy();
@@ -79,6 +94,14 @@ export function LayoutStep() {
         drawing={(layout) => <LayoutDrawing layout={layout} />}
         className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3"
       />
+      {asksTail(draft) ? (
+        <ChoiceCards
+          field={TAIL}
+          change={changeTail}
+          drawing={(tail) => <TailDrawing tail={tail} />}
+          className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3"
+        />
+      ) : null}
       {launch === "vtol" ? (
         <ChoiceCards
           field={LIFT}
@@ -89,13 +112,15 @@ export function LayoutStep() {
                 drives={lift === "separate" ? 1 : 2}
                 lift={lift === "tail-sitter" ? null : (lift as "separate" | "tilt")}
                 square={squaresLift(draft)}
+                booms={lift !== "tail-sitter" && onBooms(draft)}
+                pusher={pushes(draft)}
               />
             </div>
           )}
           className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3"
         />
       ) : null}
-      {hasLiftRotors(draft) ? (
+      {asksLiftLayout(draft) ? (
         <ChoiceCards
           field={LIFT_LAYOUT}
           drawing={(value) => (
@@ -109,6 +134,14 @@ export function LayoutStep() {
               />
             </div>
           )}
+          className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3"
+        />
+      ) : null}
+      {hasLiftRotors(draft) ? (
+        <ChoiceCards
+          field={LIFT_SIDE}
+          change={changeLiftSide}
+          drawing={(side) => <LiftSideDrawing side={side} />}
           className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3"
         />
       ) : null}

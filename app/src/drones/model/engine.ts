@@ -11,7 +11,7 @@ import {
 } from "./fields";
 import { BATTERIES } from "./hardware";
 import { LIFT } from "./layoutFields";
-import { hasLiftRotors, tiltsFront } from "./liftSystem";
+import { hasBooms, hasLiftRotors, tiltsFront } from "./liftSystem";
 import type { Point } from "./mesh";
 import {
   CONTROLLER_EFFICIENCY,
@@ -374,7 +374,7 @@ export const ENGINE_MOUNT: ChoiceField = {
   step: "equipment",
   label: "Engine position",
   fallback: "tractor",
-  hint: "Where the engine starts on the drawing. You can still move it.",
+  hint: "Which end of the body the cruise motor or engine starts at on the drawing. You can still move it. A tail on booms leaves the back of the body free for a pusher.",
   options: [
     { value: "tractor", label: "Nose (tractor)", note: "The propeller pulls" },
     { value: "pusher", label: "Tail (pusher)", note: "The propeller pushes" },
@@ -423,13 +423,10 @@ export function ruledOut(
     return "A petrol engine cannot turn tilting motors. Choose separate lift rotors on Layout to use one.";
   if (id === LIFT.id && value === "tilt" && isPetrol(draft))
     return "Tilting motors need electric cruise power. Change it on Equipment to use them.";
-  if (id === WING_PARTS.id && value === "two" && !hasLiftRotors(draft))
-    return "The two parts join at a lift boom, and this aircraft has none.";
+  if (id === WING_PARTS.id && value === "two" && !hasBooms(draft))
+    return "The two parts join at a boom, and this aircraft has none.";
   return null;
 }
-
-export const pushes = (draft: Draft) =>
-  readChoice(draft, ENGINE_MOUNT) === "pusher";
 
 export const selectedEngine = (draft: Draft): Engine | null =>
   (isPetrol(draft) &&
@@ -487,7 +484,6 @@ export const petrolFields = (draft: Draft) =>
     ? [
         ENGINE,
         ENGINE_INSTALL_KG,
-        ENGINE_MOUNT,
         LIFT_BATTERY,
         ...petrolBatteryFields(draft),
       ]

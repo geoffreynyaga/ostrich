@@ -17,9 +17,10 @@ import {
   toText,
   type ChoiceField,
 } from "../model/fields";
-import { LIFT, LIFT_LAYOUT } from "../model/layoutFields";
-import { squaresLift } from "../model/liftSystem";
+import { LIFT, LIFT_LAYOUT, LIFT_SIDE } from "../model/layoutFields";
+import { asksLiftLayout, squaresLift } from "../model/liftSystem";
 import { outlinesOf, type Point } from "../model/mesh";
+import { changeLiftSide } from "../model/powerSystem";
 import { useStudy } from "../state/StudyProvider";
 import { Button, VALUE_INPUT } from "./controls";
 import { HoverBalance } from "./HoverBalance";
@@ -101,7 +102,8 @@ export function VtolLayoutPanel({
   write: (changes: Record<string, string>) => void;
   resetPositions: (keys: string[]) => void;
 }) {
-  const { draft } = useStudy().study;
+  const { study, update } = useStudy();
+  const { draft } = study;
   const square = squaresLift(draft);
   const pairs = boomPairs(parts);
   const bounds = useMemo(() => {
@@ -221,11 +223,24 @@ export function VtolLayoutPanel({
           disabled={isLocked(draft, LIFT.id)}
           onChange={(value) => write({ [LIFT.id]: value })}
         />
+        {asksLiftLayout(draft) ? (
+          <ToggleRow
+            field={LIFT_LAYOUT}
+            value={readChoice(draft, LIFT_LAYOUT)}
+            disabled={isLocked(draft, LIFT_LAYOUT.id)}
+            onChange={(value) => write({ [LIFT_LAYOUT.id]: value })}
+          />
+        ) : null}
         <ToggleRow
-          field={LIFT_LAYOUT}
-          value={readChoice(draft, LIFT_LAYOUT)}
-          disabled={isLocked(draft, LIFT_LAYOUT.id)}
-          onChange={(value) => write({ [LIFT_LAYOUT.id]: value })}
+          field={LIFT_SIDE}
+          value={readChoice(draft, LIFT_SIDE)}
+          disabled={isLocked(draft, LIFT_SIDE.id)}
+          onChange={(value) =>
+            update((current) => ({
+              ...current,
+              draft: changeLiftSide(current.draft, value),
+            }))
+          }
         />
         <div className="mt-3">
           <MotorCards
@@ -239,7 +254,7 @@ export function VtolLayoutPanel({
       {frontLeft && rearLeft && frontRight && rearRight ? (
         <PanelSection title="Lift rotor dimensions">
           <div className="py-1">
-            {square ? (
+            {square || geometry.booms ? (
               <>
                 <p className="m-0 flex items-baseline justify-between gap-3 text-copy">
                   <span>
@@ -250,7 +265,9 @@ export function VtolLayoutPanel({
                   </span>
                 </p>
                 <p className="m-0 mt-0.5 text-small text-ink-muted">
-                  Half the front-to-rear spacing in X layout.
+                  {square
+                    ? "Half the front-to-rear spacing in X layout."
+                    : "Half the distance between booms on Design."}
                 </p>
               </>
             ) : (

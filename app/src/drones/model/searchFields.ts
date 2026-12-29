@@ -31,6 +31,7 @@ import { LAYOUT } from "./layoutFields";
 import { SPAN_LIMIT } from "./limitFields";
 import { FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
+import { tailOf } from "./tail";
 
 export const METHOD: ChoiceField = {
   id: "searchMethod",
@@ -137,6 +138,11 @@ export function groupProblem(
 ): { reason: string; step: string } | null {
   if (id === TAIL_GROUP.id && readChoice(draft, LAYOUT) !== "conventional")
     return { reason: "This layout has no tailplane", step: "layout" };
+  if (id === TAIL_GROUP.id && tailOf(draft) !== "body")
+    return {
+      reason: "The search varies only a tailplane on the body",
+      step: "layout",
+    };
   if (id === POWER_GROUP.id) {
     if (!selectedHardware(draft))
       return { reason: "Choose a power system first", step: "equipment" };

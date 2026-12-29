@@ -4,6 +4,7 @@ import { readChoice, readNumber, type NumberField } from "./fields";
 import { LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
 import type { Draft } from "./study";
+import { isVee } from "./tail";
 
 const pct = z
   .number()
@@ -160,6 +161,8 @@ export function noRudder(draft: Draft): string | null {
   const layout = readChoice(draft, LAYOUT);
   if (layout !== "conventional" && layout !== "canard")
     return "This layout has no fin, so it has no rudder.";
+  if (isVee(draft))
+    return "The two halves of the V-tail also do the work of a rudder. Their controls are mixed, and the crosswind check does not cover them.";
   return readChoice(draft, LAUNCH) === "vtol" &&
     readChoice(draft, LIFT) === "tail-sitter"
     ? "A tail-sitter is sized without a rudder."

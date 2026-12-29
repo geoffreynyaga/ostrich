@@ -1,13 +1,15 @@
-import { boomPairs, readBoom } from "./boom";
+import { boomPairs, boomTubes, lengthOfBoom, readBoom } from "./boom";
 import {
   exposedArea,
   FIN,
   FOREPLANE,
   geometryOf,
   TAILPLANE,
+  workingAreas,
   type Body,
   type Geometry,
   type Surface,
+  type TailBooms,
 } from "./designFields";
 import {
   installedEngine,
@@ -15,7 +17,7 @@ import {
   selectedEngine,
   selectedLiftBattery,
 } from "./engine";
-import { aboveBoom, balance, drawnSize, type Part } from "./equipment";
+import { balance, drawnSize, type Part } from "./equipment";
 import type { Evaluation } from "./evaluate";
 import {
   bodyCutAt,
@@ -24,7 +26,6 @@ import {
   bodyWettedArea,
   panelTiltsDeg,
   raisedTailX,
-  sideArea,
   stationAt,
 } from "./geometry";
 import { selectedHardware } from "./hardware";
@@ -265,12 +266,17 @@ export function surfacesExport(draft: Draft, geometry: Geometry) {
     const { base, centre } = seatOf(fin, body);
     const finThickness = surfaceThickness(fin, thickness);
     return {
-      rootLeadingEdgeMm: [finRoot.x * MM_PER_M, 0, base * MM_PER_M] as Point,
+      rootLeadingEdgeMm: [
+        finRoot.x * MM_PER_M,
+        (fin.pairY ?? 0) * MM_PER_M,
+        base * MM_PER_M,
+      ] as Point,
       baseZMm: base * MM_PER_M,
       tipZMm: (base + tip.y) * MM_PER_M,
       footZMm: (base > centre ? centre : base) * MM_PER_M,
       thicknessShare: finThickness,
       thicknessMm: finThickness * finRoot.chord * MM_PER_M,
+      ...(fin.pairY && { bothSides: true }),
       tipShape: "flat" as const,
       basis: finBasisOf(draft, fin),
     };
@@ -320,10 +326,11 @@ export function sparExport(preview: Draft, wing: Surface, thickness: number) {
 function boomRibIndexesOf(
   places: number[],
   parts: Part[],
-  thicknessMm: number
+  thicknessMm: number,
+  booms?: TailBooms
 ) {
   const halfRib = thicknessMm / 2 / MM_PER_M;
-  const targets = boomPairs(parts).flatMap(([front]) => {
+  const targets = boomPairs(parts, booms).flatMap(([front]) => {
     const boomMm = front.jointMm ?? front.boomMm;
     if (!boomMm) return [];
     const y = Math.abs(front.point[1]);
@@ -341,7 +348,8 @@ export function ribsExport(
   { on: wing, plan, formula }: RibSet,
   thickness: number,
   parts: Part[],
-  ribs: Ribs
+  ribs: Ribs,
+  booms?: TailBooms
 ) {
   if (plan.status !== "ok") return null;
   const spar = readSpar(preview);
@@ -366,7 +374,12 @@ export function ribsExport(
     sparHoleMm: hasHole && spar.status === "ok" ? spar.tube.outerMm : null,
     sparHoleClearanceMm: hasHole ? 0 : null,
     kg: ribsKg(preview, wing, thickness, plan.places, ribs),
-    boomRibIndexes: boomRibIndexesOf(plan.places, parts, ribs.thicknessMm),
+    boomRibIndexes: boomRibIndexesOf(
+      plan.places,
+      parts,
+      ribs.thicknessMm,
+      booms
+    ),
   };
 }
 
@@ -395,30 +408,25 @@ function boomThroughWing(
   return z >= wingZ + bottom * chord - EPS && z <= wingZ + top * chord + EPS;
 }
 
-/** Lift boom endpoints, wall, offsets, route through the wing, overhang and mass. */
+/** Boom endpoints, wall, offsets, route through the wing, overhang and mass. */
 export function boomsExport(
   preview: Draft,
   wing: Surface,
   body: Body | null,
   thickness: number,
-  parts: Part[]
+  parts: Part[],
+  tail?: TailBooms
 ) {
   const reading = readBoom(preview);
   if (reading.status !== "ok") return [];
   const { tube } = reading;
   const rootSide = body ? bodySide(body, wing.stations[0]) : null;
-  return boomPairs(parts).map((pair) => {
-    const [from, to] = pair.map((part): Point => {
-      const [x, y, z] = part.point;
-      return [x, y, z - aboveBoom(part, tube.outerMm) / MM_PER_M];
-    });
-    const lengthM = Math.hypot(
-      to[0] - from[0],
-      to[1] - from[1],
-      to[2] - from[2]
-    );
+  const pairs = boomPairs(parts, tail);
+  return boomTubes(parts, tail).map((axis, i) => {
+    const { from, to } = axis;
+    const lengthM = lengthOfBoom(axis);
     const absY = Math.abs(from[1]);
-    const frontSize = drawnSize(pair[0]);
+    const frontSize = drawnSize(pairs[i][0]);
     return {
       from,
       to,
@@ -447,7 +455,7 @@ function propExport(part: Part) {
       return {
         plane: "xy" as const,
         at: [centre[0], centre[1], level] as Point,
-        side: "top" as const,
+        side: part.below ? ("bottom" as const) : ("top" as const),
       };
     }
     return {
@@ -923,8 +931,6 @@ export function balanceAndInertiaExport(
       ? ((neutralPointM - cg[0]) / macChord) * 100
       : null;
 
-  const surfaceArea = (surf: Surface) =>
-    surf.vertical ? sideArea(surf.stations) : 2 * sideArea(surf.stations);
   const surfaceAcX = (surf: Surface) =>
     surf.stations[0].x + 0.25 * surf.stations[0].chord;
 
@@ -938,17 +944,19 @@ export function balanceAndInertiaExport(
       return { horizontal: null, vertical: null };
     }
     const wingAcX = confirmed.mac.x + 0.25 * confirmed.mac.chord;
-    const hTail = confirmed.surfaces.find(({ vertical }) => !vertical);
-    const vTail = confirmed.surfaces.find(({ vertical }) => vertical);
+    const moment = (works: "level" | "upright") =>
+      confirmed.surfaces.reduce(
+        (sum, surf) =>
+          sum +
+          workingAreas(surf)[works] * Math.abs(surfaceAcX(surf) - wingAcX),
+        0
+      );
+    const [level, upright] = [moment("level"), moment("upright")];
     return {
-      horizontal: hTail
-        ? (surfaceArea(hTail) * Math.abs(surfaceAcX(hTail) - wingAcX)) /
-          (confirmed.areaM2 * confirmed.mac.chord)
+      horizontal: level
+        ? level / (confirmed.areaM2 * confirmed.mac.chord)
         : null,
-      vertical: vTail
-        ? (surfaceArea(vTail) * Math.abs(surfaceAcX(vTail) - wingAcX)) /
-          (confirmed.areaM2 * confirmed.spanM)
-        : null,
+      vertical: upright ? upright / (confirmed.areaM2 * confirmed.spanM) : null,
     };
   })();
 

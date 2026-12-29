@@ -1,11 +1,10 @@
 import { z } from "zod";
 
 import { GRAVITY_MPS2 } from "../../domain/constants";
-import { boomPairs, readBoom, SAFETY_FACTOR } from "./boom";
+import { boomTubes, readBoom, SAFETY_FACTOR } from "./boom";
 import type { Geometry } from "./designFields";
 import { isPetrol } from "./engine";
 import {
-  aboveBoom,
   balance,
   coordinate,
   keyFor,
@@ -293,13 +292,11 @@ function lowPoints(draft: Draft, geometry: Geometry, parts: Part[]) {
     propellerZ = Math.min(propellerZ ?? z, z);
     if (turns) points.push({ name: PROPELLER, z });
   }
-  for (const part of boomPairs(parts).flat()) {
-    const { point, boomMm = 0 } = part;
+  for (const { from, to, outerMm } of boomTubes(parts, geometry.booms))
     points.push({
       name: "Lift boom",
-      z: point[2] - (aboveBoom(part, boomMm) + boomMm / 2) / MM_PER_M,
+      z: Math.min(from[2], to[2]) - outerMm / 2 / MM_PER_M,
     });
-  }
   return { points: [...points, ...airframeLows(geometry)], propellerZ };
 }
 

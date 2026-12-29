@@ -1,3 +1,4 @@
+import { BOOM_FIELDS } from "./boomFields";
 import { designFields, SPAN } from "./designFields";
 import { evaluate, type Evaluation, type EvaluationResult } from "./evaluate";
 import { readNumber, writeChoices, type NumberField } from "./fields";
@@ -7,11 +8,12 @@ import {
   ENGINE_MOUNT,
   LIFT_BATTERY,
 } from "./engine";
-import { LAYOUT } from "./layoutFields";
+import { LAYOUT, TAIL } from "./layoutFields";
 import { LIMITS, MASS_LIMIT, SPAN_LIMIT } from "./limitFields";
 import { LIFT_ID } from "./liftSystem";
 import { BSFC_G_KWH, PROPULSION_TYPE } from "./sizingFields";
 import type { Draft } from "./study";
+import { asksTail, onBooms, tailOf } from "./tail";
 
 export interface Objective {
   id: string;
@@ -146,6 +148,7 @@ export const valuesOf = (draft: Draft, result: Evaluation): number[] =>
 const shapeIds = (draft: Draft): string[] => [
   LAYOUT.id,
   ...designFields(draft).map(({ id }) => id),
+  ...(onBooms(draft) ? BOOM_FIELDS.map(({ id }) => id) : []),
 ];
 
 /**
@@ -154,9 +157,10 @@ const shapeIds = (draft: Draft): string[] => [
  */
 export function withShapeOf(draft: Draft, other: Draft): Draft {
   const ids = shapeIds(other);
-  const taken = Object.fromEntries(
-    ids.map((id) => [id, other.choices[id] ?? ""])
-  );
+  const taken = {
+    ...Object.fromEntries(ids.map((id) => [id, other.choices[id] ?? ""])),
+    ...(asksTail(other) && { [TAIL.id]: tailOf(other) }),
+  };
   const next = writeChoices(draft, taken);
   return {
     ...next,

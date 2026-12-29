@@ -76,7 +76,14 @@ function drawnAircraft(
       : [];
   const ribs =
     main && reading.status === "ok"
-      ? ribsExport(preview, main, thickness, parts, reading.ribs)
+      ? ribsExport(
+          preview,
+          main,
+          thickness,
+          parts,
+          reading.ribs,
+          geometry.booms
+        )
       : null;
   const tailKg =
     reading.status === "ok"
@@ -88,7 +95,14 @@ function drawnAircraft(
           0
         )
       : 0;
-  const booms = boomsExport(preview, wing, body, thickness, parts);
+  const booms = boomsExport(
+    preview,
+    wing,
+    body,
+    thickness,
+    parts,
+    geometry.booms
+  );
   const boomsKg = booms.reduce((sum, { kg }) => sum + kg, 0);
   const surfaces = surfacesExport(draft, geometry);
   const { balance, inertiaKgM2 } = balanceAndInertiaExport(

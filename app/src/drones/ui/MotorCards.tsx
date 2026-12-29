@@ -4,8 +4,9 @@ import { isPetrol } from "../model/engine";
 import { isLocked, optionLabel, readChoice } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, LIFT_LAYOUT } from "../model/layoutFields";
-import { hasLiftRotors, squaresLift, tiltsFront } from "../model/liftSystem";
-import { counts, motorCount } from "../model/powerSystem";
+import { asksLiftLayout, squaresLift, tiltsFront } from "../model/liftSystem";
+import { counts, motorCount, pushes } from "../model/powerSystem";
+import { onBooms } from "../model/tail";
 import { useStudy } from "../state/StudyProvider";
 import { CHOICE_TRACK } from "../../components/choiceOption";
 import { MotorDrawing } from "./MotorDrawing";
@@ -52,7 +53,7 @@ export function MotorCards({
           </Link>
         </p>
       ) : null}
-      {showLiftLinks && hasLiftRotors(draft) ? (
+      {showLiftLinks && asksLiftLayout(draft) ? (
         <p className="m-0 mb-2 flex items-center justify-between gap-3 text-copy">
           Lift motor layout
           <Link className="text-ink underline" to={`/drones/${study.id}/layout`}>
@@ -86,6 +87,8 @@ export function MotorCards({
                 drives={Number(count)}
                 lift={vtol && lift === "separate" ? "separate" : null}
                 square={squaresLift(draft)}
+                booms={onBooms(draft)}
+                pusher={pushes(draft)}
               />
               <span className="mt-1 text-small font-medium leading-tight">
                 {NAMES[count]}

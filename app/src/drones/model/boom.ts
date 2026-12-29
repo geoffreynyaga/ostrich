@@ -1,76 +1,65 @@
-import { z } from "zod";
-
 import { GRAVITY_MPS2 } from "../../domain/constants";
-import type { Surface } from "./designFields";
-import type { Part } from "./equipment";
-import {
-  readChoice,
-  readNumber,
-  toText,
-  type ChoiceField,
-  type NumberField,
-} from "./fields";
+import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boomFields";
+import type { Surface, TailBooms } from "./designFields";
+import { aboveBoom, type Part } from "./equipment";
+import type { Point } from "./mesh";
+import { toText } from "./fields";
 import { liftsInHover, rotorArms, type RotorArm } from "./hover";
-import type { Draft } from "./study";
 import {
   bendingMpa,
   endLoad,
   MM_PER_M,
   stiffnessNm2,
   tubeKg,
-  tubeOf,
-  tubeOptions,
   type Tube,
-  type TubeReading,
 } from "./tube";
 import { SOLD_TUBES, type SoldTube } from "./tubeCatalogue";
 import { sectionAt } from "./vortexLattice";
 
-const positive = z.number().positive("Enter a value above zero.");
-const KEANE = "Keane et al., Small Unmanned Fixed-wing Aircraft Design";
+export { BOOM_FIELDS, readBoom } from "./boomFields";
+export { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL };
 
-export const BOOM_MATERIAL: ChoiceField = {
-  id: "boomMaterial",
-  kind: "choice",
-  step: "equipment",
-  label: "Boom material",
-  hint: "What the two tubes that carry the lift motors are made of. It sets their stiffness, strength and mass.",
-  options: tubeOptions,
-};
-export const BOOM_OUTER: NumberField = {
-  id: "boomOuter",
-  kind: "number",
-  step: "equipment",
-  label: "Boom outside diameter",
-  unit: "mm",
-  schema: positive,
-  hint: "Each tube runs from the front lift motor to the rear one on its side. A wider tube bends far less for the same mass.",
-  cite: `${KEANE}, Table 15.1`,
-};
-export const BOOM_WALL: NumberField = {
-  id: "boomWall",
-  kind: "number",
-  step: "equipment",
-  label: "Boom wall thickness",
-  unit: "mm",
-  schema: positive,
-  hint: "Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.",
-  typical: "0.75 to 2 mm for carbon tubes on aircraft up to 30 kg",
-  cite: `${KEANE}, section 14.1`,
-};
-export const BOOM_FIELDS = [BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL];
+/** The two ends of each tail boom, as parts without a size or a mass. */
+const tailEnds = ({
+  y,
+  z,
+  fromX,
+  toX,
+  outerMm,
+  material,
+  mount,
+  jointMm,
+}: TailBooms): [Part, Part][] =>
+  [-1, 1].map((side) => {
+    const end = (x: number, place: string): Part => ({
+      id: `tailBoom${side < 0 ? "Left" : "Right"}${place}`,
+      name: `Tail boom, ${side < 0 ? "left" : "right"}`,
+      kind: "boom",
+      group: "Structure",
+      point: [x, side * y, z],
+      kg: 0,
+      sizeMm: null,
+      propDiameterMm: null,
+      boomMm: outerMm,
+      boomMaterial: material,
+      boomMount: mount,
+      jointMm,
+      provisional: false,
+      invalid: false,
+    });
+    return [end(fromX, "Front"), end(toX, "Rear")];
+  });
 
-/** The tube under each pair of lift motors, once every entry is settled. */
-export const readBoom = (draft: Draft): TubeReading =>
-  tubeOf(
-    readChoice(draft, BOOM_MATERIAL),
-    readNumber(draft, BOOM_OUTER),
-    readNumber(draft, BOOM_WALL)
-  );
-
-/** Front and rear lift motor of each boom, left then right. */
-export function boomPairs(parts: Part[]): [Part, Part][] {
+/**
+ * Front and rear lift motor of each boom, left then right. Without lift motors
+ * they are the ends of the booms that carry the tail.
+ */
+export function boomPairs(
+  parts: Part[],
+  booms?: TailBooms
+): [Part, Part][] {
   const lifts = parts.filter(liftsInHover);
+  if (!lifts.length) return booms ? tailEnds(booms) : [];
   return [-1, 1].flatMap((side) => {
     const pair = lifts
       .filter(({ point }) => Math.sign(point[1]) === side)
@@ -79,9 +68,42 @@ export function boomPairs(parts: Part[]): [Part, Part][] {
   });
 }
 
-const boomLengths = (parts: Part[]) =>
-  boomPairs(parts).map(([front, rear]) =>
-    Math.hypot(...front.point.map((at, i) => rear.point[i] - at))
+export interface BoomTube {
+  from: Point;
+  to: Point;
+  outerMm: number;
+  material?: string;
+}
+
+/** The axis of each boom, left then right, on to a tail that stands on it. */
+export const boomTubes = (parts: Part[], booms?: TailBooms): BoomTube[] =>
+  boomPairs(parts, booms).flatMap((pair) => {
+    const { boomMm, boomMaterial } = pair[0];
+    if (!boomMm) return [];
+    const [from, rear] = pair.map((part): Point => {
+      const [x, y, z] = part.point;
+      return [x, y, z - aboveBoom(part, boomMm) / MM_PER_M];
+    });
+    const reach = booms ? Math.max(rear[0], booms.toX) : rear[0];
+    const share = (reach - from[0]) / (rear[0] - from[0] || 1);
+    const to = from.map((n, i) => n + share * (rear[i] - n)) as Point;
+    return [{ from, to, outerMm: boomMm, material: boomMaterial }];
+  });
+
+export const lengthOfBoom = ({ from, to }: Pick<BoomTube, "from" | "to">) =>
+  Math.hypot(...from.map((at, i) => to[i] - at));
+
+const boomLengths = (parts: Part[], booms?: TailBooms) =>
+  boomTubes(
+    parts.map((part) => ({ ...part, boomMm: part.boomMm ?? 1 })),
+    booms
+  ).map(lengthOfBoom);
+
+/** Mass of both booms, on to a tail that stands on them. */
+export const boomsKg = (tube: Tube, parts: Part[], booms?: TailBooms) =>
+  tubeKg(
+    tube,
+    boomLengths(parts, booms).reduce((sum, length) => sum + length, 0)
   );
 
 /** Bench thrust in newtons and arm of each lift motor. */
@@ -98,18 +120,22 @@ const hardestMotor = (arms: RotorArm[], parts: Part[]) =>
   );
 
 /** The hardest bending from a motor at full bench thrust, and both tubes' mass. */
-export function boomLoad(tube: Tube, arms: RotorArm[], parts: Part[]) {
+export function boomLoad(
+  tube: Tube,
+  arms: RotorArm[],
+  parts: Part[],
+  booms?: TailBooms
+) {
   const { armM, forceN } = hardestMotor(arms, parts);
   const momentNm = forceN * armM;
   const stressMpa = bendingMpa(tube, momentNm);
-  const lengthM = boomLengths(parts).reduce((sum, length) => sum + length, 0);
   return {
     armM,
     momentNm,
     stressMpa,
     share: stressMpa / tube.material.strengthMpa,
     ...endLoad(tube, forceN, armM),
-    kg: tubeKg(tube, lengthM),
+    kg: boomsKg(tube, parts, booms),
   };
 }
 
@@ -122,8 +148,13 @@ export const MOVEMENT_SHARE = 1 / 150;
  * The two limits on a boom, each as the share of it that is used, and the one
  * nearest its limit. A share above 1 fails.
  */
-export function boomChecks(tube: Tube, arms: RotorArm[], parts: Part[]) {
-  const load = boomLoad(tube, arms, parts);
+export function boomChecks(
+  tube: Tube,
+  arms: RotorArm[],
+  parts: Part[],
+  booms?: TailBooms
+) {
+  const load = boomLoad(tube, arms, parts, booms);
   // A lighter motor on a longer arm can use more of its movement limit.
   const moving = motorLoads(arms, parts)
     .filter(({ armM }) => armM > 0)
@@ -195,13 +226,14 @@ export function boomNeeds(
 export function suggestBooms(
   parts: Part[],
   wing: Surface | null,
-  thickness: number | null
+  thickness: number | null,
+  booms?: TailBooms
 ): BoomOption[] {
   if (!wing || boomNeeds(parts, wing, thickness).length) return [];
   const arms = rotorArms(parts, wing);
-  const longest = Math.max(...boomLengths(parts));
+  const longest = Math.max(...boomLengths(parts, booms));
   const passing = SOLD_TUBES.filter(({ longestM }) => longestM >= longest)
-    .map((tube) => ({ tube, check: boomChecks(tube, arms, parts) }))
+    .map((tube) => ({ tube, check: boomChecks(tube, arms, parts, booms) }))
     .filter(({ check }) => check.passes)
     .sort((a, b) => a.check.kg - b.check.kg);
   if (!passing.length) return [];
@@ -228,9 +260,14 @@ export function suggestBooms(
 }
 
 /** Deepest point of the wing section where a boom passes, on the thinner side. */
-export const wingDepthMm = (parts: Part[], wing: Surface, thickness: number) =>
+export const wingDepthMm = (
+  parts: Part[],
+  wing: Surface,
+  thickness: number,
+  booms?: TailBooms
+) =>
   Math.min(
-    ...boomPairs(parts).map(([{ point }]) => {
+    ...boomPairs(parts, booms).map(([{ point }]) => {
       const tip = wing.stations[wing.stations.length - 1].y;
       const { chord } = sectionAt(wing, Math.min(tip, Math.abs(point[1])));
       return chord * thickness * MM_PER_M;

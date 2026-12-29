@@ -41,6 +41,8 @@ import {
   BODY,
   BREAK_CHORD,
   BODY_SHAPE,
+  BOOM_FIN,
+  BOOM_SPACING,
   BREAK_SHARE,
   DIHEDRAL,
   FIN,
@@ -54,6 +56,8 @@ import {
   TAILPLANE,
   THICKNESS,
   TIP_CHORD,
+  VTAIL,
+  VTAIL_ANGLE,
 } from "../model/designFields";
 import { DESIGNS, type ExistingDesign } from "../model/designs";
 import {
@@ -79,7 +83,14 @@ import {
   TOUCHDOWN,
 } from "../model/landingGear";
 import { LANDING, LAUNCH } from "../model/launchFields";
-import { LAYOUT, LIFT, LIFT_LAYOUT, MATERIAL_ID } from "../model/layoutFields";
+import {
+  LAYOUT,
+  LIFT,
+  LIFT_LAYOUT,
+  LIFT_SIDE,
+  MATERIAL_ID,
+  TAIL,
+} from "../model/layoutFields";
 import { LIMITS, MASS_LIMIT } from "../model/limitFields";
 import { MATERIALS } from "../model/materials";
 import { LIFT_ID, LIFT_SYSTEMS } from "../model/liftSystem";
@@ -160,11 +171,17 @@ const LOADED = "the aircraft carries a load at any point";
 const BROKEN = "outline is cranked, or layout is bwb";
 const NO_KIT = "hardwareId and engineId are left out";
 const PETROL = `${PROPULSION_TYPE.id} is reciprocating`;
+const LIFTS = "lift is separate or tilt";
+const ON_BODY = "tail is left out or body";
+const ON_BOOMS = "tail is u, inverted-u or inverted-v";
 
 /** What makes the app ask for an entry. Anything not here is always asked. */
 export const WHEN: Record<string, string> = {
   [LANDING.id]: "launch is catapult, and then only net or parachute",
   [LIFT.id]: "launch is vtol",
+  [TAIL.id]: "layout is conventional, and lift is not tail-sitter",
+  [LIFT_LAYOUT.id]: `${LIFTS}, and the tail is not on booms`,
+  [LIFT_SIDE.id]: LIFTS,
   [OUTBOUND_KM.id]: TO_SITE,
   [RETURN_KM.id]: BACK,
   [PACK.id]: BACK,
@@ -187,13 +204,20 @@ export const WHEN: Record<string, string> = {
     [
       BODY_SHAPE.id,
       ...Object.values(BODY).map(({ id }) => id),
-      ...ids(FIN),
       WING_HOLD.id,
     ],
     "layout is conventional or canard"
   ),
   [BODY_SECTIONS.id]: "bodyShape is sections",
-  ...each(ids(TAILPLANE), "layout is conventional"),
+  ...each(
+    ids(FIN),
+    `layout is canard, or layout is conventional and ${ON_BODY}`
+  ),
+  ...each(ids(TAILPLANE), `layout is conventional and ${ON_BODY}`),
+  ...each(ids(BOOM_FIN), "tail is u or inverted-u"),
+  ...each([...ids(VTAIL), VTAIL_ANGLE.id], "tail is v or inverted-v"),
+  [VTAIL.span.id]: "tail is v",
+  [BOOM_SPACING.id]: ON_BOOMS,
   ...each(ids(FOREPLANE), "layout is canard"),
   [PROPULSION_SHARE.id]: NO_KIT,
   ...each(
@@ -204,7 +228,6 @@ export const WHEN: Record<string, string> = {
     [
       ENGINE,
       ENGINE_INSTALL_KG,
-      ENGINE_MOUNT,
       LIFT_BATTERY,
       BSFC_G_KWH,
       MISSION_LOAD_FACTOR,
@@ -216,18 +239,13 @@ export const WHEN: Record<string, string> = {
     [CONTROLLER_EFFICIENCY.id, MOTOR_EFFICIENCY.id],
     `${PROPULSION_TYPE.id} is battery, or lift is separate`
   ),
+  [ENGINE_MOUNT.id]: `the cruise motors or engine include one on the centreline, and ${PETROL} or tail is not body`,
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
-    [
-      LIFT_LAYOUT,
-      WING_PARTS,
-      BOOM_MOUNT,
-      GEAR,
-      GEAR_CLEARANCE,
-      ...BOOM_FIELDS,
-    ].map(({ id }) => id),
-    "lift is separate or tilt"
+    [WING_PARTS, BOOM_MOUNT, ...BOOM_FIELDS].map(({ id }) => id),
+    `${LIFTS}, or ${ON_BOOMS}`
   ),
+  ...each([GEAR.id, GEAR_CLEARANCE.id], LIFTS),
   [PROPELLER_STOP.id]: `lift is separate, and ${PROPULSION_TYPE.id} is battery`,
   ...each(
     [TOUCHDOWN, LEG_ANGLE, LEG_WIDTH, LEG_THICKNESS, LEG_MATERIAL].map(
@@ -380,7 +398,15 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
     title:
       "Launch and layout. Settle these first, they decide what else is asked",
     entries: [
-      ...[LAUNCH, LANDING, LAYOUT, LIFT, LIFT_LAYOUT].map(entryOf),
+      ...[
+        LAUNCH,
+        LANDING,
+        LAYOUT,
+        TAIL,
+        LIFT,
+        LIFT_LAYOUT,
+        LIFT_SIDE,
+      ].map(entryOf),
       other(
         "referenceAirframe",
         [
@@ -462,6 +488,10 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       ...surfaceFields(TAILPLANE),
       ...surfaceFields(FOREPLANE),
       ...surfaceFields(FIN),
+      BOOM_SPACING,
+      ...surfaceFields(BOOM_FIN),
+      ...surfaceFields(VTAIL),
+      VTAIL_ANGLE,
     ].map(entryOf),
   },
   {
@@ -470,7 +500,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       other(
         "motorCount",
         [
-          `Motors used in cruise: ${counts.join(", ")}. Optional, taken as 2. One goes on the nose, two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.`,
+          `Motors used in cruise: ${counts.join(", ")}. Optional, taken as 2, or as 1 when ${ON_BOOMS}. One goes on the body, at the end that ${ENGINE_MOUNT.id} names, and two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.`,
         ],
         counts.join(" | ")
       ),
@@ -538,6 +568,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "  With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.",
         "  A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.",
         "  With liftLayout x no lift motor has a y. It is half the front to rear spacing.",
+        "  With a tail on booms no lift motor has a y either. It is half of boomSpacing.",
         "  The landing gear has only an x, in gearFront and gearRear. The rest follows from its height.",
         "  A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.",
         "  Leave them all out unless the person gave positions. The app suggests a layout to confirm.",

@@ -16,10 +16,12 @@ import {
 } from "./altitudeFields";
 import { COMMERCIAL_AIRCRAFT } from "./commercialAircraft";
 import { BODY_SECTIONS } from "./bodySections";
-import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boom";
+import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boomFields";
 import {
   asksOutline,
   BODY,
+  BOOM_FIN,
+  BOOM_SPACING,
   BREAK_CHORD,
   BREAK_SHARE,
   DIHEDRAL,
@@ -36,6 +38,8 @@ import {
   TAILPLANE,
   THICKNESS,
   TIP_CHORD,
+  VTAIL,
+  VTAIL_ANGLE,
   hasSections,
 } from "./designFields";
 import { densityKgM3 } from "./energy";
@@ -54,6 +58,7 @@ import {
   isPetrol,
   selectedEngine,
 } from "./engine";
+import { BLADE_GAP_M, drawnDrive, ROTOR_GAP } from "./equipment";
 import { evaluate, LAUNCH_MARGIN } from "./evaluate";
 import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
 import {
@@ -64,8 +69,8 @@ import {
   type FieldSpec,
   type NumberField,
 } from "./fields";
-import { fuselageOf } from "./fuselages";
-import { meanChord, stationsOf } from "./geometry";
+import { fuselageOf, SHORT_POD } from "./fuselages";
+import { meanChord, stationAt, stationsOf, type Station } from "./geometry";
 import {
   GEAR,
   LEG_ANGLE,
@@ -88,11 +93,13 @@ import {
   drawnLift,
   LIFT_ID,
   tiltsFront,
+  hasBooms,
   hasLiftRotors,
   LIFT_SYSTEMS,
   selectedLift,
 } from "./liftSystem";
 import { SPAN_LIMIT } from "./limitFields";
+import { pushes } from "./powerSystem";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
 import {
   collects,
@@ -129,6 +136,7 @@ import {
 } from "./sizingFields";
 import { LOAD_FACTOR, SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL } from "./spar";
 import type { Draft } from "./study";
+import { isVee, onBooms } from "./tail";
 import {
   asksStationTime,
   REQUIRED_TIME,
@@ -192,8 +200,14 @@ class Filler {
   }
 
   /** The number now in force: the entry when usable, otherwise the estimate. */
-  put(field: NumberField, estimate: number, basis: string): number {
-    const sample = this.reference?.get(field);
+  put(
+    field: NumberField,
+    estimate: number,
+    basis: string,
+    /** Whether a published size of the aircraft it began as still applies. */
+    published = true
+  ): number {
+    const sample = published ? this.reference?.get(field) : undefined;
     this.choose(
       field,
       sample ? toText(sample.value, 8) : toText(estimate),
@@ -351,11 +365,13 @@ function startFlight(fill: Filler) {
   fill.put(SPAR_OUTER, 20, spar);
   fill.put(SPAR_WALL, 2, spar);
   fill.put(LOAD_FACTOR, 4, `Usual choice, ${KEANE} section 11.3`);
-  if (hasLiftRotors(fill.draft)) {
+  if (hasBooms(fill.draft)) {
     const tube = `Tail booms of a 15 kg aircraft, ${KEANE} Table 15.1`;
     fill.choose(BOOM_MATERIAL, "carbon", tube);
     fill.put(BOOM_OUTER, 22, tube);
     fill.put(BOOM_WALL, 1.4, tube);
+  }
+  if (hasLiftRotors(fill.draft)) {
     fill.put(
       HOVER_TIME_S,
       HOVER_START_S,
@@ -530,16 +546,15 @@ function startShape(fill: Filler, massKg: number) {
   );
   if (tailless) return;
 
-  const mean = meanChord(
-    stationsOf(
-      { x: 0, chord: root },
-      panels.map((panel, index) => ({
-        ...panel,
-        sweepDeg: index ? outer : sweep,
-      }))
-    )
+  const stations = stationsOf(
+    { x: 0, chord: root },
+    panels.map((panel, index) => ({
+      ...panel,
+      sweepDeg: index ? outer : sweep,
+    }))
   );
-  startBodyAndTail(fill, {
+  const mean = meanChord(stations);
+  startBodyAndTail(fill, massKg, {
     span,
     area:
       2 *
@@ -549,6 +564,7 @@ function startShape(fill: Filler, massKg: number) {
       }, 0),
     chord: mean.chord,
     quarterX: mean.x + mean.chord / 4,
+    stations,
   });
 }
 
@@ -558,12 +574,17 @@ interface WingSize {
   chord: number;
   /** Wing quarter-chord point behind the root leading edge. */
   quarterX: number;
+  /** The right half of the wing, root to tip. */
+  stations: Station[];
 }
 
 /** Its motor is on the nose, where a new study has one. */
 const USUAL_BODY = "mfe-fighter";
 
 const FIN_ASPECT = 1.5;
+
+/** Main spar of Decode-1 to the bulkhead of its engine, Keane Table 11.3. */
+const REAR_BULKHEAD_M = 0.2;
 
 /**
  * Arm of a fin that ends where the body does, `room` behind the wing's quarter
@@ -596,7 +617,8 @@ const vtolLengthPerSpan =
 
 function startBodyAndTail(
   fill: Filler,
-  { span, area, chord, quarterX }: WingSize
+  massKg: number,
+  { span, area, chord, quarterX, stations }: WingSize
 ) {
   const canard = isCanard(fill.draft);
   // Geometric similarity to the Decode-1 UAV, not a mass regression.
@@ -612,18 +634,29 @@ function startBodyAndTail(
   const forward = canard
     ? sample.sparDistance * scale + 1.25 * foreChord
     : (sample.frontBulkhead + sample.noseExtension) * scale;
-  const usual = forward + aft * scale;
+  const boomed = onBooms(fill.draft);
+  // The body ends behind the engine and clear of the wing, as on Decode-1.
+  const pod =
+    forward +
+    Math.max(
+      REAR_BULKHEAD_M * scale,
+      stations[0].chord + BLADE_GAP_M - quarterX
+    );
+  const usual = boomed ? pod : forward + aft * scale;
   const basis = `Scaled by span from Decode-1, ${KEANE} Tables ${sample.tables}`;
-  const vtol = !canard && readChoice(fill.draft, LAUNCH) === "vtol";
-  const layoutBasis = canard
-    ? `${basis}. Allow one spar spacing on each side of the wing and nose clearance for the foreplane`
-    : `${basis}. Nose to wing spar plus spar spacing and tail overhang`;
+  const vtol = !canard && !boomed && readChoice(fill.draft, LAUNCH) === "vtol";
+  let layoutBasis = `${basis}. Nose to wing spar plus spar spacing and tail overhang`;
+  if (canard)
+    layoutBasis = `${basis}. Allow one spar spacing on each side of the wing and nose clearance for the foreplane`;
+  else if (boomed)
+    layoutBasis = `${basis}. Nose to the bulkhead behind the wing, since the booms carry the tail`;
   const length = fill.put(
     BODY.length,
     threeFigures(vtol ? span * vtolLengthPerSpan : usual),
     vtol
       ? `Span × ${toText(vtolLengthPerSpan, 3)}, the median length-to-span ratio of ${vtolRatios.length} conventional electric VTOL aircraft in the catalogue`
-      : layoutBasis
+      : layoutBasis,
+    !boomed
   );
   const box = envelopeMm(fill.draft);
   const inside = readChoice(fill.draft, MOUNT) === "internal" && box;
@@ -651,13 +684,20 @@ function startBodyAndTail(
   }
   if (hasSections(fill.draft)) {
     const own = referenceFuselage(fill.draft);
-    fill.choose(
-      BODY_SECTIONS,
-      (own ?? fuselageOf(USUAL_BODY)!).sections,
-      own
-        ? `${own.name}. ${own.note}`
-        : "Outline of the MakeFlyEasy Fighter, a survey aircraft with its motor on the nose"
-    );
+    if (boomed)
+      fill.choose(
+        BODY_SECTIONS,
+        SHORT_POD,
+        "Front of the Decode-1 body, from a picture in flight"
+      );
+    else
+      fill.choose(
+        BODY_SECTIONS,
+        (own ?? fuselageOf(USUAL_BODY)!).sections,
+        own
+          ? `${own.name}. ${own.note}`
+          : "Outline of the MakeFlyEasy Fighter, a survey aircraft with its motor on the nose"
+      );
   }
 
   const surface = (
@@ -709,7 +749,39 @@ function startBodyAndTail(
     startFin(finArm(0.04 * span * area, length - nose - quarterX));
     return;
   }
+  if (boomed) {
+    fill.put(BODY.nose, threeFigures(forward - quarterX), layoutBasis, false);
+    startBoomTail(fill, massKg, {
+      span,
+      area,
+      chord,
+      quarterX,
+      stations,
+      arm: sample.sparDistance * scale,
+    });
+    return;
+  }
   const tailArm = (sample.sparDistance * scale * length) / usual;
+  if (isVee(fill.draft)) {
+    const { total, slope } = veeOf({ span, area, chord }, tailArm);
+    const flat = fill.put(
+      VTAIL.span,
+      threeFigures(Math.sqrt(4 * total) * Math.cos(slope)),
+      `Tail volumes 0.5 and 0.04, aspect ratio 4, ${KEANE} chapters 4 and 11. ${VEE_AREA}`
+    );
+    const base = startVee(fill, total, flat, slope);
+    fill.put(
+      VTAIL.position,
+      threeFigures(quarterX + tailArm - base / 4),
+      `Decode-1 spar spacing scaled to body length, ${KEANE} chapter 11`
+    );
+    fill.put(
+      BODY.nose,
+      threeFigures(length - quarterX - tailArm - 0.75 * base),
+      "The tail ends where the body does"
+    );
+    return;
+  }
   const fin = startFin(tailArm);
   const tail = surface(
     TAILPLANE,
@@ -725,6 +797,156 @@ function startBodyAndTail(
   );
 }
 
+const VEE_AREA = `Same area as a separate tailplane and fin, ${RAYMER} section 6.5`;
+
+/** Tailplane and fin areas for the usual tail volumes at one arm. */
+const tailAreas = (
+  { span, area, chord }: Pick<WingSize, "span" | "area" | "chord">,
+  arm: number
+) => ({
+  level: (0.5 * chord * area) / arm,
+  upright: (0.04 * span * area) / arm,
+});
+
+/** Area and slope of a V that replaces both, Raymer page 160. */
+function veeOf(wing: Pick<WingSize, "span" | "area" | "chord">, arm: number) {
+  const { level, upright } = tailAreas(wing, arm);
+  return {
+    total: level + upright,
+    slope: Math.atan(Math.sqrt(upright / level)),
+  };
+}
+
+/** Everything about a V but its place, from its area and its width. */
+function startVee(
+  fill: Filler,
+  total: number,
+  flat: number,
+  slope: number,
+  basis = VEE_AREA
+) {
+  const angle = fill.put(
+    VTAIL_ANGLE,
+    Number((slope * DEGREES).toFixed(1)),
+    `arctan √(fin area ÷ tailplane area), ${RAYMER} section 6.5`
+  );
+  const base = fill.put(
+    VTAIL.root,
+    threeFigures((total * Math.cos(angle / DEGREES)) / flat),
+    basis
+  );
+  fill.put(VTAIL.tip, base, "Untapered, the simplest to build");
+  fill.put(VTAIL.sweep, 0, "Unswept, the simplest to build");
+  return base;
+}
+
+/** Boom distance over propeller diameter, Keane Tables 11.8 to 11.17. */
+const BOOMS_PER_PROPELLER = 1.1;
+/** The most slender tailplane in Raymer Table 4.3, on a sailplane. */
+const MOST_TAIL_ASPECT = 10;
+
+/** The booms and the tail on them. `arm` is the least the tail is given. */
+function startBoomTail(
+  fill: Filler,
+  massKg: number,
+  { arm: usualArm, quarterX, stations, ...wing }: WingSize & { arm: number }
+) {
+  const { draft } = fill;
+  const vee = isVee(draft);
+  const reading = (field: NumberField) => {
+    const entry = readNumber(draft, field);
+    return entry.status === "ok" ? entry.value : 0;
+  };
+  const drive = drawnDrive(
+    draft,
+    (massKg * reading(PROPULSION_SHARE)) / 100 || null
+  );
+  const propeller = (drive?.propDiameterMm ?? 0) / 1000;
+  const behind = pushes(draft) ? propeller : 0;
+  const lift = hasLiftRotors(draft)
+    ? (selectedLift(draft) ??
+      drawnLift(selectedHardware(draft), massKg, tiltsFront(draft)))
+    : null;
+  const radius = Math.max(
+    (lift?.propDiameterMm ?? 0) / 2000,
+    tiltsFront(draft) ? propeller / 2 : 0
+  );
+  const reach = radius * (1 + ROTOR_GAP);
+  const clear = Math.max(
+    BOOMS_PER_PROPELLER * behind,
+    behind && behind + reading(BOOM_OUTER) / 1000 + 2 * BLADE_GAP_M,
+    lift ? 2 * reach + Math.max(reading(BODY.width), behind) : 0
+  );
+  const slopeAt = (arm: number) => (vee ? veeOf(wing, arm).slope : 0);
+  /** Width and chord of the tail between the booms. */
+  const sizeAt = (arm: number, entered?: number) => {
+    const { level, upright } = tailAreas(wing, arm);
+    const area = vee ? level + upright : level;
+    const usual = Math.sqrt(4 * area) * Math.cos(slopeAt(arm));
+    const spacing = entered ?? Math.max(clear, usual);
+    return {
+      spacing,
+      fromTail: spacing > clear,
+      chord: Math.max(
+        (area * Math.cos(slopeAt(arm))) / spacing,
+        spacing / MOST_TAIL_ASPECT
+      ),
+    };
+  };
+  // The tail stands behind the rear rotors, which turn behind the wing.
+  let arm = usualArm;
+  for (let round = 0; lift && round < 20; round += 1) {
+    const { spacing, chord } = sizeAt(arm);
+    const edges = [-radius, radius].map((out) => {
+      const at = stationAt(
+        stations,
+        Math.min(wing.span / 2, spacing / 2 + out)
+      );
+      return at.x + at.chord;
+    });
+    arm = Math.max(
+      usualArm,
+      ROUNDING_ROOM * (Math.max(...edges) + 2 * reach) - quarterX + chord / 4
+    );
+  }
+  const first = sizeAt(arm);
+  let source = `${BOOMS_PER_PROPELLER} times the propeller diameter, ${KEANE} Tables 11.8 to 11.17`;
+  if (first.fromTail) source = `Tail aspect ratio 4, ${KEANE} Table 11.1`;
+  else if (lift)
+    source = `Lift rotors clear of the body and the propeller, ${GUNDLACH} section 4.6`;
+  const spacing = fill.put(BOOM_SPACING, threeFigures(first.spacing), source);
+  const { chord } = sizeAt(arm, spacing);
+  const slender =
+    chord * MOST_TAIL_ASPECT <= spacing &&
+    `Tail aspect ratio ${MOST_TAIL_ASPECT}, the highest in ${RAYMER} Table 4.3`;
+  let base: number;
+  if (vee) {
+    const slope = slopeAt(arm);
+    const total = (chord * spacing) / Math.cos(slope);
+    base = startVee(fill, total, spacing, slope, slender || VEE_AREA);
+  } else {
+    base = fill.put(
+      BOOM_FIN.root,
+      threeFigures(chord),
+      slender || `Tail volume 0.5, ${KEANE} section 4.9`
+    );
+    fill.put(BOOM_FIN.tip, base, "Untapered, the simplest to build");
+    fill.put(BOOM_FIN.sweep, 0, "Unswept, the simplest to build");
+    fill.put(
+      BOOM_FIN.span,
+      threeFigures(tailAreas(wing, arm).upright / 2 / base),
+      `Two fins share tail volume 0.04, ${KEANE} section 4.9`
+    );
+  }
+  fill.put(
+    (vee ? VTAIL : BOOM_FIN).position,
+    threeFigures(quarterX + arm - base / 4),
+    arm > usualArm
+      ? "Behind the rear lift rotors"
+      : `Decode-1 spar spacing scaled by span, ${KEANE} Table 11.8`
+  );
+}
+
 function startWingJoints(fill: Filler) {
   const foam = coveringOf(fill.draft.choices[MATERIAL_ID]) === "foam";
   const tube = readChoice(fill.draft, SPAR_MATERIAL) !== "none";
@@ -736,7 +958,7 @@ function startWingJoints(fill: Filler) {
         ? "As on foam aircraft such as the HeeWing T2 Cruza and Skywalker X8"
         : `Leaves the body clear for equipment, ${RAYMER} section 8.3.2`
     );
-  if (!hasLiftRotors(fill.draft)) return;
+  if (!hasBooms(fill.draft)) return;
   fill.choose(
     WING_PARTS,
     "two",
