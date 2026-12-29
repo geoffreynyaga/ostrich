@@ -216,7 +216,9 @@ export function controlAnalysis(
     const cambered = frontWing
       ? 1 + (areaOf(frontWing) * meanChord(frontWing.stations).chord) / (s * mac)
       : 1;
-    const cmReq = cambered * cm0 - clCruise * sm;
+    const incidence = ((hTail.incidenceDeg ?? 0) * Math.PI) / 180;
+    const cmReq =
+      cambered * cm0 - clCruise * sm - clAlphaTail * 0.9 * volume * incidence;
     const deflRad = -cmReq / cmDeltaE;
     cruiseTrimDeflectionDeg = (deflRad * 180) / Math.PI;
     trimWithinLimits = Math.abs(cruiseTrimDeflectionDeg) <= 15;

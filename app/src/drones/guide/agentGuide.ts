@@ -151,6 +151,7 @@ const ids = (surface: typeof FIN) =>
     surface.sweep,
     surface.position,
     ...(surface.drop ? [surface.drop] : []),
+    ...(surface.incidence ? [surface.incidence] : []),
   ].map(({ id }) => id);
 const each = (keys: string[], when: string) =>
   Object.fromEntries(keys.map((key) => [key, when]));
@@ -376,6 +377,7 @@ const surfaceFields = (surface: typeof FIN) => [
   surface.sweep,
   surface.position,
   ...(surface.drop ? [surface.drop] : []),
+  ...(surface.incidence ? [surface.incidence] : []),
 ];
 
 /** Every entry the app reads, in the order it is worth settling them. */

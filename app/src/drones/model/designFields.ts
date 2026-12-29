@@ -227,6 +227,8 @@ interface SurfaceFields {
   side: 1 | -1;
   /** How far the root is below that of the wing. */
   drop?: NumberField;
+  /** Angle of its chord to that of the wing. */
+  incidence?: NumberField;
 }
 
 const surface = (
@@ -269,7 +271,10 @@ const surface = (
 };
 
 export const FOREPLANE = surface("foreplane", "Foreplane", -1);
-export const FRONT_WING: SurfaceFields & { drop: NumberField } = {
+export const FRONT_WING: SurfaceFields & {
+  drop: NumberField;
+  incidence: NumberField;
+} = {
   ...surface("frontWing", "Front wing", -1),
   drop: number(
     "frontWingDrop",
@@ -278,6 +283,16 @@ export const FRONT_WING: SurfaceFields & { drop: NumberField } = {
     z.number(),
     "How far its root is below the rear wing root. A lower front wing keeps its wake off the rear wing.",
     { cite: "Raymer, Aircraft Design, 6th ed., p. 853" }
+  ),
+  incidence: number(
+    "frontWingIncidence",
+    "Front wing incidence",
+    "°",
+    z
+      .number()
+      .min(-10, "Enter between -10 and 10 degrees.")
+      .max(10, "Enter between -10 and 10 degrees."),
+    "Angle of its chord to the rear wing's, positive nose up. More of it lifts the nose, so cruise needs less elevator."
   ),
 };
 export const TAILPLANE = surface("tailplane", "Tailplane", 1);
@@ -342,10 +357,14 @@ export function designGroups(draft: Draft): FieldGroup[] {
       ],
     });
   extraSurfaces(draft).forEach(
-    ({ label, span, root, tip, sweep, position, drop }) =>
+    ({ label, span, root, tip, sweep, position, drop, incidence }) =>
       groups.push({
         title: label,
-        fields: [span, root, tip, sweep, position, ...(drop ? [drop] : [])],
+        fields: [
+          ...[span, root, tip, sweep, position],
+          ...(drop ? [drop] : []),
+          ...(incidence ? [incidence] : []),
+        ],
       })
   );
   return groups;
@@ -362,6 +381,8 @@ export interface Surface {
   airfoil: string;
   /** Root to tip along one side, or up the fin. */
   stations: Station[];
+  /** Angle of its chord to that of the wing, about the quarter chord. */
+  incidenceDeg?: number;
   /** How a wing is fixed to the body. Left out without a body to fix it to. */
   hold?: {
     by: WingHold;
@@ -532,6 +553,7 @@ export function geometryOf(draft: Draft): Geometry {
         label: part.label,
         vertical: part.vertical,
         airfoil: lifts ? wingAirfoil(draft) : TAIL_AIRFOIL,
+        ...(part.incidence && { incidenceDeg: read(part.incidence) ?? 0 }),
         stations: stationsOf(
           { x: position * part.side, chord: root, z: -drop },
           [

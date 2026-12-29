@@ -14,15 +14,24 @@ export interface Strip {
   width: number;
   /** Chord times lift coefficient, for each radian of angle of attack. */
   load: number;
+  /** The same from the incidence of its surface, at no angle of attack. */
+  basic: number;
 }
 
 export interface Lattice {
   /** Lift slope on the lifting area, per radian. */
   liftSlope: number;
+  /** Lift coefficient from the incidence of a surface, at no angle of attack. */
+  basicLift: number;
   /** Where the lift from a change in angle acts, aft of the wing root. */
   neutralX: number;
-  /** Induced drag of an ellipse with this span over that of this aircraft. */
+  /**
+   * Induced drag of an ellipse with this span over that of this aircraft, for
+   * the lift from a change in angle. `loadIn` gives it for all of the lift.
+   */
   spanEfficiency: number;
+  /** π × aspect ratio × induced drag coefficient, by powers of the angle. */
+  ellipse: [number, number, number];
   strips: Strip[];
 }
 
@@ -37,6 +46,8 @@ interface Panel {
   control: Point;
   /** Tilt of the panel, so its normal is (0, -sin, cos). */
   tilt: number;
+  /** Angle of its surface to the wing, in radians. */
+  incidence: number;
 }
 
 interface WakeStrip {
@@ -208,6 +219,7 @@ export function solveLattice(
         ...sectionAt(surface, y),
         width: outer - inner,
         load: 0,
+        basic: 0,
       });
       wake.push({
         inner,
@@ -227,6 +239,7 @@ export function solveLattice(
           b: at(outer, (j + 0.25) / chordwise),
           control: at(y, (j + 0.75) / chordwise),
           tilt,
+          incidence: ((surface.incidenceDeg ?? 0) * Math.PI) / 180,
         });
     }
   }
@@ -241,56 +254,90 @@ export function solveLattice(
       );
     })
   );
+  const turned = panels.some(({ incidence }) => incidence !== 0);
+  const basicRows = turned ? rows.map((row) => row.slice()) : null;
   const strength = solve(
     rows,
     Float64Array.from(panels, ({ tilt }) => -Math.cos(tilt))
   );
+  const basicStrength =
+    basicRows &&
+    solve(
+      basicRows,
+      Float64Array.from(
+        panels,
+        ({ tilt, incidence }) => -Math.cos(tilt) * incidence
+      )
+    );
 
   let lift = 0;
+  let basicLift = 0;
   let moment = 0;
   const vortex = new Float64Array(strips.length);
+  const basicVortex = new Float64Array(strips.length);
   panels.forEach(({ strip, a, b }, index) => {
     const share = strength[index] * strips[strip].width;
     vortex[strip] += strength[index];
     lift += share;
     moment += (share * (a[0] + b[0])) / 2;
+    if (basicStrength) {
+      basicVortex[strip] += basicStrength[index];
+      basicLift += basicStrength[index] * strips[strip].width;
+    }
   });
   strips.forEach((strip, index) => {
     strip.load = 2 * vortex[index];
+    strip.basic = 2 * basicVortex[index];
   });
 
-  // Far behind, only the trailing vortices are left to push the air down.
-  let drag = 0;
-  strips.forEach((strip, index) => {
-    const { tilt } = wake[index];
-    let down = 0;
-    wake.forEach((other, at) => {
-      for (const [sign, edge, zEdge] of [
-        [1, other.outer, other.zOuter],
-        [-1, other.inner, other.zInner],
-      ])
-        for (const side of [1, -1]) {
-          const y = strip.y - side * edge;
-          const z = strip.z - zEdge;
-          const across = y * y + z * z;
-          if (across < 1e-14) continue;
-          const size = (side * sign * vortex[at]) / (2 * Math.PI * across);
-          down -= size * (y * Math.cos(tilt) + z * Math.sin(tilt));
-        }
+  /** Far behind, only the trailing vortices are left to push the air down. */
+  const downwash = (sheet: Float64Array) =>
+    strips.map((strip, index) => {
+      const { tilt } = wake[index];
+      let down = 0;
+      wake.forEach((other, at) => {
+        for (const [sign, edge, zEdge] of [
+          [1, other.outer, other.zOuter],
+          [-1, other.inner, other.zInner],
+        ])
+          for (const side of [1, -1]) {
+            const y = strip.y - side * edge;
+            const z = strip.z - zEdge;
+            const across = y * y + z * z;
+            if (across < 1e-14) continue;
+            const size = (side * sign * sheet[at]) / (2 * Math.PI * across);
+            down -= size * (y * Math.cos(tilt) + z * Math.sin(tilt));
+          }
+      });
+      return (down * strip.width) / Math.cos(tilt);
     });
-    drag += vortex[index] * down * (strip.width / Math.cos(tilt));
-  });
+  const dragOn = (sheet: Float64Array, down: number[]) =>
+    down.reduce((sum, n, index) => sum + sheet[index] * n, 0);
+  const down = downwash(vortex);
+  const basicDown = turned ? downwash(basicVortex) : down.map(() => 0);
 
   const liftSlope = (4 * lift) / liftingM2;
-  const inducedPerSquare = (2 * drag) / liftingM2;
+  const perDrag = (2 * Math.PI * spanM ** 2) / liftingM2 ** 2;
+  const ellipse: Lattice["ellipse"] = [
+    perDrag * dragOn(basicVortex, basicDown),
+    perDrag * (dragOn(vortex, basicDown) + dragOn(basicVortex, down)),
+    perDrag * dragOn(vortex, down),
+  ];
   return {
     liftSlope,
+    basicLift: (4 * basicLift) / liftingM2,
     neutralX: moment / lift,
-    spanEfficiency:
-      liftSlope ** 2 / (Math.PI * (spanM ** 2 / liftingM2) * inducedPerSquare),
+    spanEfficiency: liftSlope ** 2 / ellipse[2],
+    ellipse,
     strips,
   };
 }
+
+/** Angle of attack that gives a lift coefficient, in radians. */
+export const angleFor = (
+  { liftSlope, basicLift }: Lattice,
+  liftCoefficient: number
+): number => (liftCoefficient - basicLift) / liftSlope;
 
 export interface CruiseLoad {
   /** From the angle at which the wing makes no lift. */
@@ -301,6 +348,8 @@ export interface CruiseLoad {
   newtonsPerMetre: number[];
   /** Bending of one half of the wing about its root, by lift alone. */
   rootBendingNm: number;
+  /** Induced drag of an ellipse with this span over that of this aircraft. */
+  spanEfficiency: number;
 }
 
 /** The lattice at the angle that carries `weightN` at a lift coefficient. */
@@ -311,9 +360,10 @@ export function loadIn(
   liftCoefficient: number
 ): CruiseLoad {
   const pressure = weightN / (liftCoefficient * liftingM2);
-  const angle = liftCoefficient / lattice.liftSlope;
+  const angle = angleFor(lattice, liftCoefficient);
+  const [none, first, second] = lattice.ellipse;
   const newtonsPerMetre = lattice.strips.map(
-    ({ load }) => pressure * load * angle
+    ({ load, basic }) => pressure * (load * angle + basic)
   );
   return {
     angleDeg: (angle * 180) / Math.PI,
@@ -324,5 +374,7 @@ export function loadIn(
         surface === "wing" ? sum + newtonsPerMetre[index] * y * width : sum,
       0
     ),
+    spanEfficiency:
+      liftCoefficient ** 2 / (none + first * angle + second * angle ** 2),
   };
 }

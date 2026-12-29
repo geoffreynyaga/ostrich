@@ -10,6 +10,7 @@ import type { Body, Geometry, Surface } from "./designFields";
 import { meetsSkin, rootFace } from "./wingRoot";
 import {
   isWing,
+  incidenceRise,
   sectionLoop,
   SMOOTH_SECTION,
   surfaceThickness,
@@ -118,7 +119,12 @@ function surfaceFaces(
   detail: Detail
 ): Face[] {
   const { vertical } = surface;
-  const loop = sectionLoop(surface.airfoil, surfaceThickness(surface, thickness), detail.section);
+  const loop = sectionLoop(
+    surface.airfoil,
+    surfaceThickness(surface, thickness),
+    detail.section,
+    surface.incidenceDeg
+  );
   const tip = surface.stations[surface.stations.length - 1];
   // Tail surfaces run through the body. Only a wing stops at its skin.
   const from = isWing(surface) ? rootSide(surface, body, loop) : 0;
@@ -248,16 +254,18 @@ const ROOT_STEPS = 12;
 /** The edge of each half of a wing that stops at the body, from above. */
 export function wingHalves(wing: Surface, body: Body): Point[][] {
   const { stations } = wing;
-  const root = Array.from({ length: ROOT_STEPS + 1 }, (_, i) =>
-    meetsSkin(wing, body, [1 - i / ROOT_STEPS, 0])
-  );
+  const rise = (share: number) => incidenceRise(wing.incidenceDeg ?? 0, share);
+  const root = Array.from({ length: ROOT_STEPS + 1 }, (_, i) => {
+    const share = 1 - i / ROOT_STEPS;
+    return meetsSkin(wing, body, [share, rise(share)]);
+  });
   const outer = stations.filter(
     ({ y }) => y > Math.max(...root.map(([, out]) => out))
   );
   const right: Point[] = [
-    ...outer.map(({ x, y, z }): Point => [x, y, z]),
+    ...outer.map(({ x, y, z, chord }): Point => [x, y, z + rise(0) * chord]),
     ...outer
-      .map(({ x, y, z, chord }): Point => [x + chord, y, z])
+      .map(({ x, y, z, chord }): Point => [x + chord, y, z + rise(1) * chord])
       .reverse(),
     ...root,
   ];
@@ -278,14 +286,18 @@ export function outlinesOf({ wing, surfaces, body }: Geometry): Point[][] {
   );
   const through = parts
     .filter((part) => !split.includes(part))
-    .map(({ id, stations, vertical }) => {
+    .map(({ id, stations, vertical, incidenceDeg = 0 }) => {
       const { base, centre } = seatOf({ id, stations }, body);
       const at = (x: number, y: number, z: number, side: number): Point =>
         vertical ? [x, 0, base + y] : [x, side * y, centre + z];
       const edge = (side: number) => [
-        ...stations.map(({ x, y, z }) => at(x, y, z, side)),
+        ...stations.map(({ x, y, z, chord }) =>
+          at(x, y, z + incidenceRise(incidenceDeg, 0) * chord, side)
+        ),
         ...stations
-          .map(({ x, y, z, chord }) => at(x + chord, y, z, side))
+          .map(({ x, y, z, chord }) =>
+            at(x + chord, y, z + incidenceRise(incidenceDeg, 1) * chord, side)
+          )
           .reverse(),
       ];
       return vertical ? edge(1) : [...edge(1), ...edge(-1).reverse()];

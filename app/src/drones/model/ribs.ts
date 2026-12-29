@@ -458,7 +458,8 @@ function outlineAt(
   return sectionLoop(
     on.airfoil,
     surfaceThickness(on, thickness),
-    SMOOTH_SECTION
+    SMOOTH_SECTION,
+    on.incidenceDeg
   ).map(([along, up]): Point =>
     on.vertical
       ? [x + along * chord, up * chord, base + y]

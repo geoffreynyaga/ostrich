@@ -292,6 +292,8 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Front wing drop, m. Needed when layout is tandem. How far its root is below the rear wing root. A lower front wing keeps its wake off the rear wing.
         //   Source: Raymer, Aircraft Design, 6th ed., p. 853.
         // "frontWingDrop": "m",
+        // Front wing incidence, degrees (-10 or more, up to 10). Needed when layout is tandem. Angle of its chord to the rear wing's, positive nose up. More of it lifts the nose, so cruise needs less elevator.
+        // "frontWingIncidence": "degrees",
         // Fin height, m (above 0). Needed when layout is conventional, canard or tandem. From the top of the body to the tip.
         "finSpan": "0.586",
         // Fin root chord, m (above 0). Needed when layout is conventional, canard or tandem. At the base.

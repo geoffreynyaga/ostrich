@@ -23,7 +23,7 @@ import { LAYOUT } from "../model/layoutFields";
 import { seatOf } from "../model/mesh";
 import { problemWith } from "../model/requirements";
 import { CRUISE_SPEED } from "../model/sizingFields";
-import { solveLattice } from "../model/vortexLattice";
+import { angleFor, solveLattice } from "../model/vortexLattice";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 
@@ -177,7 +177,7 @@ export function useAerodynamicsSeed() {
     let initialAlphaDeg = 0;
     if (cruiseLeg && baseLattice && baseLattice.liftSlope > 0) {
       const trimAlpha =
-        (cruiseLeg.liftCoefficient / baseLattice.liftSlope) * (180 / Math.PI) +
+        angleFor(baseLattice, cruiseLeg.liftCoefficient) * (180 / Math.PI) +
         zeroLiftAlphaDeg;
       if (Number.isFinite(trimAlpha)) {
         initialAlphaDeg = Math.max(-6, Math.min(14, trimAlpha));

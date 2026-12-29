@@ -44,7 +44,8 @@ function depthOf(part: Surface, thickness: number): [number, number] {
   const heights = sectionLoop(
     part.airfoil,
     surfaceThickness(part, thickness),
-    SMOOTH_SECTION
+    SMOOTH_SECTION,
+    part.incidenceDeg
   ).map(([, z]) => z);
   return [Math.min(...heights), Math.max(...heights)];
 }

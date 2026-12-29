@@ -1,5 +1,11 @@
-import { calculatedLimits, cgRange, cgReading } from "../model/balanceLimits";
-import { boomChecks, suggestBooms } from "../model/boom";
+import { analyzeAerodynamicsLab } from "../../compute/aerodynamicsLab";
+import {
+  calculatedLimits,
+  cgRange,
+  cgReading,
+  surfacesOf,
+} from "../model/balanceLimits";
+import { boomChecks, boomEntries, suggestBooms } from "../model/boom";
 import { cadAssembly } from "../model/cad";
 import { controlAnalysis } from "../model/controls";
 import { controlSurfaces } from "../model/controlSurfaces";
@@ -20,13 +26,15 @@ import { evaluate } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
 import { rotorArms } from "../model/hover";
 import { LIFT_ID } from "../model/liftSystem";
+import { partFaces } from "../model/mesh";
 import { clashes } from "../model/packaging";
 import { ribSets, readRibs } from "../model/ribs";
 import { rotorWarnings } from "../model/rotorClearance";
+import { sparAxis } from "../model/spar";
 import { stallOrder } from "../model/stallOrder";
 import { confirmStarts, openStarts, startsOf } from "../model/starts";
 import { endLoad } from "../model/tube";
-import { solveLattice } from "../model/vortexLattice";
+import { loadIn, solveLattice } from "../model/vortexLattice";
 import { testStudy } from "./renderDrones";
 
 /** A confirmed tandem with every part where the app suggests it. */
@@ -68,7 +76,7 @@ const VTOL = {
 };
 
 /** Two flat, equal, rectangular wings, `gap` apart in height over the span. */
-const pair = (gap: number, spacing = "1") =>
+const pair = (gap: number, spacing = "1", incidence = "0") =>
   geometryOf(
     testStudy({
       layout: "tandem",
@@ -85,6 +93,7 @@ const pair = (gap: number, spacing = "1") =>
       frontWingSweep: "0",
       frontWingPosition: spacing,
       frontWingDrop: String(gap * 2),
+      frontWingIncidence: incidence,
     }).draft
   );
 
@@ -161,8 +170,7 @@ describe.each<[string, Record<string, string>]>([
     expect(order.frontFirst).toBe(true);
     const controls = controlAnalysis(draft);
     if (controls.status !== "ok") throw new Error(controls.message);
-    expect(controls.cruiseTrimDeflectionDeg).toBeGreaterThan(0);
-    expect(controls.trimWithinLimits).toBe(true);
+    expect(Math.abs(controls.cruiseTrimDeflectionDeg!)).toBeLessThan(4);
   });
 
   test("has no part that hits another", () => {
@@ -182,6 +190,87 @@ test("the rear wing stalls first once the balance point is far enough aft", () =
   expect(order(-0.5).frontFirst).toBe(true);
   expect(order(-0.3).frontFirst).toBe(false);
   expect(order(-0.95).rear).toBeCloseTo(0, 6);
+});
+
+describe("the incidence of the front wing", () => {
+  test("moves the elevator and not the neutral point", () => {
+    const { draft, geometry } = tandem();
+    const at = (incidence: string) => {
+      const analysis = controlAnalysis(
+        writeChoices(draft, { frontWingIncidence: incidence })
+      );
+      if (analysis.status !== "ok") throw new Error(analysis.message);
+      return analysis;
+    };
+    const [level, up] = [at("0"), at("4")];
+    expect(up.neutralPointMm).toBeCloseTo(level.neutralPointMm, 6);
+    expect(up.cruiseTrimDeflectionDeg!).toBeLessThan(
+      level.cruiseTrimDeflectionDeg! - 3
+    );
+    expect(frontWingOf(geometry)!.incidenceDeg).toBe(4);
+  });
+
+  test("shares the lift as the aerodynamics lattice does", () => {
+    const geometry = pair(0.05, "1", "4");
+    const lattice = solveLattice(geometry)!;
+    const { liftSlope, basicLift } = lattice;
+    const lab = analyzeAerodynamicsLab({
+      surfaces: surfacesOf(geometry, 0),
+      referenceAreaM2: geometry.liftingM2!,
+      referenceSpanM: geometry.spanM!,
+      referenceMacM: geometry.mac!.chord,
+      airspeedMps: 20,
+      altitudeM: 0,
+      alphaDeg: 0,
+      twistDeg: 0,
+      zeroLiftAlphaDeg: 0,
+      cgX: 0,
+      cgZ: 0,
+    }).baseline;
+    expect(basicLift / lab.cl).toBeCloseTo(1, 1);
+    expect(liftSlope / lab.liftSlopePerRad).toBeCloseTo(1, 1);
+    const load = loadIn(lattice, geometry.liftingM2!, 100, 0.5);
+    const lift = lattice.strips.reduce(
+      (sum, { width }, i) => sum + 2 * load.newtonsPerMetre[i] * width,
+      0
+    );
+    expect(lift).toBeCloseTo(100, 6);
+    expect(load.spanEfficiency).toBeLessThan(
+      loadIn(solveLattice(pair(0.05))!, geometry.liftingM2!, 100, 0.5)
+        .spanEfficiency
+    );
+  });
+
+  test("without any, the span efficiency does not depend on the lift", () => {
+    const lattice = solveLattice(pair(0.05))!;
+    for (const lift of [0.2, 0.9])
+      expect(loadIn(lattice, 0.8, 100, lift).spanEfficiency).toBeCloseTo(
+        lattice.spanEfficiency,
+        9
+      );
+  });
+
+  test("turns the drawn wing about its spar", () => {
+    const [level, up] = ["0", "6"].map((n) => pair(0.05, "1", n));
+    const front = (geometry: Geometry) => frontWingOf(geometry)!;
+    expect(sparAxis(front(up))).toEqual(sparAxis(front(level)));
+    const heights = (geometry: Geometry) => {
+      const { faces } = partFaces(geometry, 0.12).find(
+        ({ id }) => id === "frontWing"
+      )!;
+      const points = faces.flat();
+      const [nose, tail] = [Math.min, Math.max].map((pick) =>
+        pick(...points.map(([x]) => x))
+      );
+      const at = (x: number) =>
+        points.find(([other]) => Math.abs(other - x) < 1e-9)![2];
+      return at(nose) - at(tail);
+    };
+    expect(heights(up) - heights(level)).toBeCloseTo(
+      0.2 * Math.tan((6 * Math.PI) / 180),
+      6
+    );
+  });
 });
 
 describe("four lift rotors on a tandem", () => {
@@ -214,6 +303,7 @@ describe("four lift rotors on a tandem", () => {
       front
     );
     expect(check.passes).toBe(true);
+    expect(draft.choices).toMatchObject(boomEntries(tube));
     const [{ armM, betweenM }] = rotorArms(parts, wing, front);
     // Two supports and equal end loads: F a³ / 3EI + F a² L / 2EI.
     const ratio =

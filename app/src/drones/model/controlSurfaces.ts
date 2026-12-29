@@ -21,6 +21,7 @@ import { seatOf, type Point } from "./mesh";
 import { bodySide } from "./ribs";
 import {
   isWing,
+  incidenceRise,
   sectionLoop,
   SMOOTH_SECTION,
   surfaceThickness,
@@ -70,7 +71,8 @@ function surfaceOn(
   const at = (y: number): Point => {
     const { x, chord, z } = stationAt(on.stations, y);
     const aft = x + share * chord;
-    return on.vertical ? [aft, 0, base + y] : [aft, y, centre + z];
+    const rise = incidenceRise(on.incidenceDeg ?? 0, share) * chord;
+    return on.vertical ? [aft, 0, base + y] : [aft, y, centre + z + rise];
   };
   const inMm = (measure: (y: number) => number) =>
     ends.map((y) => measure(y) * MM_PER_M) as [number, number];
@@ -214,7 +216,8 @@ export function controlLines(
     const loop = sectionLoop(
       on.airfoil,
       surfaceThickness(on, thickness),
-      SMOOTH_SECTION
+      SMOOTH_SECTION,
+      on.incidenceDeg
     );
     const { base, centre } = seatOf(on, body);
     const [from, to] = hinge.map(([x]) => x);

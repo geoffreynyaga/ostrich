@@ -34,23 +34,39 @@ export const jointWidthMm = (
   2 * SOCKET_DEPTH * (sparMm || boomMm) +
   (mount === "between" ? boomMm + 2 * WALL_MM : 0);
 
-/** How far under the wing at `y` a boom hangs, from its axis, in metres. */
+/**
+ * How far under the middle of the wing chord at `y` a boom hangs, from its axis,
+ * in metres. `slope` is how much the boom rises for each metre aft.
+ */
 export function boomDrop(
   wing: Surface,
   thickness: number,
   y: number,
-  boomMm: number
+  boomMm: number,
+  slope = 0
 ): number {
   const { chord } = stationAt(wing.stations, y);
   const lowest = Math.min(
-    ...sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION).map(([, up]) => up)
+    ...sectionLoop(
+      wing.airfoil,
+      thickness,
+      SMOOTH_SECTION,
+      wing.incidenceDeg
+    ).map(
+      ([along, up]) => up - slope * (along - 0.5)
+    )
   );
   return -lowest * chord + (PAD_MM + boomMm / 2) / MM_PER_M;
 }
 
 /** Depth of the wing where the rear tube or peg is, over the chord. */
 export function rearDepth(wing: Surface, thickness: number) {
-  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const loop = sectionLoop(
+    wing.airfoil,
+    thickness,
+    SMOOTH_SECTION,
+    wing.incidenceDeg
+  );
   const tail = loop.findIndex(([x]) => x === 1);
   const at = loop.slice(0, tail + 1).findIndex(([x]) => x >= REAR_SHARE);
   const [top, bottom] = [loop[at][1], loop[loop.length - at][1]];

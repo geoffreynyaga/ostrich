@@ -113,7 +113,7 @@ export const surfacesOf = (
     role: roleOf(surface, wing!),
     ...latticeShape(surface.stations),
     rootZ: seatOf(surface, body).centre + surface.stations[0].z,
-    incidenceDeg: 0,
+    incidenceDeg: surface.incidenceDeg ?? 0,
     twistDeg: 0,
     zeroLiftAlphaDeg:
       surface !== wing && isWing(surface) ? zeroLiftAlphaDeg : 0,

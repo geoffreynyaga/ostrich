@@ -126,7 +126,7 @@ const ROWS: Record<
   },
   angle: {
     label: "Angle in cruise",
-    body: "Angle of attack that carries the weight at the first cruise leg. It is measured from the line between the leading and trailing edges of the wing. A cambered airfoil lifts at zero angle, so it needs less.",
+    body: "Angle of attack that carries the weight at the first cruise leg. It is measured from the line between the leading and trailing edges of the wing. A cambered airfoil lifts at zero angle, so it needs less. On a tandem, the lift from the incidence of the front wing is taken off first.",
     formula: "Lift coefficient ÷ lift slope + zero-lift angle of the airfoil",
     cite: METHOD,
   },
@@ -155,7 +155,7 @@ export function CruiseLift({
   const rows: [keyof typeof ROWS, string | null][] = [
     ["neutral", `${toText(lattice.neutralX * 1000, 0)} mm`],
     ["margin", margin === null ? null : `${toText(margin * 100, 1)}%`],
-    ["efficiency", toText(lattice.spanEfficiency, 3)],
+    ["efficiency", toText((load ?? lattice).spanEfficiency, 3)],
     ["angle", angleDeg === null ? null : `${toText(angleDeg, 1)}°`],
     ["bending", load && `${toText(load.rootBendingNm, 1)} N·m`],
     ...(stall

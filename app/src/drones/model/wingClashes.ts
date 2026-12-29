@@ -64,7 +64,12 @@ function clashesIn(draft: Draft, geometry: Geometry, parts: Part[]) {
   const spar = readSpar(draft);
   const spars =
     spar.status === "ok" ? sparTubes(geometry, parts, spar.tube.outerMm) : [];
-  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const loop = sectionLoop(
+    wing.airfoil,
+    thickness,
+    SMOOTH_SECTION,
+    wing.incidenceDeg
+  );
   const tail = loop.findIndex(([x]) => x === 1);
   const upper = loop.slice(0, tail + 1);
   const lower = [loop[0], ...loop.slice(tail).reverse()];

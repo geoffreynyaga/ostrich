@@ -16,7 +16,14 @@ import {
 } from "./altitudeFields";
 import { COMMERCIAL_AIRCRAFT } from "./commercialAircraft";
 import { BODY_SECTIONS } from "./bodySections";
-import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boom";
+import {
+  BOOM_FIELDS,
+  BOOM_MATERIAL,
+  BOOM_OUTER,
+  BOOM_WALL,
+  boomEntries,
+  suggestBooms,
+} from "./boom";
 import {
   asksOutline,
   BODY,
@@ -26,6 +33,7 @@ import {
   FIN,
   FOREPLANE,
   FRONT_WING,
+  frontWingOf,
   geometryOf,
   hasBody,
   hasBreak,
@@ -55,7 +63,8 @@ import {
   isPetrol,
   selectedEngine,
 } from "./engine";
-import { evaluate, LAUNCH_MARGIN } from "./evaluate";
+import { equipment } from "./equipment";
+import { evaluate, LAUNCH_MARGIN, type Evaluation } from "./evaluate";
 import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
 import {
   readChoice,
@@ -770,6 +779,9 @@ function startBodyAndTail(
 /** Where a tandem of equal wings balances, behind the front wing as a share of their spacing. */
 const TANDEM_BALANCE = 0.4;
 
+/** Degrees that leave the elevator nearly level in cruise at that balance point. */
+const TANDEM_INCIDENCE = 4;
+
 /** The front wing, body and fin of a tandem. The front wing copies the rear one. */
 function startFrontWing(
   fill: Filler,
@@ -817,6 +829,11 @@ function startFrontWing(
     threeFigures(height / 4),
     `A quarter of the body height. The front wing goes low and the rear one high, ${RAYMER} p. 853`
   );
+  fill.put(
+    FRONT_WING.incidence,
+    TANDEM_INCIDENCE,
+    `Trims cruise with little elevator when the balance point is ${toText(100 * TANDEM_BALANCE, 0)}% of the way from the front wing to the rear one`
+  );
 }
 
 function startWingJoints(fill: Filler) {
@@ -843,6 +860,37 @@ function startWingJoints(fill: Filler) {
   if (tandem)
     mountBasis = "The boom is too thick to run through the two short chords";
   fill.choose(BOOM_MOUNT, whole || tandem ? "under" : "between", mountBasis);
+}
+
+/**
+ * The booms of a tandem bend between the wings as well as past them, so their
+ * tube follows from where the motors stand and not from a published drone.
+ */
+function startTandemBooms(fill: Filler, entered: Draft, result: Evaluation) {
+  if (!isTandem(fill.draft) || !hasLiftRotors(fill.draft)) return;
+  const geometry = geometryOf(fill.draft);
+  const parts = equipment(fill.draft, geometry, result).map((part) => ({
+    ...part,
+    provisional: false,
+  }));
+  const [best] = suggestBooms(
+    parts,
+    geometry.wing,
+    geometry.thickness,
+    frontWingOf(geometry)
+  );
+  if (!best) return;
+  const entries: Record<string, string> = boomEntries(best.tube);
+  for (const field of BOOM_FIELDS) {
+    const value = entries[field.id];
+    fill.starts.push({
+      field,
+      value,
+      basis: "Lightest tube on sale that holds these motors within the limits",
+    });
+    if (entered.choices[field.id] === undefined)
+      fill.draft = writeChoices(fill.draft, { [field.id]: value });
+  }
 }
 
 function startLandingGear(fill: Filler) {
@@ -999,6 +1047,7 @@ export function startsOf(draft: Draft): Starts {
       massKg = result.loadedKg;
       if (change < MASS_TOLERANCE) {
         solved = true;
+        startTandemBooms(shape, draft, result);
         break;
       }
       missionStatus = "not-converged";

@@ -1,6 +1,6 @@
 import { frontWingOf, type Geometry, type Surface } from "./designFields";
 import { meanChord, sideArea } from "./geometry";
-import type { Lattice } from "./vortexLattice";
+import { angleFor, type Lattice } from "./vortexLattice";
 
 export interface StallOrder {
   /** Highest section lift coefficient on each wing when the aircraft stalls. */
@@ -15,9 +15,18 @@ const quarterX = ({ stations }: Surface) => {
   return x + chord / 4;
 };
 
-/** Highest section lift on a wing over its mean, from the lift along its span. */
-function peakOf(wing: Surface, { strips }: Lattice): number {
-  const own = strips.filter(({ surface }) => surface === wing.id);
+/**
+ * Highest section lift on a wing over its mean, from the lift along its span
+ * when the whole aircraft makes `maxLift`.
+ */
+function peakOf(wing: Surface, lattice: Lattice, maxLift: number): number {
+  const angle = angleFor(lattice, maxLift);
+  const own = lattice.strips
+    .filter(({ surface }) => surface === wing.id)
+    .map(({ load, basic, ...strip }) => ({
+      ...strip,
+      load: load * angle + basic,
+    }));
   const lift = own.reduce((sum, { load, width }) => sum + load * width, 0);
   const area = own.reduce((sum, { chord, width }) => sum + chord * width, 0);
   return Math.max(...own.map(({ load, chord }) => load / chord)) / (lift / area);
@@ -50,7 +59,7 @@ export function stallOrder(
   const whole = maxLift * liftingM2;
   const onFront = (whole * (quarterX(wing) - cgX) - moment) / spacing;
   const peak = (on: Surface, lift: number) =>
-    (lift / areaOf(on)) * peakOf(on, lattice);
+    (lift / areaOf(on)) * peakOf(on, lattice, maxLift);
   const highest = {
     front: peak(front, onFront),
     rear: peak(wing, whole - onFront),

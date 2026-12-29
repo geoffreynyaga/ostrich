@@ -49,7 +49,11 @@ import {
   ribsKg,
 } from "./ribs";
 import { lengthOf, readSpar, sparLine, sparRoom } from "./spar";
-import { sectionHeights, surfaceThickness } from "./section";
+import {
+  incidenceRise,
+  sectionHeights,
+  surfaceThickness,
+} from "./section";
 import type { Draft } from "./study";
 import { MM_PER_M, tubeKg } from "./tube";
 import { solveLattice } from "./vortexLattice";
@@ -230,12 +234,14 @@ function horizontalSurfaceExport(
   const [root] = surface.stations;
   const rootZMm = (seatOf(surface, body).centre + root.z) * MM_PER_M;
   const thickness = surfaceThickness(surface, wingThickness);
+  const incidenceDeg = surface.incidenceDeg ?? 0;
+  const edgeRiseMm = incidenceRise(incidenceDeg, 0) * root.chord * MM_PER_M;
   return {
-    rootLeadingEdgeMm: [root.x * MM_PER_M, 0, rootZMm] as Point,
+    rootLeadingEdgeMm: [root.x * MM_PER_M, 0, rootZMm + edgeRiseMm] as Point,
     rootZMm,
     thicknessShare: thickness,
     thicknessMm: thickness * root.chord * MM_PER_M,
-    incidenceDeg: 0,
+    incidenceDeg,
     twistDeg: 0,
     dihedralDeg: panelTiltsDeg(surface.stations)[0],
     tipShape: "flat" as const,
@@ -392,7 +398,7 @@ function boomThroughWing(
   const [minX, maxX] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
   if (maxX <= le || minX >= le + chord) return false;
   const z = boomZAt(from, to, le + chord / 2);
-  const heightsAt = sectionHeights(wing.airfoil, thickness);
+  const heightsAt = sectionHeights(wing.airfoil, thickness, wing.incidenceDeg);
   const sample = (at: number) => heightsAt(at);
   const [bottom, top] = [0.25, 0.35, 0.5].reduce(
     ([lo, hi], at) => {

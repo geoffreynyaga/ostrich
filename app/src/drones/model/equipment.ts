@@ -53,6 +53,8 @@ import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
 import { boomDrop, jointWidthMm, tubesBeside } from "./wingTubes";
 export { motorCount } from "./powerSystem";
 
+const BOOM_ROUNDS = 8;
+
 /** Payload of a tandem behind its front wing, as a share of the wing spacing. */
 const TANDEM_PAYLOAD = 0.33;
 
@@ -852,19 +854,24 @@ export function equipment(
       Math.abs(rearward[0] + rearward[1] - forward[0] - forward[1]) / 4;
     /** Height of a boom at `x`, on the straight line past each wing it meets. */
     const boomHeight = (y: number, x: number) => {
-      const [rear, front = rear] = [wing, frontWing].flatMap((on) => {
-        if (!on) return [];
+      const passing = (on: Surface, slope: number) => {
         const tip = on.stations[on.stations.length - 1].y;
         const at = stationAt(on.stations, Math.min(tip, y));
         const drop =
           mounted === "under" && geometry.thickness
-            ? boomDrop(on, geometry.thickness, y, boomMm ?? 0)
+            ? boomDrop(on, geometry.thickness, y, boomMm ?? 0, slope)
             : 0;
-        return [{ x: at.x + at.chord / 2, z: at.z - drop }];
-      });
-      return front === rear
-        ? rear.z
-        : rear.z + ((x - rear.x) * (front.z - rear.z)) / (front.x - rear.x);
+        return { x: at.x + at.chord / 2, z: at.z - drop };
+      };
+      if (!frontWing) return passing(wing, 0).z;
+      // The room below each wing depends on the slope, so the two settle together.
+      let slope = 0;
+      for (let round = 0; round < BOOM_ROUNDS; round++) {
+        const [rear, front] = [wing, frontWing].map((on) => passing(on, slope));
+        slope = (rear.z - front.z) / (rear.x - front.x);
+      }
+      const rear = passing(wing, slope);
+      return rear.z + (x - rear.x) * slope;
     };
     const carried = {
       boomMm,

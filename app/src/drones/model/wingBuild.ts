@@ -286,7 +286,12 @@ function sliceFaces(
   span: [number, number],
   side: 1 | -1
 ): Face[] {
-  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const loop = sectionLoop(
+    wing.airfoil,
+    thickness,
+    SMOOTH_SECTION,
+    wing.incidenceDeg
+  );
   const [inner, outer] = span.map((y) =>
     loop.map((on) => onSide(wingPoint(wing, on, y), side))
   );
@@ -305,7 +310,12 @@ function saddleFaces(
   thickness: number,
   { side, y, boomMm, boom: [front, rear] }: Joint
 ): Face[] | null {
-  const loop = sectionLoop(wing.airfoil, thickness, SMOOTH_SECTION);
+  const loop = sectionLoop(
+    wing.airfoil,
+    thickness,
+    SMOOTH_SECTION,
+    wing.incidenceDeg
+  );
   const tail = loop.findIndex(([x]) => x === 1);
   const lower = [loop[0], ...loop.slice(tail).reverse()];
   const radius = boomMm / 2 / MM_PER_M;
