@@ -35,6 +35,7 @@ import {
 import { AIRFRAMES } from "../model/referenceAirframes";
 import { fieldsOf, problemWith } from "../model/requirements";
 import { RIB_MATERIALS, ribPlan } from "../model/ribs";
+import { rotorWarnings } from "../model/rotorClearance";
 import { confirmStarts, openStarts, startsOf } from "../model/starts";
 import { createStudy, type Draft } from "../model/study";
 import { onBooms } from "../model/tail";
@@ -326,6 +327,11 @@ test("leaning tails stand apart in every drawing and calculation", () => {
   expect(names).toEqual(
     expect.arrayContaining(["Leaning tail, left", "Leaning tail, right"])
   );
+});
+
+test("leaning tails start clear of the rear lift rotors", () => {
+  const { draft, geometry, parts } = builtWith({ ...VTOL, tail: "leaning" });
+  expect(rotorWarnings(geometry, parts, draft)).toEqual([]);
 });
 
 test("the gap has to leave room for two tails", () => {

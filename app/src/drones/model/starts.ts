@@ -898,6 +898,7 @@ function startBoomTail(
 ) {
   const { draft } = fill;
   const vee = isVee(draft);
+  const leaning = tailOf(draft) === "leaning";
   const reading = (field: NumberField) => {
     const entry = readNumber(draft, field);
     return entry.status === "ok" ? entry.value : 0;
@@ -941,7 +942,10 @@ function startBoomTail(
   // The tail stands behind the rear rotors, which turn behind the wing.
   let arm = usualArm;
   for (let round = 0; lift && round < 20; round += 1) {
-    const { spacing, chord } = sizeAt(arm);
+    const { spacing, chord: joined } = sizeAt(arm);
+    const chord = leaning
+      ? Math.sqrt(veeOf(wing, arm).total / 2 / LEANING_ASPECT)
+      : joined;
     const edges = [-radius, radius].map((out) => {
       const at = stationAt(
         stations,
@@ -965,7 +969,7 @@ function startBoomTail(
     chord * MOST_TAIL_ASPECT <= spacing &&
     `Tail aspect ratio ${MOST_TAIL_ASPECT}, the highest in ${RAYMER} Table 4.3`;
   let base: number;
-  if (tailOf(draft) === "leaning") {
+  if (leaning) {
     const { total, slope } = veeOf(wing, arm);
     const length = Math.sqrt((LEANING_ASPECT * total) / 2);
     const gap = fill.put(
