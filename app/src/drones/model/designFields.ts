@@ -96,14 +96,14 @@ export const SWEEP = number(
   "Leading-edge sweep",
   "°",
   angle,
-  "Angle of the leading edge behind a line straight out from the side. Negative sweeps forward. With a break, this is the inner panel."
+  "Angle of the leading edge behind a line straight out from the side. Negative sweeps forward. With a break, this is the first panel."
 );
 export const DIHEDRAL = number(
   "dihedral",
   "Dihedral",
   "°",
   angle,
-  "Upward tilt of each half from level. Negative droops the tips. With a break, this is the inner panel.",
+  "Upward tilt of each half from level. Negative droops the tips. With a break, this is the first panel.",
   {
     typical:
       "Unswept: 5 to 7 for a low wing, 0 to 2 for a high one. Swept: 3 to 7 low, -5 to -2 high",
@@ -121,51 +121,117 @@ export const THICKNESS = number(
   "Greatest thickness of the wing airfoil as a share of its chord. The wing airfoil is made thicker or thinner to match and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness)."
 );
 
+const PANEL_COUNTS = [
+  { value: "straight", label: "One panel a side", note: "Root to tip" },
+  { value: "cranked", label: "Two panels a side", note: "With a break" },
+  { value: "three", label: "Three panels a side", note: "With two breaks" },
+  { value: "four", label: "Four panels a side", note: "With three breaks" },
+];
 export const OUTLINE: ChoiceField = {
   id: "outline",
   kind: "choice",
   label: "Wing outline",
   step: "design",
-  hint: "A break lets the inner and outer parts of each half taper and sweep differently.",
-  options: [
-    { value: "straight", label: "One panel a side", note: "Root to tip" },
-    { value: "cranked", label: "Two panels a side", note: "With a break" },
-  ],
+  hint: "Each panel of a half has a taper, sweep and dihedral of its own. A break is where one panel meets the next.",
+  options: PANEL_COUNTS,
 };
-export const BREAK_SHARE = number(
-  "breakShare",
-  "Break position",
-  "%",
-  z
-    .number()
-    .positive("Enter a share above zero.")
-    .lt(100, "The break must lie inside the tip."),
-  "Where the inner panel ends, as a share of the half-span. On a blended wing body this is the edge of the centre body."
-);
-export const BREAK_CHORD = number(
-  "breakChord",
-  "Break chord",
-  "m",
-  size,
-  "Wing depth at the break."
-);
-export const OUTER_SWEEP = number(
-  "outerSweep",
-  "Outer sweep",
-  "°",
-  angle,
-  "Leading-edge sweep from the break to the tip."
-);
-export const OUTER_DIHEDRAL: NumberField = {
-  ...number(
-    "outerDihedral",
-    "Outer dihedral",
+/** A blended wing body always has a break, at the edge of its centre body. */
+export const BLENDED_OUTLINE: ChoiceField = {
+  ...OUTLINE,
+  id: "blendedOutline",
+  hint: "The first panel is the centre body. Each panel has a taper, sweep and dihedral of its own.",
+  options: PANEL_COUNTS.slice(1),
+  fallback: "cranked",
+};
+
+/** The entries for one break in the wing and the panel outside it. */
+export interface WingBreak {
+  share: NumberField;
+  chord: NumberField;
+  sweep: NumberField;
+  dihedral: NumberField;
+}
+
+const wingBreak = (
+  ids: Record<keyof WingBreak, string>,
+  name: string,
+  panel: string,
+  shareHint: string
+): WingBreak => ({
+  share: number(
+    ids.share,
+    `${name} position`,
+    "%",
+    z
+      .number()
+      .positive("Enter a share above zero.")
+      .lt(100, "The break must lie inside the tip."),
+    shareHint
+  ),
+  chord: number(
+    ids.chord,
+    `${name} chord`,
+    "m",
+    size,
+    "Wing depth at the break."
+  ),
+  sweep: number(
+    ids.sweep,
+    `${panel} sweep`,
     "°",
     angle,
-    "Upward tilt from level of the panel from the break to the tip. Leave it blank to keep the angle of the inner panel. A different angle bends the spar at the break, so the two parts need an angled joiner there."
+    "Leading-edge sweep from this break to the next one, or to the tip."
   ),
-  optional: true,
-};
+  dihedral: {
+    ...number(
+      ids.dihedral,
+      `${panel} dihedral`,
+      "°",
+      angle,
+      "Upward tilt from level of the panel outside this break. Leave it blank to keep the angle of the panel inside it. A different angle bends the spar at the break, so the two parts need an angled joiner there."
+    ),
+    optional: true,
+  },
+});
+
+/** Every break a wing can have, from the body outwards. */
+export const WING_BREAKS: WingBreak[] = [
+  wingBreak(
+    {
+      share: "breakShare",
+      chord: "breakChord",
+      sweep: "outerSweep",
+      dihedral: "outerDihedral",
+    },
+    "Break",
+    "Second panel",
+    "Where the inner panel ends, as a share of the half-span. On a blended wing body this is the edge of the centre body."
+  ),
+  ...[
+    ["Second break", "Third panel"],
+    ["Third break", "Fourth panel"],
+  ].map(([name, panel], index) =>
+    wingBreak(
+      {
+        share: `break${index + 2}Share`,
+        chord: `break${index + 2}Chord`,
+        sweep: `panel${index + 3}Sweep`,
+        dihedral: `panel${index + 3}Dihedral`,
+      },
+      name,
+      panel,
+      "Where this break is, as a share of the half-span. It must be farther out than the break before it."
+    )
+  ),
+];
+export const [
+  {
+    share: BREAK_SHARE,
+    chord: BREAK_CHORD,
+    sweep: OUTER_SWEEP,
+    dihedral: OUTER_DIHEDRAL,
+  },
+] = WING_BREAKS;
 
 const bodyNumber = (...entry: Parameters<typeof number>): NumberField => ({
   ...number(...entry),
@@ -369,12 +435,36 @@ export const hasBody = (draft: Draft) => extraSurfaces(draft).length > 0;
 export const hasSections = (draft: Draft): boolean =>
   hasBody(draft) && readChoice(draft, BODY_SHAPE) === "sections";
 
-/** A blended wing body always has a break, at the edge of its centre body. */
-export const asksOutline = (draft: Draft): boolean =>
-  readChoice(draft, LAYOUT) !== "bwb";
+export const outlineField = (draft: Draft): ChoiceField =>
+  readChoice(draft, LAYOUT) === "bwb" ? BLENDED_OUTLINE : OUTLINE;
 
-export const hasBreak = (draft: Draft): boolean =>
-  !asksOutline(draft) || readChoice(draft, OUTLINE) === "cranked";
+/** The breaks the chosen outline has, from the body outwards. */
+export function breaksOf(draft: Draft): WingBreak[] {
+  const outline = readChoice(draft, outlineField(draft));
+  return WING_BREAKS.slice(
+    0,
+    Math.max(
+      0,
+      PANEL_COUNTS.findIndex(({ value }) => value === outline)
+    )
+  );
+}
+
+/** What is wrong with the order of the breaks, or null. */
+export function breakConflict(draft: Draft): string | null {
+  const shares = breaksOf(draft).map(({ share }) => readNumber(draft, share));
+  const wrong = shares.some((share, index) => {
+    const before = shares[index - 1];
+    return (
+      share.status === "ok" &&
+      before?.status === "ok" &&
+      share.value <= before.value
+    );
+  });
+  return wrong
+    ? "Each wing break must be farther out than the one before it. Change the break positions."
+    : null;
+}
 
 export interface FieldGroup {
   title: string;
@@ -383,19 +473,20 @@ export interface FieldGroup {
 
 /** The dimensions the chosen layout needs, grouped by part. */
 export function designGroups(draft: Draft): FieldGroup[] {
+  const breaks = breaksOf(draft);
   const groups: FieldGroup[] = [
     {
       title: "Wing",
       fields: [
-        ...(asksOutline(draft) ? [OUTLINE] : []),
+        outlineField(draft),
         SPAN,
         ROOT_CHORD,
-        ...(hasBreak(draft) ? [BREAK_SHARE, BREAK_CHORD] : []),
+        ...breaks.flatMap(({ share, chord }) => [share, chord]),
         TIP_CHORD,
         SWEEP,
-        ...(hasBreak(draft) ? [OUTER_SWEEP] : []),
+        ...breaks.map(({ sweep }) => sweep),
         DIHEDRAL,
-        ...(hasBreak(draft) ? [OUTER_DIHEDRAL] : []),
+        ...breaks.map(({ dihedral }) => dihedral),
         THICKNESS,
       ],
     },
@@ -658,21 +749,29 @@ export function geometryOf(draft: Draft): Geometry {
   };
 
   const dihedral = read(DIHEDRAL);
-  const outerReading = readNumber(draft, OUTER_DIHEDRAL);
-  const outerDihedral =
-    !hasBreak(draft) || outerReading.status === "missing"
-      ? dihedral
-      : read(OUTER_DIHEDRAL);
-  const outlineKnown = !asksOutline(draft) || readChoice(draft, OUTLINE);
+  const breaks = breaksOf(draft);
+  /** One for each panel. A blank one keeps the angle of the panel inside it. */
+  const dihedrals = [dihedral];
+  for (const field of breaks.map((entry) => entry.dihedral))
+    dihedrals.push(
+      readNumber(draft, field).status === "missing"
+        ? dihedrals[dihedrals.length - 1]
+        : read(field)
+    );
   const basic = all(SPAN, ROOT_CHORD, TIP_CHORD, SWEEP);
-  const inner = hasBreak(draft)
-    ? all(BREAK_SHARE, BREAK_CHORD, OUTER_SWEEP)
-    : [];
+  const shares = all(...breaks.map(({ share }) => share));
+  const chords = all(...breaks.map(({ chord }) => chord));
+  const sweeps = all(...breaks.map(({ sweep }) => sweep));
   let wing: Surface | null = null;
-  if (outlineKnown && basic && inner) {
+  if (
+    readChoice(draft, outlineField(draft)) &&
+    basic &&
+    shares &&
+    chords &&
+    sweeps &&
+    !breakConflict(draft)
+  ) {
     const [span, root, tip, sweep] = basic;
-    const [share, chord, outerSweep] = inner;
-    const tipY = span / 2;
     wing = {
       id: "wing",
       label: "Wing",
@@ -680,29 +779,12 @@ export function geometryOf(draft: Draft): Geometry {
       airfoil: wingAirfoil(draft),
       stations: stationsOf(
         { x: 0, chord: root },
-        inner.length
-          ? [
-              {
-                y: (tipY * share) / 100,
-                chord,
-                sweepDeg: sweep,
-                dihedralDeg: dihedral ?? 0,
-              },
-              {
-                y: tipY,
-                chord: tip,
-                sweepDeg: outerSweep,
-                dihedralDeg: outerDihedral ?? dihedral ?? 0,
-              },
-            ]
-          : [
-              {
-                y: tipY,
-                chord: tip,
-                sweepDeg: sweep,
-                dihedralDeg: dihedral ?? 0,
-              },
-            ]
+        [...shares, 100].map((share, index) => ({
+          y: ((span / 2) * share) / 100,
+          chord: [...chords, tip][index],
+          sweepDeg: [sweep, ...sweeps][index],
+          dihedralDeg: dihedrals[index] ?? dihedral ?? 0,
+        }))
       ),
     };
   }
@@ -771,8 +853,7 @@ export function geometryOf(draft: Draft): Geometry {
   if (
     readChoice(draft, LAYOUT) &&
     wing &&
-    dihedral !== null &&
-    outerDihedral !== null &&
+    dihedrals.every((angleDeg) => angleDeg !== null) &&
     thickness !== null &&
     (boomed ? booms?.outerMm : surfaces.length === wanted.length) &&
     (body || !hasBody(draft))

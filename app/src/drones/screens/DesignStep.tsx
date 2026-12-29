@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { designGroups, geometryOf } from "../model/designFields";
+import { breakConflict, designGroups, geometryOf } from "../model/designFields";
 import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
@@ -57,7 +57,8 @@ export function DesignStep() {
 
   let figure = (
     <Unavailable>
-      Enter the wing outline, span, chords and sweep to draw the aircraft.
+      {breakConflict(draft) ??
+        "Enter the wing outline, span, chords and sweep to draw the aircraft."}
     </Unavailable>
   );
   if (!chosen)

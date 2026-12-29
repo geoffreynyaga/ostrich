@@ -23,7 +23,7 @@ import {
 import { sectionsInvalid, sectionsProblem } from "./bodySections";
 import { configurationConflicts, type Conflict } from "./components";
 import { AIRFOIL, airfoilProblem, selectedAirfoil } from "./airfoil";
-import { designFields, hasBody } from "./designFields";
+import { breakConflict, designFields, hasBody } from "./designFields";
 import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
@@ -137,8 +137,10 @@ export function requirementsOf(draft: Draft): Requirement[] {
 export function missionConflicts(draft: Draft): Conflict[] {
   const at = (step: string, messages: string[]) =>
     messages.map((message) => ({ step, message }));
+  const breaks = breakConflict(draft);
   return [
     ...configurationConflicts(draft),
+    ...at("design", breaks ? [breaks] : []),
     ...at("altitude", altitudeProfile(draft).conflicts),
     ...at("time", timeRequirement(draft).conflicts),
     ...at("payload", payloadPlan(draft).conflicts),

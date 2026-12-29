@@ -1,19 +1,18 @@
 import { BODY_SECTIONS } from "./bodySections";
 import {
   BODY_SHAPE,
-  BREAK_CHORD,
-  BREAK_SHARE,
+  BLENDED_OUTLINE,
   DIHEDRAL,
-  OUTER_DIHEDRAL,
   OUTLINE,
   ROOT_CHORD,
   SPAN,
   THICKNESS,
   TIP_CHORD,
+  WING_BREAKS,
+  breaksOf,
   designFields,
   designGroups,
   geometryOf,
-  hasBreak,
 } from "./designFields";
 import { axisKeys } from "./equipment";
 import { clearChoice, isLocked, readNumber, toText } from "./fields";
@@ -29,12 +28,12 @@ const positionsIn = (draft: Draft) =>
 
 /** Design choices that keep their style when the airframe is resized to the mission. */
 const KEPT_STYLE = new Set<string>([
-  BREAK_SHARE.id,
+  ...WING_BREAKS.flatMap(({ share, dihedral }) => [share.id, dihedral.id]),
   BODY_SHAPE.id,
   BODY_SECTIONS.id,
   OUTLINE.id,
+  BLENDED_OUTLINE.id,
   DIHEDRAL.id,
-  OUTER_DIHEDRAL.id,
   THICKNESS.id,
 ]);
 
@@ -84,7 +83,7 @@ export function resizeToMission(draft: Draft, referenceStarts?: Starts): Draft {
 const wingLengths = (draft: Draft) => [
   SPAN,
   ROOT_CHORD,
-  ...(hasBreak(draft) ? [BREAK_CHORD] : []),
+  ...breaksOf(draft).map(({ chord }) => chord),
   TIP_CHORD,
 ];
 

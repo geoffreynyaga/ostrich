@@ -97,12 +97,13 @@ export interface WingTube {
 
 const HALVES = [-1, 1] as const;
 
-/** By how many pieces a boom and a change of dihedral cut the spar into. */
-const PIECE_NAMES = [
-  ["Wing spar"],
-  ["Inner wing spar", "Outer wing spar"],
-  ["Inner wing spar", "Middle wing spar", "Outer wing spar"],
-];
+/** Name of one of the pieces a boom and changes of dihedral cut the spar into. */
+function pieceName(index: number, count: number): string {
+  if (count === 1) return "Wing spar";
+  if (index === 0) return "Inner wing spar";
+  if (index === count - 1) return "Outer wing spar";
+  return count === 3 ? "Middle wing spar" : `Middle wing spar ${index}`;
+}
 
 /** The spar of each wing, in the pieces it is cut into. */
 export function sparTubes(
@@ -134,7 +135,7 @@ export function sparTubes(
       line.slice(1).map((to, i): [Point, Point] => [line[i], to])
     );
     return pieces.map(([a, b], i) => ({
-      name: `${PIECE_NAMES[pieces.length - 1][i]}, ${sideName(side)}`,
+      name: `${pieceName(i, pieces.length)}, ${sideName(side)}`,
       from: onSide(a, side),
       to: onSide(b, side),
       outerMm,

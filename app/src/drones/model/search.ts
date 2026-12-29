@@ -2,9 +2,9 @@ import { cruiseSection, type CruiseSection } from "../../compute/cruiseSection";
 import { airfoilSection } from "../../domain/airfoil";
 import { AIRFOIL_KEY, selectedAirfoil, wingReynolds } from "./airfoil";
 import {
-  BREAK_CHORD,
+  breakConflict,
+  breaksOf,
   geometryOf,
-  hasBreak,
   ROOT_CHORD,
   TAILPLANE,
   THICKNESS,
@@ -262,11 +262,12 @@ export function tryPoint(
   const next = heldFor(draft, choices);
   const chords = [
     ROOT_CHORD,
-    ...(hasBreak(draft) ? [BREAK_CHORD] : []),
+    ...breaksOf(draft).map(({ chord }) => chord),
     TIP_CHORD,
   ].map(({ id }) => Number(next.choices[id]));
   if (chords.some((chord, at) => at > 0 && chord > chords[at - 1]))
     return refuse("Wing widens towards the tip");
+  if (breakConflict(next)) return refuse("Wing breaks out of order");
   if (reference.tail) {
     const volume = tailVolume(geometryOf(next));
     // Compared to the precision of the typed entries.
