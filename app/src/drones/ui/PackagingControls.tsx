@@ -89,6 +89,7 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
   const fixed =
     payload ||
     part.kind === "lift" ||
+    part.kind === "gear" ||
     (selectedHardware(draft) &&
       ["motor", "esc", "battery"].includes(part.kind)) ||
     (part.kind === "battery" && selectedLiftBattery(draft));
@@ -187,7 +188,10 @@ export function BalanceLimits({
   const {
     study: { draft, id },
   } = useStudy();
-  const range = useMemo(() => cgRange(draft, geometry), [draft, geometry]);
+  const range = useMemo(
+    () => cgRange(draft, geometry, loads[0]),
+    [draft, geometry, loads]
+  );
   const { calculated, target, crossed } = range;
   const travel = batteryTravel(draft, geometry, loads, range);
   const invalid =

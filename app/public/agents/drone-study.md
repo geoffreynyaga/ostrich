@@ -343,6 +343,34 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
         "boomWall": "1.4",
+        // Landing gear type. Needed when lift is separate or tilt. What the aircraft stands on. An electric cruise motor stays off on the ground, so small studs under the body are enough. A petrol engine is started on the ground with its propeller turning, so it needs legs that hold the propeller clear.
+        //   studs: Studs. Four under the body.
+        //   legs: Bent legs. Two U-shaped plates, front and rear.
+        "landingGear": "studs",
+        // Cruise propeller stops. Needed when lift is separate, and propulsionType is battery. Where the blades rest when the cruise motor is off. Blades that stop level or fold back stay above the ground. If they can stop at any angle, the landing gear has to be taller than their reach.
+        //   clear: Level or folded. Held level by the controller, or a folding propeller.
+        //   any: At any angle. A blade can point down.
+        "propellerStop": "clear",
+        // Ground clearance, mm (above 0). Needed when lift is separate or tilt. Space left under the lowest point after the legs have bent. Allow for the grass and uneven ground where you land. No published figure for small unmanned aircraft was found, so none is suggested. The 7 inch propeller rule in 14 CFR 23.925 is for crewed aircraft.
+        "gearClearance": "30",
+        // Touchdown speed, m/s (above 0). Needed when lift is separate or tilt, and landingGear is legs. Downward speed the legs have to stop. The rotors are taken to carry the weight until the legs have bent.
+        //   Usual: 0.5 m/s for ArduPilot's final descent. 1 to 1.5 m/s counts as a hard landing.
+        //   Source: Raymer, Aircraft Design: A Conceptual Approach, 6th ed., p. 355.
+        // "touchdownSpeed": "m/s",
+        // Leg angle, degrees from vertical (above 0, up to 75). Needed when lift is separate or tilt, and landingGear is legs. How far each leg leans outwards. A larger angle gives a wider stance and a softer leg.
+        //   Usual: 32 to 36 degrees on bent carbon legs sold for model aircraft.
+        //   Source: 260 Series carbon landing gear, 30 and 70 class, AliExpress item 1005012693160473, read December 2026.
+        // "legAngle": "degrees from vertical",
+        // Plate width, mm (above 0). Needed when lift is separate or tilt, and landingGear is legs. Width of the leg plate, measured fore and aft.
+        //   Usual: 20 to 25 mm on bent carbon legs sold for small model engines.
+        //   Source: 260 Series carbon landing gear, 30 and 70 class, AliExpress item 1005012693160473, read December 2026.
+        // "legWidth": "mm",
+        // Plate thickness, mm (above 0). Needed when lift is separate or tilt, and landingGear is legs. Thickness of the leg plate. A thicker plate bends less and lowers the stress, but passes a harder landing on to the body.
+        // "legThickness": "mm",
+        // Plate material. Needed when lift is separate or tilt, and landingGear is legs. What the bent legs are made of. It sets their stiffness, strength and mass.
+        //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
+        //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
+        // "legMaterial": "carbon | aluminium",
         // Spar material. The spar is the tube inside the wing that holds it straight. It sets how far the wing bends and when it breaks.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
@@ -391,6 +419,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.
         //   A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.
         //   With liftLayout x no lift motor has a y. It is half the front to rear spacing.
+        //   The landing gear has only an x, in gearFront and gearRear. The rest follows from its height.
         //   A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.
         //   Leave them all out unless the person gave positions. The app suggests a layout to confirm.
         "equipment.battery.x": "60",
@@ -406,11 +435,11 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "cgTargetPct": "% MAC",
 
         // ----- Control surfaces -----
-        // Aileron inner span, % (above 0, below 100). Optional. Inboard start of the aileron or elevon as a percentage of half-span. The estimate starts at 70% for conventional VTOL aircraft with lift booms to leave room for the joints, and 60% otherwise.
+        // Aileron inner span, % (above 0, below 100). Optional. Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%, or for a place clear of the lift booms.
         //   Usual: 55 to 70% of half-span.
         //   Source: Sadraey, Aircraft Design, section 12.3.
         // "ctrlAileronInnerPct": "%",
-        // Aileron outer span, % (above 0, up to 100). Optional. Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%.
+        // Aileron outer span, % (above 0, up to 100). Optional. Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%, or for a place clear of the lift booms.
         //   Usual: 90 to 98% of half-span.
         //   Source: Sadraey, Aircraft Design, section 12.3.
         // "ctrlAileronOuterPct": "%",

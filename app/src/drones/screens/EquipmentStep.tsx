@@ -69,6 +69,7 @@ import { useCruiseLift } from "../ui/CruiseLift";
 import { EnginePicker } from "../ui/EnginePicker";
 import { EntryRow } from "../ui/EntryRow";
 import { HardwarePicker } from "../ui/HardwarePicker";
+import { LandingGear } from "../ui/LandingGear";
 import { LiftPicker } from "../ui/LiftPicker";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
 import { PartPosition } from "../ui/PartPosition";
@@ -135,6 +136,7 @@ type Section =
   | "payload"
   | "electronics"
   | "booms"
+  | "gear"
   | "joints"
   | "spar"
   | "ribs"
@@ -147,6 +149,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "payload", label: "Payload" },
   { id: "electronics", label: "Electronics" },
   { id: "booms", label: "Booms" },
+  { id: "gear", label: "Landing gear" },
   { id: "joints", label: "Wing joints" },
   { id: "spar", label: "Spar" },
   { id: "ribs", label: "Ribs" },
@@ -158,6 +161,7 @@ function sectionOf({ kind, group }: Part): Section {
   if (["motor", "lift", "esc"].includes(kind)) return "motors";
   if (kind === "battery" || kind === "fuel") return "battery";
   if (kind === "structure") return "balance";
+  if (kind === "gear") return "gear";
   return group === "Payload" ? "payload" : "electronics";
 }
 
@@ -291,7 +295,7 @@ export function EquipmentStep() {
   const tubes = wingTubing(starts.preview, geometry, parts);
   const balanceAlerts = useBalanceAlerts({ motors: true });
   const { mark, shortfalls } = useBalanceMarks();
-  const controls = controlSurfaces(starts.preview, geometry);
+  const controls = controlSurfaces(starts.preview, geometry, parts);
   const ribs = plates(starts.preview, geometry, parts, controls);
   const onHinge = servosOnHinge(controls, parts);
   const known = exact.wettedM2 !== null;
@@ -678,6 +682,12 @@ export function EquipmentStep() {
       </>
     ),
     booms: <BoomSize parts={parts} />,
+    gear: (
+      <>
+        <LandingGear geometry={exact} loads={loads} cgs={cgs} />
+        {place}
+      </>
+    ),
     joints: <WingJoints geometry={exact} parts={parts} cruise={cruise} />,
     spar: <SparSize geometry={exact} parts={parts} cruise={cruise} />,
     ribs: <RibSize geometry={exact} parts={parts} />,
@@ -784,7 +794,7 @@ export function EquipmentStep() {
               <ViewChoice
                 label="Equipment sections"
                 options={SECTIONS.filter(({ id: name }) =>
-                  name === "booms" || name === "vtol" ? lifted : true
+                  ["booms", "vtol", "gear"].includes(name) ? lifted : true
                 )}
                 value={section}
                 onChange={open}

@@ -28,6 +28,7 @@ import {
 import { selectedHardware } from "./hardware";
 import { partInertia } from "./inertia";
 import { MATERIAL_ID } from "./layoutFields";
+import type { GearPair } from "./landingGear";
 import { hasLiftRotors, selectedLift } from "./liftSystem";
 import { partFaces, seatOf, SMOOTH, type Point } from "./mesh";
 import { cgRange } from "./balanceLimits";
@@ -53,8 +54,10 @@ import { sectionAt, solveLattice } from "./vortexLattice";
 const BODY_EXPORT_CUTS = 40;
 const EPS = 1e-6;
 
+const LANDING_GEAR = "landing gear";
+
 /** Parts and details the app does not model yet; listed so readers know they are undecided. */
-export const NOT_MODELLED: readonly string[] = [
+const NOT_MODELLED: readonly string[] = [
   "body skin thickness",
   "formers and bulkheads",
   "hatches and access openings",
@@ -82,10 +85,57 @@ export const NOT_MODELLED: readonly string[] = [
   "GPS, compass, antennas, pitot probe and radio link placement",
   "elevator and rudder servos, servo assignments, arms and pockets",
   "wiring routes, gauges and connectors",
-  "landing gear",
+  LANDING_GEAR,
+  "landing gear mounts",
   "fasteners, inserts and adhesives",
   "skin material properties, layup and core",
 ];
+
+/** What nothing here models, given the parts this study has. */
+export const notModelled = (parts: Part[]) =>
+  NOT_MODELLED.filter(
+    (name) => name !== LANDING_GEAR || !parts.some(({ gear }) => gear)
+  );
+
+/** The landing gear, once every entry it depends on is confirmed. */
+export function landingGearExport(parts: Part[]) {
+  const standing = parts.filter((part): part is Part & { gear: GearPair } =>
+    Boolean(part.gear)
+  );
+  if (!standing.length) return null;
+  const { gear: plan } = standing[0].gear;
+  return {
+    type: plan.type,
+    groundZMm: plan.groundZ * MM_PER_M,
+    bellyZMm: plan.bellyZ * MM_PER_M,
+    lowestPoint: plan.lowest.name,
+    lowestZMm: plan.lowest.z * MM_PER_M,
+    propellerZMm:
+      plan.propellerZ === null ? null : plan.propellerZ * MM_PER_M,
+    propellerTurnsOnGround: plan.turns,
+    clearanceMm: plan.clearanceM * MM_PER_M,
+    bendMm: plan.strokeM * MM_PER_M,
+    kg: plan.kg,
+    pairs: standing.map(({ id, gear }) => ({
+      id,
+      heightMm: gear.heightM * MM_PER_M,
+      topHalfWidthMm: gear.innerM * MM_PER_M,
+      footHalfWidthMm: gear.footM * MM_PER_M,
+      ...(gear.plate && {
+        plate: { ...gear.plate, material: gear.plate.material.id },
+      }),
+      ...(gear.load && {
+        load: {
+          forceN: gear.load.forceN,
+          loadG: gear.load.loadG,
+          bendMm: gear.load.strokeM * MM_PER_M,
+          stressMpa: gear.load.stressMpa,
+          strengthUsed: gear.load.used,
+        },
+      }),
+    })),
+  };
+}
 
 const toMm = ([x, y, z]: Point): Point => [
   x * MM_PER_M,
@@ -431,7 +481,8 @@ function kgBasisOf(
 ) {
   if (part.kg === null) return null;
   if (part.group === "Payload") return "entered" as const;
-  if (part.kind === "fuel") return "calculated" as const;
+  if (part.kind === "fuel" || part.kind === "gear")
+    return "calculated" as const;
   if (part.kind === "battery") {
     if (hasHardware || hasLiftBattery) return "product" as const;
     return "calculated" as const;
@@ -764,7 +815,11 @@ export function extentsExport(
 }
 
 /** Airframe material label and structural material properties used by tubes and ribs. */
-export function materialsExport(draft: Draft, preview: Draft) {
+export function materialsExport(
+  draft: Draft,
+  preview: Draft,
+  parts: Part[]
+) {
   const materials: Record<
     string,
     {
@@ -775,10 +830,14 @@ export function materialsExport(draft: Draft, preview: Draft) {
       source: string;
     }
   > = {};
-  for (const reading of [readSpar(preview), readBoom(preview)]) {
-    if (reading.status !== "ok") continue;
-    const { id, label, density, modulusGpa, strengthMpa, cite } =
-      reading.tube.material;
+  const used = [
+    ...[readSpar(preview), readBoom(preview)].flatMap((reading) =>
+      reading.status === "ok" ? reading.tube.material : []
+    ),
+    ...parts.flatMap(({ gear }) => gear?.plate?.material ?? []),
+  ];
+  for (const material of used) {
+    const { id, label, density, modulusGpa, strengthMpa, cite } = material;
     materials[id] = {
       label,
       densityKgM3: density,
@@ -850,7 +909,11 @@ export function balanceAndInertiaExport(
   partsLanding: Part[]
 ) {
   const confirmed = geometryOf(draft);
-  const { forwardMm, aftMm, crossed, invalid } = cgRange(draft, confirmed);
+  const { forwardMm, aftMm, crossed, invalid } = cgRange(
+    draft,
+    confirmed,
+    partsLaunch
+  );
   const cgLaunch = balance(partsLaunch);
   const cgLanding = balance(partsLanding);
   const complete = confirmed.wettedM2 !== null && confirmed.wing !== null;

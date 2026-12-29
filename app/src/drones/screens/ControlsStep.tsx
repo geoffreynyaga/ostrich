@@ -2,16 +2,22 @@ import { useAtomValue } from "jotai";
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { controlFields, noRudder } from "../model/controlFields";
+import {
+  AILERON_INNER_PCT,
+  AILERON_OUTER_PCT,
+  controlFields,
+  noRudder,
+} from "../model/controlFields";
 import { controlAnalysis } from "../model/controls";
 import {
+  boomsOnAileron,
   controlSurfaces,
   servosOnHinge,
   type ControlSurface,
 } from "../model/controlSurfaces";
 import { geometryOf } from "../model/designFields";
 import { equipment } from "../model/equipment";
-import { toText } from "../model/fields";
+import { clearChoice, isLocked, toText } from "../model/fields";
 import { roughMasses } from "../model/starts";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -92,7 +98,7 @@ function SurfaceTable({ controls }: { controls: ControlSurface[] }) {
 }
 
 export function ControlsStep() {
-  const { study, starts } = useStudy();
+  const { study, starts, update } = useStudy();
   const { draft } = study;
   const assembly = useAtomValue(assemblyAtom);
   const result = useMemo(() => controlAnalysis(draft), [draft]);
@@ -100,9 +106,8 @@ export function ControlsStep() {
   const rudder = ok?.rudder.status === "ok" ? ok.rudder : null;
   const rudderNote =
     ok && ok.rudder.status !== "ok" ? ok.rudder.message : noRudder(draft);
-  const { geometry, controls, onHinge } = useMemo(() => {
+  const { geometry, controls, onHinge, crossing } = useMemo(() => {
     const drawn = geometryOf(starts.preview);
-    const found = controlSurfaces(starts.preview, drawn);
     const parts = equipment(
       draft,
       drawn,
@@ -111,13 +116,20 @@ export function ControlsStep() {
       starts.preview,
       roughMasses(starts)
     );
+    const found = controlSurfaces(starts.preview, drawn, parts);
     return {
       geometry: drawn,
       controls: found,
       onHinge: servosOnHinge(found, parts),
+      crossing: boomsOnAileron(found, parts),
     };
   }, [draft, starts, assembly]);
+  const aileronName = controls[0]?.label.toLowerCase();
+  const entered = [AILERON_INNER_PCT.id, AILERON_OUTER_PCT.id].filter(
+    (id) => draft.choices[id] !== undefined && !isLocked(draft, id)
+  );
   const troubled =
+    crossing !== null ||
     onHinge.length > 0 ||
     rudder?.holds === false ||
     ok?.rollTargetMet === false ||
@@ -132,6 +144,20 @@ export function ControlsStep() {
       alerts={
         troubled ? (
           <>
+            {crossing ? (
+              <Todo
+                {...(entered.length > 0 && {
+                  action: `Move the ${aileronName}s clear`,
+                  onAction: () =>
+                    update((current) => ({
+                      ...current,
+                      draft: entered.reduce(clearChoice, current.draft),
+                    })),
+                })}
+              >
+                {crossing.message}
+              </Todo>
+            ) : null}
             {onHinge.map(({ id, message }) => (
               <Todo key={id}>{message}</Todo>
             ))}

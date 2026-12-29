@@ -1,8 +1,8 @@
 import { GRAVITY_MPS2, SEA_LEVEL_DENSITY_KG_M3 } from "../../domain/constants";
+import { aileronSpan } from "./aileronSpan";
 import { selectedAirfoil } from "./airfoil";
 import {
   AILERON_CHORD_PCT,
-  aileronSpanPct,
   AILERON_MAX_DEFLECTION,
   ELEVATOR_CHORD_PCT,
   numOr,
@@ -100,7 +100,8 @@ export function controlAnalysis(
   const neutralPointM = vlm?.neutralX ?? geometry.mac.x + 0.25 * mac;
 
   // Aileron / elevon roll sizing (Sadraey §12.3)
-  const { innerPct, outerPct } = aileronSpanPct(draft);
+  const partsLaunch = equipment(draft, geometry, ev, false);
+  const [innerPct, outerPct] = aileronSpan(draft, geometry, partsLaunch);
   const aileronChordPct = numOr(draft, AILERON_CHORD_PCT, 25);
   const maxDeflDeg = numOr(draft, AILERON_MAX_DEFLECTION, 20);
   const tauA = flapEffectiveness(aileronChordPct / 100);
@@ -159,7 +160,6 @@ export function controlAnalysis(
     : null;
 
   // Longitudinal CG & static margin from Equipment
-  const partsLaunch = equipment(draft, geometry, ev, false);
   const partsLanding = equipment(draft, geometry, ev, true);
   const cgLaunch = balance(partsLaunch);
   const cgLanding = balance(partsLanding);

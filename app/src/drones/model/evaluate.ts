@@ -1,5 +1,5 @@
 import { hoverBalance } from "./hover";
-import { balance, equipment, setupId } from "./equipment";
+import { balance, equipment, setupId, type Part } from "./equipment";
 import { largestCut, stretchHolding } from "./geometry";
 import {
   CG_TARGET,
@@ -49,6 +49,7 @@ import {
   type Blocked,
   type Failed,
 } from "./inputs";
+import { GEAR_FIELDS, gearEvidence, readGear } from "./landingGear";
 import { landingOf, LAUNCH } from "./launchFields";
 import { selectedHardware } from "./hardware";
 import { envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
@@ -576,13 +577,20 @@ export function checkAssembly(
 ): EvaluationResult {
   if (result.status !== "ok") return result;
   const evidence = [...result.evidence];
+  const { geometry } = needGeometry(draft);
+  const gearChecks = (loads: Part[][]) =>
+    gearEvidence(
+      draft,
+      loads[0],
+      readGear(draft, geometry, loads[0], result),
+      loads.map(balance)
+    );
   if (
     draft.choices.hardwareId ||
     selectedEngine(draft) ||
     draft.choices.equipmentSetup ||
     cgKeys.some((key) => draft.choices[key])
   ) {
-    const { geometry } = needGeometry(draft);
     const parts = equipment(draft, geometry, result);
     const hits = clashes(draft, geometry, parts);
     evidence.push({
@@ -620,7 +628,7 @@ export function checkAssembly(
       confirmed && selectedLift(draft) ? rotorMargins(draft, loads) : null;
     if (rotors) evidence.push(rotorEvidence(rotors));
     const placed = confirmed && x[0] !== null && x[1] !== null;
-    const range = placed ? cgRange(draft, geometry) : null;
+    const range = placed ? cgRange(draft, geometry, parts) : null;
     const at = x.map((point) => point && point[0] * 1000);
     const status = range ? cgReading(range, at).status : "open";
     evidence.push({
@@ -633,7 +641,9 @@ export function checkAssembly(
       blocksComparison:
         status === "open" && cgKeys.some((key) => !!draft.choices[key]),
     });
-  }
+    evidence.push(...gearChecks(loads));
+  } else if (hasLiftRotors(draft))
+    evidence.push(...gearChecks([equipment(draft, geometry, result)]));
   return { ...result, evidence, comparable: evidence.every(passes) };
 }
 
@@ -649,6 +659,7 @@ export function flightInputs(draft: Draft): Draft {
         CG_TARGET.id,
         "payloadShape",
         ENGINE_MOUNT.id,
+        ...GEAR_FIELDS.map((field) => field.id),
       ] as string[]
     ).includes(id);
   return {

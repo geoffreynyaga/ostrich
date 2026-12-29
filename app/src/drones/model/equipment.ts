@@ -1,8 +1,9 @@
 import { z } from "zod";
 
-import { aileronSpanPct } from "./controlFields";
+import { aileronSpan, boomGapM } from "./aileronSpan";
+import { AILERON_INNER_PCT, numOr } from "./controlFields";
 import { circleToPolygonMm, halfSurfacePolygon } from "./discGeometry";
-import { RIB_SEPARATION_M, readRibs } from "./ribs";
+import { RIB_SEPARATION_M } from "./ribs";
 import { readBoom } from "./boom";
 import {
   FOREPLANE,
@@ -45,6 +46,7 @@ import {
   estimateSize,
   type SizeEstimate,
 } from "./referenceParts";
+import { landingGear, type GearPair } from "./landingGear";
 import { motorCount } from "./powerSystem";
 import { readSpar } from "./spar";
 import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
@@ -53,6 +55,9 @@ export { motorCount } from "./powerSystem";
 
 export const dimensions = ["length", "width", "height"] as const;
 export const positiveMm = z.number().positive();
+/** Usual place of an aileron servo, out along the half-span and aft. */
+const SERVO_PCT = 70;
+const SERVO_CHORD = 0.73;
 /** Parts a design can go without, by the ID of the part. */
 export const OPTIONAL_PARTS = {
   companion: "Companion computer",
@@ -97,7 +102,8 @@ export type Kind =
   | "camera"
   | "cargo"
   | "structure"
-  | "systems";
+  | "systems"
+  | "gear";
 export interface Part {
   id: string;
   name: string;
@@ -126,6 +132,8 @@ export interface Part {
   boomMount?: BoomMount;
   /** Width of the joint piece there, when the wing is in two parts. */
   jointMm?: number;
+  /** The landing gear this part stands for, already sized. */
+  gear?: GearPair;
   provisional: boolean;
   invalid: boolean;
 }
@@ -145,8 +153,8 @@ const BOOM_REAR: Record<string, string> = {
 export const keyFor = (id: string, axis: string) =>
   `equipment.${(axis === "y" && BOOM_REAR[id]) || id}.${axis}`;
 /** The axes of a part that are entered rather than worked out. */
-export const enteredAxes = ({ square }: Pick<Part, "square">) =>
-  axisKeys.filter((axis) => !(square && axis === "y"));
+export const enteredAxes = ({ square, gear }: Pick<Part, "square" | "gear">) =>
+  axisKeys.filter((axis) => (gear ? axis === "x" : !(square && axis === "y")));
 export const placement = (
   id: string,
   point: Point,
@@ -263,21 +271,6 @@ const isClear = (drives: Part[], at: number, reach: number) =>
     (part) =>
       Math.abs(at - Math.abs(part.point[1])) >= reach + drawnRadius(part) - 1e-9
   );
-
-/** Leave one rib thickness of free space beyond the boom rib, even when the hinge shares its support. */
-export function boomStationLimit(
-  draft: Draft,
-  half: number,
-  boomMm = 0,
-  jointMm = 0
-) {
-  const ribs = readRibs(draft);
-  const ribMm = ribs.status === "ok" ? ribs.ribs.thicknessMm : 0;
-  return (
-    (half * aileronSpanPct(draft).innerPct) / 100 -
-    (Math.max(boomMm, jointMm) / 2 + 2 * ribMm) / 1000
-  );
-}
 
 const OUT_STEPS = 200;
 
@@ -657,7 +650,7 @@ export function equipment(
       side < 0 ? "Left servo" : "Right servo",
       "servo",
       "Subsystems",
-      inWingAt(side * half * 0.7, 0.73),
+      inWingAt((side * half * SERVO_PCT) / 100, SERVO_CHORD),
       58 / (116 + 300 + 42)
     );
   }
@@ -789,7 +782,12 @@ export function equipment(
       mounted && readChoice(preview, WING_PARTS) === "two"
         ? jointWidthMm(mounted, boomMm ?? 0, sparMm)
         : undefined;
-    const limit = boomStationLimit(preview, half, boomMm, jointMm);
+    // Plan for the outer end of the suggested 55–70% range. Once the
+    // booms are placed, aileronSpan chooses the side with more roll moment.
+    const limit =
+      (half * numOr(preview, AILERON_INNER_PCT, 70)) / 100 -
+      Math.max(boomMm ?? 0, jointMm ?? 0) / 2000 -
+      boomGapM(preview);
     const out = boomStation(
       [inner, half],
       [
@@ -823,7 +821,11 @@ export function equipment(
       }
     );
     const [suggestedFront, suggestedRear] = boomSpanAt(out);
-    const entered = (id: string, axis: "x" | "y", suggested: number) => {
+    const entered = (
+      id: string,
+      axis: (typeof axisKeys)[number],
+      suggested: number
+    ) => {
       const entry = readText(draft.choices[keyFor(id, axis)] ?? "", coordinate);
       return entry.status === "ok" ? entry.value / 1000 : suggested;
     };
@@ -898,6 +900,27 @@ export function equipment(
         { ...carried, benchKg: lift?.test.thrustKg ?? null }
       );
     }
+    // The servos follow an aileron that the booms have moved.
+    const [aileronIn, aileronOut] = aileronSpan(preview, geometry, parts);
+    if (SERVO_PCT <= aileronIn || SERVO_PCT >= aileronOut)
+      for (const servo of parts.filter(({ kind }) => kind === "servo")) {
+        const out = (half * (aileronIn + aileronOut)) / 200;
+        const at = inWingAt((servo.id === "left" ? -1 : 1) * out, SERVO_CHORD);
+        servo.point = axisKeys.map((axis, i) =>
+          entered(servo.id, axis, at[i])
+        ) as Point;
+      }
+  }
+  if (!hasLiftRotors(draft)) return parts;
+  // The feet stay where the launch puts them, whatever is left at landing.
+  const gear = landing
+    ? equipment(draft, geometry, result)
+    : landingGear(draft, geometry, parts, result).parts;
+  for (const { id, name, point, kg, sizeMm, gear: pair } of gear ?? []) {
+    if (!pair) continue;
+    const systems = parts.find(({ kind }) => kind === "systems")!;
+    systems.kg = Math.max(0, systems.kg! - kg!);
+    add(id, name, "gear", "Subsystems", point, 0, { kg, sizeMm, gear: pair });
   }
   return parts;
 }

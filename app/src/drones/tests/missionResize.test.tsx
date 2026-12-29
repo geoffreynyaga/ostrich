@@ -238,7 +238,7 @@ test.each([
   "the boom joint and its outer rib stay inboard of the moving surface %o",
   (changes) => {
     const { starts, parts, geometry } = layoutAt(changes);
-    const [aileron] = controlSurfaces(starts.preview, geometry);
+    const [aileron] = controlSurfaces(starts.preview, geometry, parts);
     const ribs = readRibs(starts.preview);
     const rib = ribs.status === "ok" ? ribs.ribs.thicknessMm : 0;
     if (changes.ctrlAileronInnerPct)
@@ -247,13 +247,17 @@ test.each([
     for (const [front] of boomPairs(parts)) {
       const edge = Math.abs(front.point[1]) * 1000 + front.jointMm! / 2 + rib;
       expect(aileron.ends[0] * 1000 - edge).toBeGreaterThanOrEqual(
-        changes.ctrlAileronInnerPct ? rib : 50
+        changes.ctrlAileronInnerPct ? rib : 50 - 1e-8
       );
     }
   }
 );
 test("a manually placed joint inside the aileron is reported without moving it", () => {
-  const { starts, parts, geometry } = layoutAt({ "equipment.lift1.y": "-940" });
+  const { starts, parts, geometry } = layoutAt({
+    "equipment.lift1.y": "-940",
+    ctrlAileronInnerPct: "70",
+    ctrlAileronOuterPct: "95",
+  });
   expect(boomPairs(parts)[0][0].point[1]).toBe(-0.94);
   expect(rotorWarnings(geometry, parts, starts.preview).join(" ")).toContain(
     "Left boom fitting"

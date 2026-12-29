@@ -1,6 +1,11 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { drawnSize, type Kind, type Part } from "../model/equipment";
+import {
+  plateFaces,
+  studsOf,
+  type GearPair,
+} from "../model/landingGear";
 import type { Point } from "../model/mesh";
 import { LEGEND } from "./equipmentLegend";
 import { propeller } from "./sceneRotor";
@@ -178,6 +183,43 @@ export function partModel(kind: Kind, size: Point) {
   return group;
 }
 
+/** The bent plate or the studs of one pair, about its own middle. */
+function gearModel(pair: GearPair) {
+  const group = new T.Group();
+  const skin = new T.MeshStandardMaterial({
+    color: LEGEND.gear.color,
+    roughness: 0.6,
+  });
+  const add = (shape: T.BufferGeometry) =>
+    group.add(
+      new T.Mesh(shape, skin),
+      new T.LineSegments(
+        new T.EdgesGeometry(shape, 20),
+        new T.LineBasicMaterial({ color: 0x0c151d })
+      )
+    );
+  if (pair.plate) {
+    const shape = new T.BufferGeometry();
+    const corners = plateFaces(pair).flatMap(([a, ...rest]) =>
+      rest.slice(1).flatMap((c, i) => [...a, ...rest[i], ...c])
+    );
+    shape.setAttribute("position", new T.Float32BufferAttribute(corners, 3));
+    shape.computeVertexNormals();
+    add(shape);
+  } else
+    for (const { from, to, outerMm } of studsOf(pair)) {
+      const radius = outerMm / 2000;
+      const shape = new T.CylinderGeometry(
+        radius,
+        radius,
+        from[2] - to[2],
+        24
+      );
+      add(shape.rotateX(Math.PI / 2).translate(0, from[1], 0));
+    }
+  return group;
+}
+
 export const PROPELLER_NAME = "propeller";
 
 /**
@@ -195,10 +237,9 @@ export function measuredModel(part: Part, pointSize: number) {
   // Motors are modelled facing forward, so a lift motor is turned to face up.
   const upright = part.kind === "lift";
   const [length, width, height] = size;
-  const model = partModel(
-    part.kind,
-    upright ? [height, width, length] : size
-  );
+  const model = part.gear
+    ? gearModel(part.gear)
+    : partModel(part.kind, upright ? [height, width, length] : size);
   if (part.pusher) model.rotation.z = Math.PI;
   if (upright) model.rotation.y = Math.PI / 2;
   asset.add(model);

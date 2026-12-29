@@ -1,8 +1,8 @@
 import { FOREPLANE, TAILPLANE, type Geometry } from "./designFields";
 import { circleToPolygonMm, halfSurfacePolygon } from "./discGeometry";
 import type { Draft } from "./study";
-import { boomPairs } from "./boom";
-import { boomStationLimit, drawnSize, ROTOR_GAP, type Part } from "./equipment";
+import { aileronSpan, boomBands, boomGapM } from "./aileronSpan";
+import { drawnSize, ROTOR_GAP, type Part } from "./equipment";
 import { bodyLoop } from "./geometry";
 import { drawnDiscClashes } from "./packaging";
 import { discsOf } from "./propellerClearance";
@@ -49,12 +49,19 @@ export function rotorWarnings(geometry: Geometry, parts: Part[], draft: Draft) {
   const warnings = drawnDiscClashes(parts).map(({ message }) => message);
   if (!geometry.wing) return warnings;
   const half = geometry.wing.stations.at(-1)!.y;
-  for (const [front] of boomPairs(parts)) {
-    const limit = boomStationLimit(draft, half, front.boomMm, front.jointMm);
-    const y = front.point[1];
-    if (Math.abs(y) > limit + 1e-9)
+  const [inner, outer] = aileronSpan(draft, geometry, parts).map(
+    (pct) => (pct * half) / 100
+  );
+  const targetGap = boomGapM(draft);
+  for (const {
+    ids,
+    span: [lo, hi],
+  } of boomBands(parts)) {
+    const gap = Math.max(inner - hi, lo - outer);
+    const y = parts.find((part) => part.id === ids[0])!.point[1];
+    if (gap < targetGap - 1e-9)
       warnings.push(
-        `${y < 0 ? "Left" : "Right"} boom fitting needs ${((Math.abs(y) - limit) * 1000).toFixed(1)} mm more space for the rib and aileron or elevon clearance. Review the motor positions and control span.`
+        `${y < 0 ? "Left" : "Right"} boom fitting needs ${((targetGap - gap) * 1000).toFixed(1)} mm more space for the rib and aileron or elevon clearance. Review the motor positions and control span.`
       );
   }
   const outlines: [string, [number, number][]][] = [

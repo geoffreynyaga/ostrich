@@ -17,10 +17,11 @@ import {
   clearancesExport,
   conflictsExport,
   extentsExport,
+  landingGearExport,
   massExport,
   materialsExport,
   mountsExport,
-  NOT_MODELLED,
+  notModelled,
   partsExport,
   productsExport,
   ribsExport,
@@ -67,7 +68,7 @@ function drawnAircraft(
   const parts = equipment(draft, geometry, result, false, preview, rough);
   const landingParts = equipment(draft, geometry, result, true, preview, rough);
   const spar = sparExport(preview, wing, thickness);
-  const controls = controlSurfaces(preview, geometry);
+  const controls = controlSurfaces(preview, geometry, parts);
   const reading = readRibs(preview);
   const [main, ...tail] =
     reading.status === "ok"
@@ -123,13 +124,14 @@ function drawnAircraft(
     tailRibs: reading.status === "ok" ? exportTailRibs(tail, reading.ribs) : [],
     controls: exportControls(preview, controls),
     booms,
+    landingGear: landingGearExport(parts),
     parts: partsExport(draft, parts),
     products: productsExport(draft),
     mounts: mountsExport(body, parts),
     clearancesMm: clearancesExport(geometry, parts),
     conflicts: conflictsExport(spar, booms),
     extents: extentsExport(geometry, thickness, parts),
-    ...materialsExport(draft, preview),
+    ...materialsExport(draft, preview, parts),
     massKg: massExport(
       draft,
       result,
@@ -139,7 +141,7 @@ function drawnAircraft(
     ),
     balance,
     inertiaKgM2,
-    notModelled: [...NOT_MODELLED],
+    notModelled: notModelled(parts),
   };
 }
 

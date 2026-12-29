@@ -6,6 +6,7 @@ import { type Geometry, designFields } from "./designFields";
 import { aboveBoom, setupId, type Part } from "./equipment";
 import { selectedEngine } from "./engine";
 import { selectedHardware } from "./hardware";
+import { plateFaces, studsOf } from "./landingGear";
 import { pointMass } from "./packaging";
 import { powerConflict } from "./powerSystem";
 import { LAYOUT } from "./layoutFields";
@@ -163,7 +164,7 @@ function booms(draft: Draft, parts: Part[]): CadBody[] | string {
 }
 
 const roundBody = (
-  { name, from, to, outerMm }: WingTube,
+  { name, from, to, outerMm }: Omit<WingTube, "spar">,
   innerMm = 0
 ): CadBody => {
   const [a, b] = [from, to].map(mm);
@@ -174,6 +175,29 @@ const roundBody = (
     tube: { outerMm, innerMm, along: a.map((n, i) => b[i] - n) as Point },
   };
 };
+
+/** A bent leg plate as one solid, or each stud of a pair. */
+function gearBodies({ name, point, gear }: Part): CadBody[] {
+  if (gear!.plate)
+    return [
+      {
+        name,
+        origin: mm(point),
+        faces: plateFaces(gear!).map((face) => face.map(mm)),
+      },
+    ];
+  return studsOf(gear!).map(({ from, to, outerMm }, i) => {
+    const [a, b] = [from, to].map(
+      (end) => end.map((at, axis) => at + point[axis]) as Point
+    );
+    return roundBody({
+      name: `${name}, ${i ? "right" : "left"}`,
+      from: a,
+      to: b,
+      outerMm,
+    });
+  });
+}
 
 /** Joint pieces, saddles, frames and pegs, each as a part of its own. */
 function fittings(
@@ -328,7 +352,8 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
     const { id, name, kind, sizeMm, propDiameterMm, pusher, kg } = p;
     const centreMm = p.invalid || p.provisional ? null : mm(p.point);
     const reason = cadOmission(draft, p);
-    if (!reason && centreMm && sizeMm) {
+    if (!reason && p.gear) bodies.push(...gearBodies(p));
+    else if (!reason && centreMm && sizeMm) {
       bodies.push({
         name:
           p.kind === "motor" ? name.replace(" + propeller", " envelope") : name,
@@ -366,7 +391,7 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
     );
   bodies.push(...fittings(geometry, placed, tube));
   checks.push(...wingChecks(geometry, placed));
-  const controls = controlSurfaces(draft, geometry);
+  const controls = controlSurfaces(draft, geometry, parts);
   const ribs = readRibs(draft);
   if (ribs.status === "ok") {
     const [main, ...tail] = ribSets(
@@ -396,6 +421,8 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       checks.push(`Lift booms omitted from CAD. ${tubes}.`);
     else bodies.push(...tubes);
   }
+  if (parts.some(({ gear }) => gear?.type === "studs"))
+    checks.push(`Landing studs are ${NOMINAL}`);
   return { bodies, components, controls, checks };
 }
 

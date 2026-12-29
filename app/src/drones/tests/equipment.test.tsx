@@ -113,7 +113,7 @@ test("every part has a true-scale model before any hardware is chosen", () => {
 test("each model fills exactly the box it is given", () => {
   const size: [number, number, number] = [0.08, 0.05, 0.02];
   for (const kind of Object.keys(LEGEND) as Kind[]) {
-    if (kind === "structure" || kind === "systems") continue;
+    if (["structure", "systems", "gear"].includes(kind)) continue;
     const across = new Box3()
       .setFromObject(partModel(kind, size), true)
       .getSize(new Vector3())
