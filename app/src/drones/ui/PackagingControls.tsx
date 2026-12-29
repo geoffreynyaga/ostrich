@@ -89,6 +89,7 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
   const fixed =
     payload ||
     part.kind === "lift" ||
+    part.kind === "gear" ||
     (selectedHardware(draft) &&
       ["motor", "esc", "battery"].includes(part.kind)) ||
     (part.kind === "battery" && selectedLiftBattery(draft));

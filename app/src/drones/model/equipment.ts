@@ -43,6 +43,7 @@ import {
   estimateSize,
   type SizeEstimate,
 } from "./referenceParts";
+import { landingGear, type GearPair } from "./landingGear";
 import { motorCount } from "./powerSystem";
 import { readSpar } from "./spar";
 import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
@@ -98,7 +99,8 @@ export type Kind =
   | "camera"
   | "cargo"
   | "structure"
-  | "systems";
+  | "systems"
+  | "gear";
 export interface Part {
   id: string;
   name: string;
@@ -127,6 +129,8 @@ export interface Part {
   boomMount?: BoomMount;
   /** Width of the joint piece there, when the wing is in two parts. */
   jointMm?: number;
+  /** The landing gear this part stands for, already sized. */
+  gear?: GearPair;
   provisional: boolean;
   invalid: boolean;
 }
@@ -146,8 +150,10 @@ const BOOM_REAR: Record<string, string> = {
 export const keyFor = (id: string, axis: string) =>
   `equipment.${(axis === "y" && BOOM_REAR[id]) || id}.${axis}`;
 /** The axes of a part that are entered rather than worked out. */
-export const enteredAxes = ({ square }: Pick<Part, "square">) =>
-  axisKeys.filter((axis) => !(square && axis === "y"));
+export const enteredAxes = ({ square, gear }: Pick<Part, "square" | "gear">) =>
+  axisKeys.filter((axis) =>
+    gear ? axis === "x" : !(square && axis === "y")
+  );
 export const placement = (
   id: string,
   point: Point,
@@ -880,6 +886,17 @@ export function equipment(
           entered(servo.id, axis, at[i])
         ) as Point;
       }
+  }
+  if (!hasLiftRotors(draft)) return parts;
+  // The feet stay where the launch puts them, whatever is left at landing.
+  const gear = landing
+    ? equipment(draft, geometry, result)
+    : landingGear(draft, geometry, parts, result).parts;
+  for (const { id, name, point, kg, sizeMm, gear: pair } of gear ?? []) {
+    if (!pair) continue;
+    const systems = parts.find(({ kind }) => kind === "systems")!;
+    systems.kg = Math.max(0, systems.kg! - kg!);
+    add(id, name, "gear", "Subsystems", point, 0, { kg, sizeMm, gear: pair });
   }
   return parts;
 }

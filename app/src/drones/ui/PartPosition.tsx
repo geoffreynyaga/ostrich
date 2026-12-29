@@ -15,6 +15,11 @@ import { VALUE_INPUT } from "./controls";
 import { Slider } from "./Slider";
 
 const AXES = ["Aft", "Right", "Up"];
+const GEAR_AXES = {
+  x: "",
+  y: "On the centreline.",
+  z: "Set by the landing gear height.",
+};
 
 /** How far each slider reaches, in mm, from the size of the airframe. */
 function reachOf(geometry: Geometry): [number, number][] {
@@ -57,7 +62,9 @@ export function PartPosition({
                 <span>{toText(part.point[i] * 1000, 2)}</span>
               </p>
               <p className="m-0 text-small text-ink-muted">
-                Half the front to rear spacing, which keeps the X layout square.
+                {part.gear
+                  ? GEAR_AXES[axis]
+                  : "Half the front to rear spacing, which keeps the X layout square."}
               </p>
             </div>
           );
