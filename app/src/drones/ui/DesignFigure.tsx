@@ -501,13 +501,13 @@ export function DesignFigure({
             <text x={right + 8} y={down(-riseOf(wing)) + 4} fill="#5a6068">
               {toText(tilts[tilts.length - 1], 2)}°
             </text>
-            {bendsOf(wing.stations).map((bend) => (
+            {bendsOf(wing.stations).map((bend, index, bends) => (
               <text
                 key={bend.y}
-                x={across(bend.y / 2)}
+                x={across(((bends[index - 1]?.y ?? 0) + bend.y) / 2)}
                 y={
                   down(
-                    -bend.z / 2 -
+                    -((bends[index - 1]?.z ?? 0) + bend.z) / 2 -
                       depthOf(wing, geometry.thickness ?? 0)[1] * bend.chord
                   ) - 10
                 }

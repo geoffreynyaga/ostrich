@@ -18,19 +18,15 @@ import { COMMERCIAL_AIRCRAFT } from "./commercialAircraft";
 import { BODY_SECTIONS } from "./bodySections";
 import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boomFields";
 import {
-  asksOutline,
   BODY,
+  breaksOf,
   BOOM_FIN,
   BOOM_SPACING,
-  BREAK_CHORD,
-  BREAK_SHARE,
   DIHEDRAL,
   FIN,
   FOREPLANE,
   geometryOf,
   hasBody,
-  hasBreak,
-  OUTER_SWEEP,
   OUTLINE,
   ROOT_CHORD,
   SPAN,
@@ -469,7 +465,7 @@ function startShape(fill: Filler, massKg: number) {
   const wingShare = isCanard(fill.draft) ? 1 - FOREPLANE_SHARE : 1;
   const area = (wingShare * massKg) / wingLoading(fill.draft);
 
-  if (asksOutline(fill.draft))
+  if (readChoice(fill.draft, LAYOUT) !== "bwb")
     fill.choose(OUTLINE, "straight", "The simplest wing to build");
   const aspect = readChoice(fill.draft, LAYOUT) === "bwb" ? 6 : 9;
   const fixedSpan = readNumber(fill.draft, SPAN).status === "ok";
@@ -481,13 +477,35 @@ function startShape(fill: Filler, massKg: number) {
       : `Aspect ratio 6, low end in ${KEANE} section 3.1`
   );
   const taper = startingTaper(tailless);
-  const broken = hasBreak(fill.draft);
-  const share = broken
-    ? fill.put(BREAK_SHARE, 50, `Midspan, ${GUNDLACH} problem 4.2`) / 100
-    : 1;
-  const middle = tailless ? 0.5 : 1 - share * (1 - taper);
-  const meanOfRoot = broken
-    ? (share * (1 + middle) + (1 - share) * (middle + taper)) / 2
+  const breaks = breaksOf(fill.draft);
+  const shares: number[] = [];
+  breaks.forEach((entry, index) => {
+    const before = (shares[index - 1] ?? 0) * 100;
+    shares.push(
+      fill.put(
+        entry.share,
+        threeFigures(before + (100 - before) / (breaks.length + 1 - index)),
+        breaks.length === 1
+          ? `Midspan, ${GUNDLACH} problem 4.2`
+          : "Panels of equal width out to the tip"
+      ) / 100
+    );
+  });
+  const [first = 1] = shares;
+  const middle = tailless ? 0.5 : 1 - first * (1 - taper);
+  /** Chord at each break over the root, on a straight taper past the first. */
+  const ratios = shares.map(
+    (share) => middle + ((taper - middle) * (share - first)) / (1 - first)
+  );
+  const edges = [0, ...shares, 1];
+  const ends = [1, ...ratios, taper];
+  const meanOfRoot = ratios.length
+    ? edges
+        .slice(1)
+        .reduce(
+          (sum, at, i) => sum + ((at - edges[i]) * (ends[i] + ends[i + 1])) / 2,
+          0
+        )
     : (1 + taper) / 2;
   // With span constrained, forcing the entire stall area into chord can
   // drive both chord and the volume-sized tail outside this starting model.
@@ -500,16 +518,16 @@ function startShape(fill: Filler, massKg: number) {
       ? `Fixed span at aspect ratio 6, ${KEANE} section 3.1. This wing is too small for the estimated launch speed. Increase span or review launch speed.`
       : `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
   );
-  const panels: { y: number; chord: number }[] = [];
-  if (broken)
-    panels.push({
-      y: (span / 2) * share,
-      chord: fill.put(
-        BREAK_CHORD,
-        threeFigures(middle * root),
-        tailless ? `Half the root, ${GUNDLACH} problem 4.2` : "On the taper"
-      ),
-    });
+  const panels = breaks.map(({ chord }, index) => ({
+    y: (span / 2) * shares[index],
+    chord: fill.put(
+      chord,
+      threeFigures(ratios[index] * root),
+      tailless && index === 0
+        ? `Half the root, ${GUNDLACH} problem 4.2`
+        : "On the taper"
+    ),
+  }));
   const tip = fill.put(
     TIP_CHORD,
     threeFigures(taper * root),
@@ -525,9 +543,15 @@ function startShape(fill: Filler, massKg: number) {
       ? `Balance without a tail, shape from ${GUNDLACH} problem 4.2`
       : "Straight quarter-chord line, for a straight spar"
   );
-  const outer = broken
-    ? fill.put(OUTER_SWEEP, sweep, "The same as the inner panel")
-    : sweep;
+  const sweeps = [sweep];
+  for (const entry of breaks)
+    sweeps.push(
+      fill.put(
+        entry.sweep,
+        sweeps[sweeps.length - 1],
+        "The same as the panel inside it"
+      )
+    );
   fill.put(
     DIHEDRAL,
     tailless ? 0 : 2,
@@ -550,7 +574,7 @@ function startShape(fill: Filler, massKg: number) {
     { x: 0, chord: root },
     panels.map((panel, index) => ({
       ...panel,
-      sweepDeg: index ? outer : sweep,
+      sweepDeg: sweeps[index],
     }))
   );
   const mean = meanChord(stations);

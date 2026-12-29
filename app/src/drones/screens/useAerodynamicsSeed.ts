@@ -11,8 +11,7 @@ import { ALTITUDE_UNIT, altitudeProfile } from "../model/altitudeFields";
 import {
   DIHEDRAL,
   geometryOf,
-  hasBreak,
-  OUTER_DIHEDRAL,
+  breaksOf,
 } from "../model/designFields";
 import { balance, equipment, setupId } from "../model/equipment";
 import { readChoice, readNumber } from "../model/fields";
@@ -63,8 +62,8 @@ export function useAerodynamicsSeed() {
     if (readNumber(draft, DIHEDRAL).status !== "ok") {
       designMissing.push("wing dihedral");
     }
-    if (hasBreak(draft) && problemWith(draft, OUTER_DIHEDRAL)) {
-      designMissing.push("outer wing dihedral");
+    if (breaksOf(draft).some(({ dihedral }) => problemWith(draft, dihedral))) {
+      designMissing.push("dihedral of the outer wing panels");
     }
     if (layout === "canard" && !geometry.liftingM2) {
       designMissing.push("foreplane dimensions");

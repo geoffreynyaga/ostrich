@@ -26,20 +26,15 @@ const VIEWS = (["3D", "Top", "Side", "Front"] as const).map((id) => ({
 }));
 
 /** Dimensions that make no difference to the view from the top. */
-const HIDDEN_FROM_TOP = [
-  "dihedral",
-  "outerDihedral",
-  "thickness",
-  "bodyHeight",
-  "finSpan",
-];
+const HIDDEN_FROM_TOP =
+  /^(dihedral|outerDihedral|panel\dDihedral|thickness|bodyHeight|finSpan)$/;
 /** Dimensions that do make a difference to the front view. */
 const SHOWN_IN_FRONT =
-  /^(dihedral|outerDihedral|bodyWidth|bodyHeight|thickness|rootChord|tipChord|breakChord|span|\w+Span)$/;
+  /^(dihedral|outerDihedral|panel\dDihedral|bodyWidth|bodyHeight|thickness|rootChord|tipChord|break\d?Chord|span|\w+Span)$/;
 
 /** The same view, or the 3D one when `view` cannot show a change to `id`. */
 export function viewShowing(id: string, view: View): View {
-  if (view === "Top" && HIDDEN_FROM_TOP.includes(id)) return "3D";
+  if (view === "Top" && HIDDEN_FROM_TOP.test(id)) return "3D";
   return view === "Front" && !SHOWN_IN_FRONT.test(id) ? "3D" : view;
 }
 

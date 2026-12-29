@@ -38,17 +38,14 @@ import {
 } from "../model/engine";
 import { ENVELOPE_FIELDS } from "../model/envelope";
 import {
+  BLENDED_OUTLINE,
   BODY,
-  BREAK_CHORD,
   BODY_SHAPE,
   BOOM_FIN,
   BOOM_SPACING,
-  BREAK_SHARE,
   DIHEDRAL,
   FIN,
   FOREPLANE,
-  OUTER_DIHEDRAL,
-  OUTER_SWEEP,
   OUTLINE,
   ROOT_CHORD,
   SPAN,
@@ -58,6 +55,7 @@ import {
   TIP_CHORD,
   VTAIL,
   VTAIL_ANGLE,
+  WING_BREAKS,
 } from "../model/designFields";
 import { DESIGNS, type ExistingDesign } from "../model/designs";
 import {
@@ -168,7 +166,12 @@ const TO_SITE = "profile is return, station-return or one-way";
 const BACK = "profile is return or station-return";
 const STAYS = "profile is station-return or overhead";
 const LOADED = "the aircraft carries a load at any point";
-const BROKEN = "outline is cranked, or layout is bwb";
+/** When a wing has each of its breaks, from the body outwards. */
+const BROKEN = [
+  "outline is cranked, three or four, or layout is bwb",
+  "outline is three or four, or layout is bwb and blendedOutline is three or four",
+  "outline is four, or layout is bwb and blendedOutline is four",
+];
 const NO_KIT = "hardwareId and engineId are left out";
 const PETROL = `${PROPULSION_TYPE.id} is reciprocating`;
 const LIFTS = "lift is separate or tilt";
@@ -196,9 +199,15 @@ export const WHEN: Record<string, string> = {
     LOADED
   ),
   [OUTLINE.id]: "layout is not bwb",
-  ...each(
-    [BREAK_SHARE.id, BREAK_CHORD.id, OUTER_SWEEP.id, OUTER_DIHEDRAL.id],
-    BROKEN
+  [BLENDED_OUTLINE.id]: "layout is bwb",
+  ...Object.assign(
+    {},
+    ...WING_BREAKS.map((entries, index) =>
+      each(
+        Object.values(entries).map(({ id }) => id),
+        BROKEN[index]
+      )
+    )
   ),
   ...each(
     [
@@ -471,15 +480,15 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       "Shape. The app can suggest all of these, so leave out what is not known",
     entries: [
       OUTLINE,
+      BLENDED_OUTLINE,
       SPAN,
       ROOT_CHORD,
-      BREAK_SHARE,
-      BREAK_CHORD,
+      ...WING_BREAKS.flatMap(({ share, chord }) => [share, chord]),
       TIP_CHORD,
       SWEEP,
-      OUTER_SWEEP,
+      ...WING_BREAKS.map(({ sweep }) => sweep),
       DIHEDRAL,
-      OUTER_DIHEDRAL,
+      ...WING_BREAKS.map(({ dihedral }) => dihedral),
       AIRFOIL,
       THICKNESS,
       BODY_SHAPE,

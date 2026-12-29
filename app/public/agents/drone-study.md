@@ -221,32 +221,55 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "mount": "internal",
 
         // ----- Shape. The app can suggest all of these, so leave out what is not known -----
-        // Wing outline. Needed when layout is not bwb. A break lets the inner and outer parts of each half taper and sweep differently.
+        // Wing outline. Needed when layout is not bwb. Each panel of a half has a taper, sweep and dihedral of its own. A break is where one panel meets the next.
         //   straight: One panel a side. Root to tip.
         //   cranked: Two panels a side. With a break.
+        //   three: Three panels a side. With two breaks.
+        //   four: Four panels a side. With three breaks.
         "outline": "straight",
+        // Wing outline. Needed when layout is bwb. The first panel is the centre body. Each panel has a taper, sweep and dihedral of its own.
+        //   cranked: Two panels a side. With a break.
+        //   three: Three panels a side. With two breaks.
+        //   four: Four panels a side. With three breaks.
+        // "blendedOutline": "cranked | three | four",
         // Span, m (above 0). Tip to tip, measured flat as seen from above.
         "span": "2.9483",
         // Root chord, m (above 0). Wing depth from leading to trailing edge on the centreline, including any part hidden by the body.
         "rootChord": "0.3276",
-        // Break position, % (above 0, below 100). Needed when outline is cranked, or layout is bwb. Where the inner panel ends, as a share of the half-span. On a blended wing body this is the edge of the centre body.
+        // Break position, % (above 0, below 100). Needed when outline is cranked, three or four, or layout is bwb. Where the inner panel ends, as a share of the half-span. On a blended wing body this is the edge of the centre body.
         // "breakShare": "%",
-        // Break chord, m (above 0). Needed when outline is cranked, or layout is bwb. Wing depth at the break.
+        // Break chord, m (above 0). Needed when outline is cranked, three or four, or layout is bwb. Wing depth at the break.
         // "breakChord": "m",
+        // Second break position, % (above 0, below 100). Needed when outline is three or four, or layout is bwb and blendedOutline is three or four. Where this break is, as a share of the half-span. It must be farther out than the break before it.
+        // "break2Share": "%",
+        // Second break chord, m (above 0). Needed when outline is three or four, or layout is bwb and blendedOutline is three or four. Wing depth at the break.
+        // "break2Chord": "m",
+        // Third break position, % (above 0, below 100). Needed when outline is four, or layout is bwb and blendedOutline is four. Where this break is, as a share of the half-span. It must be farther out than the break before it.
+        // "break3Share": "%",
+        // Third break chord, m (above 0). Needed when outline is four, or layout is bwb and blendedOutline is four. Wing depth at the break.
+        // "break3Chord": "m",
         // Tip chord, m (above 0). Wing depth at the tip.
         //   Usual: 0.4 to 0.5 of the root chord with little sweep, 0.2 to 0.3 when swept.
         //   Source: Raymer, Aircraft Design, 6th ed., section 4.3, taper ratio.
         "tipChord": "0.3276",
-        // Leading-edge sweep, degrees (above -90, below 90). Angle of the leading edge behind a line straight out from the side. Negative sweeps forward. With a break, this is the inner panel.
+        // Leading-edge sweep, degrees (above -90, below 90). Angle of the leading edge behind a line straight out from the side. Negative sweeps forward. With a break, this is the first panel.
         "sweep": "0",
-        // Outer sweep, degrees (above -90, below 90). Needed when outline is cranked, or layout is bwb. Leading-edge sweep from the break to the tip.
+        // Second panel sweep, degrees (above -90, below 90). Needed when outline is cranked, three or four, or layout is bwb. Leading-edge sweep from this break to the next one, or to the tip.
         // "outerSweep": "degrees",
-        // Dihedral, degrees (above -90, below 90). Upward tilt of each half from level. Negative droops the tips. With a break, this is the inner panel.
+        // Third panel sweep, degrees (above -90, below 90). Needed when outline is three or four, or layout is bwb and blendedOutline is three or four. Leading-edge sweep from this break to the next one, or to the tip.
+        // "panel3Sweep": "degrees",
+        // Fourth panel sweep, degrees (above -90, below 90). Needed when outline is four, or layout is bwb and blendedOutline is four. Leading-edge sweep from this break to the next one, or to the tip.
+        // "panel4Sweep": "degrees",
+        // Dihedral, degrees (above -90, below 90). Upward tilt of each half from level. Negative droops the tips. With a break, this is the first panel.
         //   Usual: Unswept: 5 to 7 for a low wing, 0 to 2 for a high one. Swept: 3 to 7 low, -5 to -2 high.
         //   Source: Raymer, Aircraft Design, 6th ed., Table 4.2.
         "dihedral": "2",
-        // Outer dihedral, degrees (above -90, below 90). Needed when outline is cranked, or layout is bwb. Upward tilt from level of the panel from the break to the tip. Leave it blank to keep the angle of the inner panel. A different angle bends the spar at the break, so the two parts need an angled joiner there.
+        // Second panel dihedral, degrees (above -90, below 90). Needed when outline is cranked, three or four, or layout is bwb. Upward tilt from level of the panel outside this break. Leave it blank to keep the angle of the panel inside it. A different angle bends the spar at the break, so the two parts need an angled joiner there.
         // "outerDihedral": "degrees",
+        // Third panel dihedral, degrees (above -90, below 90). Needed when outline is three or four, or layout is bwb and blendedOutline is three or four. Upward tilt from level of the panel outside this break. Leave it blank to keep the angle of the panel inside it. A different angle bends the spar at the break, so the two parts need an angled joiner there.
+        // "panel3Dihedral": "degrees",
+        // Fourth panel dihedral, degrees (above -90, below 90). Needed when outline is four, or layout is bwb and blendedOutline is four. Upward tilt from level of the panel outside this break. Leave it blank to keep the angle of the panel inside it. A different angle bends the spar at the break, so the two parts need an angled joiner there.
+        // "panel4Dihedral": "degrees",
         // Airfoil. Shape of the wing section. Section thickness makes it thicker or thinner and keeps its camber. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).
         //   clark-y, or a NACA 4- or 5-digit number such as 4412 or 23112.
         "airfoilDesignation": "clark-y",

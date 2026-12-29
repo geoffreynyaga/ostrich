@@ -8,8 +8,6 @@ import {
   wingReynolds,
 } from "./airfoil";
 import {
-  BREAK_CHORD,
-  BREAK_SHARE,
   designFields,
   geometryOf,
   ROOT_CHORD,
@@ -17,6 +15,7 @@ import {
   TAILPLANE,
   THICKNESS,
   TIP_CHORD,
+  WING_BREAKS,
 } from "./designFields";
 import { MAX_LIFT } from "./evidenceFields";
 import {
@@ -171,7 +170,12 @@ export const varies = (draft: Draft, field: ChoiceField): boolean =>
  * out because no check here would show what changing them costs, and so is the
  * body, which would only shrink.
  */
-const WING_FIELDS = [SPAN, ROOT_CHORD, BREAK_SHARE, BREAK_CHORD, TIP_CHORD];
+const WING_FIELDS = [
+  SPAN,
+  ROOT_CHORD,
+  ...WING_BREAKS.flatMap(({ share, chord }) => [share, chord]),
+  TIP_CHORD,
+];
 const TAIL_FIELDS = [
   TAILPLANE.position,
   TAILPLANE.span,
@@ -223,7 +227,8 @@ export function variablesOf(draft: Draft): Variable[] {
       let high = now.value * (1 + reach.value / 100);
       if (field.id === SPAN.id && limit.status === "ok")
         high = Math.min(high, limit.value);
-      if (field.id === BREAK_SHARE.id) high = Math.min(high, 99);
+      if (WING_BREAKS.some(({ share }) => share === field))
+        high = Math.min(high, 99);
       const low = Math.min(now.value * (1 - reach.value / 100), high);
       return [
         { id: field.id, label: field.label, unit: field.unit, low, high },
