@@ -428,12 +428,25 @@ export const BOOM_FIN = surface(
   1,
   true,
   {
-    span: "From the boom to the tip. Both fins are the same.",
-    root: "At the boom. The tailplane of a U-tail has this chord.",
+    span: "From the bottom to the top. Both fins are the same.",
+    root: "At the bottom. A tailplane level with the booms takes the chord of the fin there.",
     tip: "At the top. The tailplane of an inverted U-tail has this chord.",
   },
   FIN.id
 );
+export const FIN_BELOW: NumberField = {
+  ...number(
+    "boomFinBelow",
+    "Fin below the boom",
+    "%",
+    z
+      .number()
+      .min(0, "Enter zero or more.")
+      .lt(100, "Some of the fin has to stand above the boom."),
+    "Share of the fin height that reaches below the boom. Leave it blank for a fin that starts at the boom. A longer fin below the boom needs taller landing gear."
+  ),
+  optional: true,
+};
 /** Both halves of a V-tail, either way up. */
 export const VTAIL = surface(
   "vTail",
@@ -578,6 +591,7 @@ export function designGroups(draft: Draft): FieldGroup[] {
       fields: [
         ...(boomed ? [BOOM_SPACING] : []),
         ...(boomed && vee ? [] : [span]),
+        ...(boomed && !vee ? [FIN_BELOW] : []),
         root,
         tip,
         sweep,
@@ -739,6 +753,8 @@ function boomedTail(
 ): Required<Pick<Geometry, "surfaces" | "booms">> | null {
   const vee = isVee(draft);
   const part = vee ? VTAIL : BOOM_FIN;
+  const share = readNumber(draft, FIN_BELOW);
+  if (!vee && share.status !== "ok" && share.status !== "missing") return null;
   const values = all(
     BOOM_SPACING,
     part.root,
@@ -750,6 +766,7 @@ function boomedTail(
   if (!values) return null;
   const [spacing, root, tip, sweep, position, size] = values;
   const y = spacing / 2;
+  const below = share.status === "ok" ? (size * share.value) / 100 : 0;
   const reading = readBoom(draft);
   const tube = reading.status === "ok" ? reading.tube : null;
   const spar = readSpar(draft);
@@ -783,9 +800,8 @@ function boomedTail(
     const stations = stationsOf(start, [
       { y: size, chord: tip, sweepDeg: sweep },
     ]);
-    end = stations[0];
-    const raised = tailOf(draft) === "inverted-u";
-    const corner = stations[raised ? 1 : 0];
+    end = stationAt(stations, below);
+    const corner = tailOf(draft) === "inverted-u" ? stations[1] : end;
     surfaces.push(
       {
         id: TAILPLANE.id,
@@ -795,7 +811,7 @@ function boomedTail(
         stations: stationsOf({ x: corner.x, chord: corner.chord }, [
           { y, chord: corner.chord, sweepDeg: 0 },
         ]),
-        seatZ: boomZ + (raised ? size : 0),
+        seatZ: boomZ + corner.y - below,
       },
       {
         id: FIN.id,
@@ -803,7 +819,7 @@ function boomedTail(
         vertical: true,
         airfoil: TAIL_AIRFOIL,
         stations,
-        seatZ: boomZ,
+        seatZ: boomZ - below,
         pairY: y,
       }
     );

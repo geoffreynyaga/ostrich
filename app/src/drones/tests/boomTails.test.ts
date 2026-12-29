@@ -5,8 +5,11 @@ import { cadAssembly } from "../model/cad";
 import { cadStep } from "../model/cadStep";
 import { controlSurfaces } from "../model/controlSurfaces";
 import {
+  BOOM_FIN,
   BOOM_SPACING,
+  FIN_BELOW,
   geometryOf,
+  exposedArea,
   workingAreas,
 } from "../model/designFields";
 import { DESIGNS } from "../model/designs";
@@ -135,6 +138,45 @@ describe.each(cases)("%s", (_, launch) => {
       }
     }
   });
+});
+
+test.each(["u", "inverted-u"])(
+  "the fins of a %s tail can reach below the booms",
+  (tail) => {
+    const { draft } = builtWith({ ...VTOL, tail });
+    const whole = writeChoices(draft, {
+      [BOOM_FIN.span.id]: "0.4",
+      [BOOM_FIN.root.id]: "0.3",
+      [BOOM_FIN.tip.id]: "0.2",
+    });
+    const lowered = writeChoices(whole, { [FIN_BELOW.id]: "25" });
+    const [before, after] = [whole, lowered].map(geometryOf);
+    const partOf = ({ surfaces }: typeof after, upright: boolean) =>
+      surfaces.find(({ vertical }) => vertical === upright)!;
+    const boomZ = after.booms!.z;
+    expect(partOf(after, true).seatZ).toBeCloseTo(boomZ - 0.1, 12);
+    const plane = partOf(after, false);
+    const up = tail === "u" ? 0 : 0.3;
+    expect(plane.seatZ).toBeCloseTo(boomZ + up, 12);
+    expect(plane.stations[0].chord).toBeCloseTo(tail === "u" ? 0.275 : 0.2, 12);
+    expect(exposedArea(partOf(after, true), null)).toBeCloseTo(
+      exposedArea(partOf(before, true), null),
+      12
+    );
+
+    const rudder = controlSurfaces(lowered, after, []).find(
+      ({ id }) => id === "rudder"
+    )!;
+    expect(rudder.ends[0]).toBeCloseTo(0.1, 12);
+  }
+);
+
+test("the share of the fin below the boom has to leave some above it", () => {
+  const { draft } = builtWith({ ...RUNWAY, tail: "u" });
+  const surfacesWith = (share: string) =>
+    geometryOf(writeChoices(draft, { [FIN_BELOW.id]: share })).surfaces;
+  expect(surfacesWith("100")).toEqual([]);
+  expect(surfacesWith("0")).toEqual(geometryOf(draft).surfaces);
 });
 
 test("the tailplane meets the fins and an inverted V stands on its booms", () => {

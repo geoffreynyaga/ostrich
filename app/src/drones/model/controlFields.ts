@@ -90,7 +90,7 @@ export const RUDDER_LOWER_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: z.number().min(0).max(95),
-  hint: "Bottom of the rudder as a percentage of the fin height, from the body up. Leave blank for 0%.",
+  hint: "Bottom of the rudder as a percentage of the fin height, from its root up. Leave blank to start at the body or the boom.",
   typical: "The rudder covers 70 to 100% of the fin height",
   cite: SADRAEY_TABLE,
 };

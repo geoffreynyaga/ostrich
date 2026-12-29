@@ -344,9 +344,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 1.1 times the propeller diameter or more.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables 11.8 to 11.17.
         // "boomSpacing": "m",
-        // Fin height, m (above 0). Needed when tail is u or inverted-u. From the boom to the tip. Both fins are the same.
+        // Fin height, m (above 0). Needed when tail is u or inverted-u. From the bottom to the top. Both fins are the same.
         // "boomFinSpan": "m",
-        // Fin root chord, m (above 0). Needed when tail is u or inverted-u. At the boom. The tailplane of a U-tail has this chord.
+        // Fin root chord, m (above 0). Needed when tail is u or inverted-u. At the bottom. A tailplane level with the booms takes the chord of the fin there.
         // "boomFinRoot": "m",
         // Fin tip chord, m (above 0). Needed when tail is u or inverted-u. At the top. The tailplane of an inverted U-tail has this chord.
         // "boomFinTip": "m",
@@ -354,6 +354,8 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "boomFinSweep": "degrees",
         // Fin position, m. Needed when tail is u or inverted-u. How far its root leading edge is behind the wing root leading edge.
         // "boomFinPosition": "m",
+        // Fin below the boom, % (0 or more, below 100). Needed when tail is u or inverted-u. Share of the fin height that reaches below the boom. Leave it blank for a fin that starts at the boom. A longer fin below the boom needs taller landing gear.
+        // "boomFinBelow": "%",
         // V-tail span, m (above 0). Needed when tail is v. Tip to tip, measured flat as seen from above.
         // "vTailSpan": "m",
         // V-tail root chord, m (above 0). Needed when tail is v or inverted-v. On the centreline, where the two halves meet.
@@ -538,7 +540,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 30 to 45% (or 100% all-moving).
         //   Source: Sadraey, Aircraft Design, section 12.4.
         // "ctrlElevatorChordPct": "%",
-        // Rudder lower end, % (0 or more, up to 95). Optional, used when layout is conventional or canard, and lift is not tail-sitter. Bottom of the rudder as a percentage of the fin height, from the body up. Leave blank for 0%.
+        // Rudder lower end, % (0 or more, up to 95). Optional, used when layout is conventional or canard, and lift is not tail-sitter. Bottom of the rudder as a percentage of the fin height, from its root up. Leave blank to start at the body or the boom.
         //   Usual: The rudder covers 70 to 100% of the fin height.
         //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637.
         // "ctrlRudderLowerPct": "%",

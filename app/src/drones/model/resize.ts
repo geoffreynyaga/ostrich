@@ -3,6 +3,7 @@ import {
   BODY_SHAPE,
   BLENDED_OUTLINE,
   DIHEDRAL,
+  FIN_BELOW,
   OUTLINE,
   ROOT_CHORD,
   SPAN,
@@ -37,6 +38,7 @@ const KEPT_STYLE = new Set<string>([
   DIHEDRAL.id,
   THICKNESS.id,
   WING_TIP.id,
+  FIN_BELOW.id,
 ]);
 
 /** Airframe sizing dimensions (wing, body, tail) that follow mission mass. */
