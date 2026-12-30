@@ -1,0 +1,84 @@
+[
+  {
+    "id": "hitec-hs-85mg",
+    "name": "HS-85MG",
+    "maker": "Hitec",
+    "caseMm": [
+      29,
+      13,
+      30
+    ],
+    "massG": 21.9,
+    "tabs": {
+      "overallMm": 39.8,
+      "undersideMm": 18.8,
+      "holeToShaftMm": [
+        25.55,
+        9.75
+      ],
+      "holeDiameterMm": 4.2,
+      "thicknessMm": 2
+    },
+    "output": {
+      "fromCaseEndMm": 5.4,
+      "spline": "24T",
+      "shaftDiameterMm": 6
+    },
+    "horn": {
+      "topMm": 35.3,
+      "diameterMm": 17,
+      "thicknessMm": 1.5
+    },
+    "sources": [
+      "https://hitecrcd.com/hs-85mg-premium-metal-gear-micro-servo/",
+      "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/489/HS-85MG.pdf"
+    ],
+    "notes": [
+      "Tab thickness, hole diameter, shaft to case end and horn disc are scaled off the 1:1 drawing."
+    ]
+  },
+  {
+    "id": "hitec-hs-5085mg",
+    "name": "HS-5085MG",
+    "maker": "Hitec",
+    "caseMm": [
+      29,
+      13,
+      29.4
+    ],
+    "massG": 21.9,
+    "tabs": null,
+    "output": {
+      "fromCaseEndMm": null,
+      "spline": "24T",
+      "shaftDiameterMm": null
+    },
+    "horn": null,
+    "sources": [
+      "https://hitecrcd.com/hs-5085mg-premium-metal-gear-micro-servo/"
+    ],
+    "notes": []
+  },
+  {
+    "id": "hitec-d85mg",
+    "name": "D85MG",
+    "maker": "Hitec",
+    "caseMm": [
+      29,
+      13,
+      30
+    ],
+    "massG": 21.9,
+    "tabs": null,
+    "output": {
+      "fromCaseEndMm": null,
+      "spline": "24T",
+      "shaftDiameterMm": null
+    },
+    "horn": null,
+    "sources": [
+      "https://hitecrcd.com/products/servos/d-series-servos/d85mg/product"
+    ],
+    "notes": []
+  }
+]

@@ -73,6 +73,7 @@ import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
 import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { BoomSize } from "../ui/BoomSize";
+import { DetailedModels } from "../ui/DetailedModels";
 import { useCruiseLift } from "../ui/CruiseLift";
 import {
   DrivePlacePicker,
@@ -94,6 +95,7 @@ import { RibSize } from "../ui/RibSize";
 import { SparSize } from "../ui/SparSize";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
+import { useDetailedModels } from "../ui/useDetailedModels";
 import { WingJoints } from "../ui/WingJoints";
 import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
 
@@ -288,6 +290,7 @@ export function EquipmentStep() {
     equipment(draft, geometry, ok, end, starts.preview, roughMasses(starts))
   );
   const parts = loads[landing ? 1 : 0];
+  const models = useDetailedModels(draft, parts);
   const partsIn = (name: Section) =>
     parts.filter((part) => sectionOf(part) === name);
   const selected: Part | undefined =
@@ -783,6 +786,7 @@ export function EquipmentStep() {
             <AircraftScene
               geometry={geometry}
               parts={parts}
+              models={models}
               view={view}
               {...shown}
               roomTop={ROOM_TOP}
@@ -864,6 +868,7 @@ export function EquipmentStep() {
               value={skin}
               onChange={setSkin}
             />
+            <DetailedModels />
           </ViewBar>
         </>
       )}

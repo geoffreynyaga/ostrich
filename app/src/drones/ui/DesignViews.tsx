@@ -17,8 +17,10 @@ import type { LiftCurve, SceneCamera } from "./AircraftScene";
 import { DesignFigure } from "./DesignFigure";
 import type { Place } from "./sceneSky";
 import { Button } from "./controls";
+import { DetailedModels } from "./DetailedModels";
 import { downloadFile } from "./download";
 import { Unavailable } from "./Unavailable";
+import { useDetailedModels } from "./useDetailedModels";
 import { ViewBar, ViewChoice, ViewToggles } from "./ViewBar";
 
 const AircraftScene = lazy(() => import("./AircraftScene"));
@@ -93,6 +95,7 @@ export function DesignViews({
       ).filter(({ kind }) => kind === "motor" || kind === "lift"),
     [study.draft, geometry, result, starts]
   );
+  const models = useDetailedModels(study.draft, motors);
   const warnings = useMemo(
     () => rotorWarnings(geometry, motors, starts.preview),
     [geometry, motors, starts.preview]
@@ -145,6 +148,7 @@ export function DesignViews({
           hinges={controlLines(controls, thickness, geometry.body)}
           parent={photo ? undefined : parent}
           parts={motors}
+          models={models}
           view={view}
           handles={handling ? handles : undefined}
           onHandle={(changes) =>
@@ -231,6 +235,7 @@ export function DesignViews({
             }
           />
         ) : null}
+        {solid ? <DetailedModels /> : null}
       </ViewBar>
     </>
   );

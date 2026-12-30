@@ -5,7 +5,7 @@ import { balance, drawnSize, overlaps, setupId, type Part } from "./equipment";
 import { readChoice } from "./fields";
 import { MOUNT } from "./payloadFields";
 import { stretchesHolding } from "./geometry";
-import { airframeHits, turns } from "./propellerClearance";
+import { airframeHits, shaftPoint, turns } from "./propellerClearance";
 import { sectionHeights } from "./section";
 import type { Draft } from "./study";
 import { readSpar } from "./spar";
@@ -95,7 +95,8 @@ export function insideWing({ wing, thickness }: Geometry, part: Part) {
 function discsMeet(a: Part, b: Part): string | null {
   if (!a.propDiameterMm || !b.propDiameterMm) return null;
   const reach = (a.propDiameterMm + b.propDiameterMm) / 2000;
-  const [x, y, z] = a.point.map((at, i) => Math.abs(at - b.point[i]));
+  const from = shaftPoint(b);
+  const [x, y, z] = shaftPoint(a).map((at, i) => Math.abs(at - from[i]));
   for (const one of turns(a))
     for (const other of turns(b)) {
       if (one === "level" && other === "level") {
