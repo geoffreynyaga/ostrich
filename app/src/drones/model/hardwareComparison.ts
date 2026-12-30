@@ -1,4 +1,3 @@
-import { setupId } from "./equipment";
 import {
   evaluateFlight,
   checkAssembly,
@@ -6,6 +5,7 @@ import {
 } from "./evaluate";
 import { writeChoices } from "./fields";
 import { HARDWARE, type Hardware } from "./hardware";
+import { heldFor } from "./hardwareTrial";
 import { selectedLift } from "./liftSystem";
 import { LIMITS } from "./limitFields";
 import { brokenLimits } from "./objectives";
@@ -42,13 +42,7 @@ export function compareHardware(
 ) {
   const lift = selectedLift(draft);
   const options: HardwareOption[] = HARDWARE.map((kit, index) => {
-    const next = writeChoices(draft, { hardwareId: kit.id });
-    // For a comparison only, hold the confirmed mounting locations fixed.
-    // Installing the new kit still requires the designer to confirm the layout.
-    const trial =
-      draft.choices.equipmentSetup === setupId(draft)
-        ? writeChoices(next, { equipmentSetup: setupId(next) })
-        : next;
+    const trial = heldFor(draft, { hardwareId: kit.id });
     const result = checkAssembly(trial, flights[index]);
     if (result.status !== "ok")
       return {
@@ -73,7 +67,7 @@ export function compareHardware(
       ...result.evidence
         .filter((item) => flightIds.has(item.id) && item.finding === "not-met")
         .map((item) => item.label),
-      ...brokenLimits(next, result),
+      ...brokenLimits(trial, result),
     ];
     const unchecked = result.evidence
       .filter(
