@@ -170,6 +170,8 @@ export interface Part {
   square?: boolean;
   /** Axes that follow from the booms that carry the tail. */
   derived?: readonly Axis[];
+  /** How many packs stacked in its height make up a battery. */
+  modules?: number;
   /** Whether it hangs under its boom with the propeller facing down. */
   below?: true;
   /** Highest static bench thrust of a motor that lifts, once it is chosen. */
@@ -589,6 +591,9 @@ export function equipment(
       point,
       kg,
       sizeMm,
+      ...(kind === "battery" && {
+        modules: (liftBattery ?? kit?.battery)?.modules,
+      }),
       estimate: sizeMm
         ? null
         : estimate(

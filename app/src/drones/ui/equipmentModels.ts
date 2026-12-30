@@ -15,6 +15,21 @@ const DARK = 0x1d242c;
 const SILVER = 0xd5dde3;
 const GOLD = 0xe7b84f;
 
+/** Gap drawn between stacked packs, as a share of one pack's height. */
+const PACK_GAP = 0.08;
+
+/** Equal models stacked in the height of `size`, so each pack can be seen. */
+function stackedModel(kind: Kind, [l, w, h]: Point, count: number) {
+  const group = new T.Group();
+  const tall = h / count;
+  for (let i = 0; i < count; i++) {
+    const one = partModel(kind, [l, w, tall * (1 - PACK_GAP)]);
+    one.position.z = tall * (i + 0.5) - h / 2;
+    group.add(one);
+  }
+  return group;
+}
+
 /**
  * A part filling a box of `size` metres, centred on the origin with its front
  * towards negative X. The main body carries the legend colour.
@@ -247,7 +262,9 @@ export function measuredModel(part: Part, pointSize: number) {
     ? gearModel(part.gear)
     : part.engineId
       ? engineModel(part.engineId, size)
-      : partModel(part.kind, upright ? [height, width, length] : size);
+      : (part.modules ?? 1) > 1
+        ? stackedModel(part.kind, size, part.modules!)
+        : partModel(part.kind, upright ? [height, width, length] : size);
   model.name = BODY_NAME;
   if (part.pusher) model.rotation.z = Math.PI;
   if (upright) model.rotation.y = Math.PI / 2;

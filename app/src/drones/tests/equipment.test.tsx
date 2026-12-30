@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Box3, Vector3 } from "three";
+import { Box3, Mesh, Vector3 } from "three";
 import { geometryOf } from "../model/designFields";
 import {
   balance,
@@ -11,6 +11,7 @@ import {
   placement,
   setupId,
   type Kind,
+  type Part,
 } from "../model/equipment";
 import { evaluate } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
@@ -260,4 +261,30 @@ test("a study without an airframe points to Design", async () => {
   expect(
     screen.getAllByRole("link", { name: "Go to Design" })[0]
   ).toBeVisible();
+});
+
+test("a battery of two packs is drawn as two, inside the same box", () => {
+  const draw = (modules?: number) =>
+    measuredModel({
+      id: "battery",
+      kind: "battery",
+      name: "Main battery",
+      group: "Battery",
+      kg: 4,
+      point: [0, 0, 0],
+      sizeMm: [200, 100, 80],
+      modules,
+      provisional: false,
+      invalid: false,
+    } as Part, 1);
+  const meshes = (asset: ReturnType<typeof draw>) => {
+    let count = 0;
+    asset.traverse((item) => {
+      if (item instanceof Mesh) count++;
+    });
+    return count;
+  };
+  expect(meshes(draw(2))).toBe(2 * meshes(draw()));
+  const tall = new Box3().setFromObject(draw(2), true).getSize(new Vector3()).z;
+  expect(tall).toBeLessThanOrEqual(0.08 + 1e-6);
 });
