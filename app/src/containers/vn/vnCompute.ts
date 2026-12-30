@@ -14,8 +14,10 @@
  */
 
 const FT2_PER_M2 = 10.7639;
+const FT_PER_M = 3.28084;
 /** Knots to ft/s. The workbook writes this constant out longhand everywhere. */
 const FPS_PER_KNOT = 1.688;
+const GRAVITY_FPS2 = 32.174;
 
 export interface VnInputs {
   /** MTOW & WEIGHTS I32 header, lb. */
@@ -163,7 +165,110 @@ export interface VnWarning {
   cell?: string;
 }
 
-export function vnWarnings(inputs: VnInputs, derived: VnDerived): VnWarning[] {
+export interface VnGustInputs {
+  /** Mean aerodynamic chord, m. */
+  meanChordM: number;
+  /** Wing aspect ratio, used for Helmbold lift slope when liftSlopePerRad is omitted. */
+  aspectRatio: number;
+  /** Optional 3D wing lift-curve slope, rad⁻¹. */
+  liftSlopePerRad?: number;
+  /** Derived vertical gust velocity at cruise speed VC, ft/s (FAR 23.333: 50 ft/s up to 20,000 ft). */
+  cruiseGustFps: number;
+  /** Derived vertical gust velocity at dive speed VD, ft/s (FAR 23.333: 25 ft/s up to 20,000 ft). */
+  diveGustFps: number;
+}
+
+export interface VnGustDerived {
+  liftSlopePerRad: number;
+  wingLoadingPsf: number;
+  massRatioMu: number;
+  gustAlleviationKg: number;
+  nGustVcPos: number;
+  nGustVcNeg: number;
+  nGustVdPos: number;
+  nGustVdNeg: number;
+  governingPositiveLimit: number;
+  governingNegativeLimit: number;
+  governingUltimateLoadFactor: number;
+  gustGovernsPositive: boolean;
+  gustGovernsNegative: boolean;
+}
+
+export const DEFAULT_GUST_INPUTS: VnGustInputs = {
+  meanChordM: 1.6,
+  aspectRatio: 8.5,
+  cruiseGustFps: 50,
+  diveGustFps: 25,
+};
+
+/**
+ * Pratt gust alleviation factor and gust load lines at VC and VD
+ * (FAR 23.333(c) & 23.341; Raymer 6th ed., §14.3).
+ */
+export function deriveVnGusts(
+  inputs: VnInputs,
+  derived: VnDerived,
+  gust: VnGustInputs
+): VnGustDerived {
+  const wingAreaFt2 = inputs.wingAreaM2 * FT2_PER_M2;
+  const wingLoadingPsf = inputs.mtowLb / wingAreaFt2;
+  const meanChordFt = gust.meanChordM * FT_PER_M;
+  const ar = gust.aspectRatio;
+  const liftSlopePerRad =
+    gust.liftSlopePerRad ??
+    (2 * Math.PI * ar) / (2 + Math.sqrt(ar * ar + 4));
+
+  const massRatioMu =
+    (2 * wingLoadingPsf) /
+    (inputs.seaLevelDensity * meanChordFt * liftSlopePerRad * GRAVITY_FPS2);
+  const gustAlleviationKg = (0.88 * massRatioMu) / (5.3 + massRatioMu);
+
+  const deltaN = (speedKcas: number, gustFps: number) =>
+    (gustAlleviationKg *
+      gustFps *
+      (speedKcas * FPS_PER_KNOT) *
+      liftSlopePerRad *
+      inputs.seaLevelDensity) /
+    (2 * wingLoadingPsf);
+
+  const dVc = deltaN(inputs.cruiseSpeedKcas, gust.cruiseGustFps);
+  const dVd = deltaN(derived.diveSpeedKcas, gust.diveGustFps);
+
+  const nGustVcPos = 1 + dVc;
+  const nGustVcNeg = 1 - dVc;
+  const nGustVdPos = 1 + dVd;
+  const nGustVdNeg = 1 - dVd;
+
+  const maxGustPos = Math.max(nGustVcPos, nGustVdPos);
+  const minGustNeg = Math.min(nGustVcNeg, nGustVdNeg);
+  const governingPositiveLimit = Math.max(inputs.limitLoadFactor, maxGustPos);
+  const governingNegativeLimit = Math.min(
+    derived.maxNegativeLoadFactor,
+    minGustNeg
+  );
+
+  return {
+    liftSlopePerRad,
+    wingLoadingPsf,
+    massRatioMu,
+    gustAlleviationKg,
+    nGustVcPos,
+    nGustVcNeg,
+    nGustVdPos,
+    nGustVdNeg,
+    governingPositiveLimit,
+    governingNegativeLimit,
+    governingUltimateLoadFactor: 1.5 * governingPositiveLimit,
+    gustGovernsPositive: maxGustPos > inputs.limitLoadFactor,
+    gustGovernsNegative: minGustNeg < derived.maxNegativeLoadFactor,
+  };
+}
+
+export function vnWarnings(
+  inputs: VnInputs,
+  derived: VnDerived,
+  gusts?: VnGustDerived
+): VnWarning[] {
   const warnings: VnWarning[] = [];
 
   if (inputs.limitLoadFactor < derived.minimumLimitLoadFactor) {
@@ -186,6 +291,28 @@ export function vnWarnings(inputs: VnInputs, derived: VnDerived): VnWarning[] {
       message:
         "The corner speed is past the dive speed, so the envelope never " +
         "reaches its limit load factor before redline.",
+    });
+  }
+
+  if (gusts?.gustGovernsPositive) {
+    warnings.push({
+      key: "gust-governs-positive",
+      severity: "check",
+      message:
+        `Positive gust loads (${gusts.governingPositiveLimit.toFixed(2)} g) ` +
+        `exceed the ${inputs.limitLoadFactor.toFixed(2)} g maneuver limit, ` +
+        `raising the governing ultimate load factor to ` +
+        `${gusts.governingUltimateLoadFactor.toFixed(2)} g.`,
+    });
+  }
+
+  if (gusts?.gustGovernsNegative) {
+    warnings.push({
+      key: "gust-governs-negative",
+      severity: "check",
+      message:
+        `Negative gust loads (${gusts.governingNegativeLimit.toFixed(2)} g) ` +
+        `exceed the ${derived.maxNegativeLoadFactor.toFixed(2)} g negative maneuver limit.`,
     });
   }
 

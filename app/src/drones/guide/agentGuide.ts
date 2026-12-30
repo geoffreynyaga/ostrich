@@ -121,6 +121,7 @@ import {
   PROPULSION_TYPE,
   SIZING_FIELDS,
   SPECIFIC_ENERGY,
+  STRUCTURE_MASS_MODE,
 } from "../model/sizingFields";
 import {
   RIB_GAP_BODY,
@@ -132,7 +133,11 @@ import {
   LOAD_FACTOR,
   SPAR_MATERIAL,
   SPAR_OUTER,
+  SPAR_PLY_0,
+  SPAR_PLY_45,
+  SPAR_SECTION,
   SPAR_WALL,
+  SPAR_WIDTH,
 } from "../model/spar";
 import { createStudy } from "../model/study";
 import {
@@ -280,7 +285,7 @@ export const WHEN: Record<string, string> = {
     `lift is separate or tilt, and ${GEAR.id} is legs`
   ),
   ...each(
-    [SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(({ id }) => id),
+    [SPAR_SECTION, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(({ id }) => id),
     "sparMaterial is not none"
   ),
   ...each(
@@ -585,7 +590,17 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       ...[WING_HOLD, WING_PARTS, BOOM_MOUNT].map(entryOf),
       ...BOOM_FIELDS.map(entryOf),
       ...GEAR_FIELDS.map(entryOf),
-      ...[SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(entryOf),
+      ...[
+        SPAR_MATERIAL,
+        SPAR_SECTION,
+        SPAR_OUTER,
+        SPAR_WALL,
+        SPAR_WIDTH,
+        SPAR_PLY_0,
+        SPAR_PLY_45,
+        LOAD_FACTOR,
+        STRUCTURE_MASS_MODE,
+      ].map(entryOf),
       ...[RIB_MATERIAL, RIB_GAP_BODY, RIB_GAP_TIP, RIB_THICKNESS].map(entryOf),
       other(
         "payloadShape",

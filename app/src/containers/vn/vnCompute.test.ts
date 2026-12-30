@@ -1,6 +1,8 @@
 import { WORKBOOK_INPUTS } from "./vnFixture";
 import {
+  DEFAULT_GUST_INPUTS,
   deriveVn,
+  deriveVnGusts,
   envelopeSpeeds,
   vnEnvelope,
   vnWarnings,
@@ -97,5 +99,36 @@ describe("vnCompute parity with the V-n sheet", () => {
     const weak = { ...WORKBOOK_INPUTS, limitLoadFactor: 3.0 };
     const warnings = vnWarnings(weak, deriveVn(weak));
     expect(warnings.map((w) => w.key)).toContain("below-far23-floor");
+  });
+
+  it("computes FAR 23.333/341 Pratt gust lines at VC and VD", () => {
+    const gusts = deriveVnGusts(WORKBOOK_INPUTS, derived, DEFAULT_GUST_INPUTS);
+    expect(gusts.massRatioMu).toBeGreaterThan(15);
+    expect(gusts.gustAlleviationKg).toBeGreaterThan(0.6);
+    expect(gusts.gustAlleviationKg).toBeLessThan(0.88);
+    expect(gusts.nGustVcPos).toBeGreaterThan(2.5);
+    expect(gusts.nGustVcPos).toBeLessThan(3.8);
+    expect(gusts.nGustVcNeg).toBeCloseTo(2 - gusts.nGustVcPos, 9);
+    expect(gusts.nGustVdPos).toBeGreaterThan(1);
+    expect(gusts.nGustVdPos).toBeLessThan(gusts.nGustVcPos);
+    expect(gusts.gustGovernsPositive).toBe(false);
+    expect(gusts.governingUltimateLoadFactor).toBeCloseTo(
+      derived.ultimateLoadFactor,
+      9
+    );
+  });
+
+  it("flags when Pratt gust loads exceed the maneuver limit at low wing loading", () => {
+    const lightWing = { ...WORKBOOK_INPUTS, mtowLb: 2400 };
+    const lightDerived = deriveVn(lightWing);
+    const gusts = deriveVnGusts(lightWing, lightDerived, DEFAULT_GUST_INPUTS);
+    expect(gusts.gustGovernsPositive).toBe(true);
+    expect(gusts.gustGovernsNegative).toBe(true);
+    expect(gusts.governingPositiveLimit).toBeGreaterThan(
+      lightWing.limitLoadFactor
+    );
+    const keys = vnWarnings(lightWing, lightDerived, gusts).map((w) => w.key);
+    expect(keys).toContain("gust-governs-positive");
+    expect(keys).toContain("gust-governs-negative");
   });
 });
