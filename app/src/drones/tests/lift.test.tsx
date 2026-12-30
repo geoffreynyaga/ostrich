@@ -12,6 +12,7 @@ import {
   drawnLift,
   LIFT_ID,
   LIFT_SYSTEMS,
+  liftSystemsFor,
   liftChecks,
   RECOMMENDED_HOVER_THRUST_RATIO,
   thrustToWeight,
@@ -401,14 +402,12 @@ test("VTOL survey groups recommended 6S motors apart from other voltages", async
     label: g.label,
     values: Array.from(g.querySelectorAll("option")).map((o) => o.value),
   }));
-  expect(groups).toHaveLength(3);
+  expect(groups).toHaveLength(2);
   expect(groups[0].label).toMatch(/^Recommended \(6S, 2× MTOW or more\)$/);
   expect(groups[0].values).toEqual([LIFT]);
-  expect(groups[1].label).toBe("Below recommendation (6S, 1–2× MTOW)");
-  expect(groups[1].values).toContain("mn4006-380-15-6s");
-  expect(groups[2].label).toBe("Other voltages (2× MTOW or more)");
-  expect(groups[2].values).not.toContain(LIFT);
-  expect(groups[2].label).not.toMatch(/Recommended/i);
+  expect(groups[1].label).toBe("Other voltages (2× MTOW or more)");
+  expect(groups[1].values).not.toContain(LIFT);
+  expect(groups[1].label).not.toMatch(/Recommended/i);
   // Total thrust meets the target, but the front pair carries more load.
   expect(
     screen.queryByText(/times the takeoff weight\. 2 is recommended\./)
@@ -718,6 +717,13 @@ test("VTOL layout lets the outer booms move independently", async () => {
     expect(choices?.["equipment.lift7.y"]).toBe("810");
     expect(choices?.["equipment.lift3.y"]).toBe(survey["equipment.lift3.y"]);
   });
+});
+
+test("eight-rotor sets are offered only with eight rotors", () => {
+  const small = LIFT_SYSTEMS.find(({ id }) => id === "mn4006-380-15-6s")!;
+  expect(liftSystemsFor(4)).not.toContain(small);
+  expect(liftSystemsFor(8)).toContain(small);
+  expect(liftSystemsFor(4, small)).toContain(small);
 });
 
 test("switching to eight recommends a smaller set and waits for acceptance", async () => {

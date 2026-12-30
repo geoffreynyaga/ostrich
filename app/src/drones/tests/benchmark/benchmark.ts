@@ -12,7 +12,9 @@ import {
   hasLiftRotors,
   LIFT_ID,
   liftMotors,
+  LIFT_ROTORS,
   LIFT_SYSTEMS,
+  liftSystemsFor,
   thrustToWeight,
 } from "../../model/liftSystem";
 import {
@@ -122,7 +124,9 @@ function sizeFor(flight: Flight, extra: Record<string, string>) {
     const { preview } = startsOf(studyOf(flight, { ...extra, ...choices }));
     return { draft: preview, result: evaluate(preview) };
   };
-  const systems = hasLiftRotors(studyOf(flight, extra)) ? LIFT_SYSTEMS : [];
+  const systems = hasLiftRotors(studyOf(flight, extra))
+    ? liftSystemsFor(LIFT_ROTORS)
+    : [];
   let tried: ReturnType<typeof sized> | undefined;
   for (const system of systems) {
     tried = sized({ [LIFT_ID]: system.id });
@@ -205,7 +209,9 @@ export function weigh() {
     const { preview } = startsOf(createStudy("Benchmark", choices).draft);
     const takeoffKg = known?.takeoffKg ?? craft.takeoffKg;
     const lift =
-      LIFT_SYSTEMS.find((system) => thrustToWeight(system, takeoffKg) > 1) ??
+      liftSystemsFor(LIFT_ROTORS).find(
+        (system) => thrustToWeight(system, takeoffKg) > 1
+      ) ??
       LIFT_SYSTEMS[LIFT_SYSTEMS.length - 1];
     const structure = needShare(preview, STRUCTURE_SHARE);
     const about = {

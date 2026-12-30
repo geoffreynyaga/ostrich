@@ -22,6 +22,8 @@ export interface LiftSystem {
   propPitchMm: number;
   /** Highest static bench test row for this voltage and propeller. */
   test: { volts: number; amps: number; thrustKg: number };
+  /** Rotor count this set is offered for. Absent when it suits any. */
+  rotors?: number;
   /** Propellers the maker recommends for this motor. */
   props?: string;
   /** Motor, propeller and controller, with the mass of each. */
@@ -73,6 +75,7 @@ const u10About =
 interface Row {
   id: string;
   cells: number;
+  rotors?: number;
   about?: string;
   props?: string;
   motor: { name: string; grams: number; sizeMm: Point; url: string };
@@ -116,6 +119,7 @@ function mn4006(
   return {
     id: `mn4006-380-${diameter}-6s`,
     cells: 6,
+    rotors: 8,
     motor: {
       name: "MN4006 380 KV",
       grams: 68,
@@ -325,7 +329,7 @@ const ROWS: Row[] = [
 ];
 
 export const LIFT_SYSTEMS: LiftSystem[] = ROWS.map(
-  ({ id, cells, about, props, motor, prop, esc, test }) => {
+  ({ id, cells, rotors, about, props, motor, prop, esc, test }) => {
     const propName =
       prop.name ??
       `${prop.url.includes("glossy") ? "G" : "P"}${prop.diameter}×${prop.pitch}`;
@@ -333,6 +337,7 @@ export const LIFT_SYSTEMS: LiftSystem[] = ROWS.map(
       id,
       name: `${motor.name}, ${propName}, ${cells}S`,
       about,
+      rotors,
       props,
       volts: packVolts(cells),
       kg: (motor.grams + prop.grams + esc.grams) / 1000,
@@ -348,6 +353,13 @@ export const LIFT_SYSTEMS: LiftSystem[] = ROWS.map(
     };
   }
 );
+
+/** The sets to offer for a rotor count, keeping one already chosen. */
+export const liftSystemsFor = (rotors: number, chosen?: LiftSystem | null) =>
+  LIFT_SYSTEMS.filter(
+    (system) =>
+      !system.rotors || system.rotors === rotors || system === chosen
+  );
 
 /** Whether the aircraft has rotors that only lift it. */
 export const hasLiftRotors = (draft: Draft) =>
@@ -430,7 +442,7 @@ export function drawnLift(
   tilts = false,
   rotors = LIFT_ROTORS
 ) {
-  const options = LIFT_SYSTEMS.filter(
+  const options = liftSystemsFor(rotors).filter(
     ({ volts }) => !kit || volts === kit.battery.volts
   );
   const front = tilts && kit ? kit : undefined;

@@ -61,12 +61,12 @@ With the 275 Wh/kg battery. No design closes for: Mugin EV350, T-Drones VA23, AR
 
 | Quantity | Aircraft compared | Average delta | Average size of delta |
 | --- | --- | --- | --- |
-| Empty mass | 5 | -13% | 22% |
-| Takeoff mass | 13 | -14% | 25% |
-| Battery | 11 | -44% | 46% |
+| Empty mass | 5 | -9% | 21% |
+| Takeoff mass | 13 | -12% | 24% |
+| Battery | 11 | -44% | 45% |
 | Span | 14 | 0% | 17% |
-| Wing area | 5 | -9% | 34% |
-| Length | 11 | +2% | 29% |
+| Wing area | 5 | -9% | 33% |
+| Length | 11 | +3% | 28% |
 | Stall speed | 7 | +1% | 18% |
 
 ## Real aircraft in our flight model
@@ -134,11 +134,11 @@ The shorter end of 1.5 to 2.5 h, taken as the one with the heaviest payload.
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Empty mass (kg) | 5.50 | 6.63 | +21% | 5.27 | -4% |
-| Takeoff mass (kg) | 12.0 | 11.4 | -5% | 8.77 | -27% |
-| Battery (Wh) | 1465 | 499 | -66% | 412 | -72% |
-| Span (m) | 2.50 | 2.46 | -2% | 2.15 | -14% |
-| Length (m) | 1.40 | 1.33 | -5% | 1.16 | -17% |
+| Empty mass (kg) | 5.50 | 6.63 | +21% | 5.83 | +6% |
+| Takeoff mass (kg) | 12.0 | 11.4 | -5% | 9.39 | -22% |
+| Battery (Wh) | 1465 | 499 | -66% | 430 | -71% |
+| Span (m) | 2.50 | 2.46 | -2% | 2.23 | -11% |
+| Length (m) | 1.40 | 1.33 | -5% | 1.20 | -14% |
 | Stall speed (m/s) | 16.0 | 14.5 | -10% | 14.5 | -9% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
@@ -155,11 +155,11 @@ The shorter end of 1.8 to 2.6 h, taken as the one with the heaviest payload.
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Empty mass (kg) | 6.50 | none |  | 4.74 | -27% |
-| Takeoff mass (kg) | 13.8 | none |  | 7.52 | -45% |
-| Battery (Wh) | 1465 | none |  | 433 | -70% |
-| Span (m) | 2.51 | none |  | 1.99 | -21% |
-| Length (m) | 1.46 | none |  | 1.08 | -26% |
+| Empty mass (kg) | 6.50 | none |  | 5.36 | -18% |
+| Takeoff mass (kg) | 13.8 | none |  | 8.23 | -40% |
+| Battery (Wh) | 1465 | none |  | 458 | -69% |
+| Span (m) | 2.51 | none |  | 2.09 | -17% |
+| Length (m) | 1.46 | none |  | 1.13 | -23% |
 | Stall speed (m/s) | 16.0 | none |  | 14.5 | -10% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
@@ -233,11 +233,11 @@ Flight: 0.6 kg payload for 107 min at 19 m/s. [Source](https://ardupilot.org/pla
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Takeoff mass (kg) | 6.80 | none |  | 6.09 | -10% |
-| Battery (Wh) | 488 | none |  | 363 | -26% |
-| Span (m) | 2.10 | none |  | 1.80 | -14% |
-| Wing area (m²) | 0.59 | none |  | 0.36 | -39% |
-| Length (m) | 1.20 | none |  | 0.97 | -19% |
+| Takeoff mass (kg) | 6.80 | none |  | 6.47 | -5% |
+| Battery (Wh) | 488 | none |  | 379 | -22% |
+| Span (m) | 2.10 | none |  | 1.85 | -12% |
+| Wing area (m²) | 0.59 | none |  | 0.38 | -36% |
+| Length (m) | 1.20 | none |  | 1.00 | -17% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
@@ -299,10 +299,10 @@ Flight: 0.8 kg payload for 120 min at 15 m/s. [Source](https://www.3dxr.co.uk/pr
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Takeoff mass (kg) | 4.30 | none |  | 6.19 | +44% |
-| Battery (Wh) | 429 | none |  | 385 | -10% |
-| Span (m) | 1.68 | none |  | 1.81 | +8% |
-| Length (m) | 1.18 | none |  | 0.98 | -17% |
+| Takeoff mass (kg) | 4.30 | none |  | 6.37 | +48% |
+| Battery (Wh) | 429 | none |  | 391 | -9% |
+| Span (m) | 1.68 | none |  | 1.84 | +10% |
+| Length (m) | 1.18 | none |  | 0.99 | -16% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |

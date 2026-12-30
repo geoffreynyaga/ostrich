@@ -1072,23 +1072,23 @@ For liftBatteryId, with a petrol engine. The voltage has to match the lift motor
 
 ## Lift motors
 
-For liftSystemId. Four are fitted. Together they have to lift more than the takeoff mass.
+For liftSystemId. Four are fitted, or eight with two booms per side. Together they have to lift more than the takeoff mass.
 
-| liftSystemId | Motor and propeller | Battery V | Thrust per rotor, kg |
-| --- | --- | --- | --- |
-| mn3508-580-14-4s | MN3508 580 KV, P14x4.8, 4S | 14.8 | 1.52 |
-| mn4006-380-13-6s | MN4006 380 KV, P13x4.4, 6S | 22.2 | 1.63 |
-| mn3508-380-15-6s | MN3508 380 KV, P15x5, 6S | 22.2 | 1.88 |
-| mn4006-380-14-6s | MN4006 380 KV, P14x4.8, 6S | 22.2 | 1.98 |
-| mn4006-380-15-6s | MN4006 380 KV, P15x5, 6S | 22.2 | 2.23 |
-| mn5008-340-18-6s | MN5008 340 KV, P18x6.1, 6S | 22.2 | 4.21 |
-| mn601-170-21-12s | MN601-S 170 KV, P21x6.3, 12S | 44.4 | 6.61 |
-| vl5009-275-17-12s | VL5009 275 KV, DZ17x6.2, 12S | 44.4 | 8.62 |
-| u10ii-100-28-12s | U10 II 100 KV, G28x9.2, 12S | 44.4 | 8.63 |
-| vl6011-180-22-12s | VL6011 180 KV, VZ22x7.4, 12S | 44.4 | 10.29 |
-| u10ii-100-30-12s | U10 II 100 KV, G30x10.5, 12S | 44.4 | 10.60 |
-| vl6013-210-22-12s | VL6013 210 KV, VZ22x7.4, 12S | 44.4 | 12.89 |
-| vl1028-190-29-12s | VL1028 190 KV, VZ29x11, 12S | 44.4 | 25.48 |
-| vl1032-180-30-12s | VL1032 180 KV, G30x10.5, 12S | 44.4 | 29.27 |
-| vl1035-150-32-14s | VL1035 150 KV, PL32x11, 14S | 51.8 | 33.02 |
-| vl1040-150-32-14s | VL1040 150 KV, VZ32x12, 14S | 51.8 | 39.30 |
+| liftSystemId | Motor and propeller | Rotors | Battery V | Thrust per rotor, kg |
+| --- | --- | --- | --- | --- |
+| mn3508-580-14-4s | MN3508 580 KV, P14x4.8, 4S | 4 or 8 | 14.8 | 1.52 |
+| mn4006-380-13-6s | MN4006 380 KV, P13x4.4, 6S | 8 only | 22.2 | 1.63 |
+| mn3508-380-15-6s | MN3508 380 KV, P15x5, 6S | 4 or 8 | 22.2 | 1.88 |
+| mn4006-380-14-6s | MN4006 380 KV, P14x4.8, 6S | 8 only | 22.2 | 1.98 |
+| mn4006-380-15-6s | MN4006 380 KV, P15x5, 6S | 8 only | 22.2 | 2.23 |
+| mn5008-340-18-6s | MN5008 340 KV, P18x6.1, 6S | 4 or 8 | 22.2 | 4.21 |
+| mn601-170-21-12s | MN601-S 170 KV, P21x6.3, 12S | 4 or 8 | 44.4 | 6.61 |
+| vl5009-275-17-12s | VL5009 275 KV, DZ17x6.2, 12S | 4 or 8 | 44.4 | 8.62 |
+| u10ii-100-28-12s | U10 II 100 KV, G28x9.2, 12S | 4 or 8 | 44.4 | 8.63 |
+| vl6011-180-22-12s | VL6011 180 KV, VZ22x7.4, 12S | 4 or 8 | 44.4 | 10.29 |
+| u10ii-100-30-12s | U10 II 100 KV, G30x10.5, 12S | 4 or 8 | 44.4 | 10.60 |
+| vl6013-210-22-12s | VL6013 210 KV, VZ22x7.4, 12S | 4 or 8 | 44.4 | 12.89 |
+| vl1028-190-29-12s | VL1028 190 KV, VZ29x11, 12S | 4 or 8 | 44.4 | 25.48 |
+| vl1032-180-30-12s | VL1032 180 KV, G30x10.5, 12S | 4 or 8 | 44.4 | 29.27 |
+| vl1035-150-32-14s | VL1035 150 KV, PL32x11, 14S | 4 or 8 | 51.8 | 33.02 |
+| vl1040-150-32-14s | VL1040 150 KV, VZ32x12, 14S | 4 or 8 | 51.8 | 39.30 |

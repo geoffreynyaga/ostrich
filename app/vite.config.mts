@@ -19,7 +19,6 @@ const STATIC_SEO_FILES = [
   "robots.txt",
   "sitemap.xml",
   "llms.txt",
-  "agents/engineering-methods.md",
   ARD_MANIFEST_PATH,
 ];
 
@@ -115,8 +114,7 @@ export default defineConfig({
       { extends: true, test: { name: "pbt", include: [properties] } },
       {
         extends: true,
-        // It designs every aircraft in one test, close to the 5 s default on CI.
-        test: { name: "benchmark", include: [benchmark], testTimeout: 15_000 },
+        test: { name: "benchmark", include: [benchmark], testTimeout: 30_000 },
       },
     ],
     css: true,

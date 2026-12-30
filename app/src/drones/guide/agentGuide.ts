@@ -1159,13 +1159,14 @@ ${table(
 
 ## Lift motors
 
-For ${LIFT_ID}. Four are fitted. Together they have to lift more than the takeoff mass.
+For ${LIFT_ID}. Four are fitted, or eight with two booms per side. Together they have to lift more than the takeoff mass.
 
 ${table(
-  [LIFT_ID, "Motor and propeller", "Battery V", "Thrust per rotor, kg"],
-  LIFT_SYSTEMS.map(({ id, name, volts, test }) => [
+  [LIFT_ID, "Motor and propeller", "Rotors", "Battery V", "Thrust per rotor, kg"],
+  LIFT_SYSTEMS.map(({ id, name, rotors, volts, test }) => [
     id,
     name,
+    rotors ? `${rotors} only` : "4 or 8",
     volts,
     test.thrustKg.toFixed(2),
   ])

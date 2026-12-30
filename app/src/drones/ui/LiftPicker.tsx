@@ -9,7 +9,7 @@ import {
   rotorCount,
   doubleBooms,
   liftMotors,
-  LIFT_SYSTEMS,
+  liftSystemsFor,
   RECOMMENDED_HOVER_THRUST_RATIO,
   selectedLift,
   thrustToWeight,
@@ -88,7 +88,7 @@ export function LiftPicker({
 
   const options = useMemo<LiftOption[]>(() => {
     const canScoreTotal = !tilts || Boolean(front);
-    return LIFT_SYSTEMS.map((system) => {
+    return liftSystemsFor(rotors, lift).map((system) => {
       if (!canScoreTotal) {
         return {
           system,
@@ -152,7 +152,7 @@ export function LiftPicker({
         recommended: false,
       };
     });
-  }, [flightDraft, front, tilts, rotors]);
+  }, [flightDraft, front, tilts, rotors, lift]);
 
   const canFilter = options.some(({ ratio }) => ratio !== null);
   const usingEstimate =

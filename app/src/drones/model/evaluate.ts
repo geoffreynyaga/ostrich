@@ -28,7 +28,7 @@ import {
   LIFT_ID,
   liftMotors,
   rotorCount,
-  LIFT_SYSTEMS,
+  liftSystemsFor,
   RECOMMENDED_HOVER_THRUST_RATIO,
   selectedLift,
   thrustToWeight,
@@ -524,7 +524,7 @@ export function evaluateFlight(
  * when none closes and also passes the lift motor checks.
  */
 export function liftThatCloses(draft: Draft) {
-  const closing = LIFT_SYSTEMS.flatMap((system) => {
+  const closing = liftSystemsFor(rotorCount(draft)).flatMap((system) => {
     const result = evaluateFlight(
       writeChoices(draft, { [LIFT_ID]: system.id })
     );
