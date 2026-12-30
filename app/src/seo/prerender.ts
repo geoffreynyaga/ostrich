@@ -71,17 +71,17 @@ export function extractSitemapHtmlRoutes(sitemapXml: string): string[] {
   return routes;
 }
 
-/** Map a route path to its static HTML output file path inside `outDir`. */
+/**
+ * Map a route path to its static HTML output file path inside `outDir`.
+ * Cloudflare Pages serves `gallery.html` at `/gallery`, but redirects
+ * `gallery/index.html` to `/gallery/`, which is not the canonical URL.
+ */
 export function routeToOutputPath(outDir: string, routePath: string): string {
   const normalized = normalizeRoutePath(routePath);
   if (normalized === "/") {
     return resolve(outDir, "index.html");
   }
-  if (normalized === "/404") {
-    return resolve(outDir, "404.html");
-  }
-  const relativeDir = normalized.replace(/^\/+/, "");
-  return resolve(outDir, relativeDir, "index.html");
+  return resolve(outDir, `${normalized.replace(/^\/+/, "")}.html`);
 }
 
 function upsertHeadTag(

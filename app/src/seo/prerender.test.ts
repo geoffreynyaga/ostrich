@@ -122,22 +122,22 @@ describe("emitPrerenderedPages", () => {
         canonical: "https://ostrich.geoffreynyaga.com/",
       },
       {
-        file: "gallery/index.html",
+        file: "gallery.html",
         title: "3D Aircraft and Drone Design Gallery — Ostrich",
         canonical: "https://ostrich.geoffreynyaga.com/gallery",
       },
       {
-        file: "drones/index.html",
+        file: "drones.html",
         title: "Drone Design Studies — Fixed-Wing & VTOL UAV Sizing — Ostrich",
         canonical: "https://ostrich.geoffreynyaga.com/drones",
       },
       {
-        file: "projects/create/index.html",
+        file: "projects/create.html",
         title: "Create Aircraft Project — Ostrich",
         canonical: "https://ostrich.geoffreynyaga.com/projects/create",
       },
       {
-        file: "drones/create/index.html",
+        file: "drones/create.html",
         title: "Create Drone Study — Ostrich",
         canonical: "https://ostrich.geoffreynyaga.com/drones/create",
       },
@@ -160,7 +160,7 @@ describe("emitPrerenderedPages", () => {
 
     for (const route of sitemapRoutes) {
       const file =
-        route === "/" ? "index.html" : `${route.replace(/^\/+/, "")}/index.html`;
+        route === "/" ? "index.html" : `${route.replace(/^\/+/, "")}.html`;
       const fullPath = resolve(outDir, file);
       expect(existsSync(fullPath)).toBe(true);
       const doc = parseHtml(readFileSync(fullPath, "utf8"));
@@ -183,7 +183,7 @@ describe("emitPrerenderedPages", () => {
 
     expect(seenTitles.size).toBe(sitemapRoutes.length);
     expect(seenDescriptions.size).toBe(sitemapRoutes.length);
-    expect(existsSync(resolve(outDir, "agents/drone-study.md/index.html"))).toBe(
+    expect(existsSync(resolve(outDir, "agents/drone-study.md.html"))).toBe(
       false
     );
 
@@ -197,19 +197,34 @@ describe("emitPrerenderedPages", () => {
     expect(notFoundDoc.querySelector('link[rel="canonical"]')).toBeNull();
   });
 
-  test("public/_redirects falls back SPA dynamic routes without swallowing unknown 404s", () => {
-    const redirects = readFileSync("public/_redirects", "utf8");
-    const lines = redirects
+  test("public/_redirects serves the app at project and study addresses only", () => {
+    const rules = readFileSync("public/_redirects", "utf8")
       .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("#"));
+      .filter((line) => line.trim())
+      .map((line) => line.trim().split(/\s+/));
+    const sources = rules.map(([from]) => from);
 
-    expect(lines.some((line) => line.startsWith("/* "))).toBe(false);
-    expect(redirects).toMatch(/^\/projects\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/projects\/\*\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/drones\/\*\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/gallery\/\*\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/calculators\/\*\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/guides\/\*\s+\/index\.html\s+200$/m);
+    // Cloudflare Pages ignores a wildcard rule that targets /index.html.
+    expect(rules.filter(([, to]) => to.endsWith("/index.html"))).toEqual([]);
+    expect(rules).toContainEqual(["/projects", "/", "200"]);
+    expect(rules).toContainEqual(["/projects/*", "/", "200"]);
+    expect(rules).toContainEqual(["/drones/*", "/", "200"]);
+    expect(sources).not.toContain("/*");
+
+    // A 200 wildcard hides the files under it unless an earlier rule names them.
+    const wildcards = sources.filter((from) => from.endsWith("/*"));
+    const hidden = extractSitemapHtmlRoutes(
+      readFileSync("public/sitemap.xml", "utf8")
+    ).filter((route) =>
+      wildcards.some(
+        (from) =>
+          route.startsWith(from.slice(0, -1)) &&
+          !sources.slice(0, sources.indexOf(from)).includes(route)
+      )
+    );
+    expect(hidden).toEqual([]);
+    expect(sources.indexOf("/drones/aircraft/*")).toBeLessThan(
+      sources.indexOf("/drones/*")
+    );
   });
 });
