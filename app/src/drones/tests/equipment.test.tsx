@@ -191,7 +191,7 @@ test("the parts list selects parts, and reference sizes can be confirmed", async
 test("a menu over the drawing shows one group of entries at a time", async () => {
   const user = userEvent.setup();
   renderDrones("/equipment", testStudy(FLYING_WING));
-  const menu = await screen.findByRole("group", { name: "Equipment sections" });
+  const menu = await screen.findByRole("group", { name: "Sections" });
   const names = within(menu)
     .getAllByRole("button")
     .map((b) => b.textContent);

@@ -66,7 +66,7 @@ function barColor(
   if ((point.delta ?? 0) < 0) {
     return { fill: DECREASE_FILL, text: DECREASE_TEXT };
   }
-  return { fill: colors.ink.DEFAULT, text: colors.ink.DEFAULT };
+  return { fill: colors.chart.blue, text: colors.chart.blue };
 }
 
 function describeChart({

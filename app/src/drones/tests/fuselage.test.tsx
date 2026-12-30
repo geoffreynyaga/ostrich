@@ -5,7 +5,7 @@ import { geometryOf } from "../model/designFields";
 import { heightsOf, isShaped, sizeOf } from "../model/sectionEdits";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
 
@@ -44,7 +44,9 @@ const handle = (name: string) => screen.getByRole("slider", { name });
 
 test("the widest section opens first, and any other can be picked", async () => {
   const { user } = await open();
+  await openSection("Cross-sections");
   expect(screen.getByText("2 of 4")).toBeVisible();
+  await openSection("Body");
   await user.click(
     screen.getByRole("button", { name: "Pick cross-section 4" })
   );
@@ -80,6 +82,7 @@ test("each handle changes its own size and leaves the opposite edge", async () =
 
 test("a typed size is taken on Enter, and Escape puts it back", async () => {
   const { saved, user } = await open();
+  await openSection("Cross-sections");
   const radius = screen.getByRole("textbox", { name: "Corner radius" });
   await user.clear(radius);
   await user.type(radius, "12{Enter}");
@@ -94,6 +97,7 @@ test("a typed size is taken on Enter, and Escape puts it back", async () => {
 test("sections nobody has confirmed are marked", async () => {
   const { bodySections: _, ...unshaped } = SHAPED;
   await open(unshaped);
+  await openSection("Cross-sections");
   expect(screen.getAllByText("Estimate").length).toBeGreaterThan(0);
   expect(screen.getByText("Drawn from estimates.")).toBeVisible();
 });

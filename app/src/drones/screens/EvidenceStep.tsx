@@ -57,9 +57,9 @@ export function EvidenceStep() {
       {result.status === "ok" ? (
         <div className="flex flex-col gap-8">
           {blocker ? (
-            <Notice>
-              This design cannot be compared with others:{" "}
-              {blocker.label.toLowerCase()} is not checked.
+            <Notice title="Not ready to compare">
+              {blocker.label} is not checked, so this design cannot be compared
+              with others.
             </Notice>
           ) : null}
           <EvidenceList items={result.evidence} />

@@ -20,7 +20,7 @@ import { roughMasses, startsOf } from "../model/starts";
 import { studyFile } from "../model/studyFile";
 import { sectionAt } from "../model/vortexLattice";
 import { FLYING_WING } from "./fixtures";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 const { choices } = DESIGNS.find(({ id }) => id === "vtol-survey")!;
 const { draft } = testStudy(choices);
@@ -45,8 +45,8 @@ test("a conventional tail has a rudder, and blank entries are marked", () => {
   const [root] = rudder.on.stations;
   expect(rudder.on.id).toBe("fin");
   expect(rudder.fromBodyMm).toEqual([0, 586]);
-  expect(rudder.chordMm[0]).toBeCloseTo(0.3 * 195.3, 6);
-  expect(rudder.hinge![0][0]).toBeCloseTo(root.x + 0.7 * root.chord, 9);
+  expect(rudder.chordMm[0]).toBeCloseTo(0.275 * 195.3, 6);
+  expect(rudder.hinge![0][0]).toBeCloseTo(root.x + 0.725 * root.chord, 9);
   expect(rudder.maxDeflectionDeg).toEqual({ left: 30, right: 30 });
   expect(Object.keys(rudder.estimated)).toEqual([
     "lower",
@@ -228,6 +228,7 @@ test("the Controls step lists the surfaces and what to fix", async () => {
   expect(within(row).getByText("0 to 586")).toBeVisible();
   expect(within(row).getByText("30° left, 30° right")).toBeVisible();
   expect(within(row).getAllByText("(estimate)")).toHaveLength(4);
+  await openSection("Rudder");
   expect(
     screen.getByRole("textbox", { name: /^Rudder chord ratio/ })
   ).toBeVisible();
@@ -235,7 +236,7 @@ test("the Controls step lists the surfaces and what to fix", async () => {
     screen.getByText(/Left servo and right servo reach 8 mm behind the aileron hinge line/)
   ).toBeVisible();
   expect(screen.getByRole("alert")).toHaveTextContent(
-    /20 km\/h crosswind needs 43\.1° of rudder/
+    /20 km\/h crosswind needs 45\.3° of rudder/
   );
 });
 
@@ -276,12 +277,12 @@ test("a blank aileron is clear of the lift booms wherever they are", () => {
     expect(ends[1] - ends[0], `${pct}%`).toBeGreaterThanOrEqual(5);
   }
   expect(aileronWith(boomsAt(22)).ends).toEqual([
-    expect.closeTo(60, 6),
-    expect.closeTo(95, 6),
+    expect.closeTo(62.5, 6),
+    expect.closeTo(94, 6),
   ]);
   const [inner, outer] = aileronWith(boomsAt(80)).ends;
   expect(outer).toBeLessThan(80);
-  expect(outer - inner).toBeCloseTo(35, 6);
+  expect(outer - inner).toBeCloseTo(31.5, 6);
   expect(aileronWith(boomsAt(60)).ends[0]).toBeGreaterThan(60);
 });
 

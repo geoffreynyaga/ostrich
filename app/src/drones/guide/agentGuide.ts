@@ -12,6 +12,7 @@ import { CG_TARGET } from "../model/balanceLimits";
 import { AIRFOIL, AIRFOIL_FORMAT } from "../model/airfoil";
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
+import { BOOM_WALL } from "../model/boomFields";
 import { LIFT_TILT, LIFT_TILT_ANGLE } from "../model/liftTilt";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { CONSTRAINT_FIELDS } from "../model/constraints";
@@ -73,7 +74,7 @@ import {
 } from "../model/energyFields";
 import { OPTIONAL_PARTS } from "../model/equipment";
 import { LAUNCH_SPEED, MAX_LIFT } from "../model/evidenceFields";
-import type { FieldSpec, NumberField } from "../model/fields";
+import { middleOf, type FieldSpec, type NumberField } from "../model/fields";
 import { BATTERIES, HARDWARE } from "../model/hardware";
 import {
   GEAR,
@@ -338,6 +339,9 @@ const OPTIONAL = new Set([
   ...ALL_COST_FIELDS.map(({ id }) => id),
 ]);
 
+/** Wall thicknesses, which begin at the reference aircraft's published size. */
+const WALLS: FieldSpec[] = [SPAR_WALL, BOOM_WALL];
+
 /** The hard limits a number has to meet, read off the check the app runs. */
 function limitsOf(field: NumberField): string {
   const json = z.toJSONSchema(field.schema) as Record<string, unknown>;
@@ -402,12 +406,17 @@ function entryOf(field: FieldSpec): Entry {
     };
   const unit = field.unit ? `, ${field.unit}` : "";
   const limits = limitsOf(field);
+  const usual =
+    typeof field.range === "object" && !WALLS.includes(field)
+      ? middleOf(field.range)
+      : undefined;
+  const suggested = field.start ?? usual;
   return {
     id: field.id,
     about: [
       `${field.label}${unit}${limits ? ` (${limits})` : ""}.${needOf(field.id)} ${field.hint}`,
       ...(field.typical ? [`  Usual: ${field.typical}.`] : []),
-      ...(field.start ? [`  The app suggests ${field.start}.`] : []),
+      ...(suggested ? [`  The app suggests ${suggested}.`] : []),
       ...(field.cite ? [`  Source: ${field.cite}.`] : []),
     ],
     blank: field.unit || "number",

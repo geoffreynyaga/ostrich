@@ -215,6 +215,22 @@ export const waitingFields = (draft: Draft, step: string): FieldSpec[] =>
       !isInvalid(draft, field)
   );
 
+/** What is left to settle among `fields`, with optional estimates counted. */
+export function attentionTo(
+  draft: Draft,
+  fields: FieldSpec[],
+  starts: ReadonlyMap<string, unknown>
+): Attention {
+  const problems = fields.filter((field) => isInvalid(draft, field)).length;
+  const waiting = fields.filter(
+    (field) =>
+      !isInvalid(draft, field) &&
+      (problemWith(draft, field) !== null ||
+        (starts.has(field.id) && draft.choices[field.id] === undefined))
+  ).length;
+  return { problems, waiting };
+}
+
 /** Steps with something to settle, and how much. */
 export function openSteps(draft: Draft): Map<string, Attention> {
   const steps = new Map<string, Attention>();

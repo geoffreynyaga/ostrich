@@ -35,8 +35,13 @@ export function useFitBody() {
       draft: writeChoices(current.draft, changes),
     }));
   return (
-    <Todo key="fit-body" action="Expand to fit all equipment" onAction={apply}>
-      Equipment needs a body {toText(size.width * 1000, 0)} mm wide and{" "}
+    <Todo
+      key="fit-body"
+      title="Equipment does not fit the body"
+      action="Expand to fit all equipment"
+      onAction={apply}
+    >
+      It needs a body {toText(size.width * 1000, 0)} mm wide and{" "}
       {toText(size.height * 1000, 0)} mm tall.
     </Todo>
   );

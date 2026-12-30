@@ -12,6 +12,7 @@ import {
 import type { Surface } from "./designFields";
 import {
   readChoice,
+  numberOrUsual,
   readNumber,
   type ChoiceField,
   type FieldSpec,
@@ -69,6 +70,7 @@ export const SPAR_WALL: NumberField = {
   schema: positive,
   hint: "Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.",
   typical: "0.75 to 2 mm for carbon tubes on aircraft up to 30 kg",
+  range: [0.75, 2],
   cite: `${KEANE}, section 14.1`,
 };
 export const LOAD_FACTOR: NumberField = {
@@ -133,8 +135,9 @@ export const SPAR_PLY_0: NumberField = {
   unit: "",
   optional: true,
   schema: z.number().min(0, "Enter 0 to 1.").max(1, "Enter 0 to 1."),
-  hint: "Fraction of unidirectional carbon plies running along the span to carry bending. Leave blank for 0.65.",
+  hint: "Fraction of unidirectional carbon plies running along the span to carry bending.",
   typical: "0.55 to 0.75 for spar caps and tubes",
+  range: [0.55, 0.75],
   cite: "Jones, Mechanics of Composite Materials, Ch. 4",
 };
 
@@ -146,8 +149,9 @@ export const SPAR_PLY_45: NumberField = {
   unit: "",
   optional: true,
   schema: z.number().min(0, "Enter 0 to 1.").max(1, "Enter 0 to 1."),
-  hint: "Fraction of plies at +/-45 degrees to carry shear and torsion. Remaining plies lie at 90 degrees. Leave blank for 0.25.",
+  hint: "Fraction of plies at +/-45 degrees to carry shear and torsion. Remaining plies lie at 90 degrees.",
   typical: "0.20 to 0.40",
+  range: [0.2, 0.4],
   cite: "Jones, Mechanics of Composite Materials, Ch. 4",
 };
 
@@ -163,13 +167,8 @@ export function sparStructuralMaterial(
 ): StructuralMaterial {
   if (tube.material.id === "aluminium") return ALUMINUM_6061_T6;
   if (tube.material.id === "composite") {
-    const f0Read = readNumber(draft, SPAR_PLY_0);
-    const f45Read = readNumber(draft, SPAR_PLY_45);
-    const f0 = f0Read.status === "ok" ? f0Read.value : 0.65;
-    const f45 = Math.min(
-      1 - f0,
-      f45Read.status === "ok" ? f45Read.value : 0.25
-    );
+    const f0 = numberOrUsual(draft, SPAR_PLY_0);
+    const f45 = Math.min(1 - f0, numberOrUsual(draft, SPAR_PLY_45));
     return compositeLaminate({
       fraction0: f0,
       fraction45: Math.max(0, f45),

@@ -195,7 +195,7 @@ test("the chosen engine suggests its installation mass and consumption", () => {
   for (const starts of [small, large]) {
     expect(starts.get("bsfcGKwh")).toMatchObject({
       value: "517",
-      basis: expect.stringContaining("Gundlach Table 8.1"),
+      basis: expect.stringContaining("Middle of 426 to 608"),
     });
     expect(starts.get("engineInstallKg")?.basis).toContain("Keane");
   }

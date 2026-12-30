@@ -151,7 +151,7 @@ export function Hint({ inputId, spec }: { inputId: string; spec: HintSpec }) {
         aria-describedby={helpId}
         aria-expanded={spec.guide ? guideOpen : undefined}
         aria-label={`Help for ${spec.label}`}
-        className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-studio-fill text-small leading-none text-ink-muted hover:bg-studio-rule hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="-mx-1 flex h-5 w-5 flex-none items-center justify-center rounded-full text-small font-normal leading-none text-ink-label hover:bg-studio-fill hover:text-ink aria-expanded:bg-studio-fill aria-expanded:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         data-testid={`help-${inputId}`}
         onBlur={hide}
         aria-haspopup={spec.guide ? "dialog" : undefined}

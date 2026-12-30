@@ -9,6 +9,7 @@ import { openSteps } from "../model/requirements";
 import { openStarts } from "../model/starts";
 import { STEPS } from "../steps";
 import { ConfirmStarts, listOf } from "./Estimate";
+import { SectionMenu, type Sections } from "./SectionMenu";
 import { ViewBarSlot } from "./ViewBar";
 
 const LINK =
@@ -109,10 +110,11 @@ export function PanelSection({
  * A step: its drawing across the window, and one panel on the right with what
  * needs attention, then results, then entries, then graphs.
  */
-export function StepFrame({
+export function StepFrame<Id extends string = string>({
   step,
   title,
   note,
+  sections,
   alerts,
   summary = [],
   beforeRail,
@@ -127,6 +129,8 @@ export function StepFrame({
   title: string;
   /** One sentence under the title. */
   note?: ReactNode;
+  /** For a step too long for one panel: a menu over the drawing. */
+  sections?: Sections<Id>;
   /** Problems to settle, at the top of the panel. */
   alerts?: ReactNode;
   /** The figures this step leads with. Null ones are named as waiting. */
@@ -155,10 +159,17 @@ export function StepFrame({
     Boolean(attention?.waiting) ||
     openStarts(study.draft, starts, step).length > 0;
 
+  const menu = sections ? <SectionMenu {...sections} /> : null;
+
   return (
     <ViewBarSlot.Provider value={slot}>
       <main className="flex flex-1 flex-col lg:static">
         {bleed ? <h1 className="sr-only">{title}</h1> : null}
+        {bleed && menu ? (
+          <div className="z-10 flex justify-center max-lg:px-3 max-lg:pb-3 lg:pointer-events-none lg:absolute lg:left-[236px] lg:right-[336px] lg:top-3 lg:[&>*]:pointer-events-auto">
+            {menu}
+          </div>
+        ) : null}
         <div
           className={
             bleed
@@ -166,6 +177,11 @@ export function StepFrame({
               : "max-lg:contents lg:absolute lg:inset-0 lg:flex lg:flex-col"
           }
         >
+          {!bleed && menu ? (
+            <div className="flex max-lg:px-4 lg:shrink-0 lg:pl-[252px] lg:pr-[352px] lg:pt-3">
+              {menu}
+            </div>
+          ) : null}
           {bleed ? (
             <div className="relative h-[58dvh] min-h-[320px] overflow-hidden lg:absolute lg:inset-0 lg:h-auto">
               {children}
@@ -174,7 +190,7 @@ export function StepFrame({
             <div
               className={`flex flex-col px-4 py-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-6 lg:pl-[252px] lg:pt-8 ${
                 wide ? "lg:pr-6" : "lg:pr-[352px]"
-              }`}
+              } ${menu ? "lg:!pt-5" : ""}`}
             >
               <div className="flex w-full max-w-[1200px] flex-col gap-6">
                 <header>
@@ -199,6 +215,7 @@ export function StepFrame({
         </div>
         {wide ? null : (
           <aside
+            key={sections?.value}
             aria-label="Results and entries"
             className="studio-panel z-10 mx-3 divide-y divide-studio-fill lg:absolute lg:right-3 lg:top-3 lg:mx-0 lg:max-h-[calc(100%-24px)] lg:w-[312px] lg:overflow-y-auto"
           >

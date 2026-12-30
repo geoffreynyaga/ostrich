@@ -11,7 +11,7 @@ import {
 import { meshOf, normalOf } from "../model/mesh";
 import { perimeterOf, TAIL_AIRFOIL } from "../model/section";
 import { setStudyStore } from "../storage/studyStore";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
 
@@ -117,6 +117,7 @@ test("a blended wing body always asks for its centre body edge", () => {
 test("a span change can be undone, and a lock stops it", async () => {
   const user = userEvent.setup();
   renderDrones("/design", testStudy(RECTANGLE));
+  await openSection("Wing");
   const span = await screen.findByLabelText("Span m");
   await user.clear(span);
   await user.type(span, "3");
@@ -158,6 +159,7 @@ test("a change the current view cannot show switches to 3D", async () => {
   const user = userEvent.setup();
   renderDrones("/design", testStudy(RECTANGLE));
   await user.click(await screen.findByRole("button", { name: "Top" }));
+  await openSection("Wing");
   await user.type(screen.getByLabelText("Span m"), "5");
   expect(screen.getByRole("button", { name: "Top" })).toHaveAttribute(
     "aria-pressed",
@@ -188,8 +190,10 @@ test("editing wing to tail moves the fin by the same distance in one undo", asyn
   const input = screen.getByLabelText("Edit Tailplane position");
   await user.clear(input);
   await user.type(input, "1.4{Enter}");
-  expect(screen.getByLabelText("Fin position m")).toHaveValue("1.5");
+  await openSection("Tailplane");
   expect(screen.getByLabelText("Tailplane position m")).toHaveValue("1.4");
+  await openSection("Fin");
+  expect(screen.getByLabelText("Fin position m")).toHaveValue("1.5");
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(screen.getByLabelText("Fin position m")).toHaveValue("1.1");
   await user.click(screen.getByRole("button", { name: "Lock fin position" }));
@@ -208,6 +212,7 @@ test("invalid plan dimensions cannot be applied", async () => {
   await user.type(input, "-1");
   expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   await user.keyboard("{Escape}");
+  await openSection("Wing");
   expect(screen.getByLabelText("Span m")).toHaveValue("2");
 });
 
@@ -231,7 +236,9 @@ test("a clear gap starts at the wing root trailing edge", async () => {
   expect(gap).toHaveValue("0.75");
   await user.clear(gap);
   await user.type(gap, "0.5{Enter}");
+  await openSection("Tailplane");
   expect(screen.getByLabelText("Tailplane position m")).toHaveValue("0.75");
+  await openSection("Fin");
   expect(screen.getByLabelText("Fin position m")).toHaveValue("0.85");
 });
 

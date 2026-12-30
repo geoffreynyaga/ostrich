@@ -22,8 +22,9 @@ export const AILERON_INNER_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: pct,
-  hint: "Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%, or for a place clear of the lift booms.",
+  hint: "Inboard start of the aileron or elevon as a percentage of half-span. It keeps clear of the lift booms until you set it.",
   typical: "55 to 70% of half-span",
+  range: [55, 70],
   cite: "Sadraey, Aircraft Design, §12.3",
 };
 
@@ -35,8 +36,9 @@ export const AILERON_OUTER_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: z.number().positive().max(100),
-  hint: "Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%, or for a place clear of the lift booms.",
+  hint: "Outboard end of the aileron or elevon as a percentage of half-span. It keeps clear of the lift booms until you set it.",
   typical: "90 to 98% of half-span",
+  range: [90, 98],
   cite: "Sadraey, Aircraft Design, §12.3",
 };
 
@@ -48,8 +50,9 @@ export const AILERON_CHORD_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: z.number().min(5).max(50),
-  hint: "Hinged surface chord over local wing chord. Leave blank for 25%.",
+  hint: "Hinged surface chord over local wing chord.",
   typical: "20 to 30% of local chord",
+  range: [20, 30],
   cite: "Sadraey, Aircraft Design, Table 12.1",
 };
 
@@ -61,8 +64,9 @@ export const AILERON_MAX_DEFLECTION: NumberField = {
   unit: "°",
   optional: true,
   schema: z.number().positive().max(45),
-  hint: "Maximum upward/downward aileron deflection angle. Leave blank for 20°.",
+  hint: "Maximum upward/downward aileron deflection angle.",
   typical: "15 to 25°",
+  range: [15, 25],
   cite: "Sadraey, Aircraft Design, §12.3",
 };
 
@@ -74,8 +78,9 @@ export const ELEVATOR_CHORD_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: z.number().min(10).max(100),
-  hint: "Hinged elevator or foreplane chord over surface chord (100% for all-moving). Leave blank for 35%.",
+  hint: "Hinged elevator or foreplane chord over surface chord (100% for all-moving).",
   typical: "30 to 45% (or 100% all-moving)",
+  range: [30, 45],
   cite: "Sadraey, Aircraft Design, §12.4",
 };
 
@@ -116,8 +121,9 @@ export const RUDDER_CHORD_PCT: NumberField = {
   unit: "%",
   optional: true,
   schema: z.number().min(5).max(65),
-  hint: "Rudder chord over the fin chord at the same height. Leave blank for 30%.",
+  hint: "Rudder chord over the fin chord at the same height.",
   typical: "15 to 40% of the fin chord",
+  range: [15, 40],
   cite: `${SADRAEY_TABLE}. 30% for small drones: Keane et al., section 13.6.2`,
 };
 

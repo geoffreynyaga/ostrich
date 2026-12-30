@@ -6,6 +6,7 @@ import { useStudy } from "../state/StudyProvider";
 import { STEPS } from "../steps";
 import { Notice } from "./controls";
 import { ConfirmStarts } from "./Estimate";
+import { listed } from "./listed";
 import { Unavailable } from "./Unavailable";
 
 /** Says what a result is waiting for and links to each step that owns it. */
@@ -51,7 +52,7 @@ export function CalculationGate({
                 {label}
               </Link>
             </dt>
-            <dd className="m-0 text-ink-body">{labels.join(", ")}</dd>
+            <dd className="m-0 text-ink-body">{listed(labels)}</dd>
           </div>
         ))}
       </dl>

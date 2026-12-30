@@ -1,6 +1,8 @@
+import { Link } from "react-router-dom";
+
 import { RotorSizing } from "../ui/RotorSizing";
 import { configurationConflicts } from "../model/components";
-import { readChoice, writeChoices } from "../model/fields";
+import { optionLabel, readChoice } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import {
   LAYOUT,
@@ -26,12 +28,11 @@ import { ButtonLink, Notice } from "../ui/controls";
 import { LayoutDrawing } from "../ui/LayoutDrawing";
 import { LiftSideDrawing } from "../ui/LiftSideDrawing";
 import { MotorDrawing } from "../ui/MotorDrawing";
-import { Segmented } from "../ui/Segmented";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { TailDrawing } from "../ui/TailDrawing";
 
 export function LayoutStep() {
-  const { study, update } = useStudy();
+  const { study } = useStudy();
   const { draft } = study;
   const chosen = readChoice(draft, LAYOUT);
   const launch = readChoice(draft, LAUNCH);
@@ -62,6 +63,17 @@ export function LayoutStep() {
       }
       after={
         <>
+          <PanelSection>
+            <p className="m-0 flex items-baseline justify-between gap-3">
+              Launch method
+              <Link
+                className="font-medium text-ink underline underline-offset-4 hover:no-underline"
+                to={`/drones/${study.id}/launch`}
+              >
+                {launch ? optionLabel(LAUNCH, launch) : "Choose one"}
+              </Link>
+            </p>
+          </PanelSection>
           <PanelSection title="Parts">
             <ComponentTree />
           </PanelSection>
@@ -80,18 +92,6 @@ export function LayoutStep() {
         </>
       }
     >
-      <div className="-ml-5 self-start">
-        <Segmented
-          field={LAUNCH}
-          value={launch}
-          onChange={(value) =>
-            update((current) => ({
-              ...current,
-              draft: writeChoices(current.draft, { [LAUNCH.id]: value }),
-            }))
-          }
-        />
-      </div>
       <ChoiceCards
         field={LAYOUT}
         drawing={(layout) => <LayoutDrawing layout={layout} />}

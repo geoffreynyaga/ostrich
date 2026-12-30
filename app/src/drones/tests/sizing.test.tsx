@@ -75,7 +75,7 @@ test("an estimate stays provisional until it is confirmed", async () => {
   renderDrones("/sizing", testStudy(rest));
   expect(await screen.findByText("This result waits for:")).toBeVisible();
   expect(screen.getByLabelText(/^Friction coefficient \[?/)).toHaveValue(
-    "0.0055"
+    "0.005"
   );
   expect(screen.getByText("Estimate")).toBeVisible();
   expect(screen.queryByText(/Raymer/)).toBeNull();

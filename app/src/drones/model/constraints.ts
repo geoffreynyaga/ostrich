@@ -8,7 +8,12 @@ import { isPetrol, selectedEngine } from "./engine";
 import { CLIMB_RATE } from "./energyFields";
 import { evaluate, LAUNCH_MARGIN } from "./evaluate";
 import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
-import { readChoice, readNumber, type NumberField } from "./fields";
+import {
+  numberOrUsual,
+  readChoice,
+  readNumber,
+  type NumberField,
+} from "./fields";
 import { LAUNCH } from "./launchFields";
 import { installedPower } from "./powerSystem";
 import { inducedFactor, zeroLiftDrag } from "./sizing";
@@ -30,8 +35,9 @@ export const CONSTRAINT_TURN_G: NumberField = {
   unit: "g",
   optional: true,
   schema: z.number().min(1, "Level flight is 1 g."),
-  hint: "Sustained bank load factor at cruise speed (1 / cos φ). Leave blank for 1.4 g (~45° bank).",
+  hint: "Sustained bank load factor at cruise speed (1 / cos φ).",
   typical: "1.15 (30° bank) to 1.41 (45° bank)",
+  range: [1.15, 1.41],
   cite: "Gudmundsson, General Aviation Aircraft Design, Eq. 3-1",
 };
 
@@ -118,13 +124,13 @@ export function constraintAnalysis(
   }
 
   const cd0 = zeroLiftDrag(
-    numOr(draft, FRICTION, 0.0055),
+    numberOrUsual(draft, FRICTION),
     geometry.wettedM2,
     geometry.liftingM2
   );
   const k = inducedFactor(
     geometry.effectiveAspect,
-    numOr(draft, SPAN_EFFICIENCY, 0.8)
+    numberOrUsual(draft, SPAN_EFFICIENCY)
   );
   const petrol = isPetrol(draft);
   const toThrust =
@@ -148,7 +154,7 @@ export function constraintAnalysis(
 
   const vCruise = numOr(draft, CRUISE_SPEED, 72) / 3.6;
   const climbRate = numOr(draft, CLIMB_RATE, 2);
-  const turnN = numOr(draft, CONSTRAINT_TURN_G, 1.4);
+  const turnN = numberOrUsual(draft, CONSTRAINT_TURN_G);
   const ceilRoc = numOr(draft, CONSTRAINT_CEILING_ROC, 0.5);
   const clMax = numOr(draft, MAX_LIFT, 1.2);
   const isVtol = readChoice(draft, LAUNCH) === "vtol";

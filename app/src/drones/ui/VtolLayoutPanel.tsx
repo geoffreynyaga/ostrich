@@ -1,5 +1,4 @@
 import { RotorSizing } from "./RotorSizing";
-import { useMemo } from "react";
 import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
 import { boomPairs } from "../model/boom";
 import type { Geometry } from "../model/designFields";
@@ -24,13 +23,12 @@ import {
   asksLiftLayout,
   squaresLift,
 } from "../model/liftSystem";
-import { outlinesOf, type Point } from "../model/mesh";
+import type { Point } from "../model/mesh";
 import { changeLiftSide } from "../model/powerSystem";
 import { useStudy } from "../state/StudyProvider";
 import { Button, VALUE_INPUT } from "./controls";
 import { HoverBalance } from "./HoverBalance";
 import { MotorCards } from "./MotorCards";
-import { Slider } from "./Slider";
 import { PanelSection } from "./StepFrame";
 
 const LIFT_MODES: ChoiceField = {
@@ -111,19 +109,6 @@ export function VtolLayoutPanel({
   const { draft } = study;
   const square = squaresLift(draft);
   const pairs = boomPairs(parts);
-  const bounds = useMemo(() => {
-    const points = outlinesOf(geometry).flat();
-    const xs = points.map(([x]) => x);
-    const { body } = geometry;
-    if (body) xs.push(body.noseX, body.noseX + body.length);
-    const half = Math.max(0, ...points.map(([, y]) => Math.abs(y)));
-    return {
-      minX: Math.floor(Math.min(...xs) * 1000),
-      maxX: Math.ceil(Math.max(...xs) * 1000),
-      maxY: Math.ceil(half * 1000),
-    };
-  }, [geometry]);
-
   const dimensions = (outer: boolean) => {
     const groupTitle = outer ? "Outer lift rotors" : "Inner lift rotors";
     const title = pairs.length < 4 ? "Lift rotor dimensions" : groupTitle;
@@ -262,16 +247,6 @@ export function VtolLayoutPanel({
                   onChange={(event) => setBoom(event.target.value)}
                 />
               </label>
-              {boomAt !== null && !boomLocked ? (
-                <Slider
-                  aria-label="Boom from centre slider"
-                  min={0}
-                  max={Math.max(bounds.maxY, boomAt)}
-                  step={1}
-                  value={boomAt}
-                  onChange={(event) => setBoom(event.target.value)}
-                />
-              ) : null}
             </>
           )}
         </div>
@@ -290,16 +265,6 @@ export function VtolLayoutPanel({
               onChange={(event) => setFront(event.target.value)}
             />
           </label>
-          {frontAt !== null && !frontLocked ? (
-            <Slider
-              aria-label="Front motors slider"
-              min={Math.min(bounds.minX, frontAt)}
-              max={Math.max(bounds.maxX, frontAt)}
-              step={1}
-              value={frontAt}
-              onChange={(event) => setFront(event.target.value)}
-            />
-          ) : null}
         </div>
 
         <div className="py-1">
@@ -316,16 +281,6 @@ export function VtolLayoutPanel({
               onChange={(event) => setRear(event.target.value)}
             />
           </label>
-          {rearAt !== null && !rearLocked ? (
-            <Slider
-              aria-label="Rear motors slider"
-              min={Math.min(bounds.minX, rearAt)}
-              max={Math.max(bounds.maxX, rearAt)}
-              step={1}
-              value={rearAt}
-              onChange={(event) => setRear(event.target.value)}
-            />
-          ) : null}
         </div>
 
         <dl className="m-0 mt-3 flex flex-col gap-1 border-t border-studio-fill pt-2.5 text-small [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-ink-muted">

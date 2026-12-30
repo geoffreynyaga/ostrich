@@ -5,6 +5,7 @@ import {
   niceDomain,
   type Point,
 } from "../../components/chart/LineChart";
+import tokens from "../../design-tokens";
 import { CONSTRAINT_FIELDS, constraintAnalysis } from "../model/constraints";
 import { toText } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
@@ -13,14 +14,15 @@ import { EntryRow } from "../ui/EntryRow";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 
-/** Hue is spent here alone, because four requirements cross on one chart. */
+const { chart } = tokens.colors;
+
 const CURVES = [
-  { key: "climbWPerKg", label: "Climb", name: "Climb", color: "#3662e3" },
+  { key: "climbWPerKg", label: "Climb", name: "Climb", color: chart.blue },
   {
     key: "turnWPerKg",
     label: "Turn",
     name: "Sustained turn",
-    color: "#a85f17",
+    color: chart.amber,
     dash: "10 7",
   },
   { key: "cruiseWPerKg", label: "Cruise", name: "Cruise", color: "#14171a" },
@@ -28,7 +30,7 @@ const CURVES = [
     key: "ceilingWPerKg",
     label: "Ceiling",
     name: "Service ceiling",
-    color: "#2f7a56",
+    color: chart.green,
     dash: "2 6",
   },
 ] as const;
@@ -71,10 +73,9 @@ export function ConstraintsStep() {
       note={note}
       alerts={
         ok && !ok.stallSatisfied ? (
-          <Notice>
-            Wing loading is {loading(ok.currentWingLoadingKgM2)}, past the stall
-            limit of {loading(ok.stallLimitKgM2)}. Add wing area or launch
-            faster.
+          <Notice title="Past the stall limit">
+            Wing loading is {loading(ok.currentWingLoadingKgM2)} and the limit
+            is {loading(ok.stallLimitKgM2)}. Add wing area or launch faster.
           </Notice>
         ) : undefined
       }

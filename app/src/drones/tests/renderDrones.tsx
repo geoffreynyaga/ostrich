@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import DroneWorkspace from "../DroneWorkspace";
@@ -29,4 +30,12 @@ export function renderDrones(path = "", study?: StudyRecord) {
     </QueryClientProvider>
   );
   return { ...view, rows: memory.rows };
+}
+
+/** Opens one part of a step from the menu at its top. */
+export async function openSection(name: string) {
+  const menu = await screen.findByRole("group", { name: "Sections" });
+  await userEvent.click(
+    within(menu).getByRole("button", { name: new RegExp(`^${name}(,|$)`) })
+  );
 }

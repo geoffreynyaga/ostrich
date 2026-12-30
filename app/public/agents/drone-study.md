@@ -419,6 +419,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "engineInstallKg": "kg",
         // BSFC, g/(kW-h) (above 0). Needed when propulsionType is reciprocating. Brake specific fuel consumption: grams of fuel burned per kilowatt-hour of shaft work (1 lb/(hp-h) = 608.3 g/(kW-h)).
         //   Usual: 426 to 608 g/(kW-h) for petrol two-stroke model engines, about 304 for four-strokes.
+        //   The app suggests 517.
         //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Table 8.1 and section 8.3.4.
         // "bsfcGKwh": "g/(kW-h)",
         // Engine position. Optional, used when the cruise motors or engine include one on the centreline, and propulsionType is reciprocating or tail is not body. Which end of the body the cruise motor or engine starts at on the drawing. You can still move it. A tail on booms leaves the back of the body free for a pusher.
@@ -462,6 +463,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "equipment.liftTilt.direction": "inward",
         // Lean angle, degrees (0 or more, up to 45). Needed when lift is separate or tilt. Angle of each lift motor shaft from upright, built into the mount or set with shims.
         //   Usual: 2 to 3 degrees.
+        //   The app suggests 2.5.
         //   Source: ArduPilot Plane documentation, QuadPlane yaw authority.
         "equipment.liftTilt.angle": "2.5",
         // Landing gear type. Needed when lift is separate or tilt. What the aircraft stands on. An electric cruise motor stays off on the ground, so small studs under the body are enough. A petrol engine is started on the ground with its propeller turning, so it needs legs that hold the propeller clear.
@@ -480,10 +482,12 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "touchdownSpeed": "m/s",
         // Leg angle, degrees from vertical (above 0, up to 75). Needed when lift is separate or tilt, and landingGear is legs. How far each leg leans outwards. A larger angle gives a wider stance and a softer leg.
         //   Usual: 32 to 36 degrees on bent carbon legs sold for model aircraft.
+        //   The app suggests 34.
         //   Source: 260 Series carbon landing gear, 30 and 70 class, AliExpress item 1005012693160473, read December 2026.
         // "legAngle": "degrees from vertical",
         // Plate width, mm (above 0). Needed when lift is separate or tilt, and landingGear is legs. Width of the leg plate, measured fore and aft.
         //   Usual: 20 to 25 mm on bent carbon legs sold for small model engines.
+        //   The app suggests 22.5.
         //   Source: 260 Series carbon landing gear, 30 and 70 class, AliExpress item 1005012693160473, read December 2026.
         // "legWidth": "mm",
         // Plate thickness, mm (above 0). Needed when lift is separate or tilt, and landingGear is legs. Thickness of the leg plate. A thicker plate bends less and lowers the stress, but passes a harder landing on to the body.
@@ -515,12 +519,14 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 1 to 2 times the spar height.
         //   Source: Raymer, Aircraft Design, 6th ed., section 14.4.
         // "sparWidth": "mm",
-        // 0-degree ply fraction (0 or more, up to 1). Fraction of unidirectional carbon plies running along the span to carry bending. Leave blank for 0.65.
+        // 0-degree ply fraction (0 or more, up to 1). Fraction of unidirectional carbon plies running along the span to carry bending.
         //   Usual: 0.55 to 0.75 for spar caps and tubes.
+        //   The app suggests 0.65.
         //   Source: Jones, Mechanics of Composite Materials, Ch. 4.
         // "sparPly0": "number",
-        // 45-degree ply fraction (0 or more, up to 1). Fraction of plies at +/-45 degrees to carry shear and torsion. Remaining plies lie at 90 degrees. Leave blank for 0.25.
+        // 45-degree ply fraction (0 or more, up to 1). Fraction of plies at +/-45 degrees to carry shear and torsion. Remaining plies lie at 90 degrees.
         //   Usual: 0.20 to 0.40.
+        //   The app suggests 0.3.
         //   Source: Jones, Mechanics of Composite Materials, Ch. 4.
         // "sparPly45": "number",
         // Design load factor, g (1 or more). Needed when sparMaterial is not none. How many times its own weight the wing must carry in a turn, a pull-up or a gust. Level flight is 1.
@@ -581,24 +587,29 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "cgTargetPct": "% MAC",
 
         // ----- Control surfaces -----
-        // Aileron inner span, % (above 0, below 100). Optional. Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%, or for a place clear of the lift booms.
+        // Aileron inner span, % (above 0, below 100). Optional. Inboard start of the aileron or elevon as a percentage of half-span. It keeps clear of the lift booms until you set it.
         //   Usual: 55 to 70% of half-span.
+        //   The app suggests 62.5.
         //   Source: Sadraey, Aircraft Design, section 12.3.
         // "ctrlAileronInnerPct": "%",
-        // Aileron outer span, % (above 0, up to 100). Optional. Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%, or for a place clear of the lift booms.
+        // Aileron outer span, % (above 0, up to 100). Optional. Outboard end of the aileron or elevon as a percentage of half-span. It keeps clear of the lift booms until you set it.
         //   Usual: 90 to 98% of half-span.
+        //   The app suggests 94.
         //   Source: Sadraey, Aircraft Design, section 12.3.
         // "ctrlAileronOuterPct": "%",
-        // Aileron chord ratio, % (5 or more, up to 50). Optional. Hinged surface chord over local wing chord. Leave blank for 25%.
+        // Aileron chord ratio, % (5 or more, up to 50). Optional. Hinged surface chord over local wing chord.
         //   Usual: 20 to 30% of local chord.
+        //   The app suggests 25.
         //   Source: Sadraey, Aircraft Design, Table 12.1.
         // "ctrlAileronChordPct": "%",
-        // Max aileron deflection, degrees (above 0, up to 45). Optional. Maximum upward/downward aileron deflection angle. Leave blank for 20degrees.
+        // Max aileron deflection, degrees (above 0, up to 45). Optional. Maximum upward/downward aileron deflection angle.
         //   Usual: 15 to 25degrees.
+        //   The app suggests 20.
         //   Source: Sadraey, Aircraft Design, section 12.3.
         // "ctrlAileronMaxDeg": "degrees",
-        // Elevator chord ratio, % (10 or more, up to 100). Optional. Hinged elevator or foreplane chord over surface chord (100% for all-moving). Leave blank for 35%.
+        // Elevator chord ratio, % (10 or more, up to 100). Optional. Hinged elevator or foreplane chord over surface chord (100% for all-moving).
         //   Usual: 30 to 45% (or 100% all-moving).
+        //   The app suggests 37.5.
         //   Source: Sadraey, Aircraft Design, section 12.4.
         // "ctrlElevatorChordPct": "%",
         // Rudder lower end, % (0 or more, up to 95). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. Bottom of the rudder as a percentage of the fin height, from its root up. Leave blank to start at the body or the boom.
@@ -609,8 +620,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: The rudder covers 70 to 100% of the fin height.
         //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637. Full height for small drones: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 13.6.2.
         // "ctrlRudderUpperPct": "%",
-        // Rudder chord ratio, % (5 or more, up to 65). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. Rudder chord over the fin chord at the same height. Leave blank for 30%.
+        // Rudder chord ratio, % (5 or more, up to 65). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. Rudder chord over the fin chord at the same height.
         //   Usual: 15 to 40% of the fin chord.
+        //   The app suggests 27.5.
         //   Source: Sadraey, Aircraft Design (Wiley, 2012), Table 12.3, p. 637. 30% for small drones: Keane et al., section 13.6.2.
         // "ctrlRudderChordPct": "%",
         // Max rudder deflection, degrees (above 0, up to 45). Optional, used when layout is conventional, canard or tandem, and lift is not tail-sitter. The furthest the rudder turns to either side. Leave blank for 30degrees.
@@ -641,17 +653,17 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "propulsionShare": "10",
         // Friction coefficient (above 0). Drag that does not come from lift, per unit of wetted area. It covers friction and a usual amount of separation.
         //   Usual: 0.0045 to 0.0055 for light propeller aircraft.
-        //   The app suggests 0.0055.
+        //   The app suggests 0.005.
         //   Source: Raymer, Aircraft Design, 6th ed., Table 12.3.
         "friction": "0.0055",
         // Oswald efficiency (above 0, up to 1). How close the drag due to lift comes to the least possible for this aspect ratio.
         //   Usual: 0.7 to 0.85.
-        //   The app suggests 0.8.
+        //   The app suggests 0.775.
         //   Source: Raymer, Aircraft Design, 6th ed., p. 444.
         "spanEfficiency": "0.8",
         // Battery specific energy, Wh/kg (above 0). Needed when hardwareId is left out, unless liftBatteryId names a battery. Energy stored per kilogram of complete pack, with its casing and wiring. A bare cell stores more.
         //   Usual: 100 to 265.
-        //   The app suggests 180.
+        //   The app suggests 182.5.
         //   Source: Raymer, Aircraft Design, 6th ed., Table 20.1, p. 748.
         "specificEnergy": "130",
         // Usable charge, % (above 0, up to 100). Share of the stored energy you are willing to draw before the pack counts as empty. Take it from the cell maker's discharge limit.
@@ -676,22 +688,26 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "sizingLoadFactor": "g",
 
         // ----- Component drag -----
-        // Wing laminar share, % (0 or more, up to 100). Optional. Share of wing chord with laminar boundary layer before transition. Leave blank for 25% (smooth composite UAV wing).
+        // Wing laminar share, % (0 or more, up to 100). Optional. Share of wing chord with laminar boundary layer before transition.
         //   Usual: 15 to 40% for smooth composite or foam UAV wings at Re 100k-500k.
+        //   The app suggests 27.5.
         //   Source: Raymer, Aircraft Design, 6th ed., section 12.5.3; Gundlach, section 5.4.
         // "dragWingLaminar": "%",
-        // Body laminar share, % (0 or more, up to 100). Optional. Share of fuselage length with laminar flow. Leave blank for 10%.
+        // Body laminar share, % (0 or more, up to 100). Optional. Share of fuselage length with laminar flow.
         //   Usual: 5 to 15% for smooth drone fuselages.
+        //   The app suggests 10.
         //   Source: Raymer, Aircraft Design, 6th ed., section 12.5.3.
         // "dragBodyLaminar": "%",
-        // Leakage and misc, % (0 or more, up to 100). Optional. Allowance for control horns, gaps, antennae, and fasteners on top of component drag. Leave blank for 5%.
+        // Leakage and misc, % (0 or more, up to 100). Optional. Allowance for control horns, gaps, antennae, and fasteners on top of component drag.
         //   Usual: 5 to 10% for fixed-wing UAVs.
+        //   The app suggests 7.5.
         //   Source: Raymer, Aircraft Design, 6th ed., section 12.5.9.
         // "dragExcrescence": "%",
 
         // ----- Performance constraints -----
-        // Sustained turn load, g (1 or more). Optional. Sustained bank load factor at cruise speed (1 / cos phi). Leave blank for 1.4 g (~45degrees bank).
+        // Sustained turn load, g (1 or more). Optional. Sustained bank load factor at cruise speed (1 / cos phi).
         //   Usual: 1.15 (30degrees bank) to 1.41 (45degrees bank).
+        //   The app suggests 1.28.
         //   Source: Gudmundsson, General Aviation Aircraft Design, Eq. 3-1.
         // "constraintTurnG": "g",
         // Ceiling climb rate, m/s (above 0). Optional. Minimum rate of climb still available at the mission ceiling altitude. Leave blank for 0.5 m/s (~100 fpm).
@@ -714,28 +730,34 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "hoverTimeS": "24",
         // Hover figure of merit, % (above 0, up to 100). Optional, used when launch is vtol. Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors. Small propellers at full throttle on a bench come out lower than the typical range.
         //   Usual: 70 to 80%.
+        //   The app suggests 75.
         //   Source: Gundlach, Designing Unmanned Aircraft Systems, Eq. 8.10.
         "hoverFm": "60",
 
         // ----- Flight envelope -----
-        // Positive manoeuvre limit, g (1 or more). Optional. Maximum positive manoeuvre load factor. Leave blank for 3.8 g (FAR 23 normal / STANAG 4671 baseline).
+        // Positive manoeuvre limit, g (1 or more). Optional. Maximum positive manoeuvre load factor.
         //   Usual: 3.8 to 4.4 g for small fixed-wing UAVs.
+        //   The app suggests 4.1.
         //   Source: Keane et al., section 11.3; 14 CFR section 23.337.
         // "envLimitG": "g",
-        // Negative manoeuvre limit, g (below 0). Optional. Maximum negative manoeuvre load factor. Leave blank for -0.4 x positive limit.
+        // Negative manoeuvre limit, g (below 0). Optional. Maximum negative manoeuvre load factor.
         //   Usual: -1.5 to -2.0 g.
+        //   The app suggests -1.75.
         //   Source: 14 CFR section 23.337(b).
         // "envNegG": "g",
-        // Dive speed ratio VD / VC (1.1 or more). Optional. Ratio of design dive speed to cruise speed. Leave blank for 1.25 (typical UAV) or use 1.40 (FAR 23).
+        // Dive speed ratio VD / VC (1.1 or more). Optional. Ratio of design dive speed to cruise speed. FAR 23 uses 1.40.
         //   Usual: 1.25 to 1.40.
+        //   The app suggests 1.325.
         //   Source: Raymer, Aircraft Design, 6th ed., section 14.3; 14 CFR section 23.335.
         // "envDiveRatio": "number",
-        // Cruise gust speed Ude, m/s (0 or more). Optional. Derived sharp-edged vertical gust velocity at cruise speed VC. Leave blank for 15.24 m/s (50 ft/s, FAR 23.333).
+        // Cruise gust speed Ude, m/s (0 or more). Optional. Derived sharp-edged vertical gust velocity at cruise speed VC. FAR 23.333 sets 15.24 m/s, or 50 ft/s.
         //   Usual: 10 to 15.24 m/s.
+        //   The app suggests 15.24.
         //   Source: Raymer, 6th ed., section 14.3; 14 CFR section 23.333 & section 23.341.
         // "envGustVc": "m/s",
-        // Dive gust speed Ude, m/s (0 or more). Optional. Derived vertical gust velocity at dive speed VD. Leave blank for 7.62 m/s (25 ft/s, FAR 23.333).
+        // Dive gust speed Ude, m/s (0 or more). Optional. Derived vertical gust velocity at dive speed VD. FAR 23.333 sets 7.62 m/s, or 25 ft/s.
         //   Usual: 5 to 7.62 m/s.
+        //   The app suggests 7.62.
         //   Source: Raymer, 6th ed., section 14.3; 14 CFR section 23.333 & section 23.341.
         // "envGustVd": "m/s",
 

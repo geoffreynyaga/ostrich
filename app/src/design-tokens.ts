@@ -68,6 +68,19 @@ const colors = {
     line: "#8a6d00",
   },
 
+  /**
+   * Hues for charts, in the order lines take them. Each one also reads as text
+   * on the canvas. Red stays with limits.
+   */
+  chart: {
+    blue: "#3662e3",
+    amber: "#a3570a",
+    purple: "#7c4fb8",
+    green: "#1b7a50",
+    // Behind a blue outline.
+    "blue-wash": "#dfe6f8",
+  },
+
   // Hairlines.
   rule: {
     DEFAULT: "rgba(20,23,26,0.22)",

@@ -3,6 +3,7 @@ import {
   niceDomain,
   type Point,
 } from "../../components/chart/LineChart";
+import tokens from "../../design-tokens";
 import type { PowerPolar } from "../model/energy";
 import { toText } from "../model/fields";
 
@@ -37,7 +38,7 @@ export function PowerPolarFigure({ polar }: { polar: PowerPolar }) {
         y={niceDomain(0, Math.max(...points.map(([, y]) => y)), 5)}
         xLabel="True airspeed, km/h"
         yLabel={`${name}, W`}
-        series={[{ label: "Total", points, main: true }]}
+        series={[{ label: "Total", points, main: true, color: tokens.colors.chart.blue }]}
         limit={{ x: polar.stallKmh, label: "Stall", below: true }}
         point={{
           at: [polar.cruiseKmh, polar.cruiseW],

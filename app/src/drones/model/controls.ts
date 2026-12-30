@@ -10,7 +10,7 @@ import {
 import { foreplaneOf, geometryOf, workingAreas } from "./designFields";
 import { balance, equipment } from "./equipment";
 import { evaluate } from "./evaluate";
-import { readChoice } from "./fields";
+import { numberOrUsual, readChoice } from "./fields";
 import { LAYOUT } from "./layoutFields";
 import { meanChord } from "./geometry";
 import { rudderCheck, type RudderCheck } from "./rudder";
@@ -113,8 +113,8 @@ export function controlAnalysis(
   // Aileron / elevon roll sizing (Sadraey §12.3)
   const partsLaunch = equipment(draft, geometry, ev, false);
   const [innerPct, outerPct] = aileronSpan(draft, geometry, partsLaunch);
-  const aileronChordPct = numOr(draft, AILERON_CHORD_PCT, 25);
-  const maxDeflDeg = numOr(draft, AILERON_MAX_DEFLECTION, 20);
+  const aileronChordPct = numberOrUsual(draft, AILERON_CHORD_PCT);
+  const maxDeflDeg = numberOrUsual(draft, AILERON_MAX_DEFLECTION);
   const tauA = flapEffectiveness(aileronChordPct / 100);
 
   const yIn = (innerPct / 100) * (b / 2);
@@ -185,7 +185,7 @@ export function controlAnalysis(
     : null;
 
   // Pitch trim estimate at cruise (Sadraey §12.4)
-  const elevatorChordPct = numOr(draft, ELEVATOR_CHORD_PCT, 35);
+  const elevatorChordPct = numberOrUsual(draft, ELEVATOR_CHORD_PCT);
   const airfoil = selectedAirfoil(draft);
   const cm0 = airfoil.isConfirmed
     ? airfoil.section!.theory.momentCoefficientQuarterChord

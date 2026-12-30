@@ -1,3 +1,4 @@
+import tokens from "../../design-tokens";
 import { toText } from "../model/fields";
 import type { PayloadPlan } from "../model/payloadFields";
 import { DragPart, Grip, useHeldScale } from "../../components/chart/DragPart";
@@ -47,11 +48,11 @@ export function PayloadFigure({
                   y={y}
                   width={width}
                   height={BASE - y}
-                  fill="#dcdad4"
+                  fill={tokens.colors.chart["blue-wash"]}
                 />
                 <path
                   d={`M${x} ${y}H${x + width}`}
-                  stroke="#14171a"
+                  stroke={tokens.colors.chart.blue}
                   strokeWidth="2"
                 />
               </>

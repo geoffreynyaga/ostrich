@@ -31,7 +31,11 @@ export function ChoiceCards({
         {field.label}
         <Hint
           inputId={field.id}
-          spec={{ label: field.label, body: field.hint }}
+          spec={{
+            label: field.label,
+            body: field.hint,
+            optionNotes: field.options,
+          }}
         />
         {selected ? null : (
           <span className="text-small font-normal text-attention-line">
@@ -65,9 +69,11 @@ export function ChoiceCards({
               <span className="text-copy font-medium text-ink">
                 {option.label}
               </span>
-              <span className="mt-0.5 text-small text-ink-muted">
-                {refusal ?? option.note}
-              </span>
+              {refusal ? (
+                <span className="mt-0.5 text-small text-ink-muted">
+                  {refusal}
+                </span>
+              ) : null}
             </label>
           );
         })}

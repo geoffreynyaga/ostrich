@@ -1,9 +1,9 @@
 import type { EnergyResult } from "../model/energy";
 
 const FILLS: Record<string, string> = {
-  outbound: "bg-ink",
-  station: "bg-ink-muted",
-  return: "bg-series-compare",
+  outbound: "bg-chart-blue",
+  station: "bg-chart-amber",
+  return: "bg-chart-green",
 };
 
 const wattHours = (value: number) => `${Math.round(value)} Wh`;
@@ -22,7 +22,7 @@ export function BatteryFigure({ result }: { result: EnergyResult }) {
             {wattHours(drawnWh)} used of {wattHours(usableWh)} usable
           </p>
           <div aria-hidden="true" className="relative pb-7">
-            <div className="flex h-9 overflow-hidden rounded-md bg-studio-fill">
+            <div className="flex h-9 gap-0.5 overflow-hidden rounded-md bg-studio-fill">
               {phases.map(({ id, totalWh }) => (
                 <span
                   key={id}
@@ -49,7 +49,7 @@ export function BatteryFigure({ result }: { result: EnergyResult }) {
           <ul className="m-0 mt-2 flex list-none flex-wrap gap-x-6 gap-y-1.5 p-0 text-copy text-ink-body">
             {phases.map(({ id, label, totalWh }) => (
               <li key={id} className="flex items-center gap-2">
-                <span className={`h-3 w-3 ${FILLS[id]}`} />
+                <span className={`h-3 w-3 rounded-sm ${FILLS[id]}`} />
                 {label}
                 <span className="text-ink">{wattHours(totalWh)}</span>
               </li>

@@ -120,6 +120,7 @@ export function SpanwiseLiftChart({
         label: "Design",
         points: currentPts,
         main: true,
+        color: colors.chart.blue,
       },
     ];
 
@@ -146,6 +147,7 @@ export function SpanwiseLiftChart({
       lines.push({
         label: "Ellipse",
         points: ellipticalPts,
+        color: colors.chart.amber,
         dash: "7 5",
       });
     }
@@ -159,6 +161,7 @@ export function SpanwiseLiftChart({
           comparison.referenceSpanM / 2
         ),
         dash: "2 5",
+        color: colors.chart.purple,
       });
     }
 
@@ -296,34 +299,34 @@ export function SpanwiseLiftChart({
 
           {[...series]
             .sort((a, b) => Number(a.main ?? false) - Number(b.main ?? false))
-            .map(({ label: name, points, main, dash }) => (
+            .map(({ label: name, points, main, dash, color }) => (
               <polyline
                 key={name}
                 points={points
                   .map(([px, py]) => `${scaleX(px)},${scaleY(py)}`)
                   .join(" ")}
                 fill="none"
-                stroke={main ? colors.ink.DEFAULT : colors.ink.muted}
+                stroke={color}
                 strokeWidth={main ? 2.8 : 2}
                 strokeDasharray={dash}
               />
             ))}
 
-          {series.map(({ label: name, main, dash }, i) => (
+          {series.map(({ label: name, main, dash, color }, i) => (
             <g key={name}>
               <line
                 x1={PLOT.right + 12}
                 x2={PLOT.right + 34}
                 y1={labelY[i]}
                 y2={labelY[i]}
-                stroke={main ? colors.ink.DEFAULT : colors.ink.muted}
+                stroke={color}
                 strokeWidth={main ? 2.8 : 2}
                 strokeDasharray={dash}
               />
               <text
                 x={PLOT.right + 42}
                 y={labelY[i] + 5}
-                fill={main ? colors.ink.DEFAULT : colors.ink.muted}
+                fill={color}
                 fontWeight={600}
               >
                 {name}

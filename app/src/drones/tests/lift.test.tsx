@@ -580,7 +580,7 @@ test("VTOL layout adjusts H/X layout and independent front, rear and boom dimens
   });
   const { rows } = renderDrones("/equipment", study);
 
-  await user.click(await screen.findByRole("button", { name: "VTOL layout" }));
+  await user.click(await screen.findByRole("button", { name: "VTOL" }));
   expect(
     screen.getByRole("radiogroup", { name: "Cruise motors" })
   ).toBeVisible();
@@ -705,7 +705,7 @@ test("VTOL layout lets the outer booms move independently", async () => {
   const user = userEvent.setup();
   const study = testStudy(survey);
   const { rows } = renderDrones("/equipment", study);
-  await user.click(await screen.findByRole("button", { name: "VTOL layout" }));
+  await user.click(await screen.findByRole("button", { name: "VTOL" }));
   await user.click(screen.getByRole("button", { name: "Two per side" }));
   const inputs = await screen.findAllByRole("textbox", { name: /^Boom from centre/ });
   expect(inputs).toHaveLength(2);
@@ -730,7 +730,7 @@ test("switching to eight recommends a smaller set and waits for acceptance", asy
   const user = userEvent.setup();
   const study = testStudy(survey);
   const { rows } = renderDrones("/equipment", study);
-  await user.click(await screen.findByRole("button", {name: "VTOL layout"}));
+  await user.click(await screen.findByRole("button", {name: "VTOL"}));
   expect(screen.queryByText("Eight-rotor sizing")).toBeNull();
   await user.click(screen.getByRole("button", {name: "Two per side"}));
   const apply = await screen.findByRole("button", {name: /Use 8 × 15″/});
