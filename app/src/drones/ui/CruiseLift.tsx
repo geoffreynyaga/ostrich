@@ -5,13 +5,12 @@ import { Hint, type HintSpec } from "../../components/sheet/Hint";
 import { GRAVITY_MPS2 } from "../../domain/constants";
 import { selectedAirfoil } from "../model/airfoil";
 import type { Geometry } from "../model/designFields";
-import { balance, equipment, setupId } from "../model/equipment";
 import { MAX_LIFT } from "../model/evidenceFields";
 import { readNumber, toText } from "../model/fields";
 import type { Point } from "../model/mesh";
 import { stallOrder } from "../model/stallOrder";
 import { loadIn, solveLattice } from "../model/vortexLattice";
-import { assemblyAtom } from "../state/studySession";
+import { assemblyAtom, balanceAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import type { LiftCurve } from "./AircraftScene";
 import { PanelSection } from "./StepFrame";
@@ -23,9 +22,9 @@ const TALLEST = 0.16;
 
 /** Lift and balance of the settled design in its first cruise leg. */
 export function useCruiseLift(geometry: Geometry) {
-  const { study, starts } = useStudy();
-  const { draft } = study;
+  const { draft } = useStudy().study;
   const result = useAtomValue(assemblyAtom);
+  const check = useAtomValue(balanceAtom);
   const lattice = useMemo(() => solveLattice(geometry), [geometry]);
   return useMemo(() => {
     const ok = result.status === "ok" ? result : null;
@@ -39,11 +38,7 @@ export function useCruiseLift(geometry: Geometry) {
             leg.liftCoefficient
           )
         : null;
-    const [cg, landingCg] = [false, true].map((landing) =>
-      ok && draft.choices.equipmentSetup === setupId(draft)
-        ? balance(equipment(draft, geometry, ok, landing, starts.preview))
-        : null
-    );
+    const [cg, landingCg] = check?.cgs ?? [null, null];
 
     let curves: LiftCurve[] | null = null;
     if (lattice && load) {
@@ -99,7 +94,7 @@ export function useCruiseLift(geometry: Geometry) {
       curves,
       marks,
     };
-  }, [draft, geometry, lattice, result, starts]);
+  }, [check, draft, geometry, lattice, result]);
 }
 
 const ROWS: Record<

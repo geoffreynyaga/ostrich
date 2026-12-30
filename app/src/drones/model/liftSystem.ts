@@ -361,10 +361,15 @@ export const liftSystemsFor = (rotors: number, chosen?: LiftSystem | null) =>
       !system.rotors || system.rotors === rotors || system === chosen
   );
 
+const ROTOR_LIFTS = ["separate", "tilt"];
+
 /** Whether the aircraft has rotors that only lift it. */
 export const hasLiftRotors = (draft: Draft) =>
   readChoice(draft, LAUNCH) === "vtol" &&
-  ["separate", "tilt"].includes(readChoice(draft, LIFT) ?? "");
+  ROTOR_LIFTS.includes(readChoice(draft, LIFT) ?? "");
+
+/** `hasLiftRotors` in the words of the design guide. */
+export const LIFT_ROTORS_WHEN = `${LAUNCH.id} is vtol and ${LIFT.id} is ${ROTOR_LIFTS.join(" or ")}`;
 
 /** Whether the cruise motors are the front lift pair, tilted forward. */
 export const tiltsFront = (draft: Draft) =>

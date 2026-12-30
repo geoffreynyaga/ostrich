@@ -26,7 +26,8 @@ import {
   varies,
   type Variable,
 } from "./searchFields";
-import { heldFor, type SearchSpec } from "./searchSpec";
+import { heldFor } from "./hardwareTrial";
+import type { SearchSpec } from "./searchSpec";
 import { FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
 

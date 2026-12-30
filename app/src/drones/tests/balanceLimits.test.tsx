@@ -25,7 +25,6 @@ import {
   rotorMargins,
 } from "../model/rotorMargins";
 import { selectedAirfoil } from "../model/airfoil";
-import { startsOf } from "../model/starts";
 import type { Draft } from "../model/study";
 import { setStudyStore } from "../storage/studyStore";
 import { renderDrones, testStudy } from "./renderDrones";
@@ -171,7 +170,7 @@ test("a missing airfoil is named and leaves no forward limit", () => {
   expect(range.calculated.needs).toEqual([
     { path: "airfoil", label: "Airfoil", need: "airfoil" },
   ]);
-  const check = balanceCheck(draft, evaluate(draft), startsOf(draft))!;
+  const check = balanceCheck(draft, evaluate(draft))!;
   expect(check.reading).toMatchObject({ status: "open" });
   // The side that is known still counts.
   expect(cgReading(range, [range.aftMm! + 10, range.aftMm! + 10])).toMatchObject({

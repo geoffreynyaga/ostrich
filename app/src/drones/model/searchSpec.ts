@@ -1,8 +1,5 @@
-import { setupId } from "./equipment";
-import { writeChoices } from "./fields";
 import {
   AIRFOIL_GROUP,
-  HARDWARE_ID,
   METHOD,
   SECTION_FIELDS,
   variablesOf,
@@ -40,18 +37,3 @@ export const searchKey = (draft: Draft): string =>
 /** Two searches started from the same design, bounds and repeat number. */
 export const sameStart = (a: Draft, b: Draft): boolean =>
   keyWithout(a, [METHOD.id]) === keyWithout(b, [METHOD.id]);
-
-/**
- * The draft with a candidate's entries. Confirmed mounting positions are held
- * for a comparison only; installing another kit still asks for them again.
- */
-export function heldFor(
-  draft: Draft,
-  choices: Record<string, string>
-): Draft {
-  const next = writeChoices(draft, choices);
-  return HARDWARE_ID in choices &&
-    draft.choices.equipmentSetup === setupId(draft)
-    ? writeChoices(next, { equipmentSetup: setupId(next) })
-    : next;
-}

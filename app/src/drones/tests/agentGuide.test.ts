@@ -12,15 +12,16 @@ import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { DESIGNS } from "../model/designs";
 import { designFields } from "../model/designFields";
 import { evaluate } from "../model/evaluate";
-import type { ChoiceField } from "../model/fields";
+import { writeChoices, type ChoiceField } from "../model/fields";
 import { LANDING, LAUNCH } from "../model/launchFields";
 import { LAYOUT, TAIL } from "../model/layoutFields";
+import { LIFT_TILT, LIFT_TILT_ANGLE } from "../model/liftTilt";
 import { PROFILE } from "../model/missionFields";
 import { PAYLOAD_EVENT, PAYLOAD_MASS } from "../model/payloadFields";
 import { fieldsOf, openSteps } from "../model/requirements";
 import { readStudyFile } from "../model/revisions";
 import { openStarts, startsOf } from "../model/starts";
-import { createStudy } from "../model/study";
+import { createStudy, type Draft } from "../model/study";
 import { studyFile } from "../model/studyFile";
 import { TIME_MEASURE } from "../model/timeFields";
 
@@ -117,6 +118,41 @@ test("the guide covers every entry the app asks for, and says when", () => {
   const sometimes = [...all].filter((id) => !always.includes(id));
   expect(Object.keys(WHEN).sort()).toEqual(sometimes.sort());
   expect(all).toContain(LANDING.id);
+});
+
+describe("lift motor lean", () => {
+  const LEAN = [LIFT_TILT, LIFT_TILT_ANGLE];
+  const vtol = (lift: string) =>
+    draftOf({ launch: "vtol", layout: "conventional", lift });
+  const asked = (draft: Draft) =>
+    fieldsOf(draft).filter((field) => LEAN.some(({ id }) => id === field.id));
+
+  test.each(["separate", "tilt"])("is asked for with %s lift", (lift) => {
+    expect(asked(vtol(lift))).toEqual(LEAN);
+  });
+
+  test("is not asked for on a tail-sitter", () => {
+    expect(asked(vtol("tail-sitter"))).toEqual([]);
+  });
+
+  test.each(["separate", "tilt"])(
+    "is dropped when an aircraft with %s lift changes to a hand launch",
+    (lift) => {
+      const hand = writeChoices(vtol(lift), { launch: "hand" });
+      expect(hand.choices.lift).toBe(lift);
+      expect(asked(hand)).toEqual([]);
+    }
+  );
+
+  test("has the launch and the lift as prerequisites in the guide", () => {
+    const when = "launch is vtol and lift is separate or tilt";
+    expect(LEAN.map(({ id }) => WHEN[id])).toEqual([when, when]);
+    const guide = agentGuide();
+    expect(guide).toContain(`// Lift motor lean. Needed when ${when}. `);
+    expect(guide).toMatch(
+      new RegExp(`// Lean angle, degrees .*\\. Needed when ${when}\\. `)
+    );
+  });
 });
 
 test("the guide covers every top-level key in an exported derived payload", () => {

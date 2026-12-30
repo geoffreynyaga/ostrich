@@ -3,6 +3,11 @@ import { Link } from "react-router-dom";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
 import {
+  drawnLoads,
+  layoutConfirmed,
+  reportedLoads,
+} from "../model/balanceLoads";
+import {
   controlLines,
   controlSurfaces,
   servosOnHinge,
@@ -12,9 +17,7 @@ import { geometryOf, type Geometry } from "../model/designFields";
 import {
   axisKeys,
   enteredAxes,
-  balance,
   dimensions,
-  equipment,
   fittedKey,
   isFitted,
   keyFor,
@@ -45,7 +48,6 @@ import {
   selectedLift,
   tiltsFront,
 } from "../model/liftSystem";
-import { roughMasses } from "../model/starts";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import {
@@ -287,10 +289,11 @@ export function EquipmentStep() {
     mtowNote =
       "Initial sizing estimate. Updates once detailed mission weights close.";
   }
-  const loads = [false, true].map((end) =>
-    equipment(draft, geometry, ok, end, starts.preview, roughMasses(starts))
-  );
-  const parts = loads[landing ? 1 : 0];
+  const shownLoad = landing ? 1 : 0;
+  const parts = useMemo(
+    () => drawnLoads(draft, result, starts),
+    [draft, result, starts]
+  )[shownLoad];
   const models = useDetailedModels(draft, parts);
   const partsIn = (name: Section) =>
     parts.filter((part) => sectionOf(part) === name);
@@ -307,6 +310,10 @@ export function EquipmentStep() {
     if (first && selected && sectionOf(selected) !== name) setId(first.id);
   };
   const exact = useMemo(() => geometryOf(draft), [draft]);
+  const { loads, cgs } = useMemo(
+    () => reportedLoads(draft, exact, result),
+    [draft, exact, result]
+  );
   const cruise = useCruiseLift(exact);
   const tubes = wingTubing(starts.preview, geometry, parts);
   const balanceAlerts = useBalanceAlerts({ motors: true });
@@ -318,9 +325,8 @@ export function EquipmentStep() {
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
   const pending = parts.filter((part) => part.provisional);
-  const confirmed = draft.choices.equipmentSetup === setupId(draft);
-  const cgs = loads.map((load) => (confirmed ? balance(load) : null));
-  const cg = cgs[landing ? 1 : 0];
+  const confirmed = layoutConfirmed(draft);
+  const cg = cgs[shownLoad];
   const confirmable = parts.filter(
     (part) => !part.sizeMm && !pointMass(part) && part.estimate?.confirmable
   );
