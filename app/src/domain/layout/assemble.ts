@@ -17,6 +17,7 @@ import {
   cabinEstimates,
   engineSize,
   enginePosition,
+  leadingEdge,
   gearEstimates,
   legEstimates,
   outgrown,
@@ -781,13 +782,31 @@ export function assemble(
               : number === 3
                 ? [-z, 0, z]
                 : [-zOut, -z, z, zOut];
-        const sweep = scene.wing ? Math.tan(rad(scene.wing.sweep)) : 0;
-        const dihedral = scene.wing ? Math.tan(rad(scene.wing.dihedral)) : 0;
+        const { wing } = scene;
+        const dihedral = wing ? Math.tan(rad(wing.dihedral)) : 0;
+        if (
+          number >= 2 &&
+          guess.x &&
+          !read("x", signed).estimate &&
+          x < guess.x.value - 0.001
+        )
+          s.stale = {
+            values: [
+              {
+                label: isTurbofan ? "Inlet plane" : "Propeller plane",
+                saved: metres(x),
+                estimate: metres(guess.x.value),
+              },
+            ],
+            restore: () => write({ "engines.x": undefined }),
+          };
         scene.engines = offsets.map((oz) => {
           const extraR =
             number === 4 && Math.abs(oz) === zOut ? Math.max(0, zOut - z) : 0;
+          const aft =
+            wing && extraR ? leadingEdge(wing, zOut) - leadingEdge(wing, z) : 0;
           return {
-            at: [x + extraR * sweep, y + extraR * dihedral, oz],
+            at: [x + aft, y + extraR * dihedral, oz],
             size,
             kind: engineKind,
             cylinders: knownPiston || model === "O-200-A" ? 4 : undefined,

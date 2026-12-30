@@ -493,6 +493,12 @@ export const wingEngineOffset = (body: Body | undefined, diameter: number) =>
     RAYMER + "p. 246."
   );
 
+/** Station of the wing leading edge at a distance from the centreline. */
+export function leadingEdge(wing: Surface, offset: number) {
+  const chord = wing.root * (1 + (offset / wing.reach) * (wing.taper - 1));
+  return wing.x + wing.root / 4 + offset * tan(wing.sweep) - chord / 4;
+}
+
 /** Engine position for a nose engine or a pair on the wing. */
 export function enginePosition(
   engines: number,
@@ -509,14 +515,10 @@ export function enginePosition(
         }
       : {};
   if (!wing) return {};
-  const chord = wing.root * (1 + (offset / wing.reach) * (wing.taper - 1));
-  const leading =
-    wing.x + wing.root / 4 + offset * tan(wing.sweep) - chord / 4;
   return {
     x: estimate(
-      leading - firewall(0, length),
-      "Firewall at the wing leading edge, with the mount adding half the engine length.",
-      RAYMER + "p. 322."
+      leadingEdge(wing, offset) - length,
+      "Back of the engine at the wing leading edge, with its mount inside the wing."
     ),
     y: estimate(
       wing.y + offset * tan(wing.dihedral),
