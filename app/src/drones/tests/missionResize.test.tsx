@@ -156,7 +156,13 @@ test("an incomplete mission links to missing fields and offers no solved span", 
 function layoutAt(changes: Record<string, string>) {
   const draft = {
     ...mission,
-    choices: { ...mission.choices, outboundKm: "40", ...changes },
+    choices: {
+      ...mission.choices,
+      // A heavy enough pack that short and long missions need different motors.
+      specificEnergy: "130",
+      outboundKm: "40",
+      ...changes,
+    },
   };
   const starts = startsOf(draft);
   const geometry = geometryOf(starts.preview);

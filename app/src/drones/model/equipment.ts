@@ -77,6 +77,10 @@ export const PAYLOAD_SHARE = 0.22;
 const PAYLOAD_GAP_M = 0.01;
 /** Closest the battery starts to the nose, as a share of the body length. */
 const BATTERY_FORE = 0.12;
+/** The same, for a drone that still balances too far aft from there. */
+const BATTERY_FOREMOST = 0.08;
+/** Furthest aft of its target a drone may start, as a share of the mean chord. */
+const AFT_SLACK = 0.06;
 /** Closest the flight controller starts to the tail, as a share of the length. */
 const COMPUTER_AFT = 0.75;
 
@@ -306,8 +310,12 @@ function slideToBalance(
   parts: Part[],
   balanceX: number,
   payloadHalfM: number,
-  /** The furthest the battery and the flight controller may go. */
-  [foremostX, rearmostX]: [number, number],
+  /** The furthest forward the battery may go, the usual place first. */
+  [usualX, foremostX]: [number, number],
+  /** The furthest aft the flight controller may go. */
+  rearmostX: number,
+  /** How far aft of `balanceX` the usual place may leave the drone. */
+  slackM: number,
   /** Whether a part is where the app suggests, and so may move. */
   isFree: (id: string) => boolean
 ) {
@@ -331,21 +339,27 @@ function slideToBalance(
   const slide = (part: Part, moment: number, low: number, high: number) =>
     Math.max(low, Math.min(high, balanceX - moment / (part.kg || Infinity)));
 
-  const trials = (isFree("computer") ? [1, -1] : [0]).map((side) => {
+  const totalKg = parts.reduce((sum, part) => sum + (part.kg ?? 0), 0);
+  const trial = (side: number, lowX: number) => {
     const ahead = balanceX - beside - room(fuel);
     let computerX = computer.point[0];
     if (side > 0) computerX = balanceX + beside + halfOf(computer);
     if (side < 0) computerX = ahead - halfOf(computer);
     const aftmost = ahead - (side < 0 ? room(computer) : 0) - halfOf(battery);
     const batteryX = isFree("battery")
-      ? slide(battery, fixed + momentOf(computer, computerX), foremostX, aftmost)
+      ? slide(battery, fixed + momentOf(computer, computerX), lowX, aftmost)
       : battery.point[0];
     const rest = fixed + momentOf(battery, batteryX);
     if (side > 0) computerX = slide(computer, rest, computerX, rearmostX);
-    const off = Math.abs(rest + momentOf(computer, computerX));
-    return { computerX, batteryX, off };
-  });
-  const best = trials.reduce((a, b) => (b.off < a.off ? b : a));
+    const moment = rest + momentOf(computer, computerX);
+    return { computerX, batteryX, moment };
+  };
+  const closest = (lowX: number) =>
+    (isFree("computer") ? [1, -1] : [0])
+      .map((side) => trial(side, lowX))
+      .reduce((a, b) => (Math.abs(b.moment) < Math.abs(a.moment) ? b : a));
+  const usual = closest(usualX);
+  const best = usual.moment > slackM * totalKg ? closest(foremostX) : usual;
   computer.point[0] = best.computerX;
   battery.point[0] = best.batteryX;
 }
@@ -868,7 +882,9 @@ export function equipment(
       parts,
       balanceX,
       payloadHalfM,
-      [nose + BATTERY_FORE * bay, nose + COMPUTER_AFT * bay],
+      [nose + BATTERY_FORE * bay, nose + BATTERY_FOREMOST * bay],
+      nose + COMPUTER_AFT * bay,
+      AFT_SLACK * geometry.mac!.chord,
       (id) => draft.choices[keyFor(id, "x")] === undefined
     );
   const spar = readSpar(preview);
