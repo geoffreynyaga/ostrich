@@ -83,6 +83,7 @@ test.each([
 ])("%s has no balance point and still has parts to draw", (_, draft) => {
   const { result, cgs } = reportedOf(draft);
   expect(cgs).toEqual([null, null]);
+  expect(balanceCheck(draft, result)?.rotors ?? null).toBeNull();
   for (const parts of drawnLoads(draft, result, startsOf(draft)))
     expect(parts.map(({ kind }) => kind)).toEqual(
       expect.arrayContaining(["battery", "motor", "lift"])

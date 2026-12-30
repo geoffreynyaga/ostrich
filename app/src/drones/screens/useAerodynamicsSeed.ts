@@ -11,7 +11,6 @@ import {
   breaksOf,
 } from "../model/designFields";
 import { surfacesOf } from "../model/balanceLimits";
-import { balance, equipment, setupId } from "../model/equipment";
 import { readChoice, readNumber } from "../model/fields";
 import {
   areaHeight,
@@ -24,7 +23,7 @@ import { problemWith } from "../model/requirements";
 import { CRUISE_SPEED } from "../model/sizingFields";
 import { isVee } from "../model/tail";
 import { angleFor, solveLattice } from "../model/vortexLattice";
-import { assemblyAtom } from "../state/studySession";
+import { assemblyAtom, balanceAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 
 export interface MissingRequirement {
@@ -35,7 +34,8 @@ export interface MissingRequirement {
 
 /** The study's cruise condition for the vortex lattice, or what it still needs. */
 export function useAerodynamicsSeed() {
-  const { study, starts } = useStudy();
+  const { study } = useStudy();
+  const check = useAtomValue(balanceAtom);
   const { draft } = study;
   const evaluation = useAtomValue(assemblyAtom);
 
@@ -128,15 +128,11 @@ export function useAerodynamicsSeed() {
         items: ["confirmed wing airfoil"],
       });
     const okEval = evaluation.status === "ok" ? evaluation : null;
-    const placed =
-      okEval && draft.choices.equipmentSetup === setupId(draft)
-        ? equipment(draft, geometry, okEval, false, starts.preview)
-        : null;
-    const cgPoint = placed && balance(placed);
+    const cgPoint = check?.cgs[0] ?? null;
     const known = {
       geometry,
       massReady: okEval !== null,
-      parts: cgPoint && placed,
+      parts: cgPoint && check ? check.loads[0] : null,
       balance: cgPoint,
       section,
       cgMissing: cgPoint === null,
@@ -201,5 +197,5 @@ export function useAerodynamicsSeed() {
     };
 
     return { ...known, seed: nextSeed, missing: gaps };
-  }, [baseLattice, draft, evaluation, geometry, starts]);
+  }, [baseLattice, check, draft, evaluation, geometry]);
 }

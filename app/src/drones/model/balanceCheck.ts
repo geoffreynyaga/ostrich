@@ -39,6 +39,6 @@ export function balanceCheck(
       range,
       cgs.map((point) => point && point[0] * 1000)
     ),
-    rotors: rotorMargins(draft, loads),
+    rotors: cgs.every(Boolean) ? rotorMargins(draft, loads) : null,
   };
 }
