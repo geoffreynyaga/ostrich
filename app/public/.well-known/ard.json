@@ -15,7 +15,7 @@
       "tags": ["aircraft-design", "aerodynamics", "uav", "sizing", "equations", "verification"],
       "representativeQueries": [
         "Look up conceptual aircraft and UAV sizing equations, units, and textbook references in Ostrich",
-        "Check how Ostrich calculates aircraft MTOW, wing sizing, constraint diagrams, UAV batteries, and NACA airfoils",
+        "Check how Ostrich calculates MTOW, wing sizing, V-n flight envelopes, component drag buildup, tail sizing, VTOL hover power, and flight stability",
         "Find Ostrich engineering guides, browser calculators, and 3D design verification workflows"
       ]
     },

@@ -48,7 +48,7 @@ export interface Guide {
 export const GUIDES_INDEX_METADATA = {
   title: "Aircraft and Drone Design Guides — Ostrich",
   description:
-    "Engineering guides and interactive calculators for conceptual aircraft and fixed-wing drone design: MTOW estimation, wing sizing, constraint diagrams, V-n flight envelopes, component drag build-up, UAV battery sizing, and NACA airfoil analysis.",
+    "Engineering guides and interactive calculators for conceptual aircraft and fixed-wing or VTOL drone design: MTOW estimation, wing sizing, constraint diagrams, V-n flight envelopes, component drag build-up, tail sizing, VTOL hover power, UAV battery sizing, NACA airfoils, and flight stability.",
 };
 
 export const GUIDES: readonly Guide[] = [
@@ -1276,8 +1276,449 @@ export const GUIDES: readonly Guide[] = [
     ],
     relatedSlugs: [
       "read-constraint-diagram",
+      "aircraft-tail-sizing",
+      "vtol-uav-hover-sizing",
+    ],
+  },
+  {
+    slug: "aircraft-tail-sizing",
+    category: "Aircraft",
+    title: "Aircraft and UAV tail sizing: volume coefficients and optimum tail arm",
+    seoTitle:
+      "Aircraft and UAV Tail Sizing — Volume Coefficients and Optimum Tail Arm — Ostrich",
+    seoDescription:
+      "Size horizontal, vertical, twin-boom, and V-tail surfaces from volume coefficients VHT and VVT, and solve the minimum-wetted-area optimum tail arm using Gudmundsson, Raymer, and Sadraey methods.",
+    summary:
+      "Compute horizontal and vertical tail areas from class volume coefficients and solve the tail arm that minimizes combined tail and aft-fuselage wetted area.",
+    whatItAnswers: [
+      "Before a full 3D stability analysis exists, conceptual designers size the horizontal stabilizer and vertical fin using tail volume coefficients—dimensionless ratios that capture both surface area and moment arm relative to the wing.",
+      "Because a longer tail arm shrinks the required tail area while lengthening the rear fuselage or tail booms, total aft wetted area passes through a minimum. This calculation finds that optimum tail arm (Gudmundsson Eqs. 11-40, 11-48, 11-56, and twin-boom Example 11-10), compares it against Raymer's fuselage-length fractions and Sadraey's Eq. 6.47, and converts the resulting areas into an equivalent V-tail.",
+    ],
+    equations: [
+      {
+        title: "Horizontal and vertical tail volume coefficients (Raymer Eqs. 6.28–6.29)",
+        tex: "S_{HT} = \\frac{V_{HT}\\,S\\,\\bar{c}}{l_{HT}}, \\qquad S_{VT} = \\frac{V_{VT}\\,S\\,b}{l_{VT}}",
+        texLabel:
+          "Horizontal tail area equals horizontal tail volume times wing area times mean aerodynamic chord divided by tail arm; vertical tail area uses wing span",
+        explanation:
+          "Typical conceptual targets from Raymer Table 6.4 and Gudmundsson Table 11-4 include VHT = 0.70, VVT = 0.04 for single-engine general aviation, VHT = 0.80, VVT = 0.07 for twin-engine GA, VHT = 0.50, VVT = 0.02 for sailplanes, VHT = 1.00, VVT = 0.09 for jet transports, and VHT = 0.50, VVT = 0.04 for small fixed-wing UAVs.",
+        variables: [
+          {
+            symbolTex: "V_{HT},\\; V_{VT}",
+            meaning: "Horizontal and vertical tail volume coefficients",
+            units: "dimensionless",
+          },
+          {
+            symbolTex: "S,\\; b,\\; \\bar{c}",
+            meaning: "Wing reference area, wingspan, and mean aerodynamic chord",
+            units: "m², m, m",
+          },
+          {
+            symbolTex: "l_{HT},\\; l_{VT}",
+            meaning: "Moment arm from wing aerodynamic centre (or CG) to tail aerodynamic centre",
+            units: "m",
+          },
+        ],
+      },
+      {
+        title: "Minimum-wetted-area optimum tail arm (Gudmundsson Eqs. 11-39 & 11-56)",
+        tex: "S_{\\text{wet,aft}}(l) = \\pi(R_1 + R_2)\\,l + 2\\,S_{HT}(l) + 2\\,S_{VT}(l), \\qquad l_{\\text{opt}} = \\sqrt{\\frac{2\\,S\\,(V_{HT}\\,\\bar{c} + V_{VT}\\,b)}{\\pi\\,(R_1 + R_2)}}",
+        texLabel:
+          "Combined aft wetted area of a tapered tailcone plus both sides of horizontal and vertical tails, and the closed-form arm that minimizes it",
+        explanation:
+          "Differentiating total aft wetted area with respect to tail arm l gives a closed-form minimum-drag arm. For twin-boom UAV configurations where two identical booms carry the tail (Gudmundsson Example 11-10), replacing R1 and R2 by 2*R1 and 2*R2 accounts for the doubled boom wetted perimeter.",
+        variables: [
+          {
+            symbolTex: "R_1,\\; R_2",
+            meaning: "Tailcone frustum radii at wing root station and tail station (or boom radius for twin booms)",
+            units: "m",
+          },
+          {
+            symbolTex: "l_{\\text{opt}}",
+            meaning: "Tail moment arm minimizing combined tailcone and empennage wetted area",
+            units: "m",
+          },
+        ],
+      },
+      {
+        title: "Sadraey optimum tail arm and Raymer fuselage fraction",
+        tex: "l_{\\text{Sadraey}} = K_c\\sqrt{\\frac{4\\,\\bar{c}\\,S\\,V_{HT}}{\\pi\\,D_f}}, \\qquad l_{\\text{Raymer}} = f_{\\text{arm}}\\,L_f",
+        texLabel:
+          "Sadraey Eq. 6.47 conical tail-arm estimate with correction factor Kc, and Raymer fuselage-length fraction rule",
+        explanation:
+          "Sadraey uses Kc = 1.0 for a conical aft fuselage, 1.1 for single-engine general aviation, and 1.4 for cylindrical-body transports, and flags arms shorter than 3 mean chords as short-coupled. Raymer estimates the arm from engine placement: 0.60 Lf for nose propellers, 0.50–0.55 Lf for wing-mounted engines, 0.45–0.50 Lf for aft engines, and 0.65 Lf for sailplanes.",
+        variables: [
+          {
+            symbolTex: "K_c",
+            meaning: "Sadraey aft-fuselage shape correction factor (1.0 to 1.4)",
+            units: "dimensionless",
+          },
+          {
+            symbolTex: "D_f,\\; L_f",
+            meaning: "Maximum fuselage diameter and total fuselage length",
+            units: "m",
+          },
+          {
+            symbolTex: "f_{\\text{arm}}",
+            meaning: "Raymer tail-arm fraction of fuselage length",
+            units: "dimensionless",
+          },
+        ],
+      },
+      {
+        title: "Equivalent V-tail area and dihedral angle (Raymer §6.5)",
+        tex: "S_{\\text{vee}} = S_{HT} + S_{VT}, \\qquad \\Gamma_V = \\arctan\\!\\left(\\sqrt{\\frac{S_{VT}}{S_{HT}}}\\right)",
+        texLabel:
+          "Equivalent V-tail total planform area equals sum of horizontal and vertical areas, and dihedral angle equals arctangent of square root of vertical-to-horizontal area ratio",
+        explanation:
+          "A V-tail or inverted V-tail replaces separate horizontal and vertical stabilizers with two slanted surfaces whose horizontal and vertical projections provide equivalent pitch and yaw stability.",
+        variables: [
+          {
+            symbolTex: "S_{\\text{vee}}",
+            meaning: "Total V-tail planform area (both panels combined)",
+            units: "m²",
+          },
+          {
+            symbolTex: "\\Gamma_V",
+            meaning: "V-tail dihedral angle measured from horizontal",
+            units: "deg",
+          },
+        ],
+      },
+    ],
+    tradeoffs: [
+      {
+        heading: "Short arms save fuselage weight but hurt pitch damping and CG range",
+        body: "An arm under three mean aerodynamic chords requires large tail surfaces and produces lower pitch damping (Cmq scales with the square of the tail arm). Lengthening the arm slightly past the pure wetted-area minimum often improves handling qualities and widens allowable CG travel.",
+      },
+      {
+        heading: "Twin booms allow slender tubes and pusher-propeller clearance",
+        body: "On pusher-propeller and quadplane VTOL UAVs, twin carbon booms have a much smaller perimeter than a full tailcone, shifting the wetted-area optimum arm longer while keeping the tail clear of the pusher wake and rear lift rotors.",
+      },
+      {
+        heading: "Volume sizing is a starting point—verify with neutral point and VLM",
+        body: "Tail volume coefficients provide conservative initial geometry, but actual static margin, elevator trim authority, and Dutch-roll damping depend on wing downwash, fuselage destabilization, and CG range. Always verify the finished 3D tail with aerodynamic and stability analysis.",
+      },
+    ],
+    references: [
+      "Daniel P. Raymer, Aircraft Design: A Conceptual Approach (6th ed.), Chapter 6 (Eqs. 6.28–6.29, Section 6.5, Table 6.4, p. 160) and Table 4.3 (p. 111).",
+      "Snorri Gudmundsson, General Aviation Aircraft Design: Applied Methods and Procedures (2013), Chapter 11 (Sections 11.5.1–11.5.3, Eqs. 11-38–11-56, Table 11-4, Fig. 11-59, Example 11-10).",
+      "Mohammad H. Sadraey, Aircraft Design: A Systems Engineering Approach (2013), Chapter 6 (Section 6.6, Eq. 6.47, p. 300).",
+    ],
+    primaryAction: {
+      label: "Size a tail arm in an aircraft project",
+      to: "/projects/create",
+    },
+    secondaryActions: [
+      {
+        label: "Verify static and dynamic stability",
+        to: "/guides/aircraft-static-and-dynamic-stability",
+      },
+      { label: "Size a fixed-wing drone tail", to: "/drones/create" },
+      { label: "Browse 3D design gallery", to: "/gallery" },
+    ],
+    relatedSlugs: [
+      "aircraft-static-and-dynamic-stability",
+      "component-drag-buildup",
       "size-aircraft-wing",
+    ],
+  },
+  {
+    slug: "vtol-uav-hover-sizing",
+    category: "Drones",
+    title: "Fixed-wing VTOL UAV hover power, disc loading, and rotor sizing",
+    seoTitle:
+      "Fixed-Wing VTOL UAV Hover Power, Disc Loading, and Rotor Sizing — Ostrich",
+    seoDescription:
+      "Calculate fixed-wing VTOL UAV hover thrust, disc loading, induced velocity, Figure of Merit shaft and electrical power, altitude density effects, and hover battery energy.",
+    summary:
+      "Size VTOL lift rotors, compute actuator-disc hover power and altitude density penalties, and budget hover battery energy for quadplane and lift-plus-cruise drones.",
+    whatItAnswers: [
+      "Fixed-wing VTOL drones combine efficient winged cruise with vertical takeoff and landing, but hover draws far more electrical power per minute than cruise. Under-sizing lift rotors causes battery voltage sag, overheating, or insufficient control authority at high elevation.",
+      "This calculation applies actuator-disc momentum theory with ISO 2533 standard atmosphere air density to find total disc loading, induced velocity, ideal and Figure-of-Merit shaft power, electrical bus power, hover energy consumption, per-rotor peak thrust targets, and 4-rotor versus 8-rotor equal-disc-area rotor diameters.",
+    ],
+    equations: [
+      {
+        title: "Total disc area and disc loading",
+        tex: "A_{\\text{disc}} = N_r\\,\\pi\\left(\\frac{D}{2}\\right)^2, \\qquad DL = \\frac{T}{A_{\\text{disc}}} = \\frac{m\\,g}{A_{\\text{disc}}}",
+        texLabel:
+          "Total rotor disc area equals rotor count times pi times radius squared, and disc loading equals hover thrust divided by total disc area",
+        explanation:
+          "Disc loading governs both hover efficiency and downwash velocity. Larger-diameter rotors spread the aircraft weight over more air mass, reducing disc loading and hover power—but on a fixed-wing VTOL, larger lift propellers also add boom length, weight, and stopped-blade cruise drag.",
+        variables: [
+          {
+            symbolTex: "N_r,\\; D",
+            meaning: "Number of active lift rotors and single rotor diameter",
+            units: "count, m",
+          },
+          {
+            symbolTex: "A_{\\text{disc}}",
+            meaning: "Combined swept disc area of all hovering lift rotors",
+            units: "m²",
+          },
+          {
+            symbolTex: "DL",
+            meaning: "Rotor disc loading",
+            units: "N / m²",
+          },
+        ],
+      },
+      {
+        title: "Actuator-disc induced velocity and far-wake speed",
+        tex: "v_i = \\sqrt{\\frac{T}{2\\,\\rho(h)\\,A_{\\text{disc}}}} = \\sqrt{\\frac{DL}{2\\,\\rho(h)}}, \\qquad v_{\\text{wake}} = 2\\,v_i",
+        texLabel:
+          "Hover induced velocity through the rotor disc equals square root of thrust over twice air density times disc area, and far-wake velocity is twice induced velocity",
+        explanation:
+          "Momentum theory models each rotor as an actuator disc accelerating air smoothly from rest to vi at the rotor plane and 2 vi far below. Because density rho(h) drops with launch altitude under ISO 2533:1975, high-elevation takeoffs require faster air movement and higher hover power.",
+        variables: [
+          {
+            symbolTex: "v_i",
+            meaning: "Induced airspeed through the rotor disc in still hover",
+            units: "m / s",
+          },
+          {
+            symbolTex: "\\rho(h)",
+            meaning: "ISO 2533 standard air density at launch altitude h",
+            units: "kg / m³",
+          },
+          {
+            symbolTex: "T = m\\,g",
+            meaning: "Total hover thrust balancing aircraft weight",
+            units: "N",
+          },
+        ],
+      },
+      {
+        title: "Figure of Merit shaft power, electrical bus power, and hover energy",
+        tex: "P_{\\text{shaft}} = \\frac{T\\,v_i}{FM} = \\frac{T^{3/2}}{FM\\sqrt{2\\,\\rho\\,A_{\\text{disc}}}}, \\qquad P_{\\text{bus}} = \\frac{P_{\\text{shaft}}}{\\eta_{\\text{drive}}} + P_{\\text{aux}}, \\qquad E_{\\text{hover}} = \\frac{P_{\\text{bus}}\\,t_{\\text{hover}}}{3600\\,\\eta_{\\text{pack}}}",
+        texLabel:
+          "Shaft hover power equals ideal momentum power divided by Figure of Merit; electrical bus power divides by motor and ESC efficiency plus avionics power",
+        explanation:
+          "Figure of Merit (FM, typically 0.60 to 0.75 for multirotor and VTOL UAV propellers) accounts for blade profile drag, tip losses, and swirl. Dividing by combined motor and ESC efficiency (eta_drive) and adding avionics load gives electrical power drawn from the battery pack during takeoff, transition, and landing.",
+        variables: [
+          {
+            symbolTex: "FM",
+            meaning: "Rotor Figure of Merit (ideal power / actual shaft power)",
+            units: "dimensionless (0 to 1)",
+          },
+          {
+            symbolTex: "\\eta_{\\text{drive}},\\; \\eta_{\\text{pack}}",
+            meaning: "Motor-plus-ESC efficiency and battery discharge efficiency",
+            units: "dimensionless (0 to 1)",
+          },
+          {
+            symbolTex: "P_{\\text{aux}}",
+            meaning: "Continuous avionics, autopilot, and payload electrical power",
+            units: "W",
+          },
+          {
+            symbolTex: "E_{\\text{hover}}",
+            meaning: "Battery energy budgeted for hover time t_hover",
+            units: "Wh",
+          },
+        ],
+      },
+      {
+        title: "Hover thrust balance around the centre of gravity",
+        tex: "\\sum_{i=1}^{N_r} T_i = m\\,g, \\qquad \\sum_{i=1}^{N_r} T_i\\,(x_i - x_{cg}) = 0, \\qquad \\sum_{i=1}^{N_r} T_i\\,(y_i - y_{cg}) = 0",
+        texLabel:
+          "Sum of individual lift rotor thrusts equals weight, and pitch and roll moments about the centre of gravity vanish",
+        explanation:
+          "In a real VTOL airframe, an off-centre CG loads the nearest rotors more heavily than the average thrust m*g/Nr. Ostrich's drone workspace solves this constrained pitch-and-roll moment equilibrium across the exact 3D rotor positions and checks each motor against its bench thrust limit.",
+        variables: [
+          {
+            symbolTex: "T_i",
+            meaning: "Hover thrust carried by rotor i",
+            units: "N",
+          },
+          {
+            symbolTex: "(x_i, y_i),\\; (x_{cg}, y_{cg})",
+            meaning: "Plan-view coordinates of rotor i and aircraft centre of gravity",
+            units: "m",
+          },
+        ],
+      },
+    ],
+    tradeoffs: [
+      {
+        heading: "Large rotors save hover power but increase VTOL cruise drag",
+        body: "Because ideal hover power scales inversely with rotor diameter, stepping up propeller size cuts hover current sharply. However, larger fixed lift propellers require longer booms and add more stopped-blade parasite drag during fixed-wing cruise unless folding blades or tilt-rotors are used.",
+      },
+      {
+        heading: "Four rotors versus eight rotors for equal disc area",
+        body: "Eight smaller rotors of diameter D / sqrt(2) provide the same total disc area and ideal momentum power as four rotors of diameter D, while adding motor-out redundancy and shorter boom clearances—at the cost of extra motor, ESC, and wiring mass.",
+      },
+      {
+        heading: "Size peak thrust margin for altitude, wind, and CG offset",
+        body: "A nominal hover thrust-to-weight ratio of 1.0 leaves no margin for climb, gust recovery, or CG offset. Designing lift motors for at least 1.8x to 2.2x peak thrust-to-weight at the highest launch elevation keeps throttle near 50% in hover and preserves control authority.",
+      },
+    ],
+    references: [
+      "J. Gordon Leishman, Principles of Helicopter Aerodynamics (2nd ed.), Chapter 2 (Momentum Theory of Rotors in Hover).",
+      "Jay Gundlach, Designing Unmanned Aircraft Systems: A Comprehensive Approach (AIAA, 2012), Chapters 3 and 8 (VTOL hover power and propulsion sizing).",
+      "ISO 2533:1975, Standard Atmosphere (tropospheric air density vs. altitude).",
+    ],
+    primaryAction: {
+      label: "Design a VTOL drone study in Ostrich",
+      to: "/drones/create",
+    },
+    secondaryActions: [
+      { label: "Inspect 3D VTOL survey design", to: "/gallery/vtol-survey" },
+      { label: "Inspect 3D heavy cargo VTOL", to: "/gallery/cargo-vtol" },
+      {
+        label: "Read UAV battery sizing guide",
+        to: "/guides/size-fixed-wing-uav-battery",
+      },
+    ],
+    relatedSlugs: [
       "size-fixed-wing-uav-battery",
+      "component-drag-buildup",
+      "aircraft-tail-sizing",
+    ],
+  },
+  {
+    slug: "aircraft-static-and-dynamic-stability",
+    category: "Stability",
+    title: "Aircraft and UAV static margin, neutral point, and dynamic stability modes",
+    seoTitle:
+      "Aircraft and UAV Static Margin, Neutral Point, and Dynamic Stability Modes — Ostrich",
+    seoDescription:
+      "Calculate stick-fixed neutral point, static margin, and 4-state longitudinal flight modes (short period and phugoid), and verify full 3D VLM stability derivatives and lateral modes in Ostrich.",
+    summary:
+      "Compute neutral point, static margin, and longitudinal short-period and phugoid eigenvalues, and see how Ostrich verifies all five flight modes directly from its browser 3D Vortex Lattice solver.",
+    whatItAnswers: [
+      "An aircraft can satisfy weight, drag, and structural limits and still be unflyable if its centre of gravity sits aft of the aerodynamic neutral point or if its natural pitch and yaw oscillations are poorly damped.",
+      "This guide explains how static margin sets pitch stiffness (Cm_alpha), how the 4-state linearised longitudinal and lateral equations of motion produce the five classical flight modes (short period, phugoid, Dutch roll, roll subsidence, and spiral), and how Ostrich derives the underlying stability derivatives directly on your 3D aircraft geometry using its browser Vortex Lattice Method (VLM) solver.",
+    ],
+    equations: [
+      {
+        title: "Stick-fixed neutral point and static margin (Gudmundsson Eq. 11-26)",
+        tex: "\\frac{x_{np}}{\\bar{c}} = \\frac{x_{ac}}{\\bar{c}} + \\frac{\\eta_t\\,V_{HT}\\,C_{L_\\alpha,t}\\left(1 - \\dfrac{d\\varepsilon}{d\\alpha}\\right) - C_{m_\\alpha,f}}{C_{L_\\alpha,w}}, \\qquad SM = \\frac{x_{np} - x_{cg}}{\\bar{c}}, \\qquad C_{m_\\alpha} = -C_{L_\\alpha}\\,SM",
+        texLabel:
+          "Neutral point in mean aerodynamic chord fractions equals wing aerodynamic centre plus tail stabilizing contribution minus fuselage destabilizing contribution divided by wing lift slope; static margin is neutral point minus CG",
+        explanation:
+          "The neutral point is the CG location at which pitch stiffness Cm_alpha becomes zero. Placing the CG ahead of the neutral point produces positive static margin (typically 5% to 20% MAC for general aviation aircraft and fixed-wing UAVs) and negative Cm_alpha, so a nose-up disturbance creates a restoring nose-down pitching moment. Downwash at the tail is estimated from wing aspect ratio as d(epsilon)/d(alpha) = 2 * CL_alpha,w / (pi * AR).",
+        variables: [
+          {
+            symbolTex: "x_{np}/\\bar{c},\\; x_{cg}/\\bar{c}",
+            meaning: "Neutral point and centre-of-gravity stations along mean aerodynamic chord",
+            units: "chord fraction",
+          },
+          {
+            symbolTex: "SM",
+            meaning: "Stick-fixed static margin (positive = statically stable)",
+            units: "chord fraction (% MAC)",
+          },
+          {
+            symbolTex: "\\eta_t,\\; V_{HT}",
+            meaning: "Tail dynamic pressure ratio and horizontal tail volume coefficient",
+            units: "dimensionless",
+          },
+          {
+            symbolTex: "C_{m_\\alpha,f}",
+            meaning: "Fuselage destabilizing pitching-moment slope (typically positive)",
+            units: "1 / rad",
+          },
+        ],
+      },
+      {
+        title: "Longitudinal 4-state equations of motion (Caughey Table 4.1 & Eq. 5.44)",
+        tex: "\\frac{d}{dt}\\begin{bmatrix} \\Delta u / V \\\\ \\Delta \\alpha \\\\ q \\\\ \\Delta \\theta \\end{bmatrix} = A_{\\text{lon}}\\begin{bmatrix} \\Delta u / V \\\\ \\Delta \\alpha \\\\ q \\\\ \\Delta \\theta \\end{bmatrix}, \\qquad \\det(\\lambda I - A_{\\text{lon}}) = 0",
+        texLabel:
+          "Four-state linearised longitudinal state-space system in normalized speed, angle of attack, pitch rate, and pitch attitude",
+        explanation:
+          "Solving the eigenvalues lambda = sigma +/- i*omega of the 4x4 longitudinal state matrix yields two oscillatory modes for a stable aircraft: the fast, heavily damped short-period mode (angle-of-attack and pitch oscillation, period ~1–4 s) and the slow phugoid mode (exchanging airspeed and altitude at near-constant angle of attack, period ~15–60 s). A mode is stable when its real part sigma is negative, with half-amplitude time t_1/2 = ln(2)/|sigma| and damping ratio zeta = -sigma / sqrt(sigma^2 + omega^2).",
+        variables: [
+          {
+            symbolTex: "\\Delta u / V,\\; \\Delta \\alpha",
+            meaning: "Normalized airspeed and angle-of-attack perturbations",
+            units: "dimensionless, rad",
+          },
+          {
+            symbolTex: "q,\\; \\Delta \\theta",
+            meaning: "Pitch rate and pitch attitude perturbation",
+            units: "rad / s, rad",
+          },
+          {
+            symbolTex: "\\lambda = \\sigma \\pm i\\omega",
+            meaning: "Complex eigenvalue giving decay/growth rate and oscillation frequency",
+            units: "1 / s",
+          },
+        ],
+      },
+      {
+        title: "Lateral-directional 4-state system (Caughey Table 4.2 & Eqs. 5.84–5.87)",
+        tex: "\\frac{d}{dt}\\begin{bmatrix} \\beta \\\\ p \\\\ r \\\\ \\phi \\end{bmatrix} = A_{\\text{lat}}\\begin{bmatrix} \\beta \\\\ p \\\\ r \\\\ \\phi \\end{bmatrix}",
+        texLabel:
+          "Four-state linearised lateral-directional state-space system in sideslip, roll rate, yaw rate, and bank angle",
+        explanation:
+          "In the full 3D aircraft workspace, Ostrich builds both the longitudinal matrix and this lateral-directional matrix directly from horseshoe-vortex VLM derivatives (Cy_beta, Cl_beta, Cn_beta, Cl_p, Cn_r, and cross-derivatives). Its four eigenvalues separate into three modes: fast aperiodic roll subsidence, oscillatory coupled yaw-roll Dutch roll, and the slow spiral mode.",
+        variables: [
+          {
+            symbolTex: "\\beta,\\; \\phi",
+            meaning: "Sideslip angle and bank angle",
+            units: "rad",
+          },
+          {
+            symbolTex: "p,\\; r",
+            meaning: "Roll rate and yaw rate",
+            units: "rad / s",
+          },
+        ],
+      },
+      {
+        title: "Class radii of gyration for inertia estimation (Raymer Eqs. 16.52–16.54)",
+        tex: "I_{xx} = \\frac{m\\,(b\\,\\bar{R}_x)^2}{4}, \\qquad I_{yy} = \\frac{m\\,(L_f\\,\\bar{R}_y)^2}{4}, \\qquad I_{zz} = \\frac{m\\,\\left(\\frac{b + L_f}{2}\\,\\bar{R}_z\\right)^2}{4}",
+        texLabel:
+          "Roll, pitch, and yaw moments of inertia estimated from mass, span, fuselage length, and non-dimensional radii of gyration",
+        explanation:
+          "When detailed CAD mass properties are not yet known, Raymer Table 16.1 supplies statistical non-dimensional radii of gyration (for example Rx = 0.25, Ry = 0.38, Rz = 0.39 for single-engine propeller aircraft) so dynamic mode frequencies and damping can be checked early in conceptual design.",
+        variables: [
+          {
+            symbolTex: "I_{xx},\\; I_{yy},\\; I_{zz}",
+            meaning: "Roll, pitch, and yaw mass moments of inertia",
+            units: "kg·m²",
+          },
+          {
+            symbolTex: "\\bar{R}_x,\\; \\bar{R}_y,\\; \\bar{R}_z",
+            meaning: "Non-dimensional radii of gyration (Raymer Table 16.1)",
+            units: "dimensionless",
+          },
+        ],
+      },
+    ],
+    tradeoffs: [
+      {
+        heading: "Too little static margin risks pitch divergence; too much hurts trim drag",
+        body: "Moving the CG aft toward the neutral point softens pitch stiffness and eventually causes aperiodic pitch divergence. Moving the CG far forward stabilizes the airframe but forces the horizontal tail to carry a large download to trim—raising trim drag and potentially running out of elevator authority during landing flare.",
+      },
+      {
+        heading: "Dihedral versus vertical fin size balances Dutch roll and spiral modes",
+        body: "High wing dihedral (negative Cl_beta) stabilizes the spiral mode but reduces Dutch-roll damping; a large vertical fin (positive Cn_beta) strengthens directional stiffness and Dutch-roll damping while tending to destabilize the spiral mode. Checking both eigenvalues together avoids solving one mode by breaking the other.",
+      },
+      {
+        heading: "Verify 3D VLM derivatives across the full CG envelope",
+        body: "Analytical single-number formulas ignore wing sweep, fuselage-wing interference, and non-elliptical downwash. Ostrich's browser 3D workspace runs a Vortex Lattice Method (VLM) mesh on the actual aircraft layout to extract stability derivatives, compute elevator trim across speed, and animate all five flight modes.",
+      },
+    ],
+    references: [
+      "David A. Caughey, Introduction to Aircraft Stability and Control (2011), Tables 4.1–4.2 (pp. 55, 60), Eq. 5.44 (p. 82), and Eqs. 5.84–5.87 (p. 91).",
+      "Snorri Gudmundsson, General Aviation Aircraft Design: Applied Methods and Procedures (2013), Chapter 11 (pp. 464–475, Eqs. 11-25 and 11-26).",
+      "Daniel P. Raymer, Aircraft Design: A Conceptual Approach (6th ed.), Chapter 16 (Table 16.1 and Eqs. 16.52–16.54, p. 623).",
+    ],
+    primaryAction: {
+      label: "Run 3D VLM and stability verification in Ostrich",
+      to: "/projects/create",
+    },
+    secondaryActions: [
+      { label: "Size horizontal and vertical tails", to: "/guides/aircraft-tail-sizing" },
+      { label: "Verify drone CG and static margin", to: "/drones/create" },
+      { label: "Browse 3D design gallery", to: "/gallery" },
+    ],
+    relatedSlugs: [
+      "aircraft-tail-sizing",
+      "aircraft-vn-diagram",
+      "component-drag-buildup",
     ],
   },
 ];

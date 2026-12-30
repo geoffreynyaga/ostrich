@@ -1,4 +1,10 @@
 import {
+  namePitchRoots,
+  pitchMatrix,
+  rootsOf,
+  type Complex,
+} from "../../compute/flightStability";
+import {
   densityKgM3,
   dynamicViscosityPaS,
   speedOfSoundMps,
@@ -7,7 +13,22 @@ import {
   GRAVITY_MPS2,
   KG_PER_LB,
   SEA_LEVEL_DENSITY_KG_M3,
+  SECONDS_PER_HOUR,
 } from "../../domain/constants";
+import { classInertia, gyrationRadii } from "../../domain/inertia";
+import { neutralPointMac } from "../../domain/longitudinal";
+import {
+  armFraction,
+  combinedTailSizing,
+  isShortCoupled,
+  raymerTailArm,
+  SADRAEY_KC,
+  sadraeyTailArm,
+  twinBoomSizing,
+  wettedAreaCurve,
+  type SurfaceSize,
+  type TailSizingInputs,
+} from "../../domain/tailSizing";
 
 /** Mixed laminar (Blasius) + turbulent (Prandtl-Schlichting) flat-plate Cf. */
 function mixedSkinFriction(
@@ -542,5 +563,547 @@ export function computeDragBuildupGuide(
     totalCd0,
     equivalentCfe,
     items: allItems,
+  };
+}
+
+export interface TailGuideInputs extends TailSizingInputs {
+  fuselageLengthM: number;
+  twinBoom: boolean;
+}
+
+export interface TailGuideResult {
+  optimumArmM: number;
+  horizontal: SurfaceSize;
+  vertical: SurfaceSize;
+  coneAreaM2: number;
+  wettedAreaM2: number;
+  raymerArmM: number;
+  sadraeyArmM: number;
+  veeAreaM2: number;
+  veeDihedralDeg: number;
+  shortCoupled: boolean;
+  armToMacRatio: number;
+  curve: Array<{ arm: number; wettedArea: number; coneArea: number }>;
+}
+
+export const TAIL_PRESETS: Record<
+  "ga" | "uav",
+  { label: string; summary: string; inputs: TailGuideInputs }
+> = {
+  ga: {
+    label: "Single-engine GA aircraft",
+    summary: "Conventional tailcone, VHT = 0.70, VVT = 0.04 (Raymer Table 6.4)",
+    inputs: {
+      wingArea: 16.2,
+      meanChord: 1.5,
+      span: 11.0,
+      htVolume: 0.7,
+      vtVolume: 0.04,
+      rootRadius: 0.62,
+      tipRadius: 0.18,
+      htAspectRatio: 4.0,
+      vtAspectRatio: 1.65,
+      fuselageLengthM: 8.2,
+      twinBoom: false,
+    },
+  },
+  uav: {
+    label: "Twin-boom fixed-wing UAV",
+    summary: "Twin 26 mm booms, VHT = 0.50, VVT = 0.04 (Keane et al. Ch. 4)",
+    inputs: {
+      wingArea: 0.68,
+      meanChord: 0.27,
+      span: 2.5,
+      htVolume: 0.5,
+      vtVolume: 0.04,
+      rootRadius: 0.013,
+      tipRadius: 0.013,
+      htAspectRatio: 4.0,
+      vtAspectRatio: 1.65,
+      fuselageLengthM: 1.35,
+      twinBoom: true,
+    },
+  },
+};
+
+/**
+ * Computes optimum tail arm, tail surface geometry, V-tail equivalent, and
+ * Gudmundsson Fig. 11-59 wetted-area curve using Ostrich's `tailSizing` module.
+ */
+export function computeTailSizingGuide(
+  inputs: TailGuideInputs
+): TailGuideResult | null {
+  const numericValues = [
+    inputs.wingArea,
+    inputs.meanChord,
+    inputs.span,
+    inputs.htVolume,
+    inputs.vtVolume,
+    inputs.rootRadius,
+    inputs.tipRadius,
+    inputs.htAspectRatio,
+    inputs.vtAspectRatio,
+    inputs.fuselageLengthM,
+  ];
+  if (
+    !numericValues.every(Number.isFinite) ||
+    !(inputs.wingArea > 0) ||
+    !(inputs.meanChord > 0) ||
+    !(inputs.span > 0) ||
+    !(inputs.htVolume > 0) ||
+    !(inputs.vtVolume > 0) ||
+    !(inputs.rootRadius > 0) ||
+    inputs.tipRadius < 0 ||
+    !(inputs.htAspectRatio > 0) ||
+    !(inputs.vtAspectRatio > 0) ||
+    !(inputs.fuselageLengthM > 0)
+  ) {
+    return null;
+  }
+
+  const sized = inputs.twinBoom
+    ? twinBoomSizing(inputs)
+    : combinedTailSizing(inputs);
+  if (!sized.horizontal || !sized.vertical) return null;
+
+  const frontProp = armFraction("frontProp")!;
+  const raymerArmM = raymerTailArm(inputs.fuselageLengthM, frontProp).arm;
+  const sadraeyArmM = sadraeyTailArm(
+    inputs,
+    2 * inputs.rootRadius,
+    SADRAEY_KC.gaProp
+  ).arm;
+
+  const veeAreaM2 = sized.horizontal.area + sized.vertical.area;
+  const veeDihedralDeg =
+    (Math.atan(Math.sqrt(sized.vertical.area / sized.horizontal.area)) * 180) /
+    Math.PI;
+
+  const curveInputs: TailSizingInputs = inputs.twinBoom
+    ? {
+        ...inputs,
+        rootRadius: 2 * inputs.rootRadius,
+        tipRadius: 2 * inputs.tipRadius,
+      }
+    : inputs;
+  const from = Math.max(0.45 * sized.arm, 0.25 * inputs.meanChord);
+  const to = 2.0 * sized.arm;
+  const curve = wettedAreaCurve(curveInputs, "both", from, to, 49).map((p) => ({
+    arm: p.arm,
+    wettedArea: p.wettedArea,
+    coneArea: p.coneArea,
+  }));
+
+  return {
+    optimumArmM: sized.arm,
+    horizontal: sized.horizontal,
+    vertical: sized.vertical,
+    coneAreaM2: sized.coneArea,
+    wettedAreaM2: sized.wettedArea,
+    raymerArmM,
+    sadraeyArmM,
+    veeAreaM2,
+    veeDihedralDeg,
+    shortCoupled: isShortCoupled(sized.arm, inputs.meanChord),
+    armToMacRatio: sized.arm / inputs.meanChord,
+    curve,
+  };
+}
+
+export interface VtolHoverGuideInputs {
+  massKg: number;
+  altitudeM: number;
+  rotorCount: number;
+  rotorDiameterMm: number;
+  figureOfMeritPct: number;
+  driveEfficiencyPct: number;
+  packEfficiencyPct: number;
+  hoverDurationS: number;
+  auxiliaryPowerW: number;
+  thrustToWeightTarget: number;
+}
+
+export interface VtolHoverGuideResult {
+  densityKgM3: number;
+  totalThrustN: number;
+  perRotorHoverKg: number;
+  perRotorMaxKg: number;
+  totalDiscAreaM2: number;
+  discLoadingNM2: number;
+  discLoadingKgM2: number;
+  inducedVelocityMps: number;
+  farWakeVelocityMps: number;
+  idealPowerW: number;
+  shaftPowerW: number;
+  electricalBusPowerW: number;
+  hoverEnergyWh: number;
+  powerLoadingNPerW: number;
+  equivalentFourRotorMm: number;
+  equivalentEightRotorMm: number;
+  diameterCurve: Array<{ diameterMm: number; busPowerW: number }>;
+}
+
+export const VTOL_HOVER_PRESETS: Record<
+  "survey" | "cargo",
+  { label: string; summary: string; inputs: VtolHoverGuideInputs }
+> = {
+  survey: {
+    label: "Quadplane survey VTOL (6.5 kg)",
+    summary: "4 × 430 mm lift rotors, 120 s hover takeoff and landing at sea level",
+    inputs: {
+      massKg: 6.5,
+      altitudeM: 0,
+      rotorCount: 4,
+      rotorDiameterMm: 430,
+      figureOfMeritPct: 68,
+      driveEfficiencyPct: 78,
+      packEfficiencyPct: 95,
+      hoverDurationS: 120,
+      auxiliaryPowerW: 25,
+      thrustToWeightTarget: 2.0,
+    },
+  },
+  cargo: {
+    label: "Heavy cargo VTOL (22 kg)",
+    summary: "8 × 560 mm lift rotors at 1,500 m elevation, 180 s hover budget",
+    inputs: {
+      massKg: 22,
+      altitudeM: 1500,
+      rotorCount: 8,
+      rotorDiameterMm: 560,
+      figureOfMeritPct: 70,
+      driveEfficiencyPct: 80,
+      packEfficiencyPct: 95,
+      hoverDurationS: 180,
+      auxiliaryPowerW: 45,
+      thrustToWeightTarget: 2.0,
+    },
+  },
+};
+
+/**
+ * Computes VTOL UAV actuator-disc momentum-theory hover power, disc loading,
+ * wake speed, and hover battery energy matching `drones/model/energy.ts`.
+ */
+export function computeVtolHoverGuide(
+  inputs: VtolHoverGuideInputs
+): VtolHoverGuideResult | null {
+  if (
+    !Object.values(inputs).every(Number.isFinite) ||
+    !(inputs.massKg > 0) ||
+    inputs.altitudeM < 0 ||
+    inputs.altitudeM > 11000 ||
+    !(inputs.rotorCount >= 3) ||
+    !(inputs.rotorDiameterMm > 0) ||
+    !(inputs.figureOfMeritPct > 0 && inputs.figureOfMeritPct <= 100) ||
+    !(inputs.driveEfficiencyPct > 0 && inputs.driveEfficiencyPct <= 100) ||
+    !(inputs.packEfficiencyPct > 0 && inputs.packEfficiencyPct <= 100) ||
+    inputs.hoverDurationS < 0 ||
+    inputs.auxiliaryPowerW < 0 ||
+    !(inputs.thrustToWeightTarget >= 1)
+  ) {
+    return null;
+  }
+
+  const rho = densityKgM3(inputs.altitudeM);
+  const weightN = inputs.massKg * GRAVITY_MPS2;
+  const fm = inputs.figureOfMeritPct / 100;
+  const etaDrive = inputs.driveEfficiencyPct / 100;
+  const etaPack = inputs.packEfficiencyPct / 100;
+
+  const busPowerAtDiameter = (diameterMm: number) => {
+    const area = inputs.rotorCount * Math.PI * (diameterMm / 2000) ** 2;
+    const vDisc = Math.sqrt(weightN / (2 * rho * area));
+    const ideal = weightN * vDisc;
+    const shaft = ideal / fm;
+    return {
+      area,
+      vDisc,
+      ideal,
+      shaft,
+      bus: shaft / etaDrive + inputs.auxiliaryPowerW,
+    };
+  };
+
+  const at = busPowerAtDiameter(inputs.rotorDiameterMm);
+  const hoverEnergyWh =
+    (at.bus * (inputs.hoverDurationS / SECONDS_PER_HOUR)) / etaPack;
+  const equivalentFourRotorMm =
+    2000 * Math.sqrt(at.area / (4 * Math.PI));
+  const equivalentEightRotorMm =
+    2000 * Math.sqrt(at.area / (8 * Math.PI));
+
+  const minD = Math.max(120, inputs.rotorDiameterMm * 0.6);
+  const maxD = inputs.rotorDiameterMm * 1.6;
+  const count = 36;
+  const diameterCurve = Array.from({ length: count }, (_, i) => {
+    const d = minD + ((maxD - minD) * i) / (count - 1);
+    return { diameterMm: d, busPowerW: busPowerAtDiameter(d).bus };
+  });
+
+  return {
+    densityKgM3: rho,
+    totalThrustN: weightN,
+    perRotorHoverKg: inputs.massKg / inputs.rotorCount,
+    perRotorMaxKg:
+      (inputs.massKg * inputs.thrustToWeightTarget) / inputs.rotorCount,
+    totalDiscAreaM2: at.area,
+    discLoadingNM2: weightN / at.area,
+    discLoadingKgM2: inputs.massKg / at.area,
+    inducedVelocityMps: at.vDisc,
+    farWakeVelocityMps: 2 * at.vDisc,
+    idealPowerW: at.ideal,
+    shaftPowerW: at.shaft,
+    electricalBusPowerW: at.bus,
+    hoverEnergyWh,
+    powerLoadingNPerW: weightN / at.bus,
+    equivalentFourRotorMm,
+    equivalentEightRotorMm,
+    diameterCurve,
+  };
+}
+
+export interface StabilityGuideInputs {
+  acMac: number;
+  cgMac: number;
+  wingSlopePerRad: number;
+  tailSlopePerRad: number;
+  aspectRatio: number;
+  tailVolumeHt: number;
+  tailEfficiency: number;
+  fuselageCmAlpha: number;
+  massKg: number;
+  wingAreaM2: number;
+  meanChordM: number;
+  fuselageLengthM: number;
+  cruiseSpeedMps: number;
+  cd0: number;
+}
+
+export interface StabilityModeSummary {
+  id: string;
+  label: string;
+  realPart: number;
+  imagPart: number;
+  stable: boolean;
+  periodS: number | null;
+  dampingRatio: number | null;
+  halfOrDoubleS: number | null;
+}
+
+export interface StabilityGuideResult {
+  neutralPointMac: number;
+  staticMarginMac: number;
+  staticMarginPct: number;
+  cmAlphaPerRad: number;
+  downwashDerivative: number;
+  trimCl: number;
+  pitchInertiaKgM2: number;
+  status: "stable" | "marginal" | "unstable";
+  modes: StabilityModeSummary[];
+}
+
+export const STABILITY_PRESETS: Record<
+  "gaStable" | "gaAft" | "uav",
+  { label: string; summary: string; inputs: StabilityGuideInputs }
+> = {
+  gaStable: {
+    label: "Stable GA (CG 28% MAC)",
+    summary: "Four-seat single-engine piston with 15%+ static margin",
+    inputs: {
+      acMac: 0.25,
+      cgMac: 0.28,
+      wingSlopePerRad: 4.85,
+      tailSlopePerRad: 3.6,
+      aspectRatio: 7.4,
+      tailVolumeHt: 0.7,
+      tailEfficiency: 0.9,
+      fuselageCmAlpha: 0.35,
+      massKg: 1150,
+      wingAreaM2: 16.2,
+      meanChordM: 1.5,
+      fuselageLengthM: 8.2,
+      cruiseSpeedMps: 60,
+      cd0: 0.028,
+    },
+  },
+  gaAft: {
+    label: "Aft-CG GA (CG 48% MAC)",
+    summary: "CG moved aft of the neutral point — statically unstable",
+    inputs: {
+      acMac: 0.25,
+      cgMac: 0.48,
+      wingSlopePerRad: 4.85,
+      tailSlopePerRad: 3.6,
+      aspectRatio: 7.4,
+      tailVolumeHt: 0.7,
+      tailEfficiency: 0.9,
+      fuselageCmAlpha: 0.35,
+      massKg: 1150,
+      wingAreaM2: 16.2,
+      meanChordM: 1.5,
+      fuselageLengthM: 8.2,
+      cruiseSpeedMps: 60,
+      cd0: 0.028,
+    },
+  },
+  uav: {
+    label: "Fixed-wing UAV (CG 27% MAC)",
+    summary: "2.5 m composite mapping UAV cruising at 22 m/s",
+    inputs: {
+      acMac: 0.25,
+      cgMac: 0.27,
+      wingSlopePerRad: 5.1,
+      tailSlopePerRad: 3.5,
+      aspectRatio: 9.2,
+      tailVolumeHt: 0.5,
+      tailEfficiency: 0.92,
+      fuselageCmAlpha: 0.2,
+      massKg: 5.5,
+      wingAreaM2: 0.68,
+      meanChordM: 0.27,
+      fuselageLengthM: 1.35,
+      cruiseSpeedMps: 22,
+      cd0: 0.032,
+    },
+  },
+};
+
+const MODE_LABELS: Record<string, string> = {
+  shortPeriod: "Short period",
+  phugoid: "Phugoid",
+  fastPitch: "Aperiodic pitch (fast)",
+  slowPitch: "Aperiodic pitch (slow)",
+};
+
+function summarizeMode(id: string, root: Complex): StabilityModeSummary {
+  const oscillatory = Math.abs(root.im) > 1e-6;
+  const omegaN = Math.hypot(root.re, root.im);
+  const dampingRatio = oscillatory && omegaN > 0 ? -root.re / omegaN : null;
+  const periodS = oscillatory ? (2 * Math.PI) / Math.abs(root.im) : null;
+  const halfOrDoubleS =
+    Math.abs(root.re) > 1e-6 ? Math.LN2 / Math.abs(root.re) : null;
+
+  return {
+    id,
+    label: MODE_LABELS[id] ?? id,
+    realPart: root.re,
+    imagPart: root.im,
+    stable: root.re < 0,
+    periodS,
+    dampingRatio,
+    halfOrDoubleS,
+  };
+}
+
+/**
+ * Computes neutral point (Gudmundsson Eq. 11-26), static margin, and the
+ * 4-state longitudinal flight modes via Ostrich's `pitchMatrix` and `rootsOf`
+ * solver (Caughey 2011, Table 4.1 & Eq. 5.44).
+ */
+export function computeStabilityGuide(
+  inputs: StabilityGuideInputs
+): StabilityGuideResult | null {
+  if (
+    !Object.values(inputs).every(Number.isFinite) ||
+    !(inputs.wingSlopePerRad > 0) ||
+    !(inputs.tailSlopePerRad > 0) ||
+    !(inputs.aspectRatio > 0) ||
+    !(inputs.tailVolumeHt > 0) ||
+    !(inputs.tailEfficiency > 0) ||
+    !(inputs.massKg > 0) ||
+    !(inputs.wingAreaM2 > 0) ||
+    !(inputs.meanChordM > 0) ||
+    !(inputs.fuselageLengthM > 0) ||
+    !(inputs.cruiseSpeedMps > 0) ||
+    !(inputs.cd0 > 0)
+  ) {
+    return null;
+  }
+
+  const np = neutralPointMac({
+    acMac: inputs.acMac,
+    wingSlope: inputs.wingSlopePerRad,
+    tailSlope: inputs.tailSlopePerRad,
+    aspectRatio: inputs.aspectRatio,
+    tailEfficiency: inputs.tailEfficiency,
+    volume: inputs.tailVolumeHt,
+    fuselageCmAlpha: inputs.fuselageCmAlpha,
+  });
+
+  const staticMarginMac = np - inputs.cgMac;
+  const staticMarginPct = staticMarginMac * 100;
+  const downwashDerivative =
+    (2 * inputs.wingSlopePerRad) / (Math.PI * inputs.aspectRatio);
+  const cmAlphaPerRad = -inputs.wingSlopePerRad * staticMarginMac;
+
+  const rho = SEA_LEVEL_DENSITY_KG_M3;
+  const q = 0.5 * rho * inputs.cruiseSpeedMps ** 2;
+  const trimCl = (inputs.massKg * GRAVITY_MPS2) / (q * inputs.wingAreaM2);
+  const oswald = 0.8;
+  const k = 1 / (Math.PI * inputs.aspectRatio * oswald);
+  const cd = inputs.cd0 + k * trimCl * trimCl;
+  const cdAlpha = 2 * k * trimCl * inputs.wingSlopePerRad;
+
+  const spanM = Math.sqrt(inputs.aspectRatio * inputs.wingAreaM2);
+  const radii = gyrationRadii("GA_Single", 1);
+  const inertia = classInertia(
+    typeof radii === "string" ? [0.25, 0.38, 0.39] : radii,
+    inputs.massKg,
+    spanM,
+    inputs.fuselageLengthM
+  );
+
+  // Standard tail-dominated pitch damping derivatives (Etkin / Nelson / Caughey):
+  // Tail arm l_t/c approximated from fuselage proportion (0.5 * L_f / c).
+  const ltOverC = Math.max(2.0, (0.5 * inputs.fuselageLengthM) / inputs.meanChordM);
+  const clq = 2 * inputs.tailEfficiency * inputs.tailVolumeHt * inputs.tailSlopePerRad;
+  const cmq = -1.1 * clq * ltOverC;
+  const clAlphaDot = clq * downwashDerivative;
+  const cmAlphaDot = -clq * ltOverC * downwashDerivative;
+
+  const matrix = pitchMatrix(
+    {
+      speedMps: inputs.cruiseSpeedMps,
+      densityKgM3: rho,
+      massKg: inputs.massKg,
+      areaM2: inputs.wingAreaM2,
+      spanM,
+      chordM: inputs.meanChordM,
+      inertia,
+    },
+    {
+      cl: trimCl,
+      cd,
+      cdAlpha,
+      clAlpha: inputs.wingSlopePerRad,
+      clAlphaDot,
+      clq,
+      cmAlpha: cmAlphaPerRad,
+      cmAlphaDot,
+      cmq,
+    }
+  );
+
+  const named = namePitchRoots(rootsOf(matrix));
+  const modes = named.map(([id, root]) => summarizeMode(id, root));
+
+  let status: StabilityGuideResult["status"] = "stable";
+  if (staticMarginMac <= 0) {
+    status = "unstable";
+  } else if (staticMarginMac < 0.05) {
+    status = "marginal";
+  }
+
+  return {
+    neutralPointMac: np,
+    staticMarginMac,
+    staticMarginPct,
+    cmAlphaPerRad,
+    downwashDerivative,
+    trimCl,
+    pitchInertiaKgM2: inertia.pitchKgM2,
+    status,
+    modes,
   };
 }
