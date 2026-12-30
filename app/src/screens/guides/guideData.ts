@@ -209,6 +209,7 @@ export const GUIDES: readonly Guide[] = [
       to: "/projects/create",
     },
     secondaryActions: [
+      { label: "Open MTOW calculator", to: "/calculators/mtow" },
       { label: "Browse design gallery", to: "/gallery" },
       { label: "Start a drone study", to: "/drones/create" },
     ],
@@ -396,6 +397,8 @@ export const GUIDES: readonly Guide[] = [
       to: "/projects/create",
     },
     secondaryActions: [
+      { label: "Open wing loading calculator", to: "/calculators/wing-loading" },
+      { label: "Open stall speed calculator", to: "/calculators/stall-speed" },
       { label: "Browse design gallery", to: "/gallery" },
       { label: "Start a drone study", to: "/drones/create" },
     ],
@@ -559,6 +562,8 @@ export const GUIDES: readonly Guide[] = [
       to: "/projects/create",
     },
     secondaryActions: [
+      { label: "Open wing loading calculator", to: "/calculators/wing-loading" },
+      { label: "Open stall speed calculator", to: "/calculators/stall-speed" },
       { label: "Browse design gallery", to: "/gallery" },
       { label: "Start a drone study", to: "/drones/create" },
     ],

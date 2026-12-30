@@ -50,6 +50,9 @@ describe("Engineering guides routes", () => {
     expect(
       screen.getByRole("link", { name: "Browse design gallery" })
     ).toHaveAttribute("href", "/gallery");
+    expect(
+      screen.getByRole("link", { name: "Open calculators" })
+    ).toHaveAttribute("href", "/calculators");
 
     expect(document.title).toBe("Aircraft and Drone Design Guides — Ostrich");
     expect(

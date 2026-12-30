@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { renderEngineeringMethodsMarkdown } from "./engineeringMethodsMarkdown";
 import {
   emitPrerenderedPages,
   extractSitemapHtmlRoutes,
@@ -88,7 +89,96 @@ describe("renderRouteHtml", () => {
       doc.querySelector('meta[name="robots"]')?.getAttribute("content")
     ).toBe("noindex, nofollow");
     expect(doc.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(doc.querySelector('script[type="application/ld+json"]')).toBeNull();
     expect(html).toContain("<h1>Page not found</h1>");
+  });
+
+  test("prerenders full engineering guide content, equations, references, and TechArticle JSON-LD", () => {
+    const html = renderRouteHtml(
+      templateHtml,
+      "/guides/estimate-aircraft-mtow",
+      "https://ostrich.aero"
+    );
+    const doc = parseHtml(html);
+
+    expect(html).toContain(
+      "<h1>How to estimate aircraft maximum takeoff weight</h1>"
+    );
+    expect(html).toContain("<h2>Governing equations</h2>");
+    expect(html).toContain("Iterative takeoff weight balance");
+    expect(html).toContain("Raymer Table 3.1");
+    expect(html).toContain('href="/calculators/mtow"');
+    expect(html).toContain('href="/agents/engineering-methods.md"');
+
+    const jsonLdTag = doc.querySelector('script[type="application/ld+json"]');
+    expect(jsonLdTag).not.toBeNull();
+    const jsonLd = JSON.parse(jsonLdTag!.textContent ?? "{}") as {
+      "@graph": Array<{ "@type": string; headline?: string; citation?: string[] }>;
+    };
+    const article = jsonLd["@graph"].find(
+      (node) => node["@type"] === "TechArticle"
+    );
+    expect(article?.headline).toBe(
+      "How to estimate aircraft maximum takeoff weight"
+    );
+    expect(article?.citation?.length).toBeGreaterThan(0);
+  });
+
+  test("prerenders calculator details with WebApplication JSON-LD and paired guide link", () => {
+    const html = renderRouteHtml(
+      templateHtml,
+      "/calculators/wing-loading",
+      "https://ostrich.aero"
+    );
+    const doc = parseHtml(html);
+
+    expect(html).toContain("Aircraft wing loading calculator");
+    expect(html).toContain('href="/guides/size-aircraft-wing"');
+
+    const jsonLdTag = doc.querySelector('script[type="application/ld+json"]');
+    expect(jsonLdTag).not.toBeNull();
+    const jsonLd = JSON.parse(jsonLdTag!.textContent ?? "{}") as {
+      "@graph": Array<{ "@type": string; name?: string }>;
+    };
+    expect(
+      jsonLd["@graph"].some((node) => node["@type"] === "WebApplication")
+    ).toBe(true);
+  });
+
+  test("prerenders gallery design specs with CreativeWork JSON-LD", () => {
+    const html = renderRouteHtml(
+      templateHtml,
+      "/gallery/vtol-survey",
+      "https://ostrich.aero"
+    );
+    const doc = parseHtml(html);
+
+    expect(html).toContain("<table>");
+    const jsonLdTag = doc.querySelector('script[type="application/ld+json"]');
+    expect(jsonLdTag).not.toBeNull();
+    const jsonLd = JSON.parse(jsonLdTag!.textContent ?? "{}") as {
+      "@graph": Array<{ "@type": string }>;
+    };
+    expect(
+      jsonLd["@graph"].some((node) => node["@type"] === "CreativeWork")
+    ).toBe(true);
+  });
+});
+
+describe("agent discovery artifacts", () => {
+  test("public/agents/engineering-methods.md stays synchronized with guideData and calculator catalog", () => {
+    const onDisk = readFileSync("public/agents/engineering-methods.md", "utf8");
+    expect(onDisk).toBe(renderEngineeringMethodsMarkdown());
+  });
+
+  test("public/llms.txt lists guides, calculators, 3D gallery, and agent Markdown references", () => {
+    const llms = readFileSync("public/llms.txt", "utf8");
+    expect(llms).toContain("https://ostrich.geoffreynyaga.com/guides");
+    expect(llms).toContain("https://ostrich.geoffreynyaga.com/calculators");
+    expect(llms).toContain("https://ostrich.geoffreynyaga.com/gallery");
+    expect(llms).toContain(
+      "https://ostrich.geoffreynyaga.com/agents/engineering-methods.md"
+    );
   });
 });
 
