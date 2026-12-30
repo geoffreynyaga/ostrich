@@ -10,8 +10,9 @@ describe("resolveRouteMetadata", () => {
 
   test("marks public entry routes as indexable with self canonicals", () => {
     expect(resolveRouteMetadata("/", origin)).toMatchObject({
-      title: "Aircraft Design for General Aviation and Drones | Ostrich",
-      description: expect.stringMatching(/general aviation.*MDO.*AI-assisted aircraft design/i),
+      title: "Free Open-Source Aircraft Design Software | Ostrich",
+      description:
+        "Design aircraft and fixed-wing drones in your browser. Calculate takeoff weight, wing area, power requirements and flight performance with free, open-source software.",
       canonical: "https://ostrich.aero/",
       robots: "index, follow",
     });
@@ -46,7 +47,7 @@ describe("resolveRouteMetadata", () => {
       {
         title: "Wing Area & Power Sizing — Ostrich",
         description: expect.stringMatching(
-          /general aviation.*MDO.*AI-assisted aircraft design/i
+          /Design aircraft and fixed-wing drones.*takeoff weight.*wing area/i
         ),
         canonical: "https://ostrich.aero/",
         robots: "noindex, follow",

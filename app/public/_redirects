@@ -1,1 +1,7 @@
-/*    /index.html   200
+/templates        /gallery      301
+/projects         /index.html   200
+/projects/*       /index.html   200
+/drones/*         /index.html   200
+/gallery/*        /index.html   200
+/calculators/*    /index.html   200
+/guides/*         /index.html   200

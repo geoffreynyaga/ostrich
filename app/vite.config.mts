@@ -5,7 +5,13 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
-const DEFAULT_SITE_URL = "https://ostrich.geoffreynyaga.com";
+import { emitPrerenderedPages } from "./src/seo/prerender";
+import {
+  DEFAULT_SITE_URL,
+  normalizeSiteUrl,
+  rewriteSiteOrigin,
+} from "./src/seo/siteUrl";
+
 const DEFAULT_SITE_HOST = new URL(DEFAULT_SITE_URL).hostname;
 const ARD_MANIFEST_PATH = ".well-known/ard.json";
 const AI_CATALOG_MANIFEST_PATH = ".well-known/ai-catalog.json";
@@ -15,26 +21,6 @@ const STATIC_SEO_FILES = [
   "llms.txt",
   ARD_MANIFEST_PATH,
 ];
-
-function normalizeSiteUrl(raw?: string): string {
-  const trimmed = raw?.trim();
-  if (!trimmed) return DEFAULT_SITE_URL;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return DEFAULT_SITE_URL;
-    }
-    const basePath = parsed.pathname.replace(/\/+$/, "");
-    return `${parsed.origin}${basePath}`;
-  } catch {
-    return DEFAULT_SITE_URL;
-  }
-}
-
-function rewriteSiteOrigin(content: string, siteUrl: string): string {
-  if (siteUrl === DEFAULT_SITE_URL) return content;
-  return content.split(DEFAULT_SITE_URL).join(siteUrl);
-}
 
 function rewriteArdPublisher(content: string, siteUrl: string): string {
   const targetHost = new URL(siteUrl).hostname;
@@ -75,6 +61,12 @@ function seoSiteUrlPlugin(siteUrl: string): Plugin {
           "utf8"
         );
       }
+
+      emitPrerenderedPages({
+        outDir,
+        sitemapPath: resolve(outDir, "sitemap.xml"),
+        siteUrl: normalized,
+      });
     },
   };
 }
@@ -87,9 +79,9 @@ const properties = "**/*.pbt.test.{ts,tsx}";
 const benchmark = "src/drones/tests/benchmark/**/*.test.ts";
 
 export default defineConfig({
-  // Relative asset paths, so the bundle also resolves when it is not served
-  // from a domain root.
-  base: "./",
+  // Root-relative asset paths so prerendered nested HTML pages and SPA
+  // fallback routes always resolve built bundles from /assets/.
+  base: "/",
   plugins: [react(), seoSiteUrlPlugin(siteUrl)],
   server: {
     // tauri.conf.json names this port as devUrl.
