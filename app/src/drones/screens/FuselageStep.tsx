@@ -95,7 +95,19 @@ export function FuselageStep() {
           value: body && `${toText(bodyWettedArea(body), 3)} m²`,
         },
       ]}
-      rail={<FieldGroups groups={groups} />}
+      rail={
+        <>
+          <FieldGroups groups={groups} />
+          {body?.firewall && (
+            <p className="text-small text-ink-muted">
+              The petrol pusher gives the fuselage a flat rear face. The drawing
+              blends the aft sections into the engine mount. Confirm engine
+              dimensions on Equipment to size the face within the body width and
+              height.
+            </p>
+          )}
+        </>
+      }
       after={
         hasSections(starts.preview) ? (
           <PanelSection

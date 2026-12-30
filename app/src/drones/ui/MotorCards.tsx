@@ -4,7 +4,7 @@ import { isPetrol } from "../model/engine";
 import { isLocked, optionLabel, readChoice } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, LIFT_LAYOUT } from "../model/layoutFields";
-import { asksLiftLayout, squaresLift, tiltsFront } from "../model/liftSystem";
+import { asksLiftLayout, doubleBooms, squaresLift, tiltsFront } from "../model/liftSystem";
 import {
   counts,
   drivePlaceOf,
@@ -91,6 +91,7 @@ export function MotorCards({
                 layout={layout}
                 drives={Number(count)}
                 lift={vtol && lift === "separate" ? "separate" : null}
+                double={doubleBooms(draft)}
                 square={squaresLift(draft)}
                 booms={onBooms(draft)}
                 pusher={pushes(draft)}

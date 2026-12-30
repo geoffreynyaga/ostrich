@@ -77,11 +77,12 @@ function clashesIn(draft: Draft, geometry: Geometry, parts: Part[]) {
 
   const lifts = parts.some(liftsInHover);
   // Booms that carry the tail keep to one line, so only the tube can change.
-  const fixed = geometry.booms !== undefined;
   return jointsOf(geometry, parts).flatMap((joint) => {
     const { ids, side, y, span, mount, boomMm } = joint;
     const split = span[1] > span[0];
-    const name = boomName(joint, lifts);
+    const outer = parts.some((part) => part.outerBoom && ids.includes(part.id));
+    const fixed = geometry.booms !== undefined && !outer;
+    const name = outer ? "outer " + boomName(joint, lifts) : boomName(joint, lifts);
     if (split && !joint.fits)
       return [
         {

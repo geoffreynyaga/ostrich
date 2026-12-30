@@ -18,6 +18,9 @@ import {
   type BodyLine,
   type Station,
 } from "./geometry";
+import { equipmentSize } from "./equipmentSize";
+import { selectedEngine } from "./engine";
+import { pushes } from "./powerSystem";
 import { wingAirfoil } from "./airfoil";
 import { BODY_SECTIONS, readSections } from "./bodySections";
 import { readBoom } from "./boomFields";
@@ -983,6 +986,16 @@ export function geometryOf(draft: Draft): Geometry {
           ...(sections && { sections }),
         }
       : null;
+
+  if (body && pushes(draft) && selectedEngine(draft)) {
+    // Keep a full pod behind the wing until the engine dimensions are confirmed.
+    // The engine can project beyond the pod on either side.
+    const size = equipmentSize(draft, "engine");
+    body.firewall = {
+      width: size ? Math.min(body.width, size[1] / MM_PER_M) : body.width,
+      height: size ? Math.min(body.height, size[2] / MM_PER_M) : body.height,
+    };
+  }
 
   const percent = read(THICKNESS);
   const thickness = percent === null ? null : percent / 100;

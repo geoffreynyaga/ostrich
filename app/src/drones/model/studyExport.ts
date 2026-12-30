@@ -196,15 +196,16 @@ function tailBoomOf(body: Body) {
 export function bodyExport(body: Body | null) {
   if (!body) return null;
   const sectioned = Boolean(body.sections);
+  const profile = sectioned
+    ? ("monotone-cubic-fritsch-butland" as const)
+    : ("ellipsoid" as const);
   return {
     sectionShape: sectioned
       ? ("rounded-rectangle" as const)
       : ("ellipse" as const),
-    interpolation: sectioned
-      ? ("monotone-cubic-fritsch-butland" as const)
-      : ("ellipsoid" as const),
+    interpolation: body.firewall ? ("pusher-fairing" as const) : profile,
     noseEnd: sectioned ? ("flat" as const) : ("point" as const),
-    tailEnd: sectioned ? ("flat" as const) : ("point" as const),
+    tailEnd: sectioned || body.firewall ? ("flat" as const) : ("point" as const),
     volumeM3: bodyVolume(body),
     wettedM2: bodyWettedArea(body),
     sections: body.sections

@@ -108,6 +108,19 @@ export const LIFT_SIDE: ChoiceField = {
   ],
 };
 
+export const LIFT_BOOMS: ChoiceField = {
+  id: "liftBooms",
+  kind: "choice",
+  label: "Lift booms per side",
+  step: "layout",
+  fallback: "one",
+  hint: "Each boom carries a front and a rear rotor. The outer booms mount under the wing. Only the inner pair continues to a boom-mounted tail.",
+  options: [
+    { value: "one", label: "One per side", note: "Four lift rotors" },
+    { value: "two", label: "Two per side", note: "Eight lift rotors" },
+  ],
+};
+
 /** Needed only when four motors lift the aircraft. */
 export const LIFT_LAYOUT: ChoiceField = {
   id: "liftLayout",

@@ -30,9 +30,9 @@ import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
 import { landingField, landingOf, LAUNCH } from "./launchFields";
-import { LAYOUT, LIFT, LIFT_LAYOUT, LIFT_SIDE, TAIL } from "./layoutFields";
+import { LAYOUT, LIFT, LIFT_BOOMS, LIFT_LAYOUT, LIFT_SIDE, TAIL } from "./layoutFields";
 import { gearFields } from "./landingGear";
-import { asksLiftLayout, hasBooms, hasLiftRotors } from "./liftSystem";
+import { asksLiftBooms, asksLiftLayout, hasBooms, hasLiftRotors } from "./liftSystem";
 import { LIMITS } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
 import {
@@ -70,6 +70,7 @@ export function requiredFields(draft: Draft): FieldSpec[] {
     LAYOUT,
     readChoice(draft, LAUNCH) === "vtol" && LIFT,
     asksTail(draft) && TAIL,
+    asksLiftBooms(draft) && LIFT_BOOMS,
     asksLiftLayout(draft) && LIFT_LAYOUT,
     hasLiftRotors(draft) && LIFT_SIDE,
     ROLE,

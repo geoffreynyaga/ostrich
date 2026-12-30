@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useMemo } from "react";
 import { isLocked } from "../model/fields";
-import { selectedLift, liftChecks, tiltsFront } from "../model/liftSystem";
+import { selectedLift, liftChecks, rotorCount, tiltsFront } from "../model/liftSystem";
 import { installedPower } from "../model/powerSystem";
 import { commercialOf, referenceOf } from "../model/referenceAirframes";
 import { hasSizingEntries, resizeToMission } from "../model/resize";
@@ -34,7 +34,9 @@ export function ReferenceNote({ onResize }: { onResize: () => void }) {
           trial,
           pack?.kit ?? null,
           starts.loadedKg,
-          tiltsFront(draft)
+          tiltsFront(draft),
+          undefined,
+          rotorCount(draft)
         ).filter((check) => check.finding !== "met")
       : [];
   if (!name && !fixed && !pack && !trial && target.missionStatus === "ok")

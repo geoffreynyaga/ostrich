@@ -31,12 +31,14 @@ import {
   selectedEngine,
   selectedLiftBattery,
 } from "./engine";
+import { equipmentSize } from "./equipmentSize";
 import { selectedHardware } from "./hardware";
 import {
   drawnLift,
   hasLiftRotors,
   LIFT_ID,
-  LIFT_ROTORS,
+  doubleBooms,
+  rotorCount,
   liftMotors,
   liftsBelow,
   selectedLift,
@@ -80,8 +82,7 @@ const BATTERY_FORE = 0.12;
 /** Closest the flight controller starts to the tail, as a share of the length. */
 const COMPUTER_AFT = 0.75;
 
-export const dimensions = ["length", "width", "height"] as const;
-export const positiveMm = z.number().positive();
+export { dimensions, positiveMm } from "./equipmentSize";
 /** Usual place of an aileron servo, out along the half-span. */
 const SERVO_PCT = 70;
 /** Room between an aileron servo and the hinge line behind it. */
@@ -110,6 +111,7 @@ export const setupId = (draft: Draft) =>
         ]
       : [draft.choices.hardwareId, pushes(draft) && "pusher"]),
     tiltsFront(draft) && "tilt",
+    doubleBooms(draft) && "eight",
     squaresLift(draft) && "x",
     onBooms(draft) && "tail-booms",
     drivePlaceOf(draft) !== "wing" && `boom-${drivePlaceOf(draft)}`,
@@ -152,6 +154,7 @@ export interface Part {
   tilts?: true;
   /** Whether the propeller turns behind the engine. */
   pusher?: boolean;
+  outerBoom?: boolean;
   /** Which end of a tail boom a cruise motor sits on. */
   boomEnd?: "front" | "rear";
   /** Whether its distance out follows from the fore and aft spacing. */
@@ -180,6 +183,8 @@ export const axisKeys = ["x", "y", "z"] as const;
 type Axis = (typeof axisKeys)[number];
 /** The rear lift motor on the same boom as each front one. */
 const BOOM_REAR: Record<string, string> = {
+  lift4: "lift5",
+  lift6: "lift7",
   lift0: "lift1",
   tilt0: "lift1",
   lift2: "lift3",
@@ -487,7 +492,8 @@ export function equipment(
     drawnLift(
       kit,
       result?.loadedKg ?? roughKg.Loaded ?? null,
-      tiltsFront(draft)
+      tiltsFront(draft),
+      rotorCount(draft)
     );
   const products: Partial<Record<Kind, { kg: number; sizeMm: Point } | null>> =
     {
@@ -551,17 +557,10 @@ export function equipment(
     const mass = budgets.get(group);
     const drive = drives[kind];
     const hardware = products[kind];
-    const size = dimensions.map((dim) => {
-      const key = keyFor(id, dim);
-      const reading = readText(draft.choices[key] ?? "", positiveMm);
-      return reading.status === "ok" && !draft.provisional.includes(key)
-        ? reading.value
-        : null;
-    });
     const sizeMm =
       group === "Payload"
         ? envelopeMm(draft)
-        : (hardware?.sizeMm ?? (size.includes(null) ? null : (size as Point)));
+        : (hardware?.sizeMm ?? equipmentSize(draft, id));
     const kg = mass === undefined ? null : (hardware?.kg ?? mass * share);
     parts.push({
       id,
@@ -745,7 +744,7 @@ export function equipment(
   const sweptM = (driveShown?.propDiameterMm ?? 0) / 2000;
   if (petrol) {
     const pusher = pushes(draft);
-    const reach = (engineShown?.sizeMm[0] ?? 0) / 2000;
+    const reach = (equipmentSize(draft, "engine")?.[0] ?? engineShown?.sizeMm[0] ?? 0) / 2000;
     add(
       "engine",
       "Engine + propeller",
@@ -1018,8 +1017,8 @@ export function equipment(
       (half * numOr(preview, AILERON_INNER_PCT, 70)) / 100 -
       Math.max(boomMm ?? 0, jointMm ?? 0) / 2000 -
       boomGapM(preview);
-    const out = booms?.y ?? boomStation(
-      [inner, half],
+    const station = (minimum: number) => boomStation(
+      [minimum, half],
       [
         (y) => {
           if (!square) return true;
@@ -1050,18 +1049,19 @@ export function equipment(
         return rear - front;
       }
     );
+    const out = booms?.y ?? station(inner);
     const [suggestedFront, suggestedRear] = boomSpanAt(out);
     const rearward = [1, 3].map((i) => entered("lift" + i, "x", suggestedRear));
     const forward = [0, 2].map((i) => entered(frontId(i), "x", suggestedFront));
     const squareY =
       Math.abs(rearward[0] + rearward[1] - forward[0] - forward[1]) / 4;
     /** Height of a boom at `x`, on the straight line past each wing it meets. */
-    const boomHeight = (y: number, x: number) => {
+    const boomHeight = (y: number, x: number, under: boolean) => {
       const passing = (on: Surface, slope: number) => {
         const tip = on.stations[on.stations.length - 1].y;
         const at = stationAt(on.stations, Math.min(tip, y));
         const drop =
-          mounted === "under" && geometry.thickness
+          under && geometry.thickness
             ? boomDrop(on, geometry.thickness, y, boomMm ?? 0, slope)
             : 0;
         return { x: at.x + at.chord / 2, z: at.z - drop };
@@ -1082,22 +1082,27 @@ export function equipment(
       boomMount: mounted ?? undefined,
       jointMm,
       square,
-      ...(booms && { derived: ["y", "z"] as const }),
     };
     const below = liftsBelow(draft);
-    for (let i = 0; i < LIFT_ROTORS; i++) {
-      const side = i < 2 ? -1 : 1;
+    for (let i = 0; i < rotorCount(draft); i++) {
+      const outer = i >= 4;
+      const side = i % 4 < 2 ? -1 : 1;
       const inFront = i % 2 === 0;
       const sideName = side < 0 ? "left" : "right";
       let y = side * out;
-      if (square) y = side * squareY;
+      if (outer) {
+        const innerY = booms ? out : Math.abs(entered(side < 0 ? "lift1" : "lift3", "y", y));
+        const outerY = station(Math.min(half, innerY + 2 * reach));
+        y = entered(side < 0 ? "lift5" : "lift7", "y", side * outerY);
+      } else if (square) y = side * squareY;
       else if (!booms) y = entered(side < 0 ? "lift1" : "lift3", "y", y);
       const beside = Math.min(half, Math.abs(y));
       const [frontX, rearX] = square
         ? [suggestedFront, suggestedRear]
         : boomSpanAt(beside);
       const x = inFront ? frontX : rearX;
-      const boomZ = booms?.z ?? boomHeight(beside, x);
+      const boomZ = booms && !outer ? booms.z : boomHeight(beside, x, outer || mounted === "under");
+      const mount = booms && !outer ? { derived: ["y", "z"] as const } : {};
       if (tilts && inFront) {
         add(
           frontId(i),
@@ -1108,6 +1113,7 @@ export function equipment(
           driveShare,
           {
             ...carried,
+            ...mount,
             tilts: true,
             benchKg: kit && kit.motor.testThrustG / 1000,
           }
@@ -1132,7 +1138,7 @@ export function equipment(
       }
       add(
         "lift" + i,
-        `Lift motor, ${inFront ? "front" : "rear"} ${sideName}`,
+        `Lift motor, ${inFront ? "front" : "rear"} ${sideName}${outer ? " outer" : ""}`,
         "lift",
         "Lift rotors",
         [
@@ -1144,6 +1150,9 @@ export function equipment(
         1 / liftMotors(draft),
         {
           ...carried,
+          ...mount,
+          // A two-piece wing splits only at the inner boom.
+          ...(outer && { outerBoom: true, boomMount: "under" as const, jointMm: undefined }),
           ...(below && { below }),
           benchKg: lift?.test.thrustKg ?? null,
         }

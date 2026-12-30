@@ -96,6 +96,7 @@ export function MotorDrawing({
   layout,
   drives,
   lift,
+  double = false,
   square = false,
   framed = false,
   booms = false,
@@ -107,6 +108,7 @@ export function MotorDrawing({
   drives: number;
   lift: "separate" | "tilt" | null;
   /** Whether the lift motors stand at the corners of a square. */
+  double?: boolean;
   square?: boolean;
   /** Whether to outline the shape the lift motors make. */
   framed?: boolean;
@@ -128,6 +130,7 @@ export function MotorDrawing({
   // Four cruise motors leave room for the lift motors only between them.
   const wide = lift === "separate" && drives === 4;
   let out = wide ? 78 : wing.long.out;
+  if (double) out = 28;
   if (square)
     for (let i = 0; i < 12; i++) {
       const [ahead, behind] = ends(out);
@@ -161,7 +164,7 @@ export function MotorDrawing({
       boomsOut={booms ? out : undefined}
     >
       {lift
-        ? [-out, out].map((x) => (
+        ? (double ? [-60, -out, out, 60] : [-out, out]).map((x) => (
             <g key={x}>
               <path d={`M${x} ${front}V${rear}`} strokeWidth="4" />
               <LiftRotor x={x} y={front} tilts={lift === "tilt"} />
