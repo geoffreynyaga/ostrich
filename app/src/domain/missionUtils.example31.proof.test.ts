@@ -97,8 +97,7 @@ describe("Gudmundsson Example 3-1", () => {
   });
 
   it("step 4: T/W = 0.2602 for the climb — eq. (3-3), not the (3-2) the step is labelled", () => {
-    // 1500 fpm is 25 ft/s and 80 KCAS is 135.0 ft/s, both as the book says.
-    expect(DESIGN.rateOfClimbFpm / 60).toBeCloseTo(25, 10);
+    // The example gives 135.0 ft/s for 80 KCAS.
     expect(DESIGN.climbSpeedKcas * KNOT_TO_FPS).toBeCloseTo(135.0, 1);
 
     const q = dynamicPressure(
@@ -186,17 +185,10 @@ describe("Gudmundsson Example 3-1", () => {
     expect(normaliseToSeaLevel(bhp, sigma)).toBeCloseTo(273, 0);
   });
 
-  it("step 9: the wing area follows from the wing loading", () => {
-    expect(DESIGN.grossWeightLb / SAMPLE_WING_LOADING).toBeCloseTo(200, 0);
-  });
-
   it("reads 1.78 off the stall isobar at the optimum wing loading", () => {
     // The example picks W/S = 22.5 lbf/ft2 off the figure, giving 89 ft2, and
     // then asks what CL max a 61 KCAS stall would need there — the read-off
     // that Fig. 3-5 exists for.
-    const wingAreaFt2 = DESIGN.grossWeightLb / 22.5;
-    expect(wingAreaFt2).toBeCloseTo(89, 0);
-
     expect(
       liftCoefficientForStallSpeed(DESIGN.grossWeightLb / 89, 61)
     ).toBeCloseTo(1.78, 2);

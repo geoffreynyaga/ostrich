@@ -98,7 +98,6 @@ describe("Wing geometry and airfoil proofs (Gudmundsson, Chapter 9)", () => {
 
   test("Example 9-8 lifts NACA 23012 2-D data to a 3-D AR 20 wing (pp. 348–349)", () => {
     const kappa = (0.1051 * (180 / Math.PI)) / (2 * Math.PI);
-    expect(kappa).toBeCloseTo(0.9584, 4);
     const cla = polhamusLiftSlopePerRad({
       aspectRatio: 20,
       sweepHalfChordDeg: 0,

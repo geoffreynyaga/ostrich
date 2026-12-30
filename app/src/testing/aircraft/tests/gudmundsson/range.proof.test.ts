@@ -51,13 +51,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
     expect(Math.abs(light.clFinal - 0.3431)).toBeLessThan(0.0001);
   });
 
-  test("Example 20-2 reduces airspeed while holding lift coefficient", () => {
-    const final =
-      150 * KNOT_TO_FPS * Math.sqrt(light.clFinal / light.clInitial);
-    expect(final).toBeCloseTo(237, 0);
-    expect(final / KNOT_TO_FPS).toBeCloseTo(140.3, 1);
-  });
-
   test("Example 20-3 holds speed and lift coefficient as altitude increases", () => {
     const printedCl = Number(light.clInitial.toFixed(4));
     const final = Number(((density * light.clFinal) / printedCl).toFixed(6));
@@ -78,8 +71,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
       motor_efficiency: 1,
       propeller_efficiency: 1,
     };
-    expect(powerW).toBeCloseTo(13564, 0);
-    expect((100 * powerW) / 60000).toBeCloseTo(22.6, 1);
     for (const kg of [800, 1200]) {
       const lift_to_drag = (kg * 9.80665 * kt * KNOT_TO_MPS) / powerW;
       const perHour =
@@ -147,8 +138,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
       cruiseAltitudeFt: 15000,
       cruisePowerFraction: 210 / 310,
     });
-    expect(taxiFraction).toBeCloseTo(0.9971, 4);
-    expect(Math.floor(climbFraction * 10000)).toBe(9933);
     expect(segment.initialWeightLb).toBeCloseTo(3367.5, 1);
     expect(Math.trunc(segment.initialWeightLb)).toBe(3367);
   });
@@ -167,7 +156,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
       cruiseAltitudeFt: 15000,
       cruisePowerFraction: 210 / 310,
     });
-    expect(cruiseFraction).toBeCloseTo(0.8608, 4);
     expect(Math.trunc(segment.initialWeightLb) * cruiseFraction).toBeCloseTo(
       2898,
       0

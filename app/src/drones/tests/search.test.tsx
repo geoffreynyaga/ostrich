@@ -71,7 +71,9 @@ test("bounds come from the design and the span limit", () => {
 test("a locked dimension never moves", () => {
   const draft = toggleLock(draftWith(), "span");
   expect(variablesOf(draft).map(({ id }) => id)).not.toContain("span");
-  finish(draft).best.forEach(({ choices }) =>
+  const { best } = finish(draft);
+  expect(best.length).toBeGreaterThan(0);
+  best.forEach(({ choices }) =>
     expect(choices).not.toHaveProperty("span")
   );
 });
@@ -92,15 +94,19 @@ test("every shown design passes when judged again from its text", () => {
   expect([...scores].sort((a, b) => b - a)).toEqual(scores);
 });
 
-test("no ranked design beats an unbeaten one", () => {
-  const { unbeaten, best } = finish(draftWith());
+test("the unbeaten list contains exactly the feasible designs no other design beats", () => {
+  const { unbeaten, feasible } = finish(draftWith());
+  expect(feasible.length).toBeGreaterThan(0);
   const worse = ([mass, , , , span]: number[], other: number[]) =>
     other[0] <= mass &&
     other[4] <= span &&
     (other[0] < mass || other[4] < span);
-  unbeaten.forEach(({ values }) =>
-    best.forEach((item) => expect(worse(values, item.values)).toBe(false))
+  const expected = feasible.filter(
+    ({ values }) => !feasible.some((item) => worse(values, item.values))
   );
+  const indices = (items: { index: number }[]) =>
+    items.map(({ index }) => index).sort((a, b) => a - b);
+  expect(indices(unbeaten)).toEqual(indices(expected));
 });
 
 test("there is no winner when nothing qualifies", () => {
@@ -140,6 +146,7 @@ test("evolution stays between the bounds and finds what passes", () => {
   const bounds = variablesOf(draft);
   const { best, tried } = finish(draft, 200);
   expect(tried).toBe(200);
+  expect(best.length).toBeGreaterThan(0);
   best.forEach(({ choices, point, values, score }) => {
     point.forEach((value) => {
       expect(value).toBeGreaterThanOrEqual(0);

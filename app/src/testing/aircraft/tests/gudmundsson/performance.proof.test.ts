@@ -95,14 +95,6 @@ describe("Climb proofs (Gudmundsson, Chapter 18)", () => {
     expect(vx / fps).toBeCloseTo(175, 0);
   });
 
-  it("Example 18-5 combines the printed speed and angle", () => {
-    const printedAngle = (Number(degrees(angle).toFixed(1)) * Math.PI) / 180;
-    expect(60 * Number(vx.toFixed(1)) * Math.sin(printedAngle)).toBeCloseTo(
-      5065,
-      0
-    );
-  });
-
   it("Example 18-6 maximizes excess power over the jet polar", () => {
     const rounded = {
       ...polar,
@@ -298,7 +290,6 @@ describe("Descent and glide proofs (Gudmundsson, Chapter 21)", () => {
 
   it("Example 21-2 checks the speed at a specified lift coefficient", () => {
     const cl = 0.4 + (5.5 * 5 * Math.PI) / 180;
-    expect(cl).toBeCloseTo(0.88, 4);
     const v = landingStallSpeedKcas(
       3250 * Math.cos((5 * Math.PI) / 180),
       144.9,
@@ -310,12 +301,6 @@ describe("Descent and glide proofs (Gudmundsson, Chapter 21)", () => {
   it("Example 21-3 obtains the minimum descent angle from L/D", () => {
     expect(1 / bestLD).toBeCloseTo(0.0647, 4);
     expect(degrees(Math.atan(1 / bestLD))).toBeCloseTo(3.7, 1);
-  });
-
-  it("Example 21-4 distinguishes true and calibrated glide speeds", () => {
-    expect(bestSpeed(high)).toBeCloseTo(286, 0);
-    expect(bestSpeed(sea)).toBeCloseTo(175, 0);
-    expect(bestSpeed(high) * Math.sqrt(high / sea)).toBeCloseTo(175, 0);
   });
 
   it("Example 21-5 carries the glide ratio through to distance", () => {

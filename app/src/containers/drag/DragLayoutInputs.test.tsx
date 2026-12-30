@@ -29,8 +29,6 @@ describe("DragAnalysis shared layout inputs", () => {
       "#drag-tyreDiameterIn"
     ) as HTMLInputElement;
 
-    const beforeCd0 = document.body.textContent ?? "";
-
     fireEvent.change(widthInput, { target: { value: "12" } });
     fireEvent.change(diameterInput, { target: { value: "24" } });
 
@@ -38,7 +36,15 @@ describe("DragAnalysis shared layout inputs", () => {
       tyreWidthIn: 12,
       tyreDiameterIn: 24,
     });
-    expect(document.body.textContent ?? "").not.toEqual(beforeCd0);
+    const gearDrag = () => {
+      const label = screen.getByText("Landing gear", { selector: "dt" });
+      return parseFloat(label.parentElement!.querySelector("dd:not([aria-hidden])")!.textContent!);
+    };
+    const initial = gearDrag();
+    fireEvent.change(widthInput, { target: { value: "14" } });
+    expect(gearDrag()).toBeGreaterThan(initial);
+    fireEvent.change(diameterInput, { target: { value: "20" } });
+    expect(gearDrag()).toBeLessThan(initial);
   });
 
   it("counts the tyre estimates on the closed section", () => {

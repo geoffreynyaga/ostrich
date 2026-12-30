@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 
 import { mtowLbAtom } from "../../../domain/atoms";
@@ -29,27 +29,11 @@ test("the sheet reports the weight Sheet 01 carried forward", () => {
   expect(screen.getAllByText("Hydraulic system").length).toBeGreaterThan(0);
 });
 
-test("a lighter aeroplane builds a lighter empty weight", () => {
-  const heavy = createStore();
-  heavy.set(mtowLbAtom, 5850);
-  const { unmount } = render(
-    <Provider store={heavy}>
-      <DetailedWeights />
-    </Provider>
-  );
-  const heavyText = document.body.textContent ?? "";
-  unmount();
-
-  const light = createStore();
-  light.set(mtowLbAtom, 3000);
-  render(
-    <Provider store={light}>
-      <DetailedWeights />
-    </Provider>
-  );
-  const lightText = document.body.textContent ?? "";
-
-  // The bug this replaces: both renders produced the same numbers, because the
-  // sheet read a fixture rather than the model.
-  expect(lightText).not.toEqual(heavyText);
+test("hydraulic weight follows the selected takeoff weight", () => {
+  const store = createStore();
+  store.set(mtowLbAtom, 3000);
+  renderSheet(store);
+  const table = screen.getByText("Average, lb").closest("table")!;
+  const row = within(table).getByText("Hydraulic system").closest("tr")!;
+  expect(row.cells[1]).toHaveTextContent(/^3\.0$/);
 });

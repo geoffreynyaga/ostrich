@@ -137,20 +137,19 @@ describe("Drag analysis proofs (Gudmundsson, Chapter 15)", () => {
       0.0591, 0.0488, 0.04, 0.0334, 0.0292, 0.028, 0.0298, 0.0334, 0.0405,
       0.0478, 0.0571, 0.0669, 0.0778, 0.0891,
     ];
-    const sum = (power: number, weighted = false) =>
-      cl.reduce((acc, x, i) => acc + x ** power * (weighted ? cd[i] : 1), 0);
-    const [c, b, a] = solveLinearSystem(
-      [0, 1, 2].map((p) => [sum(p), sum(p + 1), sum(p + 2)]),
-      [0, 1, 2].map((p) => sum(p, true))
+    const polar = windTunnelPolar(
+      6,
+      cl.map((lift, i) => ({ cl: lift, cd: cd[i] }))
     );
+    expect(polar).not.toBeNull();
+    const { a, b, c, oswald, clMinD, cdMin } = polar!;
     expect(a).toBeCloseTo(0.1056, 3);
     expect(b).toBeCloseTo(-0.0226, 4);
     expect(c).toBeCloseTo(0.0292, 4);
     // Printed text gives B = -0.0226, then substitutes -0.0229 in the boxes.
-    expect(1 / (Math.PI * 6 * a)).toBeCloseTo(0.5027, 4);
-    expect(1 / (Math.PI * 6 * 0.1056)).toBeCloseTo(0.5024, 4);
-    expect(-b / (2 * a)).toBeCloseTo(0.1071, 4);
-    expect(c - b ** 2 / (4 * a)).toBeCloseTo(0.02796, 5);
+    expect(oswald).toBeCloseTo(0.5027, 4);
+    expect(clMinD).toBeCloseTo(0.1071, 4);
+    expect(cdMin).toBeCloseTo(0.02796, 5);
   });
 });
 

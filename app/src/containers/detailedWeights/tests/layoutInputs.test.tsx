@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 
 import { fuselageDiameterMAtom } from "../../../domain/atoms";
@@ -21,7 +21,7 @@ describe("DetailedWeights shared layout inputs", () => {
     expect(store.get(layoutInputsAtom)).toEqual({});
   });
 
-  it("publishes explicit entries to layoutInputsAtom and feeds them into live calculations", () => {
+  it("publishes explicit geometry entries to the shared layout", () => {
     const store = renderSheet();
 
     const widthInput = document.querySelector(
@@ -43,8 +43,6 @@ describe("DetailedWeights shared layout inputs", () => {
       "#weights-nTanks"
     ) as HTMLInputElement;
 
-    const beforeText = document.body.textContent ?? "";
-
     fireEvent.change(widthInput, { target: { value: "5.2" } });
     fireEvent.change(depthInput, { target: { value: "5.8" } });
     fireEvent.change(mainGearInput, { target: { value: "36" } });
@@ -60,9 +58,42 @@ describe("DetailedWeights shared layout inputs", () => {
       leDistanceM: 3.1,
       nTanks: 4,
     });
+  });
 
-    const afterText = document.body.textContent ?? "";
-    expect(afterText).not.toEqual(beforeText);
+  const average = (label: string) => {
+    const table = screen.getByText("Average, lb").closest("table")!;
+    const row = within(table).getByText(label).closest("tr")!;
+    return Number(row.cells[1].textContent!.replaceAll(",", ""));
+  };
+
+  it.each([
+    ["wFuselageFt", "4", "5.2", "Fuselage"],
+    ["dFsFt", "4", "5.8", "Fuselage"],
+    ["lMainGearIn", "24", "36", "Main gear"],
+    ["lNoseGearIn", "24", "36", "Nose gear"],
+    ["nTanks", "2", "4", "Fuel system"],
+  ])("raising %s from %s to %s increases the average weight of %s", (field, low, high, label) => {
+    renderSheet();
+    const input = document.querySelector("#weights-" + field)!;
+    fireEvent.change(input, { target: { value: low } });
+    const before = average(label);
+    const hydraulic = average("Hydraulic system");
+    fireEvent.change(input, { target: { value: high } });
+    expect(average(label)).toBeGreaterThan(before);
+    expect(average("Hydraulic system")).toBe(hydraulic);
+  });
+
+  it("moving the leading edge aft lowers the MTOW centre of gravity percentage", () => {
+    renderSheet();
+    const input = document.querySelector("#weights-leDistanceM")!;
+    const read = () => {
+      const label = screen.getByText("MTOW", { selector: "dt span" });
+      return parseFloat(label.closest("dt")!.nextElementSibling!.textContent!);
+    };
+    fireEvent.change(input, { target: { value: "2.6" } });
+    const before = read();
+    fireEvent.change(input, { target: { value: "3.1" } });
+    expect(read()).toBeLessThan(before);
   });
 
   it("resolves a field on explicit confirmation and invalidates on clear or invalid entry", () => {

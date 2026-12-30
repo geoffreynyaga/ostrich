@@ -24,7 +24,6 @@ import {
 describe("Propeller proofs (Gudmundsson, Chapter 14)", () => {
   it("Example 14-6 sizes an 80 BHP three-blade metal propeller and checks M 0.75 tip limit (p. 615)", () => {
     const propRpm = 5800 / 2.27;
-    expect(propRpm).toBeCloseTo(2555, 0);
     const estimate = estimatePropellerDiameter({
       ratedPowerBhp: 80,
       ratedRpm: propRpm,
