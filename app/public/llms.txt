@@ -1,16 +1,31 @@
 # Ostrich
 
-> Open-source browser and desktop app for conceptual aircraft design and fixed-wing or VTOL drone sizing. Calculations run locally in the browser with no backend API required.
+> Open-source browser and desktop platform for conceptual aircraft design, fixed-wing and VTOL unmanned aerial system (UAS) sizing, 3D geometry generation, and aerodynamic and structural verification. All calculations run locally in the browser with no backend API required.
 
-## Workspaces
+## Workspaces and 3D verification
 
-- [General aviation & aircraft design projects](https://ostrich.geoffreynyaga.com/): MTOW sizing, wing area and powerplant constraint diagrams, stall limits, detailed component weights, V-n diagrams, NACA airfoils, drag buildup, wing structure, cost analysis, takeoff/climb/cruise/range/landing performance, and control surface sizing.
-- [Drone design studies](https://ostrich.geoffreynyaga.com/drones): Mission-driven sizing for hand-launched, catapult, runway, and VTOL fixed-wing drones, including equipment selection, energy balance, reference airframes, and revisions.
-- [3D design gallery](https://ostrich.geoffreynyaga.com/gallery): Showcase of 3D aircraft and drone designs created in Ostrich, with solid and see-through renders and JSON downloads for each design.
+- [General aviation and aircraft design workspace](https://ostrich.geoffreynyaga.com/): Iterative MTOW sizing, wing loading and powerplant constraint diagrams, stall limits, detailed component weights, V-n flight envelopes, NACA airfoil geometry and NeuralFoil viscous polars, component drag build-up, wing structure, cost analysis, takeoff/climb/cruise/range/landing performance, tail and control surface sizing, live 3D aircraft layout, Vortex Lattice Method (VLM) lift analysis, and longitudinal/lateral flight stability modes.
+- [Fixed-wing and VTOL drone design studies](https://ostrich.geoffreynyaga.com/drones): Mission-driven sizing for hand-launched, catapult, runway, and VTOL fixed-wing drones, including equipment selection, mass and CG balance, hover sizing, energy balance, V-n envelope, component drag build-up, carbon spar sizing, VLM aerodynamics, reference airframes, and revisions.
+- [3D aircraft and drone design gallery](https://ostrich.geoffreynyaga.com/gallery): Completed 3D aircraft and drone designs created in Ostrich, with solid and see-through renders, measured specifications, and downloadable JSON files for each design.
 - [Aircraft engineering calculators](https://ostrich.geoffreynyaga.com/calculators): Standalone browser calculators for wing loading (`/calculators/wing-loading`), ISA stall speed (`/calculators/stall-speed`), and iterative MTOW sizing (`/calculators/mtow`).
+- [Aircraft and drone engineering guides](https://ostrich.geoffreynyaga.com/guides): Textbook-sourced conceptual design methods, governing equations, variable definitions, units, and trade-offs.
 
-## Agent guide
+## Engineering guides
 
-- [How to write a drone study file](https://ostrich.geoffreynyaga.com/agents/drone-study.md): every entry, what it is for, an annotated sample, and example files for existing aircraft that a person can drop onto `/drones`.
-- [Bodies of real drones](https://ostrich.geoffreynyaga.com/agents/fuselages.json): width, height, corner radius and place of each cross-section in millimetres, for drawing a fuselage.
-- [Example drone study files](https://ostrich.geoffreynyaga.com/agents/drone-study.md#existing-designs): ready-to-import JSON studies under `/agents/designs/`, three complete studies and published reference airframes, each listed with its span, payload and endurance.
+- [How to estimate aircraft maximum takeoff weight](https://ostrich.geoffreynyaga.com/guides/estimate-aircraft-mtow): Iterative mission-fraction MTOW sizing across Raymer, Gudmundsson, Roskam, and Sadraey methods.
+- [How to size an aircraft wing](https://ostrich.geoffreynyaga.com/guides/size-aircraft-wing): Wing loading, wing area, span, chord, Oswald efficiency, and stall speed sizing.
+- [How to read a constraint diagram](https://ostrich.geoffreynyaga.com/guides/read-constraint-diagram): Stall, takeoff, climb, ceiling, and cruise constraint curves on the power-loading vs. wing-loading plane.
+- [How to size a fixed-wing UAV battery](https://ostrich.geoffreynyaga.com/guides/size-fixed-wing-uav-battery): Electric fixed-wing drone energy balance, specific energy, discharge limits, and reserve sizing.
+- [NACA airfoil geometry and polar analysis](https://ostrich.geoffreynyaga.com/guides/naca-airfoil-analysis): NACA 4-digit and 5-digit geometry, thin-airfoil theory integrals, and NeuralFoil viscous 2D polars.
+- [Aircraft and UAV V-n diagram: manoeuvre and gust flight envelope](https://ostrich.geoffreynyaga.com/guides/aircraft-vn-diagram): Interactive manoeuvre and FAR 23 Pratt vertical gust flight envelope calculator with VA, VC, VD, Kg, and governing structural load factor.
+- [Aircraft and UAV component drag build-up (CD,0)](https://ostrich.geoffreynyaga.com/guides/component-drag-buildup): Interactive zero-lift drag calculator using mixed Blasius/Prandtl-Schlichting skin friction, Raymer form factors, interference factors, and VTOL rotor/gimbal drag.
+- [Aircraft and UAV tail sizing: volume coefficients and optimum tail arm](https://ostrich.geoffreynyaga.com/guides/aircraft-tail-sizing): Interactive horizontal, vertical, twin-boom, and V-tail sizing calculator solving the minimum-wetted-area optimum tail arm across Gudmundsson, Raymer, and Sadraey methods.
+- [Fixed-wing VTOL UAV hover power, disc loading, and rotor sizing](https://ostrich.geoffreynyaga.com/guides/vtol-uav-hover-sizing): Interactive actuator-disc momentum-theory hover calculator for disc loading, induced velocity, Figure of Merit power, ISA altitude density, and 4-rotor vs. 8-rotor trade-offs.
+- [Aircraft and UAV static margin, neutral point, and dynamic stability modes](https://ostrich.geoffreynyaga.com/guides/aircraft-static-and-dynamic-stability): Interactive stick-fixed neutral point, static margin, and 4-state longitudinal eigenvalue solver with reference for all five flight modes and 3D VLM verification.
+
+## Machine-readable documentation for agents
+
+- [Aircraft and UAS engineering methods reference](https://ostrich.geoffreynyaga.com/agents/engineering-methods.md): Complete plain-Markdown equations, symbol tables, units, design trade-offs, and textbook citations for every guide and calculator in Ostrich.
+- [How to write a drone study file](https://ostrich.geoffreynyaga.com/agents/drone-study.md): Every entry, what it is for, an annotated sample, and example files for existing aircraft that a person can drop onto `/drones`.
+- [Bodies of real drones](https://ostrich.geoffreynyaga.com/agents/fuselages.json): Width, height, corner radius, and place of each cross-section in millimetres, for drawing a fuselage.
+- [Example drone study files](https://ostrich.geoffreynyaga.com/agents/drone-study.md#existing-designs): Ready-to-import JSON studies under `/agents/designs/`, complete studies and published reference airframes listed with span, payload, and endurance.

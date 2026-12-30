@@ -109,6 +109,35 @@ export const RAYMER_UAS_CLASS: ChoiceField = {
   ],
 };
 
+export const STRUCTURE_MASS_MODE: ChoiceField = {
+  id: "structureMassMode",
+  kind: "choice",
+  step: "equipment",
+  label: "Structure mass source",
+  fallback: "share",
+  hint: "Use the fixed structure mass percentage from Sizing, or close the takeoff mass using the built-up spar, rib, boom, and wetted-skin mass.",
+  options: [
+    {
+      value: "share",
+      label: "Mass share",
+      note: "Fixed percentage of loaded mass from Sizing",
+    },
+    {
+      value: "builtup",
+      label: "Built-up structure",
+      note: "Close sizing with computed spar, ribs, booms, and skin mass",
+    },
+  ],
+};
+
+export type StructureMassMode = "share" | "builtup";
+
+export function structureMassModeOf(draft: Draft): StructureMassMode {
+  return readChoice(draft, STRUCTURE_MASS_MODE) === "builtup"
+    ? "builtup"
+    : "share";
+}
+
 export type SizingPropulsionType = "battery" | "reciprocating" | "jet";
 export type SizingPropulsionMode = "share" | "ratio";
 

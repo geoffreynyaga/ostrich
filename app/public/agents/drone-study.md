@@ -442,6 +442,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "boomMount": "between",
         // Boom material. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. What the two tubes that carry the lift motors or the tail are made of. It sets their stiffness, strength and mass.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
+        //   composite: Carbon/epoxy laminate (0/+/-45/90). 88 GPa stiffness, 352 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
         "boomMaterial": "carbon",
         // Boom outside diameter, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Each tube runs from the front lift motor to the rear one on its side, and on to a tail that stands on booms. Without lift motors it starts at the wing. A wider tube bends far less for the same mass.
@@ -477,13 +478,20 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "legThickness": "mm",
         // Plate material. Needed when lift is separate or tilt, and landingGear is legs. What the bent legs are made of. It sets their stiffness, strength and mass.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
+        //   composite: Carbon/epoxy laminate (0/+/-45/90). 88 GPa stiffness, 352 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
-        // "legMaterial": "carbon | aluminium",
+        // "legMaterial": "carbon | composite | aluminium",
         // Spar material. The spar is the tube inside the wing that holds it straight. It sets how far the wing bends and when it breaks.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
+        //   composite: Carbon/epoxy laminate (0/+/-45/90). 88 GPa stiffness, 352 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
         //   none: No tube spar. The wing is held by its skin or by another kind of spar, which is not checked here.
         "sparMaterial": "carbon",
+        // Spar section. Needed when sparMaterial is not none. Cross-section shape of the wing spar. Round tubes carry torsion cleanly; box spars resist bending and torsion; I-beams are light in bending but rely on the wing skin for torsion.
+        //   tube: Round tube. Off-the-shelf round carbon or aluminium tube.
+        //   box: Box spar. Two caps and two shear webs forming a closed torsion cell.
+        //   ibeam: I-beam. Two caps and one shear web; skin carries wing torsion.
+        // "sparSection": "tube | box | ibeam",
         // Spar outside diameter, mm (above 0). Needed when sparMaterial is not none. One straight tube in each wing, at a quarter of the chord out to the tip. It bends only where the dihedral changes. It begins at the skin of the body when the wings are held by frames, and at the centreline when a tube runs through. It has to fit inside the wing all the way.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, sections 14.1 and 14.2.
         "sparOuter": "20",
@@ -491,14 +499,31 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
         "sparWall": "2",
+        // Spar width, mm (above 0). Chordwise width of a box or I-beam spar. Leave blank to match the spar height.
+        //   Usual: 1 to 2 times the spar height.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 14.4.
+        // "sparWidth": "mm",
+        // 0-degree ply fraction (0 or more, up to 1). Fraction of unidirectional carbon plies running along the span to carry bending. Leave blank for 0.65.
+        //   Usual: 0.55 to 0.75 for spar caps and tubes.
+        //   Source: Jones, Mechanics of Composite Materials, Ch. 4.
+        // "sparPly0": "number",
+        // 45-degree ply fraction (0 or more, up to 1). Fraction of plies at +/-45 degrees to carry shear and torsion. Remaining plies lie at 90 degrees. Leave blank for 0.25.
+        //   Usual: 0.20 to 0.40.
+        //   Source: Jones, Mechanics of Composite Materials, Ch. 4.
+        // "sparPly45": "number",
         // Design load factor, g (1 or more). Needed when sparMaterial is not none. How many times its own weight the wing must carry in a turn, a pull-up or a gust. Level flight is 1.
         //   Usual: About 4 for a small drone, and 3.8 at most for manoeuvres under FAR 25.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 11.3.
         "loadFactor": "4",
+        // Structure mass source. Use the fixed structure mass percentage from Sizing, or close the takeoff mass using the built-up spar, rib, boom, and wetted-skin mass.
+        //   share: Mass share. Fixed percentage of loaded mass from Sizing.
+        //   builtup: Built-up structure. Close sizing with computed spar, ribs, booms, and skin mass.
+        // "structureMassMode": "share | builtup",
         // Rib material. Ribs are the flat plates across the wing that hold its shape and join the skin to the spar. A foam wing needs only a few, where it is joined or where a servo or hinge pulls on it.
         //   birch: Birch plywood. 720 kg/m^3.
         //   nylon: Printed nylon. 930 kg/m^3.
         //   carbon: Woven carbon fibre. 1600 kg/m^3.
+        //   composite: Carbon/epoxy laminate (0/+/-45/90). 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 2713 kg/m^3.
         //   none: No ribs. The wing is solid foam or a moulded shell that holds its own shape.
         "ribMaterial": "birch",

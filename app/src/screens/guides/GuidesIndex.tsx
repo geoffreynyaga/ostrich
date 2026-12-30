@@ -73,6 +73,9 @@ export default function GuidesIndex() {
           <Link to="/drones/create" className={PAGE_BUTTON.ink}>
             New drone study
           </Link>
+          <Link to="/calculators" className={PAGE_BUTTON.quiet}>
+            Open calculators
+          </Link>
           <Link to="/gallery" className={PAGE_BUTTON.quiet}>
             Browse design gallery
           </Link>
