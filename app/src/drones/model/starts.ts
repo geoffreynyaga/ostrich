@@ -112,7 +112,7 @@ import {
   tiltsFront,
   hasBooms,
   hasLiftRotors,
-  LIFT_SYSTEMS,
+  liftSystemsFor,
   selectedLift,
 } from "./liftSystem";
 import { SPAN_LIMIT } from "./limitFields";
@@ -401,7 +401,9 @@ function startFlight(fill: Filler) {
       "Climb to 15 m and land from there at ArduPilot's default speeds. Add any time you hold position"
     );
     const lift = selectedLift(fill.draft);
-    const tested = (lift ? [lift] : LIFT_SYSTEMS).map(benchFigureOfMerit);
+    const tested = (
+      lift ? [lift] : liftSystemsFor(rotorCount(fill.draft))
+    ).map(benchFigureOfMerit);
     fill.put(
       HOVER_FM,
       Math.round(

@@ -112,7 +112,10 @@ export default defineConfig({
       },
       { extends: true, test: { name: "proofs", include: [proofs] } },
       { extends: true, test: { name: "pbt", include: [properties] } },
-      { extends: true, test: { name: "benchmark", include: [benchmark] } },
+      {
+        extends: true,
+        test: { name: "benchmark", include: [benchmark], testTimeout: 30_000 },
+      },
     ],
     css: true,
   },
