@@ -1,7 +1,10 @@
-/templates        /gallery      301
-/projects         /index.html   200
-/projects/*       /index.html   200
-/drones/*         /index.html   200
-/gallery/*        /index.html   200
-/calculators/*    /index.html   200
-/guides/*         /index.html   200
+/templates          /gallery                   301
+/drones/            /drones                    301
+/drones/create/     /drones/create             301
+/projects/create/   /projects/create           301
+/projects           /                          200
+/projects/create    /projects/create           200
+/drones/create      /drones/create             200
+/projects/*         /                          200
+/drones/aircraft/*  /drones/aircraft/:splat    200
+/drones/*           /                          200
