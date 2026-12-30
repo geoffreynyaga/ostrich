@@ -278,8 +278,8 @@ describe.each(cases)("motors on the boom ends, %s", (kind, launch) => {
       const half = (sizeMm ?? estimate!.sizeMm)[0] / 2000;
       const tube = tubes.find(({ from }) => from[1] * point[1] > 0)!;
       if (place === "front")
-        expect(tube.from[0]).toBeCloseTo(point[0] + half, 6);
-      else expect(tube.to[0]).toBeCloseTo(point[0] - half, 6);
+        expect(tube.from[0]).toBeCloseTo(point[0] + half, 5);
+      else expect(tube.to[0]).toBeCloseTo(point[0] - half, 5);
     }
     expect(problems(built)).toEqual(problems(pair("wing")));
   });

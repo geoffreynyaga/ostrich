@@ -613,8 +613,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Source: Raymer, Aircraft Design, 6th ed., p. 444.
         "spanEfficiency": "0.8",
         // Battery specific energy, Wh/kg (above 0). Needed when hardwareId is left out, unless liftBatteryId names a battery. Energy stored per kilogram of complete pack, with its casing and wiring. A bare cell stores more.
-        //   The app suggests 130.
-        //   Source: Gudmundsson, General Aviation Aircraft Design, Example 20-4.
+        //   Usual: 100 to 265.
+        //   The app suggests 180.
+        //   Source: Raymer, Aircraft Design, 6th ed., Table 20.1, p. 748.
         "specificEnergy": "130",
         // Usable charge, % (above 0, up to 100). Share of the stored energy you are willing to draw before the pack counts as empty. Take it from the cell maker's discharge limit.
         "usableShare": "80",

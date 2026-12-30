@@ -307,8 +307,9 @@ export const SPECIFIC_ENERGY = field(
   positive,
   "Energy stored per kilogram of complete pack, with its casing and wiring. A bare cell stores more.",
   {
-    start: "130",
-    cite: "Gudmundsson, General Aviation Aircraft Design, Example 20-4",
+    start: "180",
+    typical: "100 to 265",
+    cite: `${RAYMER}, Table 20.1, p. 748`,
   }
 );
 export const USABLE_SHARE = field(
