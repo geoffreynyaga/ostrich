@@ -19,6 +19,7 @@ const STATIC_SEO_FILES = [
   "robots.txt",
   "sitemap.xml",
   "llms.txt",
+  "agents/engineering-methods.md",
   ARD_MANIFEST_PATH,
 ];
 

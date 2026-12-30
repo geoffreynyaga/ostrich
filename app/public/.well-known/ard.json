@@ -7,6 +7,19 @@
   },
   "entries": [
     {
+      "identifier": "urn:air:ostrich.geoffreynyaga.com:engineering-methods",
+      "displayName": "Ostrich Aircraft and UAS Engineering Methods",
+      "type": "application/agent-skills+md",
+      "url": "https://ostrich.geoffreynyaga.com/agents/engineering-methods.md",
+      "description": "Textbook-sourced equations, variable definitions, units, design trade-offs, and browser verification links for conceptual aircraft and unmanned aerial system (UAS) sizing in Ostrich.",
+      "tags": ["aircraft-design", "aerodynamics", "uav", "sizing", "equations", "verification"],
+      "representativeQueries": [
+        "Look up conceptual aircraft and UAV sizing equations, units, and textbook references in Ostrich",
+        "Check how Ostrich calculates aircraft MTOW, wing sizing, constraint diagrams, UAV batteries, and NACA airfoils",
+        "Find Ostrich engineering guides, browser calculators, and 3D design verification workflows"
+      ]
+    },
+    {
       "identifier": "urn:air:ostrich.geoffreynyaga.com:drone-study-guide",
       "displayName": "Ostrich Drone Study Guide",
       "type": "application/agent-skills+md",
