@@ -112,7 +112,11 @@ export default defineConfig({
       },
       { extends: true, test: { name: "proofs", include: [proofs] } },
       { extends: true, test: { name: "pbt", include: [properties] } },
-      { extends: true, test: { name: "benchmark", include: [benchmark] } },
+      {
+        extends: true,
+        // It designs every aircraft in one test, close to the 5 s default on CI.
+        test: { name: "benchmark", include: [benchmark], testTimeout: 15_000 },
+      },
     ],
     css: true,
   },
