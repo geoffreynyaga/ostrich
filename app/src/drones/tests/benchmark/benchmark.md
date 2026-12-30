@@ -45,17 +45,17 @@ The bare frame, without motors and electronics, beside our structure:
 
 ## Our designs
 
-With the default battery. No design closes for: Mugin EV350, Mugin EV460, Yangda FW250, Yangda Sky Fury, Yangda Sky Whale, MakeFlyEasy Hero VTOL, MakeFlyEasy Striver Mini VTOL, MakeFlyEasy Fighter VTOL, T-Drones VA23, T-Drones VA17, ARACE Griffin Pro, ARACE Roc Pro, ARACE Phoenix.
+With the default battery. No design closes for: Mugin EV350, Yangda Sky Fury, MakeFlyEasy Hero VTOL, MakeFlyEasy Striver Mini VTOL, MakeFlyEasy Fighter VTOL, T-Drones VA23, T-Drones VA17, ARACE Griffin Pro, ARACE Roc Pro, ARACE Phoenix.
 
 | Quantity | Aircraft compared | Average delta | Average size of delta |
 | --- | --- | --- | --- |
-| Empty mass | 2 | +19% | 21% |
-| Takeoff mass | 5 | +41% | 42% |
-| Battery | 4 | -21% | 37% |
-| Span | 5 | +58% | 58% |
-| Wing area | 1 | +392% | 392% |
-| Length | 4 | +95% | 108% |
-| Stall speed | 1 | -10% | 10% |
+| Empty mass | 4 | +7% | 19% |
+| Takeoff mass | 8 | -6% | 11% |
+| Battery | 7 | -49% | 49% |
+| Span | 8 | +18% | 24% |
+| Wing area | 2 | +76% | 76% |
+| Length | 7 | +33% | 43% |
+| Stall speed | 4 | -12% | 12% |
 
 With the 275 Wh/kg battery. No design closes for: Mugin EV350, T-Drones VA23, ARACE Roc Pro, ARACE Phoenix.
 
@@ -113,12 +113,12 @@ The shorter end of 1.5 to 2 h, taken as the one with the heaviest payload.
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Takeoff mass (kg) | 42.0 | none |  | 24.5 | -42% |
-| Battery (Wh) | 2930 | none |  | 1061 | -64% |
-| Span (m) | 4.60 | none |  | 3.60 | -22% |
-| Wing area (m²) | 1.60 | none |  | 1.44 | -10% |
-| Length (m) | 2.18 | none |  | 1.95 | -11% |
-| Stall speed (m/s) | 18.0 | none |  | 14.5 | -20% |
+| Takeoff mass (kg) | 42.0 | 30.1 | -28% | 24.5 | -42% |
+| Battery (Wh) | 2930 | 1291 | -56% | 1061 | -64% |
+| Span (m) | 4.60 | 3.99 | -13% | 3.60 | -22% |
+| Wing area (m²) | 1.60 | 1.77 | +11% | 1.44 | -10% |
+| Length (m) | 2.18 | 2.16 | -1% | 1.95 | -11% |
+| Stall speed (m/s) | 18.0 | 14.5 | -20% | 14.5 | -20% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
@@ -134,12 +134,12 @@ The shorter end of 1.5 to 2.5 h, taken as the one with the heaviest payload.
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Empty mass (kg) | 5.50 | none |  | 5.27 | -4% |
-| Takeoff mass (kg) | 12.0 | none |  | 8.77 | -27% |
-| Battery (Wh) | 1465 | none |  | 412 | -72% |
-| Span (m) | 2.50 | none |  | 2.15 | -14% |
-| Length (m) | 1.40 | none |  | 1.16 | -17% |
-| Stall speed (m/s) | 16.0 | none |  | 14.5 | -9% |
+| Empty mass (kg) | 5.50 | 6.63 | +21% | 5.27 | -4% |
+| Takeoff mass (kg) | 12.0 | 11.4 | -5% | 8.77 | -27% |
+| Battery (Wh) | 1465 | 499 | -66% | 412 | -72% |
+| Span (m) | 2.50 | 2.46 | -2% | 2.15 | -14% |
+| Length (m) | 1.40 | 1.33 | -5% | 1.16 | -17% |
+| Stall speed (m/s) | 16.0 | 14.5 | -10% | 14.5 | -9% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
@@ -176,11 +176,11 @@ The shorter end of 1.2 to 2.6 h, taken as the one with the heaviest payload.
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Empty mass (kg) | 12.0 | 11.7 | -2% | 8.04 | -33% |
-| Takeoff mass (kg) | 23.0 | 22.2 | -3% | 14.9 | -35% |
-| Battery (Wh) | 1465 | 718 | -51% | 517 | -65% |
-| Span (m) | 3.20 | 3.43 | +7% | 2.81 | -12% |
-| Length (m) | 1.20 | 1.85 | +54% | 1.52 | +27% |
+| Empty mass (kg) | 12.0 | 10.3 | -14% | 8.04 | -33% |
+| Takeoff mass (kg) | 23.0 | 18.8 | -18% | 14.9 | -35% |
+| Battery (Wh) | 1465 | 621 | -58% | 517 | -65% |
+| Span (m) | 3.20 | 3.15 | -2% | 2.81 | -12% |
+| Length (m) | 1.20 | 1.70 | +42% | 1.52 | +27% |
 | Stall speed (m/s) | 16.0 | 14.5 | -10% | 14.5 | -10% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
@@ -195,12 +195,12 @@ Flight: 10 kg payload for 90 min at 19 m/s. [Source](https://www.yangdaonline.co
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Empty mass (kg) | 18.5 | none |  | 14.2 | -23% |
-| Takeoff mass (kg) | 34.0 | none |  | 28.3 | -17% |
-| Battery (Wh) | 2930 | none |  | 1138 | -61% |
-| Span (m) | 3.91 | none |  | 3.87 | -1% |
-| Length (m) | 1.93 | none |  | 2.09 | +8% |
-| Stall speed (m/s) | 16.0 | none |  | 14.5 | -10% |
+| Empty mass (kg) | 18.5 | 16.4 | -11% | 14.2 | -23% |
+| Takeoff mass (kg) | 34.0 | 33.8 | -1% | 28.3 | -17% |
+| Battery (Wh) | 2930 | 1333 | -55% | 1138 | -61% |
+| Span (m) | 3.91 | 4.23 | +8% | 3.87 | -1% |
+| Length (m) | 1.93 | 2.29 | +18% | 2.09 | +8% |
+| Stall speed (m/s) | 16.0 | 14.5 | -10% | 14.5 | -10% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
@@ -254,11 +254,11 @@ The time is the published 90 km at the published cruise speed.
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Takeoff mass (kg) | 5.00 | 10.0 | +100% | 3.25 | -35% |
-| Battery (Wh) | 488 | 636 | +30% | 228 | -53% |
-| Span (m) | 1.96 | 4.75 | +142% | 2.72 | +39% |
-| Wing area (m²) | 0.51 | 2.51 | +392% | 0.82 | +61% |
-| Length (m) | 1.07 | 3.12 | +192% | 1.78 | +66% |
+| Takeoff mass (kg) | 5.00 | 4.89 | -2% | 3.25 | -35% |
+| Battery (Wh) | 488 | 327 | -33% | 228 | -53% |
+| Span (m) | 1.96 | 3.33 | +70% | 2.72 | +39% |
+| Wing area (m²) | 0.51 | 1.23 | +142% | 0.82 | +61% |
+| Length (m) | 1.07 | 2.18 | +104% | 1.78 | +66% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
@@ -318,11 +318,11 @@ The time is from sUAS News, for a 10 Ah pack. The maker gives this as the longes
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Empty mass (kg) | 2.85 | 4.01 | +41% | 3.52 | +23% |
-| Takeoff mass (kg) | 6.00 | 6.05 | +1% | 4.83 | -20% |
-| Battery (Wh) | 222 | 161 | -27% | 140 | -37% |
-| Span (m) | 1.80 | 1.79 | -1% | 1.60 | -11% |
-| Length (m) | 1.30 | 0.97 | -26% | 0.86 | -34% |
+| Empty mass (kg) | 2.85 | 3.73 | +31% | 3.52 | +23% |
+| Takeoff mass (kg) | 6.00 | 5.36 | -11% | 4.83 | -20% |
+| Battery (Wh) | 222 | 149 | -33% | 140 | -37% |
+| Span (m) | 1.80 | 1.69 | -6% | 1.60 | -11% |
+| Length (m) | 1.30 | 0.91 | -30% | 0.86 | -34% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
@@ -377,9 +377,9 @@ The time is for its RGB61 camera, the shortest of those listed.
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Takeoff mass (kg) | 4.50 | 5.09 | +13% | 4.25 | -6% |
-| Battery (Wh) | 198 | 124 | -38% | 123 | -38% |
-| Span (m) | 1.25 | 1.78 | +42% | 1.63 | +30% |
+| Takeoff mass (kg) | 4.50 | 4.58 | +2% | 4.25 | -6% |
+| Battery (Wh) | 198 | 117 | -41% | 123 | -38% |
+| Span (m) | 1.25 | 1.69 | +35% | 1.63 | +30% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |
 | --- | --- | --- | --- |
@@ -395,6 +395,6 @@ The maker gives this time for its standard sensor and does not give the mass of 
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Takeoff mass (kg) | 7.10 | 13.6 | +92% | 6.07 | -15% |
-| Span (m) | 2.80 | 5.56 | +99% | 3.71 | +33% |
-| Length (m) | 1.40 | 3.65 | +161% | 2.43 | +74% |
+| Takeoff mass (kg) | 7.10 | 8.38 | +18% | 6.07 | -15% |
+| Span (m) | 2.80 | 4.36 | +56% | 3.71 | +33% |
+| Length (m) | 1.40 | 2.86 | +104% | 2.43 | +74% |

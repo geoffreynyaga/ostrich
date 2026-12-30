@@ -12,10 +12,20 @@
  */
 
 import { ribCount as wingRibCount } from "../../domain/layoutInputs";
+import {
+  ALUMINUM_2024_T3,
+  compositeLaminate,
+  plateBucklingStresses,
+  type StructuralMaterial,
+} from "../../domain/structures";
 
 const FT_PER_M = 3.28;
+const M_PER_FT = 0.3048;
+const M_PER_IN = 0.0254;
 const IN_PER_FT = 12;
 const FPS_PER_KNOT = 1.688;
+const PA_PER_PSI = 6894.757293168;
+const LBF_IN3_PER_KG_M3 = 3.6127292e-5;
 
 /** Workbook I2 — the stock the sheet says is available, inches. */
 export const AVAILABLE_SHEET_THICKNESSES_IN = [
@@ -296,9 +306,95 @@ export interface StructureWarning {
   cell?: string;
 }
 
+export type WingBoxMaterialKind = "aluminum" | "composite";
+
+export interface CompositeLayup {
+  /** Fraction of 0° plies along the span (bending), 0..1. */
+  fraction0: number;
+  /** Fraction of ±45° plies (shear and torsion), 0..1. */
+  fraction45: number;
+  /** Allowable fiber strain, typically 0.003–0.005. */
+  allowableStrain: number;
+}
+
+export const DEFAULT_COMPOSITE_LAYUP: CompositeLayup = {
+  fraction0: 0.5,
+  fraction45: 0.4,
+  allowableStrain: 0.004,
+};
+
+/**
+ * Material properties (psi and lbf/in³) for a 0/±45/90 carbon/epoxy wing box,
+ * computed via classical laminate theory in `domain/structures.ts`.
+ */
+export function compositeMaterialOverrides(layup: CompositeLayup): {
+  material: StructuralMaterial;
+  ultimateCompressiveStressPsi: number;
+  ultimateShearStressPsi: number;
+  aluminiumDensityLbfIn3: number;
+} {
+  const material = compositeLaminate(layup);
+  return {
+    material,
+    ultimateCompressiveStressPsi: material.axialStrengthPa / PA_PER_PSI,
+    ultimateShearStressPsi: material.shearStrengthPa / PA_PER_PSI,
+    aluminiumDensityLbfIn3: material.densityKgM3 * LBF_IN3_PER_KG_M3,
+  };
+}
+
+export interface WingBoxBuckling {
+  skinShearStressPsi: number;
+  skinCriticalShearPsi: number;
+  skinBucklingIndex: number;
+  webShearStressPsi: number;
+  webCriticalShearPsi: number;
+  webBucklingIndex: number;
+}
+
+/**
+ * Unstiffened plate shear buckling check for the root skin cell and spar web
+ * (NASA TN D-8257 / Timoshenko & Gere via `domain/structures.ts`).
+ */
+export function wingBoxBuckling(
+  inputs: StructureInputs,
+  result: StructureResult,
+  material: StructuralMaterial = ALUMINUM_2024_T3
+): WingBoxBuckling {
+  const skinShearStressPsi =
+    Math.abs(result.torsionLbf * IN_PER_FT) /
+    (2 * result.cellAreaFt2 * 144 * inputs.skinThicknessIn);
+  const webShearStressPsi =
+    (3 * inputs.designWeightLbf * inputs.ultimateLoadFactor) /
+    (4 * result.structuralDepthFt * IN_PER_FT * inputs.webThicknessIn);
+
+  const skinCrit = plateBucklingStresses(
+    material,
+    result.cellLengthFt * M_PER_FT,
+    inputs.skinThicknessIn * M_PER_IN
+  );
+  const webCrit = plateBucklingStresses(
+    material,
+    result.structuralDepthFt * M_PER_FT,
+    inputs.webThicknessIn * M_PER_IN
+  );
+
+  const skinCriticalShearPsi = skinCrit.shearPa / PA_PER_PSI;
+  const webCriticalShearPsi = webCrit.shearPa / PA_PER_PSI;
+
+  return {
+    skinShearStressPsi,
+    skinCriticalShearPsi,
+    skinBucklingIndex: skinShearStressPsi / skinCriticalShearPsi,
+    webShearStressPsi,
+    webCriticalShearPsi,
+    webBucklingIndex: webShearStressPsi / webCriticalShearPsi,
+  };
+}
+
 export function structureWarnings(
   inputs: StructureInputs,
-  result: StructureResult
+  result: StructureResult,
+  buckling?: WingBoxBuckling
 ): StructureWarning[] {
   const warnings: StructureWarning[] = [];
 
@@ -344,6 +440,28 @@ export function structureWarnings(
       message:
         `Shear needs ${result.requiredWebThicknessIn.toFixed(4)}", thicker ` +
         "than any sheet in the available stock. The web has to be built up.",
+    });
+  }
+
+  if (buckling && buckling.skinBucklingIndex > 1) {
+    warnings.push({
+      key: "skin-buckling",
+      severity: "check",
+      message:
+        `Root skin shear (${buckling.skinShearStressPsi.toFixed(0)} psi) exceeds ` +
+        `unstiffened plate shear buckling (${buckling.skinCriticalShearPsi.toFixed(0)} psi). ` +
+        "Add stringers, closer ribs, or a thicker skin.",
+    });
+  }
+
+  if (buckling && buckling.webBucklingIndex > 1) {
+    warnings.push({
+      key: "web-buckling",
+      severity: "check",
+      message:
+        `Root spar web shear (${buckling.webShearStressPsi.toFixed(0)} psi) exceeds ` +
+        `plate shear buckling (${buckling.webCriticalShearPsi.toFixed(0)} psi). ` +
+        "Add web stiffeners or increase web thickness.",
     });
   }
 

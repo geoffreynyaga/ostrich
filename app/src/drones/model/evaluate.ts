@@ -60,9 +60,14 @@ import {
   sizingFieldsFor,
   SPECIFIC_ENERGY,
   STRUCTURE_SHARE,
+  structureMassModeOf,
   SUBSYSTEMS_SHARE,
   USABLE_SHARE,
 } from "./sizingFields";
+import {
+  builtUpStructureMass,
+  type BuiltUpStructureMass,
+} from "./structureMass";
 import type { Draft } from "./study";
 
 /** Largest change in mass between two rounds that counts as settled. */
@@ -218,7 +223,11 @@ function liftEvidence(
 }
 
 /** What nothing here can judge yet. Silence would read as a pass. */
-function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
+function unchecked(
+  draft: Draft,
+  gaps: string[],
+  builtUpStructure: BuiltUpStructureMass | null
+): EvidenceItem[] {
   const item = (
     id: string,
     label: string,
@@ -290,11 +299,18 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
       "Trim and control",
       "Needs control surface sizes and an airfoil"
     ),
-    item(
-      "structure",
-      "Strength and wing mass",
-      "Structure is a fixed share of the mass, so a longer or thinner wing costs nothing here"
-    ),
+    builtUpStructure
+      ? {
+          id: "structure",
+          label: "Built-up structure mass",
+          finding: "met",
+          detail: `Closed with ${builtUpStructure.totalKg.toFixed(2)} kg built-up airframe mass (${builtUpStructure.sparKg.toFixed(2)} kg spar, ${builtUpStructure.ribsKg.toFixed(2)} kg ribs, ${builtUpStructure.boomsKg.toFixed(2)} kg booms, ${builtUpStructure.skinKg.toFixed(2)} kg skin).`,
+        }
+      : item(
+          "structure",
+          "Strength and wing mass",
+          "Structure is a fixed share of the mass, so a longer or thinner wing costs nothing here"
+        ),
   ];
 }
 
@@ -325,7 +341,15 @@ export function evaluateFlight(
 
   const payloadKg = heaviestPayload(draft);
   const avionicsKg = need(draft, AVIONICS_MASS);
-  const structure = needShare(draft, STRUCTURE_SHARE);
+  const builtUpStructure =
+    structureMassModeOf(draft) === "builtup"
+      ? builtUpStructureMass(draft)
+      : null;
+  const builtUpKg =
+    builtUpStructure && builtUpStructure.totalKg > 0
+      ? builtUpStructure.totalKg
+      : null;
+  const structure = builtUpKg === null ? needShare(draft, STRUCTURE_SHARE) : 0;
   const subsystems = needShare(draft, SUBSYSTEMS_SHARE);
   const installed = installedPower(draft);
   const pack = installedPack(draft);
@@ -334,7 +358,8 @@ export function evaluateFlight(
   const free = 1 - structure - subsystems - propulsion;
   const lift = selectedLift(draft);
   const liftKg = lift ? liftMotors(draft) * lift.kg : 0;
-  const fixedKg = payloadKg + avionicsKg + (driveKg ?? 0) + liftKg;
+  const fixedKg =
+    payloadKg + avionicsKg + (driveKg ?? 0) + liftKg + (builtUpKg ?? 0);
   if (free <= 0 || fixedKg <= 0)
     return {
       status: "failed",
@@ -463,7 +488,7 @@ export function evaluateFlight(
         )
       : []),
     ...(fit ? [fit] : []),
-    ...unchecked(draft, energy.gaps),
+    ...unchecked(draft, energy.gaps, builtUpKg === null ? null : builtUpStructure),
   ];
 
   const result: Evaluation = {
@@ -481,7 +506,7 @@ export function evaluateFlight(
       { label: "Payload", kg: payloadKg },
       { label: "Battery", kg: batteryKg },
       ...(energy.fuel ? [{ label: "Fuel", kg: energy.fuel.loadedKg }] : []),
-      { label: "Structure", kg: structure * loadedKg },
+      { label: "Structure", kg: builtUpKg ?? structure * loadedKg },
       { label: "Propulsion", kg: driveKg ?? propulsion * loadedKg },
       ...(lift ? [{ label: "Lift rotors", kg: liftKg }] : []),
       { label: "Subsystems", kg: subsystems * loadedKg },

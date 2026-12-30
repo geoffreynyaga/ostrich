@@ -26,6 +26,14 @@ export const TUBE_MATERIALS: TubeMaterial[] = [
     cite: "Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 18.1",
   },
   {
+    id: "composite",
+    label: "Carbon/epoxy laminate (0/+/-45/90)",
+    density: 1600,
+    modulusGpa: 88,
+    strengthMpa: 352,
+    cite: "Jones, Mechanics of Composite Materials, Ch. 4; AS4/3501-6 at 0.4% strain",
+  },
+  {
     id: "aluminium",
     label: "Aluminium 6061-T6",
     density: 2713,
