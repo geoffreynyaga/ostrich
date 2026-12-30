@@ -108,6 +108,7 @@ import {
   benchFigureOfMerit,
   drawnLift,
   LIFT_ID,
+  rotorCount,
   tiltsFront,
   hasBooms,
   hasLiftRotors,
@@ -1048,7 +1049,7 @@ function startBoomTail(
   const atEnds = drivePlaceOf(draft) === "wing" ? 0 : propeller;
   const lift = hasLiftRotors(draft)
     ? (selectedLift(draft) ??
-      drawnLift(selectedHardware(draft), massKg, tiltsFront(draft)))
+      drawnLift(selectedHardware(draft), massKg, tiltsFront(draft), rotorCount(draft)))
     : null;
   const radius = Math.max(
     (lift?.propDiameterMm ?? 0) / 2000,
@@ -1294,7 +1295,7 @@ function trialLift(shape: Filler, draft: Draft, massKg: number) {
   const kit = selectedHardware(draft);
   const tilts = tiltsFront(draft);
   if (tilts && !kit) return;
-  const candidate = drawnLift(kit, massKg, tilts);
+  const candidate = drawnLift(kit, massKg, tilts, rotorCount(draft));
   if (!candidate) return;
   shape.draft = writeChoices(shape.draft, { [LIFT_ID]: candidate.id });
   if (draft.choices[HOVER_FM.id] !== undefined) return;

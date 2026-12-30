@@ -1,14 +1,17 @@
+import { RotorSizing } from "../ui/RotorSizing";
 import { configurationConflicts } from "../model/components";
 import { readChoice, writeChoices } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import {
   LAYOUT,
   LIFT,
+  LIFT_BOOMS,
   LIFT_LAYOUT,
   LIFT_SIDE,
   TAIL,
 } from "../model/layoutFields";
 import {
+  asksLiftBooms,
   asksLiftLayout,
   hasLiftRotors,
   squaresLift,
@@ -120,6 +123,25 @@ export function LayoutStep() {
           className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3"
         />
       ) : null}
+      {asksLiftBooms(draft) ? (
+        <ChoiceCards
+          field={LIFT_BOOMS}
+          drawing={(value) => (
+            <div className="mb-3 px-8">
+              <MotorDrawing
+                layout={chosen ?? "conventional"}
+                drives={1}
+                lift="separate"
+                double={value === "two"}
+                booms={onBooms(draft)}
+                pusher={pushes(draft)}
+              />
+            </div>
+          )}
+          className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3"
+        />
+      ) : null}
+      <RotorSizing />
       {asksLiftLayout(draft) ? (
         <ChoiceCards
           field={LIFT_LAYOUT}

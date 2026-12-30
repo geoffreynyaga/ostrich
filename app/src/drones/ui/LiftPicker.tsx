@@ -1,3 +1,4 @@
+import { RotorSizing } from "./RotorSizing";
 import { useMemo, useState, type ReactNode } from "react";
 import { Hint, type HintSpec } from "../../components/sheet/Hint";
 import { evaluateFlight, type Evaluation } from "../model/evaluate";
@@ -5,7 +6,8 @@ import { isLocked, toText, writeChoices } from "../model/fields";
 import { packCells, selectedHardware } from "../model/hardware";
 import {
   LIFT_ID,
-  LIFT_ROTORS,
+  rotorCount,
+  doubleBooms,
   liftMotors,
   LIFT_SYSTEMS,
   RECOMMENDED_HOVER_THRUST_RATIO,
@@ -42,21 +44,22 @@ interface LiftOption {
 
 function liftOptionLabel(
   { system, totalThrustKg, ratio, isEstimate, failed }: LiftOption,
-  tilts: boolean
+  tilts: boolean,
+  rotors: number
 ) {
-  const label = `${system.name}, ${massLabel((tilts ? LIFT_ROTORS / 2 : LIFT_ROTORS) * system.kg)}`;
+  const label = `${system.name}, ${massLabel((tilts ? rotors / 2 : rotors) * system.kg)}`;
   if (failed) return `${label}, no mass closes`;
   if (totalThrustKg !== null && ratio !== null)
     return `${label}, lifts ${toText(ratio, 1)}× ${isEstimate ? "est. MTOW" : "MTOW"}`;
   return tilts
     ? `${label}, lifts ${toText(system.test.thrustKg, 2)} kg each`
-    : `${label}, lifts ${toText(LIFT_ROTORS * system.test.thrustKg, 1)} kg`;
+    : `${label}, lifts ${toText(rotors * system.test.thrustKg, 1)} kg`;
 }
 
-function liftOptionElement(option: LiftOption, tilts: boolean) {
+function liftOptionElement(option: LiftOption, tilts: boolean, rotors: number) {
   return (
     <option key={option.system.id} value={option.system.id}>
-      {liftOptionLabel(option, tilts)}
+      {liftOptionLabel(option, tilts, rotors)}
     </option>
   );
 }
@@ -75,6 +78,8 @@ export function LiftPicker({
 }) {
   const [showAll, setShowAll] = useState(false);
   const lift = selectedLift(draft);
+  const rotors = rotorCount(draft);
+  const targetLabel = doubleBooms(draft) ? "Bench thrust" : "Recommended";
   const tilts = tiltsFront(draft);
   const kit = selectedHardware(draft);
   const battery = installedPack(draft)?.battery;
@@ -96,7 +101,7 @@ export function LiftPicker({
         };
       }
       const totalThrustKg =
-        (LIFT_ROTORS / 2) *
+        (rotors / 2) *
         (system.test.thrustKg +
           (front ? front.motor.testThrustG / 1000 : system.test.thrustKg));
       const candidate = writeChoices(flightDraft, { [LIFT_ID]: system.id });
@@ -147,7 +152,7 @@ export function LiftPicker({
         recommended: false,
       };
     });
-  }, [flightDraft, front, tilts]);
+  }, [flightDraft, front, tilts, rotors]);
 
   const canFilter = options.some(({ ratio }) => ratio !== null);
   const usingEstimate =
@@ -180,7 +185,7 @@ export function LiftPicker({
 
   const ratio =
     lift && result && (front || !tilts)
-      ? thrustToWeight(lift, result.takeoffKg, front)
+      ? thrustToWeight(lift, result.takeoffKg, front, rotors)
       : (active?.ratio ?? null);
   const ratioIsEstimate = !result && Boolean(active?.isEstimate);
   const belowRecommendedSelected =
@@ -191,7 +196,7 @@ export function LiftPicker({
   const group = (key: string, label: string, items: LiftOption[]) =>
     items.length > 0 ? (
       <optgroup key={key} label={label}>
-        {items.map((option) => liftOptionElement(option, tilts))}
+        {items.map((option) => liftOptionElement(option, tilts, rotors))}
       </optgroup>
     ) : null;
 
@@ -209,12 +214,12 @@ export function LiftPicker({
             group("matched", `Matches ${cells}S battery`, matched),
             group("other-voltages", "Other voltages", otherVoltages),
           ]
-        : options.map((option) => liftOptionElement(option, tilts));
+        : options.map((option) => liftOptionElement(option, tilts, rotors));
   } else if (battery) {
     primaryOptions = [
       group(
         "recommended-matched",
-        `Recommended (${cells}S, ${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort} or more)`,
+        `${targetLabel} (${cells}S, ${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort} or more)`,
         recommendedMatched
       ),
       group(
@@ -237,7 +242,7 @@ export function LiftPicker({
     primaryOptions = [
       group(
         "recommended",
-        `Recommended (${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort} or more)`,
+        `${targetLabel} (${RECOMMENDED_HOVER_THRUST_RATIO}× ${mtowShort} or more)`,
         recommendedAny
       ),
       group(
@@ -276,15 +281,16 @@ export function LiftPicker({
                 : `Selected, cannot lift ${mtowShort}`
             }
           >
-            {liftOptionElement(active, tilts)}
+            {liftOptionElement(active, tilts, rotors)}
           </optgroup>
         ) : null}
         {canFilter && showAll && belowMtow.length > 0 ? (
           <optgroup label={`Cannot lift ${mtowShort}`}>
-            {belowMtow.map((option) => liftOptionElement(option, tilts))}
+            {belowMtow.map((option) => liftOptionElement(option, tilts, rotors))}
           </optgroup>
         ) : null}
       </select>
+      <RotorSizing />
 
       {canFilter && fitting.length === 0 ? (
         <p className="m-0 mt-1.5 text-small text-accent-dark">
@@ -328,7 +334,7 @@ export function LiftPicker({
           className="m-0 mt-2 rounded-md bg-attention-wash px-3 py-2 text-small text-ink"
         >
           <span className="font-medium">Warning:</span>{" "}
-          {front ? `All ${LIFT_ROTORS} rotors lift ` : null}
+          {front ? `All ${rotors} rotors lift ` : null}
           {toText(ratio, 2)} times the{" "}
           {ratioIsEstimate ? "estimated MTOW" : "takeoff weight"}.{" "}
           {RECOMMENDED_HOVER_THRUST_RATIO} is recommended.

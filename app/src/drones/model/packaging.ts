@@ -25,7 +25,7 @@ export interface Clash {
 export function bodyRails(body: Body, part: Part): [number, number][] {
   if (!part.sizeMm) return [];
   const [length, width, height] = part.sizeMm;
-  if (body.sections) {
+  if (body.sections || body.firewall) {
     return stretchesHolding(
       body,
       [part.point[1], part.point[2]],

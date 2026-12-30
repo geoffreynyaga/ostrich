@@ -200,6 +200,8 @@ export interface BodyLine {
   height: number;
   /** From front to back. Left out for a body that is one ellipsoid. */
   sections?: BodySection[];
+  /** Flat rear face for a centreline petrol pusher. */
+  firewall?: { width: number; height: number };
 }
 
 /** The body cut across at one place, in metres. */
@@ -244,8 +246,27 @@ function curveAt(points: [number, number][], x: number): number {
 
 /** The cross-section `along` metres from the front, clamped to the body. */
 export function bodyCutAt(body: BodyLine, along: number): BodyCut {
-  const { length, width, height, sections } = body;
+  const { length } = body;
   const at = Math.min(1, Math.max(0, along / length));
+  const original = profileCut(body, at);
+  if (!body.firewall || at <= 0.5) return original;
+  // Blend only the aft half into the flat face. The original section entries
+  // remain available when the user moves the engine back to the nose.
+  const t = 2 * at - 1;
+  const blend = t * t * (3 - 2 * t);
+  const fair = (base: number, end: number) => base + (end - base) * blend;
+  const middle = profileCut(body, 0.5);
+  const w = Math.max(original.width, fair(middle.width, body.firewall.width));
+  const h = Math.max(original.height, fair(middle.height, body.firewall.height));
+  return {
+    width: w,
+    height: h,
+    centre: original.centre * (1 - blend),
+    radius: middle.radius === null ? null : Math.min(middle.radius, w / 2, h / 2),
+  };
+}
+
+function profileCut({ width, height, sections }: BodyLine, at: number): BodyCut {
   if (!sections) {
     const share = Math.sqrt(Math.max(0, 1 - (2 * at - 1) ** 2));
     return {
@@ -275,14 +296,14 @@ export const bodyCentreAt = (body: BodyLine, x: number): number =>
 /** Width of the body at `x`, or zero ahead of or behind it. */
 export function bodyWidthAt(body: BodyLine, x: number): number {
   const along = x - body.noseX;
-  return along <= 0 || along >= body.length ? 0 : bodyCutAt(body, along).width;
+  return along <= 0 || along > body.length || (along === body.length && !body.firewall) ? 0 : bodyCutAt(body, along).width;
 }
 
 /** Height of that body's upper surface above the wing root at `x`. */
 export function bodyTopAt(body: BodyLine, x: number): number {
   const along = x - body.noseX;
   const { height, centre } = bodyCutAt(body, along);
-  return along <= 0 || along >= body.length ? centre : centre + height / 2;
+  return along <= 0 || along > body.length || (along === body.length && !body.firewall) ? centre : centre + height / 2;
 }
 
 /**
@@ -476,13 +497,13 @@ function overCuts(
  */
 export function bodyWettedArea(body: BodyLine): number {
   const { length, width, height, sections } = body;
-  if (!sections) return (3.4 * (Math.PI / 4) * length * (width + height)) / 2;
+  if (!sections && !body.firewall) return (3.4 * (Math.PI / 4) * length * (width + height)) / 2;
   const ends = [0, length].map((along) => cutSize(bodyCutAt(body, along)).area);
   return overCuts(body, ({ perimeter }) => perimeter) + ends[0] + ends[1];
 }
 
 /** Space inside the outer surface, in cubic metres. */
 export const bodyVolume = (body: BodyLine): number =>
-  body.sections
+  body.sections || body.firewall
     ? overCuts(body, ({ area }) => area)
     : (Math.PI / 6) * body.length * body.width * body.height;

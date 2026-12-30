@@ -2,7 +2,7 @@ import { GRAVITY_MPS2 } from "../../domain/constants";
 import { readChoice } from "./fields";
 import { packVolts, type Hardware } from "./hardware";
 import { LAUNCH } from "./launchFields";
-import { LIFT, LIFT_LAYOUT, LIFT_SIDE } from "./layoutFields";
+import { LIFT, LIFT_BOOMS, LIFT_LAYOUT, LIFT_SIDE } from "./layoutFields";
 import type { Point } from "./mesh";
 import type { Draft } from "./study";
 import { onBooms } from "./tail";
@@ -34,7 +34,7 @@ export const LIFT_ID = "liftSystemId";
 /** Recommended total static hover thrust over maximum takeoff weight. */
 export const RECOMMENDED_HOVER_THRUST_RATIO = 2;
 
-const MM_PER_INCH = 25.4;
+export const MM_PER_INCH = 25.4;
 const SHOP = "https://www.ligpower.com/product/";
 const STORE = "https://store.tmotor.com/product/";
 
@@ -108,6 +108,30 @@ function matched(
   };
 }
 
+// T-Motor MN4006 KV380, 24 V static tests at full throttle. Each row
+// belongs to one tested carbon propeller. Do not interpolate between sizes.
+function mn4006(
+  diameter: number, pitch: number, grams: number, amps: number, thrustKg: number
+): Row {
+  return {
+    id: `mn4006-380-${diameter}-6s`,
+    cells: 6,
+    motor: {
+      name: "MN4006 380 KV",
+      grams: 68,
+      sizeMm: [44.35, 44.35, 21],
+      url: STORE + "mn4006-kv380-motor-antigravity-type.html",
+    },
+    prop: {
+      diameter, pitch, grams,
+      url: STORE + `polish-carbon-fiber-${diameter}x${String(pitch).replace(".", "_")}-prop.html`,
+    },
+    props: "T-MOTOR P13×4.4, P14×4.8 and P15×5 carbon fibre",
+    esc: air40,
+    test: { volts: 24, amps, thrustKg },
+  };
+}
+
 // Least thrust first. A saved study stores the ID, so never change one.
 const ROWS: Row[] = [
   {
@@ -123,6 +147,7 @@ const ROWS: Row[] = [
     esc: air40,
     test: { volts: 14.8, amps: 15.2, thrustKg: 1.52 },
   },
+  mn4006(13, 4.4, 14.2, 9.7, 1.633),
   {
     id: "mn3508-380-15-6s",
     cells: 6,
@@ -136,6 +161,8 @@ const ROWS: Row[] = [
     esc: air40,
     test: { volts: 22.2, amps: 13.3, thrustKg: 1.88 },
   },
+  mn4006(14, 4.8, 15, 12.2, 1.975),
+  mn4006(15, 5, 21, 15, 2.228),
   {
     id: "mn5008-340-18-6s",
     cells: 6,
@@ -335,9 +362,18 @@ export const tiltsFront = (draft: Draft) =>
 export const hasBooms = (draft: Draft) =>
   hasLiftRotors(draft) || onBooms(draft);
 
+export const asksLiftBooms = (draft: Draft) =>
+  hasLiftRotors(draft) && !tiltsFront(draft);
+
+export const doubleBooms = (draft: Draft) =>
+  asksLiftBooms(draft) && readChoice(draft, LIFT_BOOMS) === "two";
+
+export const rotorCount = (draft: Draft) =>
+  doubleBooms(draft) ? 8 : LIFT_ROTORS;
+
 /** Whether there is a layout to choose. A tail on booms sets the distance. */
 export const asksLiftLayout = (draft: Draft) =>
-  hasLiftRotors(draft) && !onBooms(draft);
+  hasLiftRotors(draft) && !doubleBooms(draft) && !onBooms(draft);
 
 /** Whether the four lift motors keep to the corners of a square. */
 export const squaresLift = (draft: Draft) =>
@@ -349,7 +385,7 @@ export const liftsBelow = (draft: Draft) =>
 
 /** Motors that only lift. A tilting front pair leaves the rear two. */
 export const liftMotors = (draft: Draft) =>
-  tiltsFront(draft) ? LIFT_ROTORS / 2 : LIFT_ROTORS;
+  tiltsFront(draft) ? LIFT_ROTORS / 2 : rotorCount(draft);
 
 export function selectedLift(draft: Draft): LiftSystem | null {
   if (!hasLiftRotors(draft) || draft.provisional.includes(LIFT_ID)) return null;
@@ -357,15 +393,16 @@ export function selectedLift(draft: Draft): LiftSystem | null {
 }
 
 /**
- * Static thrust of the four rotors that hover over the weight of the aircraft.
+ * Static thrust of the rotors that hover over the weight of the aircraft.
  * `front` is the power system of a tilting front pair.
  */
 export const thrustToWeight = (
   { test }: LiftSystem,
   massKg: number,
-  front?: Hardware
+  front?: Hardware,
+  rotors = LIFT_ROTORS
 ) =>
-  (LIFT_ROTORS / 2) *
+  (rotors / 2) *
   ((test.thrustKg + (front ? front.motor.testThrustG / 1000 : test.thrustKg)) /
     massKg);
 
@@ -390,18 +427,19 @@ export function benchFigureOfMerit({ test, propDiameterMm }: LiftSystem) {
 export function drawnLift(
   kit: Hardware | null,
   massKg: number | null,
-  tilts = false
+  tilts = false,
+  rotors = LIFT_ROTORS
 ) {
   const options = LIFT_SYSTEMS.filter(
     ({ volts }) => !kit || volts === kit.battery.volts
   );
   const front = tilts && kit ? kit : undefined;
   const ratio = (system: LiftSystem) =>
-    thrustToWeight(system, massKg ?? 0, front);
+    thrustToWeight(system, massKg ?? 0, front, rotors);
   const compatible = options.filter(
     ({ test }) =>
       !kit ||
-      (LIFT_ROTORS / 2) * (test.amps + (front?.motor.testA ?? test.amps)) <=
+      (rotors / 2) * (test.amps + (front?.motor.testA ?? test.amps)) <=
         (kit.battery.pulseA ?? kit.battery.maxA)
   );
   const available = compatible.some((s) => ratio(s) > 1) ? compatible : options;
@@ -428,23 +466,24 @@ export function liftChecks(
   kit: Hardware | null,
   massKg: number,
   tilts = false,
-  battery = kit?.battery
+  battery = kit?.battery,
+  rotors = LIFT_ROTORS
 ): LiftCheck[] {
   if (tilts && !kit) return [];
   const front = tilts && kit ? kit : undefined;
-  const ratio = thrustToWeight(system, massKg, front);
+  const ratio = thrustToWeight(system, massKg, front, rotors);
   const amps =
-    (LIFT_ROTORS / 2) *
+    (rotors / 2) *
     (system.test.amps + (front?.motor.testA ?? system.test.amps));
   const peakA = battery ? (battery.pulseA ?? battery.maxA) : 0;
   let thrustFinding: LiftCheck["finding"] = "not-met";
   if (ratio >= RECOMMENDED_HOVER_THRUST_RATIO) thrustFinding = "met";
   else if (ratio > 1) thrustFinding = "warning";
-  let thrustDetail = `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle, which cannot lift the aircraft. At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended.`;
+  let thrustDetail = `${rotors} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle, which cannot lift the aircraft. At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended.`;
   if (thrustFinding === "met")
-    thrustDetail = `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle, meeting the recommended ${RECOMMENDED_HOVER_THRUST_RATIO} times. Bench thrust is at sea level and drops with altitude and heat.`;
+    thrustDetail = `${rotors} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle, meeting the recommended ${RECOMMENDED_HOVER_THRUST_RATIO} times. Bench thrust is at sea level and drops with altitude and heat.`;
   else if (thrustFinding === "warning")
-    thrustDetail = `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle. At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended for control, wind, climb and altitude.`;
+    thrustDetail = `${rotors} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle. At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended for control, wind, climb and altitude.`;
   return [
     {
       id: "lift-thrust",

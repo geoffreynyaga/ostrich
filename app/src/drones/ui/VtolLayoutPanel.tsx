@@ -1,14 +1,10 @@
+import { RotorSizing } from "./RotorSizing";
 import { useMemo } from "react";
 import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
 import { boomPairs } from "../model/boom";
 import type { Geometry } from "../model/designFields";
 import { ruledOut } from "../model/engine";
-import {
-  coordinate,
-  keyFor,
-  positiveMm,
-  type Part,
-} from "../model/equipment";
+import { coordinate, keyFor, positiveMm, type Part } from "../model/equipment";
 import {
   isLocked,
   optionLabel,
@@ -17,8 +13,17 @@ import {
   toText,
   type ChoiceField,
 } from "../model/fields";
-import { LIFT, LIFT_LAYOUT, LIFT_SIDE } from "../model/layoutFields";
-import { asksLiftLayout, squaresLift } from "../model/liftSystem";
+import {
+  LIFT,
+  LIFT_BOOMS,
+  LIFT_LAYOUT,
+  LIFT_SIDE,
+} from "../model/layoutFields";
+import {
+  asksLiftBooms,
+  asksLiftLayout,
+  squaresLift,
+} from "../model/liftSystem";
 import { outlinesOf, type Point } from "../model/mesh";
 import { changeLiftSide } from "../model/powerSystem";
 import { useStudy } from "../state/StudyProvider";
@@ -119,101 +124,261 @@ export function VtolLayoutPanel({
     };
   }, [geometry]);
 
-  const [leftBoom, rightBoom] = pairs;
-  const frontLeft = leftBoom?.[0];
-  const rearLeft = leftBoom?.[1];
-  const frontRight = rightBoom?.[0];
-  const rearRight = rightBoom?.[1];
+  const dimensions = (outer: boolean) => {
+    const groupTitle = outer ? "Outer lift rotors" : "Inner lift rotors";
+    const title = pairs.length < 4 ? "Lift rotor dimensions" : groupTitle;
+    const [leftBoom, rightBoom] = outer ? pairs.slice(2) : pairs;
+    const frontLeft = leftBoom?.[0];
+    const rearLeft = leftBoom?.[1];
+    const frontRight = rightBoom?.[0];
+    const rearRight = rightBoom?.[1];
 
-  const frontLeftKey = frontLeft ? keyFor(frontLeft.id, "x") : "";
-  const frontRightKey = frontRight ? keyFor(frontRight.id, "x") : "";
-  const rearLeftKey = rearLeft ? keyFor(rearLeft.id, "x") : "";
-  const rearRightKey = rearRight ? keyFor(rearRight.id, "x") : "";
-  const leftYKey = rearLeft ? keyFor(rearLeft.id, "y") : "";
-  const rightYKey = rearRight ? keyFor(rearRight.id, "y") : "";
+    const frontLeftKey = frontLeft ? keyFor(frontLeft.id, "x") : "";
+    const frontRightKey = frontRight ? keyFor(frontRight.id, "x") : "";
+    const rearLeftKey = rearLeft ? keyFor(rearLeft.id, "x") : "";
+    const rearRightKey = rearRight ? keyFor(rearRight.id, "x") : "";
+    const leftYKey = rearLeft ? keyFor(rearLeft.id, "y") : "";
+    const rightYKey = rearRight ? keyFor(rearRight.id, "y") : "";
 
-  const frontValue = frontLeft
-    ? (draft.choices[frontLeftKey] ?? toText(frontLeft.point[0] * 1000, 1))
-    : "";
-  const rearValue = rearLeft
-    ? (draft.choices[rearLeftKey] ?? toText(rearLeft.point[0] * 1000, 1))
-    : "";
-  const boomValue = rearRight
-    ? (draft.choices[rightYKey] ??
-      toText(Math.abs(rearRight.point[1]) * 1000, 1))
-    : "";
+    const frontValue = frontLeft
+      ? (draft.choices[frontLeftKey] ?? toText(frontLeft.point[0] * 1000, 1))
+      : "";
+    const rearValue = rearLeft
+      ? (draft.choices[rearLeftKey] ?? toText(rearLeft.point[0] * 1000, 1))
+      : "";
+    const boomValue = rearRight
+      ? (draft.choices[rightYKey] ??
+        toText(Math.abs(rearRight.point[1]) * 1000, 1))
+      : "";
 
-  const frontReading = readText(frontValue, coordinate);
-  const rearReading = readText(rearValue, coordinate);
-  const boomReading = readText(boomValue, positiveMm);
-  const frontAt = frontReading.status === "ok" ? frontReading.value : null;
-  const rearAt = rearReading.status === "ok" ? rearReading.value : null;
-  const boomAt = boomReading.status === "ok" ? boomReading.value : null;
+    const frontReading = readText(frontValue, coordinate);
+    const rearReading = readText(rearValue, coordinate);
+    const boomReading = readText(boomValue, positiveMm);
+    const frontAt = frontReading.status === "ok" ? frontReading.value : null;
+    const rearAt = rearReading.status === "ok" ? rearReading.value : null;
+    const boomAt = boomReading.status === "ok" ? boomReading.value : null;
 
-  const frontLocked =
-    isLocked(draft, frontLeftKey) || isLocked(draft, frontRightKey);
-  const rearLocked =
-    isLocked(draft, rearLeftKey) || isLocked(draft, rearRightKey);
-  const boomLocked =
-    isLocked(draft, leftYKey) || isLocked(draft, rightYKey);
+    const frontLocked =
+      isLocked(draft, frontLeftKey) || isLocked(draft, frontRightKey);
+    const rearLocked =
+      isLocked(draft, rearLeftKey) || isLocked(draft, rearRightKey);
+    const boomLocked = isLocked(draft, leftYKey) || isLocked(draft, rightYKey);
 
-  const editableKeys = [
-    frontLeftKey,
-    frontRightKey,
-    rearLeftKey,
-    rearRightKey,
-    leftYKey,
-    rightYKey,
-  ].filter(Boolean);
-  const hasManual = editableKeys.some(
-    (key) => Boolean(draft.choices[key]?.trim()) && !isLocked(draft, key)
-  );
-
-  const frontMm = frontLeft ? frontLeft.point[0] * 1000 : null;
-  const rearMm = rearLeft ? rearLeft.point[0] * 1000 : null;
-  const boomOutMm = rearRight ? Math.abs(rearRight.point[1]) * 1000 : null;
-  const cgMm = cg ? cg[0] * 1000 : null;
-  const frontArmMm =
-    cgMm !== null && frontMm !== null ? cgMm - frontMm : null;
-  const rearArmMm = cgMm !== null && rearMm !== null ? rearMm - cgMm : null;
-
-  const setFront = (raw: string) =>
-    write({ [frontLeftKey]: raw, [frontRightKey]: raw });
-  const setRear = (raw: string) =>
-    write({ [rearLeftKey]: raw, [rearRightKey]: raw });
-  const setBoom = (raw: string) => {
-    const parsed = readText(raw, positiveMm);
-    const leftRaw = parsed.status === "ok" ? toText(-parsed.value, 2) : raw;
-    write({ [leftYKey]: leftRaw, [rightYKey]: raw });
-  };
-
-  const canCentreOnCg =
-    cgMm !== null &&
-    frontMm !== null &&
-    rearMm !== null &&
-    frontArmMm !== null &&
-    rearArmMm !== null &&
-    !frontLocked &&
-    !rearLocked &&
-    Math.abs(frontArmMm - rearArmMm) >= 1;
-
-  const centreOnCg = () => {
-    if (cgMm === null || frontMm === null || rearMm === null) return;
-    const arm = Math.max(
-      Math.abs(rearMm - frontMm) / 2,
-      cgMm - frontMm,
-      rearMm - cgMm
+    const editableKeys = [
+      frontLeftKey,
+      frontRightKey,
+      rearLeftKey,
+      rearRightKey,
+      leftYKey,
+      rightYKey,
+    ].filter(Boolean);
+    const hasManual = editableKeys.some(
+      (key) => Boolean(draft.choices[key]?.trim()) && !isLocked(draft, key)
     );
-    const nextFront = toText(cgMm - arm, 1);
-    const nextRear = toText(cgMm + arm, 1);
-    write({
-      [frontLeftKey]: nextFront,
-      [frontRightKey]: nextFront,
-      [rearLeftKey]: nextRear,
-      [rearRightKey]: nextRear,
-    });
-  };
 
+    const frontMm = frontLeft ? frontLeft.point[0] * 1000 : null;
+    const rearMm = rearLeft ? rearLeft.point[0] * 1000 : null;
+    const boomOutMm = rearRight ? Math.abs(rearRight.point[1]) * 1000 : null;
+    const cgMm = cg ? cg[0] * 1000 : null;
+    const frontArmMm =
+      cgMm !== null && frontMm !== null ? cgMm - frontMm : null;
+    const rearArmMm = cgMm !== null && rearMm !== null ? rearMm - cgMm : null;
+
+    const setFront = (raw: string) =>
+      write({ [frontLeftKey]: raw, [frontRightKey]: raw });
+    const setRear = (raw: string) =>
+      write({ [rearLeftKey]: raw, [rearRightKey]: raw });
+    const setBoom = (raw: string) => {
+      const parsed = readText(raw, positiveMm);
+      const leftRaw = parsed.status === "ok" ? toText(-parsed.value, 2) : raw;
+      write({ [leftYKey]: leftRaw, [rightYKey]: raw });
+    };
+
+    const canCentreOnCg =
+      cgMm !== null &&
+      frontMm !== null &&
+      rearMm !== null &&
+      frontArmMm !== null &&
+      rearArmMm !== null &&
+      !frontLocked &&
+      !rearLocked &&
+      Math.abs(frontArmMm - rearArmMm) >= 1;
+
+    const centreOnCg = () => {
+      if (cgMm === null || frontMm === null || rearMm === null) return;
+      const arm = Math.max(
+        Math.abs(rearMm - frontMm) / 2,
+        cgMm - frontMm,
+        rearMm - cgMm
+      );
+      const nextFront = toText(cgMm - arm, 1);
+      const nextRear = toText(cgMm + arm, 1);
+      write({
+        [frontLeftKey]: nextFront,
+        [frontRightKey]: nextFront,
+        [rearLeftKey]: nextRear,
+        [rearRightKey]: nextRear,
+      });
+    };
+
+    if (!frontLeft || !rearLeft || !frontRight || !rearRight) return null;
+    return (
+      <PanelSection title={title}>
+        <div className="py-1">
+          {square || (geometry.booms && !outer) ? (
+            <>
+              <p className="m-0 flex items-baseline justify-between gap-3 text-copy">
+                <span>
+                  Boom from centre <span className="text-ink-muted">mm</span>
+                </span>
+                <span className="font-medium text-ink">
+                  {boomOutMm !== null ? toText(boomOutMm, 1) : ""}
+                </span>
+              </p>
+              <p className="m-0 mt-0.5 text-small text-ink-muted">
+                {square
+                  ? "Half the front-to-rear spacing in X layout."
+                  : "Half the distance between booms on Design."}
+              </p>
+            </>
+          ) : (
+            <>
+              <label className="flex items-baseline justify-between gap-3 text-copy">
+                <span>
+                  Boom from centre <span className="text-ink-muted">mm</span>
+                </span>
+                <input
+                  className={VALUE_INPUT}
+                  disabled={boomLocked}
+                  value={boomValue}
+                  inputMode="decimal"
+                  aria-invalid={boomAt === null}
+                  onChange={(event) => setBoom(event.target.value)}
+                />
+              </label>
+              {boomAt !== null && !boomLocked ? (
+                <Slider
+                  aria-label="Boom from centre slider"
+                  min={0}
+                  max={Math.max(bounds.maxY, boomAt)}
+                  step={1}
+                  value={boomAt}
+                  onChange={(event) => setBoom(event.target.value)}
+                />
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <div className="py-1">
+          <label className="flex items-baseline justify-between gap-3 text-copy">
+            <span>
+              Front motors <span className="text-ink-muted">mm</span>
+            </span>
+            <input
+              className={VALUE_INPUT}
+              disabled={frontLocked}
+              value={frontValue}
+              inputMode="decimal"
+              aria-invalid={frontAt === null}
+              onChange={(event) => setFront(event.target.value)}
+            />
+          </label>
+          {frontAt !== null && !frontLocked ? (
+            <Slider
+              aria-label="Front motors slider"
+              min={Math.min(bounds.minX, frontAt)}
+              max={Math.max(bounds.maxX, frontAt)}
+              step={1}
+              value={frontAt}
+              onChange={(event) => setFront(event.target.value)}
+            />
+          ) : null}
+        </div>
+
+        <div className="py-1">
+          <label className="flex items-baseline justify-between gap-3 text-copy">
+            <span>
+              Rear motors <span className="text-ink-muted">mm</span>
+            </span>
+            <input
+              className={VALUE_INPUT}
+              disabled={rearLocked}
+              value={rearValue}
+              inputMode="decimal"
+              aria-invalid={rearAt === null}
+              onChange={(event) => setRear(event.target.value)}
+            />
+          </label>
+          {rearAt !== null && !rearLocked ? (
+            <Slider
+              aria-label="Rear motors slider"
+              min={Math.min(bounds.minX, rearAt)}
+              max={Math.max(bounds.maxX, rearAt)}
+              step={1}
+              value={rearAt}
+              onChange={(event) => setRear(event.target.value)}
+            />
+          ) : null}
+        </div>
+
+        <p className="m-0 mt-1 text-small text-ink-muted">
+          Fore and aft from the wing root leading edge. Set front and rear
+          independently to balance around the CG.
+        </p>
+
+        <dl className="m-0 mt-3 flex flex-col gap-1 border-t border-studio-fill pt-2.5 text-small [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-ink-muted">
+          {boomOutMm !== null ? (
+            <div>
+              <dt>Left to right</dt>
+              <dd className="text-ink">{toText(2 * boomOutMm, 0)} mm</dd>
+            </div>
+          ) : null}
+          {frontMm !== null && rearMm !== null ? (
+            <div>
+              <dt>Front to rear</dt>
+              <dd className="text-ink">{toText(rearMm - frontMm, 0)} mm</dd>
+            </div>
+          ) : null}
+          {frontArmMm !== null ? (
+            <div>
+              <dt>Front to CG</dt>
+              <dd className={frontArmMm <= 0 ? "text-accent-dark" : "text-ink"}>
+                {toText(frontArmMm, 0)} mm
+              </dd>
+            </div>
+          ) : null}
+          {rearArmMm !== null ? (
+            <div>
+              <dt>CG to rear</dt>
+              <dd className={rearArmMm <= 0 ? "text-accent-dark" : "text-ink"}>
+                {toText(rearArmMm, 0)} mm
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+
+        {canCentreOnCg || hasManual ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {canCentreOnCg ? (
+              <Button onClick={centreOnCg}>Centre booms on CG</Button>
+            ) : null}
+            {hasManual ? (
+              <Button
+                onClick={() =>
+                  resetPositions(
+                    editableKeys.filter((key) => !isLocked(draft, key))
+                  )
+                }
+              >
+                Reset suggested positions
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </PanelSection>
+    );
+  };
   return (
     <>
       <PanelSection title="VTOL layout">
@@ -223,6 +388,15 @@ export function VtolLayoutPanel({
           disabled={isLocked(draft, LIFT.id)}
           onChange={(value) => write({ [LIFT.id]: value })}
         />
+        {asksLiftBooms(draft) ? (
+          <ToggleRow
+            field={LIFT_BOOMS}
+            value={readChoice(draft, LIFT_BOOMS)}
+            disabled={isLocked(draft, LIFT_BOOMS.id)}
+            onChange={(value) => write({ [LIFT_BOOMS.id]: value })}
+          />
+        ) : null}
+        <RotorSizing />
         {asksLiftLayout(draft) ? (
           <ToggleRow
             field={LIFT_LAYOUT}
@@ -251,169 +425,8 @@ export function VtolLayoutPanel({
         </div>
       </PanelSection>
 
-      {frontLeft && rearLeft && frontRight && rearRight ? (
-        <PanelSection title="Lift rotor dimensions">
-          <div className="py-1">
-            {square || geometry.booms ? (
-              <>
-                <p className="m-0 flex items-baseline justify-between gap-3 text-copy">
-                  <span>
-                    Boom from centre <span className="text-ink-muted">mm</span>
-                  </span>
-                  <span className="font-medium text-ink">
-                    {boomOutMm !== null ? toText(boomOutMm, 1) : ""}
-                  </span>
-                </p>
-                <p className="m-0 mt-0.5 text-small text-ink-muted">
-                  {square
-                    ? "Half the front-to-rear spacing in X layout."
-                    : "Half the distance between booms on Design."}
-                </p>
-              </>
-            ) : (
-              <>
-                <label className="flex items-baseline justify-between gap-3 text-copy">
-                  <span>
-                    Boom from centre <span className="text-ink-muted">mm</span>
-                  </span>
-                  <input
-                    className={VALUE_INPUT}
-                    disabled={boomLocked}
-                    value={boomValue}
-                    inputMode="decimal"
-                    aria-invalid={boomAt === null}
-                    onChange={(event) => setBoom(event.target.value)}
-                  />
-                </label>
-                {boomAt !== null && !boomLocked ? (
-                  <Slider
-                    aria-label="Boom from centre slider"
-                    min={0}
-                    max={Math.max(bounds.maxY, boomAt)}
-                    step={1}
-                    value={boomAt}
-                    onChange={(event) => setBoom(event.target.value)}
-                  />
-                ) : null}
-              </>
-            )}
-          </div>
-
-          <div className="py-1">
-            <label className="flex items-baseline justify-between gap-3 text-copy">
-              <span>
-                Front motors <span className="text-ink-muted">mm</span>
-              </span>
-              <input
-                className={VALUE_INPUT}
-                disabled={frontLocked}
-                value={frontValue}
-                inputMode="decimal"
-                aria-invalid={frontAt === null}
-                onChange={(event) => setFront(event.target.value)}
-              />
-            </label>
-            {frontAt !== null && !frontLocked ? (
-              <Slider
-                aria-label="Front motors slider"
-                min={Math.min(bounds.minX, frontAt)}
-                max={Math.max(bounds.maxX, frontAt)}
-                step={1}
-                value={frontAt}
-                onChange={(event) => setFront(event.target.value)}
-              />
-            ) : null}
-          </div>
-
-          <div className="py-1">
-            <label className="flex items-baseline justify-between gap-3 text-copy">
-              <span>
-                Rear motors <span className="text-ink-muted">mm</span>
-              </span>
-              <input
-                className={VALUE_INPUT}
-                disabled={rearLocked}
-                value={rearValue}
-                inputMode="decimal"
-                aria-invalid={rearAt === null}
-                onChange={(event) => setRear(event.target.value)}
-              />
-            </label>
-            {rearAt !== null && !rearLocked ? (
-              <Slider
-                aria-label="Rear motors slider"
-                min={Math.min(bounds.minX, rearAt)}
-                max={Math.max(bounds.maxX, rearAt)}
-                step={1}
-                value={rearAt}
-                onChange={(event) => setRear(event.target.value)}
-              />
-            ) : null}
-          </div>
-
-          <p className="m-0 mt-1 text-small text-ink-muted">
-            Fore and aft from the wing root leading edge. Set front and rear
-            independently to balance around the CG.
-          </p>
-
-          <dl className="m-0 mt-3 flex flex-col gap-1 border-t border-studio-fill pt-2.5 text-small [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-ink-muted">
-            {boomOutMm !== null ? (
-              <div>
-                <dt>Left to right</dt>
-                <dd className="text-ink">{toText(2 * boomOutMm, 0)} mm</dd>
-              </div>
-            ) : null}
-            {frontMm !== null && rearMm !== null ? (
-              <div>
-                <dt>Front to rear</dt>
-                <dd className="text-ink">{toText(rearMm - frontMm, 0)} mm</dd>
-              </div>
-            ) : null}
-            {frontArmMm !== null ? (
-              <div>
-                <dt>Front to CG</dt>
-                <dd
-                  className={
-                    frontArmMm <= 0 ? "text-accent-dark" : "text-ink"
-                  }
-                >
-                  {toText(frontArmMm, 0)} mm
-                </dd>
-              </div>
-            ) : null}
-            {rearArmMm !== null ? (
-              <div>
-                <dt>CG to rear</dt>
-                <dd
-                  className={rearArmMm <= 0 ? "text-accent-dark" : "text-ink"}
-                >
-                  {toText(rearArmMm, 0)} mm
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-
-          {canCentreOnCg || hasManual ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {canCentreOnCg ? (
-                <Button onClick={centreOnCg}>Centre booms on CG</Button>
-              ) : null}
-              {hasManual ? (
-                <Button
-                  onClick={() =>
-                    resetPositions(
-                      editableKeys.filter((key) => !isLocked(draft, key))
-                    )
-                  }
-                >
-                  Reset suggested positions
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </PanelSection>
-      ) : null}
-
+      {dimensions(false)}
+      {pairs.length === 4 && dimensions(true)}
       <HoverBalance parts={parts} cg={cg} massKg={massKg} />
     </>
   );

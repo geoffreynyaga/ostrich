@@ -54,18 +54,20 @@ const tailEnds = ({
  * Front and rear lift motor of each boom, left then right. Without lift motors
  * they are the ends of the booms that carry the tail.
  */
-export function boomPairs(
-  parts: Part[],
-  booms?: TailBooms
-): [Part, Part][] {
+export function boomPairs(parts: Part[], booms?: TailBooms): [Part, Part][] {
   const lifts = parts.filter(liftsInHover);
   if (!lifts.length) return booms ? tailEnds(booms) : [];
-  return [-1, 1].flatMap((side) => {
-    const pair = lifts
-      .filter(({ point }) => Math.sign(point[1]) === side)
-      .sort((a, b) => a.point[0] - b.point[0]);
-    return pair.length === 2 ? [[pair[0], pair[1]] as [Part, Part]] : [];
-  });
+  return [false, true].flatMap((outer) =>
+    [-1, 1].flatMap((side) => {
+      const pair = lifts
+        .filter(
+          ({ point, outerBoom }) =>
+            Boolean(outerBoom) === outer && Math.sign(point[1]) === side
+        )
+        .sort((a, b) => a.point[0] - b.point[0]);
+      return pair.length === 2 ? [[pair[0], pair[1]] as [Part, Part]] : [];
+    })
+  );
 }
 
 export interface BoomTube {
@@ -89,6 +91,7 @@ export const boomTubes = (parts: Part[], booms?: TailBooms): BoomTube[] =>
       parts
         .filter(
           (part) =>
+            !pair[0].outerBoom &&
             part.boomEnd === end &&
             Math.sign(part.point[1]) === Math.sign(from[1])
         )
@@ -102,7 +105,11 @@ export const boomTubes = (parts: Part[], booms?: TailBooms): BoomTube[] =>
       pair[0].kind === "boom" && starts.length
         ? starts[0]
         : Math.min(from[0], ...starts);
-    const reach = Math.max(rear[0], booms?.toX ?? rear[0], ...endAt("rear"));
+    const reach = Math.max(
+      rear[0],
+      pair[0].outerBoom ? rear[0] : (booms?.toX ?? rear[0]),
+      ...endAt("rear")
+    );
     const along = (x: number) =>
       from.map(
         (n, i) => n + ((x - from[0]) / (rear[0] - from[0] || 1)) * (rear[i] - n)
