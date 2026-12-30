@@ -193,4 +193,69 @@ describe("Engineering guides routes", () => {
       within(breakdown).getByText(/external gimbal \/ payload/i)
     ).toBeVisible();
   });
+
+  test("renders interactive tail sizing calculator and switches between single cone and twin-boom presets", async () => {
+    const user = userEvent.setup();
+    renderRoute("/guides/aircraft-tail-sizing");
+
+    expect(
+      screen.getByRole("heading", {
+        name: /interactive tail volume and optimum tail-arm calculator/i,
+      })
+    ).toBeVisible();
+    expect(
+      screen.getByRole("img", { name: /aft wetted area versus tail arm/i })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /twin-boom fixed-wing uav/i })
+    );
+    expect(
+      screen.getByRole("button", { name: "Twin booms" })
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("renders interactive VTOL hover calculator and switches between survey and cargo presets", async () => {
+    const user = userEvent.setup();
+    renderRoute("/guides/vtol-uav-hover-sizing");
+
+    expect(
+      screen.getByRole("heading", {
+        name: /interactive vtol uav hover power and disc-loading calculator/i,
+      })
+    ).toBeVisible();
+    expect(
+      screen.getByRole("img", {
+        name: /electrical hover power versus rotor diameter/i,
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /heavy cargo vtol/i })
+    );
+    expect(screen.getByLabelText(/takeoff mass/i)).toHaveValue("22");
+  });
+
+  test("renders interactive stability calculator and flags aft-CG preset as unstable", async () => {
+    const user = userEvent.setup();
+    renderRoute("/guides/aircraft-static-and-dynamic-stability");
+
+    expect(
+      screen.getByRole("heading", {
+        name: /interactive neutral point, static margin, and longitudinal modes calculator/i,
+      })
+    ).toBeVisible();
+    expect(
+      within(screen.getByLabelText(/flight stability summary/i)).getByText(
+        /statically stable/i
+      )
+    ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: /aft-cg ga/i }));
+    expect(
+      within(screen.getByLabelText(/flight stability summary/i)).getByText(
+        /statically unstable/i
+      )
+    ).toBeVisible();
+  });
 });

@@ -19,6 +19,9 @@
 - [NACA airfoil geometry and polar analysis](https://ostrich.geoffreynyaga.com/guides/naca-airfoil-analysis): NACA 4-digit and 5-digit geometry, thin-airfoil theory integrals, and NeuralFoil viscous 2D polars.
 - [Aircraft and UAV V-n diagram: manoeuvre and gust flight envelope](https://ostrich.geoffreynyaga.com/guides/aircraft-vn-diagram): Interactive manoeuvre and FAR 23 Pratt vertical gust flight envelope calculator with VA, VC, VD, Kg, and governing structural load factor.
 - [Aircraft and UAV component drag build-up (CD,0)](https://ostrich.geoffreynyaga.com/guides/component-drag-buildup): Interactive zero-lift drag calculator using mixed Blasius/Prandtl-Schlichting skin friction, Raymer form factors, interference factors, and VTOL rotor/gimbal drag.
+- [Aircraft and UAV tail sizing: volume coefficients and optimum tail arm](https://ostrich.geoffreynyaga.com/guides/aircraft-tail-sizing): Interactive horizontal, vertical, twin-boom, and V-tail sizing calculator solving the minimum-wetted-area optimum tail arm across Gudmundsson, Raymer, and Sadraey methods.
+- [Fixed-wing VTOL UAV hover power, disc loading, and rotor sizing](https://ostrich.geoffreynyaga.com/guides/vtol-uav-hover-sizing): Interactive actuator-disc momentum-theory hover calculator for disc loading, induced velocity, Figure of Merit power, ISA altitude density, and 4-rotor vs. 8-rotor trade-offs.
+- [Aircraft and UAV static margin, neutral point, and dynamic stability modes](https://ostrich.geoffreynyaga.com/guides/aircraft-static-and-dynamic-stability): Interactive stick-fixed neutral point, static margin, and 4-state longitudinal eigenvalue solver with reference for all five flight modes and 3D VLM verification.
 
 ## Machine-readable documentation for agents
 

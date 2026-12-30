@@ -1,8 +1,14 @@
 import {
   computeDragBuildupGuide,
+  computeStabilityGuide,
+  computeTailSizingGuide,
   computeVnGuideEnvelope,
+  computeVtolHoverGuide,
   DRAG_PRESETS,
+  STABILITY_PRESETS,
+  TAIL_PRESETS,
   VN_PRESETS,
+  VTOL_HOVER_PRESETS,
 } from "./guideCompute";
 
 describe("V-n flight envelope guide compute", () => {
@@ -81,5 +87,78 @@ describe("Component drag build-up guide compute", () => {
     expect(
       computeDragBuildupGuide({ ...DRAG_PRESETS.ga.inputs, wingTc: 0.6 })
     ).toBeNull();
+  });
+});
+
+describe("Tail sizing guide compute", () => {
+  test("solves minimum-wetted-area tail arm and V-tail equivalent for GA preset", () => {
+    const result = computeTailSizingGuide(TAIL_PRESETS.ga.inputs);
+    expect(result).not.toBeNull();
+    expect(result!.optimumArmM).toBeGreaterThan(3);
+    expect(result!.horizontal.area).toBeGreaterThan(1.5);
+    expect(result!.vertical.area).toBeGreaterThan(0.8);
+    expect(result!.veeAreaM2).toBeCloseTo(
+      result!.horizontal.area + result!.vertical.area,
+      6
+    );
+    expect(result!.veeDihedralDeg).toBeGreaterThan(20);
+    expect(result!.veeDihedralDeg).toBeLessThan(50);
+
+    // Optimum arm should sit at or below all curve samples in wetted area.
+    const minCurveWetted = Math.min(...result!.curve.map((p) => p.wettedArea));
+    expect(result!.wettedAreaM2).toBeLessThanOrEqual(minCurveWetted + 1e-3);
+  });
+
+  test("handles twin-boom UAV arrangement cleanly", () => {
+    const result = computeTailSizingGuide(TAIL_PRESETS.uav.inputs);
+    expect(result).not.toBeNull();
+    expect(result!.optimumArmM).toBeGreaterThan(0.5);
+    expect(result!.curve.length).toBeGreaterThan(20);
+  });
+});
+
+describe("VTOL UAV hover sizing guide compute", () => {
+  test("matches actuator-disc momentum power and altitude penalty", () => {
+    const seaLevel = computeVtolHoverGuide(VTOL_HOVER_PRESETS.survey.inputs);
+    const highAlt = computeVtolHoverGuide({
+      ...VTOL_HOVER_PRESETS.survey.inputs,
+      altitudeM: 2500,
+    });
+    expect(seaLevel).not.toBeNull();
+    expect(highAlt).not.toBeNull();
+    expect(highAlt!.densityKgM3).toBeLessThan(seaLevel!.densityKgM3);
+    expect(highAlt!.electricalBusPowerW).toBeGreaterThan(
+      seaLevel!.electricalBusPowerW
+    );
+    expect(seaLevel!.farWakeVelocityMps).toBeCloseTo(
+      2 * seaLevel!.inducedVelocityMps,
+      2
+    );
+    expect(seaLevel!.equivalentEightRotorMm).toBeCloseTo(
+      seaLevel!.equivalentFourRotorMm / Math.SQRT2,
+      4
+    );
+  });
+});
+
+describe("Static and dynamic flight stability guide compute", () => {
+  test("identifies stable GA preset with damped short-period and phugoid modes", () => {
+    const result = computeStabilityGuide(STABILITY_PRESETS.gaStable.inputs);
+    expect(result).not.toBeNull();
+    expect(result!.status).toBe("stable");
+    expect(result!.staticMarginPct).toBeGreaterThan(10);
+    expect(result!.cmAlphaPerRad).toBeLessThan(0);
+    expect(result!.modes.some((m) => m.id === "shortPeriod")).toBe(true);
+    expect(result!.modes.some((m) => m.id === "phugoid")).toBe(true);
+    expect(result!.modes.every((m) => m.stable)).toBe(true);
+  });
+
+  test("identifies aft-CG preset as statically unstable with positive Cm_alpha", () => {
+    const result = computeStabilityGuide(STABILITY_PRESETS.gaAft.inputs);
+    expect(result).not.toBeNull();
+    expect(result!.status).toBe("unstable");
+    expect(result!.staticMarginPct).toBeLessThan(0);
+    expect(result!.cmAlphaPerRad).toBeGreaterThan(0);
+    expect(result!.modes.some((m) => !m.stable)).toBe(true);
   });
 });
