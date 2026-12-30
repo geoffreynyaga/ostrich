@@ -1,0 +1,1145 @@
+[
+ {
+  "url": "https://www.masterairscrew.com/collections/all?filter.p.m.custom.series=EO-Series",
+  "kind": "listing",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "O_collections_all_filter.p.m.custom.series_EO-Series.20250716174723.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00269.warc.gz",
+  "offset": 798081524,
+  "length": 57509
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/all?filter.p.m.custom.series=EO-Series&page=2",
+  "kind": "listing",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "O_collections_all_filter.p.m.custom.series_EO-Series_page_2.20250811145435.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00517.warc.gz",
+  "offset": 775192780,
+  "length": 51662
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/all?filter.p.m.custom.series=GF-Series",
+  "kind": "listing",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "O_collections_all_filter.p.m.custom.series_GF-Series.20251011032358.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00160.warc.gz",
+  "offset": 896172018,
+  "length": 57627
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/all?filter.p.m.custom.series=GF-Series&page=2",
+  "kind": "listing",
+  "capturedAt": "2025-07-07",
+  "cacheFile": "O_collections_all_filter.p.m.custom.series_GF-Series_page_2.20250707225146.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905933621.6/warc/CC-MAIN-20250707214447-20250708004447-00418.warc.gz",
+  "offset": 789552479,
+  "length": 53266
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/all?filter.p.m.custom.series=K-Series",
+  "kind": "listing",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "O_collections_all_filter.p.m.custom.series_K-Series.20250811133124.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00054.warc.gz",
+  "offset": 788033953,
+  "length": 54884
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/all?filter.p.m.custom.series=Wood-Series",
+  "kind": "listing",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "O_collections_all_filter.p.m.custom.series_Wood-Series.20251011035941.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00370.warc.gz",
+  "offset": 847557557,
+  "length": 57917
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/all?filter.p.m.custom.series=Wood-Series&page=2",
+  "kind": "listing",
+  "capturedAt": "2024-05-18",
+  "cacheFile": "O_collections_all_filter.p.m.custom.series_Wood-Series_page_2.20240518063110.html",
+  "warc": "crawl-data/CC-MAIN-2024-22/segments/1715971057327.58/warc/CC-MAIN-20240518054725-20240518084725-00072.warc.gz",
+  "offset": 799329007,
+  "length": 54064
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/electric-only",
+  "kind": "listing",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "O_collections_electric-only.20261205221143.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00185.warc.gz",
+  "offset": 858244391,
+  "length": 70687
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/gf-series",
+  "kind": "listing",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "O_collections_gf-series.20261205210418.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00050.warc.gz",
+  "offset": 904552824,
+  "length": 69953
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/gf-series?page=2",
+  "kind": "listing",
+  "capturedAt": "2025-01-15",
+  "cacheFile": "O_collections_gf-series_page_2.20250115161438.html",
+  "warc": "crawl-data/CC-MAIN-2025-05/segments/1736703362262.56/warc/CC-MAIN-20250115142827-20250115172827-00565.warc.gz",
+  "offset": 909977299,
+  "length": 53877
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/k-series",
+  "kind": "listing",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "O_collections_k-series.20261205221959.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00996.warc.gz",
+  "offset": 848150100,
+  "length": 67548
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/wood-series",
+  "kind": "listing",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "O_collections_wood-series.20261205222209.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00836.warc.gz",
+  "offset": 919598720,
+  "length": 70064
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/wood-series?page=2",
+  "kind": "listing",
+  "capturedAt": "2024-11-04",
+  "cacheFile": "O_collections_wood-series_page_2.20241104112613.html",
+  "warc": "crawl-data/CC-MAIN-2024-46/segments/1730477027821.39/warc/CC-MAIN-20241104100555-20241104130555-00743.warc.gz",
+  "offset": 831733717,
+  "length": 53491
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-10x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_electric-only-10x6-propeller.20251011033809.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00602.warc.gz",
+  "offset": 891165500,
+  "length": 53234
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-10x7-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_electric-only-10x7-propeller.20251011043656.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00891.warc.gz",
+  "offset": 863402769,
+  "length": 53731
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-10x7-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-10x7-propeller-rev-pusher.20250914210905.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00443.warc.gz",
+  "offset": 743145412,
+  "length": 52865
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-10x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-10x8-propeller.20250914210217.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00180.warc.gz",
+  "offset": 733959752,
+  "length": 53200
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-11x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-11x6-propeller.20250914205100.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00595.warc.gz",
+  "offset": 782828372,
+  "length": 53211
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-11x6-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_electric-only-11x6-propeller-rev-pusher.20250811151113.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00331.warc.gz",
+  "offset": 766472223,
+  "length": 52621
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-11x7-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_electric-only-11x7-propeller.20251011043824.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00884.warc.gz",
+  "offset": 915723395,
+  "length": 53411
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-12x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_electric-only-12x6-propeller.20250811140106.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00236.warc.gz",
+  "offset": 774652872,
+  "length": 52994
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-12x7-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_electric-only-12x7-propeller.20250811150641.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00877.warc.gz",
+  "offset": 778926240,
+  "length": 52934
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-12x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_electric-only-12x8-propeller.20251011034904.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00166.warc.gz",
+  "offset": 860551364,
+  "length": 53411
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-13x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-13x6-propeller.20250914205242.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00229.warc.gz",
+  "offset": 778164974,
+  "length": 53175
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-13x8-5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-13x8-5-propeller.20250914205447.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00951.warc.gz",
+  "offset": 733845061,
+  "length": 53195
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-14x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_electric-only-14x6-propeller.20250811140140.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00222.warc.gz",
+  "offset": 774267120,
+  "length": 52942
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-6-5x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-6-5x4-propeller.20250914215507.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00033.warc.gz",
+  "offset": 734830884,
+  "length": 53184
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-6x3-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_electric-only-6x3-propeller.20261205213326.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00872.warc.gz",
+  "offset": 888393975,
+  "length": 65824
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-6x3-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_electric-only-6x3-propeller-rev-pusher.20250811142707.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00214.warc.gz",
+  "offset": 752525764,
+  "length": 52583
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-7x4-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_electric-only-7x4-propeller.20261205220316.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00154.warc.gz",
+  "offset": 826959478,
+  "length": 69163
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-7x4-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_electric-only-7x4-propeller-rev-pusher.20250811150608.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00820.warc.gz",
+  "offset": 761330201,
+  "length": 52600
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-7x5-5-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_electric-only-7x5-5-propeller.20261205211130.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00939.warc.gz",
+  "offset": 888060978,
+  "length": 65924
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-8-5x6-propeller?_pos=20&_fid=eab87d860&_ss=c",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_electric-only-8-5x6-propeller.20250811143832.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00113.warc.gz",
+  "offset": 755306238,
+  "length": 53048
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-8-5x6-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2025-07-07",
+  "cacheFile": "P_electric-only-8-5x6-propeller-rev-pusher.20250707215049.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905933621.6/warc/CC-MAIN-20250707214447-20250708004447-00769.warc.gz",
+  "offset": 838286043,
+  "length": 52466
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-8x4-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_electric-only-8x4-propeller.20261205221800.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00147.warc.gz",
+  "offset": 892493843,
+  "length": 65665
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-8x4-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_electric-only-8x4-propeller-rev-pusher.20251011030929.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00067.warc.gz",
+  "offset": 849588686,
+  "length": 53060
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-8x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_electric-only-8x5-propeller.20251011031516.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00436.warc.gz",
+  "offset": 832731272,
+  "length": 53407
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-9x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_electric-only-9x4-propeller.20251011031612.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00140.warc.gz",
+  "offset": 867075069,
+  "length": 53421
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-9x4-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-9x4-propeller-rev-pusher.20250914203613.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00314.warc.gz",
+  "offset": 739664237,
+  "length": 52853
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-9x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-9x5-propeller.20250914204101.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00429.warc.gz",
+  "offset": 773456802,
+  "length": 53185
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-9x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_electric-only-9x6-propeller.20250914205755.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00718.warc.gz",
+  "offset": 751500013,
+  "length": 53182
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/electric-only-9x6-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_electric-only-9x6-propeller-rev-pusher.20261205214009.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00032.warc.gz",
+  "offset": 905744751,
+  "length": 66427
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-10x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_gf-series-10x4-propeller.20250811133350.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00863.warc.gz",
+  "offset": 774041682,
+  "length": 52681
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-10x5-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-10x5-propeller.20261205210635.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00152.warc.gz",
+  "offset": 876969701,
+  "length": 70709
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-10x6-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-10x6-propeller.20261205211618.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00441.warc.gz",
+  "offset": 893336507,
+  "length": 71040
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-10x6-propeller-rev-pusher",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-10x6-propeller-rev-pusher.20261205222133.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00557.warc.gz",
+  "offset": 851091080,
+  "length": 65427
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-10x7-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-10x7-propeller.20261205212624.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00730.warc.gz",
+  "offset": 880412843,
+  "length": 69761
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-10x8-propeller?_pos=6&_fid=fd0e1fd0a&_ss=c",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_gf-series-10x8-propeller.20250914212423.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00293.warc.gz",
+  "offset": 750069086,
+  "length": 53187
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-10x9-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_gf-series-10x9-propeller.20250716175038.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00660.warc.gz",
+  "offset": 743809743,
+  "length": 52612
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-11x10-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-09",
+  "cacheFile": "P_gf-series-11x10-propeller.20250809024655.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280068.24/warc/CC-MAIN-20250809014329-20250809044329-00063.warc.gz",
+  "offset": 765046994,
+  "length": 52753
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-11x4-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-11x4-propeller.20261205211435.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00856.warc.gz",
+  "offset": 888865939,
+  "length": 66617
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-11x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-09",
+  "cacheFile": "P_gf-series-11x5-propeller.20250809022809.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280068.24/warc/CC-MAIN-20250809014329-20250809044329-00145.warc.gz",
+  "offset": 791001039,
+  "length": 52898
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-11x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_gf-series-11x6-propeller.20250716173631.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00434.warc.gz",
+  "offset": 763694398,
+  "length": 52780
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-11x7-5-propeller?_pos=14&_fid=fd0e1fd0a&_ss=c",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_gf-series-11x7-5-propeller.20250811143411.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00016.warc.gz",
+  "offset": 832401748,
+  "length": 52985
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-11x7-5-propeller-1?_pos=13&_fid=fd0e1fd0a&_ss=c",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_gf-series-11x7-5-propeller-1.20251011031816.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00205.warc.gz",
+  "offset": 881449876,
+  "length": 53325
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-11x7-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-09",
+  "cacheFile": "P_gf-series-11x7-propeller.20250809024847.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280068.24/warc/CC-MAIN-20250809014329-20250809044329-00723.warc.gz",
+  "offset": 775469824,
+  "length": 52916
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-11x9-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_gf-series-11x9-propeller.20251011042643.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00301.warc.gz",
+  "offset": 900326897,
+  "length": 53212
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-5-5x4-5-propeller?_pos=17&_fid=fd0e1fd0a&_ss=c",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_gf-series-5-5x4-5-propeller.20251011044207.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00223.warc.gz",
+  "offset": 850601396,
+  "length": 53347
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/all-products/products/gf-series-5-5x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_gf-series-5-5x4-propeller.20250914215338.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00732.warc.gz",
+  "offset": 761763024,
+  "length": 53072
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-6x3-5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_gf-series-6x3-5-propeller.20250914215309.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00729.warc.gz",
+  "offset": 787496049,
+  "length": 52997
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-6x3-propeller?_pos=18&_fid=fd0e1fd0a&_ss=c",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_gf-series-6x3-propeller.20250914213457.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00542.warc.gz",
+  "offset": 760164312,
+  "length": 53195
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-6x4-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-6x4-propeller.20261205215552.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00810.warc.gz",
+  "offset": 874327562,
+  "length": 66760
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-7x3-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_gf-series-7x3-propeller.20250811140630.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00514.warc.gz",
+  "offset": 773180451,
+  "length": 52850
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-7x4-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-7x4-propeller.20261205221916.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00803.warc.gz",
+  "offset": 877796665,
+  "length": 66359
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-7x5-propeller?_pos=23&_fid=fd0e1fd0a&_ss=c",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_gf-series-7x5-propeller.20250716181805.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00177.warc.gz",
+  "offset": 754512953,
+  "length": 52814
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-7x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-09",
+  "cacheFile": "P_gf-series-7x6-propeller.20250809014807.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280068.24/warc/CC-MAIN-20250809014329-20250809044329-00381.warc.gz",
+  "offset": 768839207,
+  "length": 52858
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-8x3-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_gf-series-8x3-propeller.20250811143651.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00155.warc.gz",
+  "offset": 749882348,
+  "length": 52727
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-8x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_gf-series-8x4-propeller.20250914203649.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00796.warc.gz",
+  "offset": 758149345,
+  "length": 53098
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-8x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_gf-series-8x5-propeller.20250914213830.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00085.warc.gz",
+  "offset": 730022322,
+  "length": 52994
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-8x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_gf-series-8x6-propeller.20251011033737.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00374.warc.gz",
+  "offset": 851723991,
+  "length": 53340
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-8x7-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_gf-series-8x7-propeller.20250811150334.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00663.warc.gz",
+  "offset": 763545954,
+  "length": 52737
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-9-5x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_gf-series-9-5x6-propeller.20251011032541.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00679.warc.gz",
+  "offset": 874533193,
+  "length": 53238
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-9x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-09",
+  "cacheFile": "P_gf-series-9x4-propeller.20250809023835.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280068.24/warc/CC-MAIN-20250809014329-20250809044329-00437.warc.gz",
+  "offset": 785025991,
+  "length": 52839
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-9x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-07",
+  "cacheFile": "P_gf-series-9x5-propeller.20250707220148.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905933621.6/warc/CC-MAIN-20250707214447-20250708004447-00078.warc.gz",
+  "offset": 798943404,
+  "length": 52717
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-9x6-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-9x6-propeller.20261205214857.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00367.warc.gz",
+  "offset": 860334916,
+  "length": 66782
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-9x7-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_gf-series-9x7-propeller.20251011031930.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00656.warc.gz",
+  "offset": 843400279,
+  "length": 53196
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/gf-series-9x8-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_gf-series-9x8-propeller.20261205215455.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00945.warc.gz",
+  "offset": 853656488,
+  "length": 66621
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-12x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_k-series-12x4-propeller.20251011042542.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00921.warc.gz",
+  "offset": 874823792,
+  "length": 52531
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-12x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_k-series-12x5-propeller.20250811135923.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00562.warc.gz",
+  "offset": 766301578,
+  "length": 52485
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-12x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_k-series-12x6-propeller.20250716181613.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00851.warc.gz",
+  "offset": 784342605,
+  "length": 52367
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-12x8-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_k-series-12x8-propeller.20261205222145.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00429.warc.gz",
+  "offset": 892170820,
+  "length": 65895
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-13x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_k-series-13x4-propeller.20250811132430.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00914.warc.gz",
+  "offset": 769011643,
+  "length": 52468
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-13x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-09",
+  "cacheFile": "P_k-series-13x5-propeller.20250809024919.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280068.24/warc/CC-MAIN-20250809014329-20250809044329-00555.warc.gz",
+  "offset": 759034750,
+  "length": 52490
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-13x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_k-series-13x6-propeller.20250811133823.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00844.warc.gz",
+  "offset": 759831682,
+  "length": 51928
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-13x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_k-series-13x8-propeller.20251011032857.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00422.warc.gz",
+  "offset": 900081128,
+  "length": 52987
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-14x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-07",
+  "cacheFile": "P_k-series-14x4-propeller.20250707223401.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905933621.6/warc/CC-MAIN-20250707214447-20250708004447-00907.warc.gz",
+  "offset": 803211306,
+  "length": 52371
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-14x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_k-series-14x6-propeller.20250914205902.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00837.warc.gz",
+  "offset": 745897372,
+  "length": 52756
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-14x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-09",
+  "cacheFile": "P_k-series-14x8-propeller.20250809024044.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280068.24/warc/CC-MAIN-20250809014329-20250809044329-00415.warc.gz",
+  "offset": 791323655,
+  "length": 52501
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-15x10-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_k-series-15x10-propeller.20250914212015.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00651.warc.gz",
+  "offset": 767617752,
+  "length": 52769
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-15x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_k-series-15x4-propeller.20250811142452.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00900.warc.gz",
+  "offset": 763720910,
+  "length": 52499
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-15x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_k-series-15x6-propeller.20251011041412.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00478.warc.gz",
+  "offset": 867223701,
+  "length": 52982
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-15x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_k-series-15x8-propeller.20250811144921.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00408.warc.gz",
+  "offset": 760109928,
+  "length": 52485
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-16x4-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_k-series-16x4-propeller.20261205220818.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00893.warc.gz",
+  "offset": 889035085,
+  "length": 66945
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-16x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_k-series-16x6-propeller.20250811151027.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00471.warc.gz",
+  "offset": 767065396,
+  "length": 52598
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/k-series-16x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_k-series-16x8-propeller.20250716165055.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00401.warc.gz",
+  "offset": 787589518,
+  "length": 52480
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-10x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_wood-beech-10x5-propeller.20251011030635.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00450.warc.gz",
+  "offset": 870699238,
+  "length": 53174
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-10x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-10-11",
+  "cacheFile": "P_wood-beech-10x6-propeller.20251011032508.html",
+  "warc": "crawl-data/CC-MAIN-2025-43/segments/1759648358621.26/warc/CC-MAIN-20251011025302-20251011055302-00739.warc.gz",
+  "offset": 863137321,
+  "length": 52746
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-10x7-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-beech-10x7-propeller.20261205212229.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00028.warc.gz",
+  "offset": 896956963,
+  "length": 70997
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-10x8-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-beech-10x8-propeller.20261205214049.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00669.warc.gz",
+  "offset": 868784257,
+  "length": 71733
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-11x10-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_wood-beech-11x10-propeller.20250914205722.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00005.warc.gz",
+  "offset": 751601474,
+  "length": 53024
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-11x6-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-beech-11x6-propeller.20261205220043.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00732.warc.gz",
+  "offset": 875150569,
+  "length": 70978
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-11x7-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_wood-beech-11x7-propeller.20250914215204.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00021.warc.gz",
+  "offset": 763943434,
+  "length": 52981
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-11x8-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-beech-11x8-propeller.20261205205715.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00310.warc.gz",
+  "offset": 871336683,
+  "length": 70971
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-12x6-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-beech-12x6-propeller.20261205211655.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00725.warc.gz",
+  "offset": 855091344,
+  "length": 70985
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-12x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_wood-beech-12x8-propeller.20250811143338.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00303.warc.gz",
+  "offset": 790391402,
+  "length": 52716
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-13x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_wood-beech-13x6-propeller.20250914214707.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00718.warc.gz",
+  "offset": 751554172,
+  "length": 52992
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-13x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_wood-beech-13x8-propeller.20250811134023.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00296.warc.gz",
+  "offset": 754280005,
+  "length": 52732
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-14x10-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_wood-beech-14x10-propeller.20250716165232.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00778.warc.gz",
+  "offset": 764667063,
+  "length": 52599
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-14x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_wood-beech-14x6-propeller.20250811140718.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00711.warc.gz",
+  "offset": 756711891,
+  "length": 52887
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-14x8-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-beech-14x8-propeller.20261205215923.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00289.warc.gz",
+  "offset": 885912417,
+  "length": 70990
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-16x10-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-beech-16x10-propeller.20261205210330.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00528.warc.gz",
+  "offset": 888638372,
+  "length": 70987
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-16x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_wood-beech-16x6-propeller.20250716174119.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00345.warc.gz",
+  "offset": 781505072,
+  "length": 52598
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-16x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-07",
+  "cacheFile": "P_wood-beech-16x8-propeller.20250707233425.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905933621.6/warc/CC-MAIN-20250707214447-20250708004447-00275.warc.gz",
+  "offset": 762130202,
+  "length": 52570
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-9x4-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_wood-beech-9x4-propeller.20250811150053.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00731.warc.gz",
+  "offset": 771313413,
+  "length": 52415
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-9x5-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_wood-beech-9x5-propeller.20250716182352.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00020.warc.gz",
+  "offset": 767492754,
+  "length": 52595
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-beech-9x6-propeller?_pos=21&_fid=7b8e89c49&_ss=c",
+  "kind": "product",
+  "capturedAt": "2024-09-18",
+  "cacheFile": "P_wood-beech-9x6-propeller.20240918203959.html",
+  "warc": "crawl-data/CC-MAIN-2024-38/segments/1725700651941.8/warc/CC-MAIN-20240918201359-20240918231359-00448.warc.gz",
+  "offset": 819110660,
+  "length": 56121
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-18x10-propeller",
+  "kind": "product",
+  "capturedAt": "2026-03-16",
+  "cacheFile": "P_wood-maple-18x10-propeller.20260316111043.html",
+  "warc": "crawl-data/CC-MAIN-2026-12/segments/1772687554898.95/warc/CC-MAIN-20260316105646-20260316135646-00204.warc.gz",
+  "offset": 625242372,
+  "length": 52858
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-18x6-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_wood-maple-18x6-propeller.20250914205620.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00613.warc.gz",
+  "offset": 745832126,
+  "length": 52538
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-18x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-07-16",
+  "cacheFile": "P_wood-maple-18x8-propeller.20250716175940.html",
+  "warc": "crawl-data/CC-MAIN-2025-30/segments/1751905934375.13/warc/CC-MAIN-20250716163604-20250716193604-00191.warc.gz",
+  "offset": 765045140,
+  "length": 52118
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-20x10-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-maple-20x10-propeller.20261205220520.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00717.warc.gz",
+  "offset": 879723603,
+  "length": 71014
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-20x6-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-maple-20x6-propeller.20261205210243.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00396.warc.gz",
+  "offset": 889402056,
+  "length": 71735
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-20x8-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-maple-20x8-propeller.20261205213352.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00974.warc.gz",
+  "offset": 922598039,
+  "length": 70991
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-22x10-propeller",
+  "kind": "product",
+  "capturedAt": "2026-12-05",
+  "cacheFile": "P_wood-maple-22x10-propeller.20261205221438.html",
+  "warc": "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00467.warc.gz",
+  "offset": 837288879,
+  "length": 71028
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-22x8-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_wood-maple-22x8-propeller.20250811142526.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00960.warc.gz",
+  "offset": 758712527,
+  "length": 52272
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-24x10-propeller",
+  "kind": "product",
+  "capturedAt": "2025-09-14",
+  "cacheFile": "P_wood-maple-24x10-propeller.20250914215920.html",
+  "warc": "crawl-data/CC-MAIN-2025-38/segments/1757047533953.45/warc/CC-MAIN-20250914200658-20250914230658-00865.warc.gz",
+  "offset": 762651115,
+  "length": 52553
+ },
+ {
+  "url": "https://www.masterairscrew.com/products/wood-maple-24x12-propeller",
+  "kind": "product",
+  "capturedAt": "2025-08-11",
+  "cacheFile": "P_wood-maple-24x12-propeller.20250811151239.html",
+  "warc": "crawl-data/CC-MAIN-2025-33/segments/1754151280336.32/warc/CC-MAIN-20250811131148-20250811161148-00795.warc.gz",
+  "offset": 750274999,
+  "length": 52263
+ },
+ {
+  "url": "https://www.masterairscrew.com/collections/wood-series/glow-engines",
+  "kind": "tag",
+  "capturedAt": "2019-01-17",
+  "cacheFile": "O_collections_wood-series_glow-engines.20190117104946.html",
+  "warc": "crawl-data/CC-MAIN-2019-04/segments/1547583658928.22/warc/CC-MAIN-20190117102635-20190117124635-00268.warc.gz",
+  "offset": 843969649,
+  "length": 25204
+ }
+]
