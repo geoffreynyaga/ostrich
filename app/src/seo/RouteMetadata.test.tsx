@@ -41,6 +41,37 @@ describe("resolveRouteMetadata", () => {
       canonical: "https://ostrich.aero/gallery",
       robots: "index, follow",
     });
+
+    expect(resolveRouteMetadata("/calculators", origin)).toMatchObject({
+      title:
+        "Aircraft Engineering Calculators — Wing Loading, Stall Speed & MTOW — Ostrich",
+      canonical: "https://ostrich.aero/calculators",
+      robots: "index, follow",
+    });
+
+    expect(
+      resolveRouteMetadata("/calculators/wing-loading", origin)
+    ).toMatchObject({
+      title:
+        "Aircraft Wing Loading Calculator (W/S) — Metric & Imperial — Ostrich",
+      canonical: "https://ostrich.aero/calculators/wing-loading",
+      robots: "index, follow",
+    });
+
+    expect(
+      resolveRouteMetadata("/calculators/stall-speed", origin)
+    ).toMatchObject({
+      title: "Aircraft Stall Speed Calculator (ISA Altitude & CLmax) — Ostrich",
+      canonical: "https://ostrich.aero/calculators/stall-speed",
+      robots: "index, follow",
+    });
+
+    expect(resolveRouteMetadata("/calculators/mtow", origin)).toMatchObject({
+      title:
+        "Aircraft MTOW Calculator — Iterative Takeoff Weight Sizing — Ostrich",
+      canonical: "https://ostrich.aero/calculators/mtow",
+      robots: "index, follow",
+    });
   });
 
   test("sets sheet and drone step titles and marks browser-local IDs noindex", () => {

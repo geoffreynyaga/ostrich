@@ -310,6 +310,9 @@ export default function Landing() {
             <Link to="/gallery" className={footerLink}>
               Gallery
             </Link>
+            <Link to="/calculators" className={footerLink}>
+              Calculators
+            </Link>
             <a href="/agents/drone-study.md" className={footerLink}>
               Agent guide
             </a>

@@ -32,6 +32,10 @@ import { getStudyStore, type StudyList } from "../drones/storage/studyStore";
 import { Notice } from "../drones/ui/controls";
 import { ImportStudy } from "../drones/ui/ImportStudy";
 import AircraftSketch from "./AircraftSketch";
+import CalculatorsIndex from "./calculators/CalculatorsIndex";
+import MtowCalculator from "./calculators/MtowCalculator";
+import StallSpeedCalculator from "./calculators/StallSpeedCalculator";
+import WingLoadingCalculator from "./calculators/WingLoadingCalculator";
 import CreateProject from "./CreateProject";
 import Gallery from "./gallery/Gallery";
 import GalleryDesignDetail from "./gallery/GalleryDesignDetail";
@@ -504,6 +508,16 @@ function LandingPage() {
         <Route path="/projects" element={<ProjectsIndex always />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/gallery/:id" element={<GalleryDesignDetail />} />
+        <Route path="/calculators" element={<CalculatorsIndex />} />
+        <Route
+          path="/calculators/wing-loading"
+          element={<WingLoadingCalculator />}
+        />
+        <Route
+          path="/calculators/stall-speed"
+          element={<StallSpeedCalculator />}
+        />
+        <Route path="/calculators/mtow" element={<MtowCalculator />} />
         <Route path="/templates" element={<Navigate to="/gallery" replace />} />
         <Route
           path="/drones/*"
