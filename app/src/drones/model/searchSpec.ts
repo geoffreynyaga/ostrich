@@ -7,8 +7,6 @@ import {
 } from "./searchFields";
 import type { Draft } from "./study";
 
-export { heldFor } from "./hardwareTrial";
-
 export const BUDGET = 600;
 
 export interface SearchSpec {

@@ -1,5 +1,5 @@
 import { setupId } from "./equipment";
-import { writeChoices } from "./fields";
+import { clearChoice, writeChoices } from "./fields";
 import type { Draft } from "./study";
 
 /**
@@ -12,8 +12,9 @@ export function heldFor(
   choices: Record<string, string>
 ): Draft {
   const next = writeChoices(draft, choices);
-  return "hardwareId" in choices &&
-    draft.choices.equipmentSetup === setupId(draft)
+  if (!("hardwareId" in choices)) return next;
+  // A trial can revisit the exact kit named by a stale confirmation.
+  return draft.choices.equipmentSetup === setupId(draft)
     ? writeChoices(next, { equipmentSetup: setupId(next) })
-    : next;
+    : clearChoice(next, "equipmentSetup");
 }

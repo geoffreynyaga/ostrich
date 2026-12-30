@@ -9,9 +9,9 @@ import type { Draft } from "../model/study";
 import { testStudy } from "./renderDrones";
 
 const OTHER = "at5220-6s-380-18-30000-1s2p";
-const STALE = "1-cargo-another-kit";
 
 const confirmed = testStudy(survey).draft;
+const STALE = setupId(writeChoices(confirmed, { hardwareId: OTHER }));
 const stale = writeChoices(confirmed, { equipmentSetup: STALE });
 const { equipmentSetup: _, ...unplaced } = confirmed.choices;
 const absent: Draft = { ...confirmed, choices: unplaced };
@@ -63,7 +63,7 @@ test("a trial keeps confirmed positions and applies every entry", () => {
 
 test("a trial does not confirm stale or absent positions", () => {
   const fromStale = heldFor(stale, { hardwareId: OTHER, span: "3.1" });
-  expect(fromStale.choices.equipmentSetup).toBe(STALE);
+  expect(stale.choices.equipmentSetup).toBe(setupId(fromStale));
   expect(isConfirmed(fromStale)).toBe(false);
 
   const fromAbsent = heldFor(absent, { hardwareId: OTHER, span: "3.1" });

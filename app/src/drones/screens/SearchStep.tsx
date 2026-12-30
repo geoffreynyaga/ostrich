@@ -34,7 +34,8 @@ import {
   variablesOf,
   varies,
 } from "../model/searchFields";
-import { BUDGET, heldFor, sameStart, searchKey } from "../model/searchSpec";
+import { heldFor } from "../model/hardwareTrial";
+import { BUDGET, sameStart, searchKey } from "../model/searchSpec";
 import type { Draft } from "../model/study";
 import { useStudy } from "../state/StudyProvider";
 import { FRICTION } from "../model/sizingFields";
