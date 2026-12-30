@@ -83,6 +83,7 @@ import { EntryRow } from "../ui/EntryRow";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LandingGear } from "../ui/LandingGear";
 import { LiftPicker } from "../ui/LiftPicker";
+import { PropellerProducts } from "../ui/PropellerProducts";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
 import { PartPosition } from "../ui/PartPosition";
 import { MotorCards } from "../ui/MotorCards";
@@ -613,6 +614,7 @@ export function EquipmentStep() {
                 />
               </>
             )}
+            <PropellerProducts draft={draft} />
           </div>
         </PanelSection>
         {petrol

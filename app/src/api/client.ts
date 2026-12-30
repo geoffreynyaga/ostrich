@@ -9,6 +9,7 @@
  * Results stay leaf-local in TanStack Query. Nothing here writes to jotai.
  */
 
+import type { PropellerProduct } from "../data/propellerCatalog";
 import type { SectionAnalysis, SectionPoint } from "./neuralfoil";
 import type {
   AerodynamicsLabRequest,
@@ -71,6 +72,8 @@ export interface CalculationClient {
   optimizeAviationDesign(
     request: AviationOptimizerRequest
   ): Promise<AviationOptimizerResult>;
+  /** Propellers on sale, with the maker's published specifications. */
+  propellers(): Promise<PropellerProduct[]>;
   /** The engine reference table. Static, so it is cached rather than recomputed. */
   srefEngines(): Promise<SrefEngineSpec[]>;
   /** Acquisition and operating cost build-up. */

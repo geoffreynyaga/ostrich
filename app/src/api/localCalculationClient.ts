@@ -4,6 +4,7 @@
  * Tauri desktop shell compute locally.
  */
 
+import { propellerCatalog } from "../data/propellerCatalog";
 import { sectionAnalysisSchema } from "./neuralfoil";
 import { aerodynamicsLabRequestSchema } from "./aerodynamicsLab";
 import { analyzeAerodynamicsLab } from "../compute/aerodynamicsLab";
@@ -43,6 +44,7 @@ export const localCalculationClient: CalculationClient = {
     );
     return optimizeAviationDesign(request);
   },
+  propellers: propellerCatalog,
   srefEngines: async () => [...ENGINE_CATALOG],
   costAnalysis: async (request) => calculateCosts(request),
   mtowSizing: async (request) => calculateMtowSizing(request),
