@@ -39,6 +39,8 @@ import WingLoadingCalculator from "./calculators/WingLoadingCalculator";
 import CreateProject from "./CreateProject";
 import Gallery from "./gallery/Gallery";
 import GalleryDesignDetail from "./gallery/GalleryDesignDetail";
+import GuideDetail from "./guides/GuideDetail";
+import GuidesIndex from "./guides/GuidesIndex";
 import { DroneOutline, type DroneShape } from "./landing/DroneOutline";
 import Landing from "./landing/Landing";
 import NotFound from "./NotFound";
@@ -518,6 +520,8 @@ function LandingPage() {
           element={<StallSpeedCalculator />}
         />
         <Route path="/calculators/mtow" element={<MtowCalculator />} />
+        <Route path="/guides" element={<GuidesIndex />} />
+        <Route path="/guides/:slug" element={<GuideDetail />} />
         <Route path="/templates" element={<Navigate to="/gallery" replace />} />
         <Route
           path="/drones/*"

@@ -40,6 +40,9 @@ export default function GlobalBar() {
           <NavLink to="/calculators" className={link}>
             Calculators
           </NavLink>
+          <NavLink to="/guides" className={link}>
+            Guides
+          </NavLink>
           <a
             href="/agents/drone-study.md"
             title="How an agent writes a drone study file"
