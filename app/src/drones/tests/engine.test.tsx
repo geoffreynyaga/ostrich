@@ -14,7 +14,7 @@ import { BATTERIES, HARDWARE, selectedHardware } from "../model/hardware";
 import { LIFT_ID, LIFT_SYSTEMS } from "../model/liftSystem";
 import { changeEngineMount } from "../model/powerSystem";
 import { briefOf, reviewProposal } from "../model/proposals";
-import { airframeHits } from "../model/propellerClearance";
+import { airframeHits, discsOf } from "../model/propellerClearance";
 import { startsOf } from "../model/starts";
 import { setStudyStore } from "../storage/studyStore";
 import { HardwarePicker } from "../ui/HardwarePicker";
@@ -419,6 +419,25 @@ test.each(["ellipse", "sections"])("a petrol pusher opens the aft end of a %s bo
   expect(bounds.max.y).toBeCloseTo(0.15 / 2);
   expect(bounds.min.y).toBeCloseTo(-0.15 / 2);
   expect(Math.max(bounds.max.z, -bounds.min.z)).toBeLessThanOrEqual(0.18 / 2);
+  expect(engine.singleCylinder).toBe(true);
   const electric = writeChoices(draft, { propulsionType: "battery", motorCount: "1", tail: "u" });
   expect(geometryOf(electric).body?.firewall).toBeUndefined();
 });
+
+test.each(["tractor", "pusher"])(
+  "DLE55RA %s uses sourced specs and 23 inch clearance disc",
+  (engineMount) => {
+    const draft = draftOf({ layout: "conventional", engineMount });
+    const part = equipment(draft, geometryOf(draft), null).find(
+      (p) => p.id === "engine"
+    )!;
+    const spec = ENGINES.find((e) => e.id === "dle55ra")!;
+    expect(spec.singleCylinder).toBe(true);
+    expect(spec.boxMm).toEqual([171, 109, 170]);
+    expect(spec.kg).toBeCloseTo(1.62);
+    expect(spec.propDiameterMm).toBeCloseTo(584.2, 6);
+    const measured = { ...part, sizeMm: spec.boxMm };
+    const disc = discsOf(measured)[0];
+    expect(disc.radius * 2).toBeCloseTo(0.5842, 6);
+  }
+);

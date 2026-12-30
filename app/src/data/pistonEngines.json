@@ -1,0 +1,202 @@
+[
+  {
+    "id": "dle20ra",
+    "name": "DLE20RA",
+    "layout": "single cylinder, upright in drawing",
+    "overallWidthMm": null,
+    "overallHeightMm": null,
+    "overallLengthMm": null,
+    "drawingLengthMm": 138,
+    "shaftAxisToTopMm": 93,
+    "mountingHoles": {
+      "type": "beam",
+      "acrossMm": 60
+    },
+    "massG": {
+      "engine": 660,
+      "exhaust": 80,
+      "ignition": 140,
+      "total": 880
+    },
+    "sources": {
+      "productPage": "https://dlengine.com/en/rcengine/dle20ra",
+      "drawings": [
+        "https://dlengine.com/images/rcengine/DLE20RA/DLE20RAcc3.jpg",
+        "https://dlengine.com/images/rcengine/DLE20RA/DLE20RAcc4.jpg"
+      ]
+    }
+  },
+  {
+    "id": "dle30",
+    "name": "DLE30",
+    "layout": "single cylinder, upright in drawing",
+    "overallWidthMm": null,
+    "overallHeightMm": null,
+    "overallLengthMm": null,
+    "drawingLengthMm": 160,
+    "shaftAxisToTopMm": 110,
+    "mountingHoles": {
+      "type": "standoff",
+      "upperSpacingMm": null,
+      "lowerSpacingMm": 70,
+      "verticalSpacingMm": 54
+    },
+    "massG": {
+      "engine": 920,
+      "exhaust": 60,
+      "ignition": 130,
+      "total": 1110
+    },
+    "sources": {
+      "productPage": "https://dlengine.com/en/rcengine/dle30",
+      "drawings": [
+        "https://dlengine.com/images/rcengine/DLE30/DLE30cc3.jpg",
+        "https://dlengine.com/images/rcengine/DLE30/DLE30cc4.jpg"
+      ]
+    }
+  },
+  {
+    "id": "dle35ra",
+    "name": "DLE35RA",
+    "layout": "single cylinder, upright in drawing",
+    "overallWidthMm": null,
+    "overallHeightMm": null,
+    "overallLengthMm": null,
+    "drawingLengthMm": 162,
+    "shaftAxisToTopMm": 110,
+    "mountingHoles": {
+      "type": "standoff",
+      "upperSpacingMm": 80,
+      "lowerSpacingMm": null,
+      "verticalSpacingMm": 54
+    },
+    "massG": {
+      "engine": 930,
+      "exhaust": 120,
+      "ignition": 140,
+      "total": 1190
+    },
+    "sources": {
+      "productPage": "https://dlengine.com/en/rcengine/dle35ra",
+      "drawings": [
+        "https://dlengine.com/images/rcengine/DLE35RA/DLE35RAcc3.jpg",
+        "https://dlengine.com/images/rcengine/DLE35RA/DLE35RAcc4.jpg"
+      ]
+    }
+  },
+  {
+    "id": "dle55ra",
+    "name": "DLE55RA",
+    "layout": "single cylinder, upright in drawing",
+    "overallWidthMm": null,
+    "overallHeightMm": null,
+    "overallLengthMm": null,
+    "drawingLengthMm": 171,
+    "shaftAxisToTopMm": 125,
+    "mountingHoles": {
+      "type": "standoff",
+      "upperSpacingMm": 90,
+      "lowerSpacingMm": 70,
+      "verticalSpacingMm": 66
+    },
+    "massG": {
+      "engine": 1330,
+      "exhaust": 150,
+      "ignition": 140,
+      "total": 1620
+    },
+    "sources": {
+      "productPage": "https://dlengine.com/en/rcengine/dle55ra",
+      "drawings": [
+        "https://dlengine.com/images/rcengine/DLE55RA/DLE55RAcc3.jpg",
+        "https://dlengine.com/images/rcengine/DLE55RA/DLE55RAcc4.jpg"
+      ]
+    }
+  },
+  {
+    "id": "dle61",
+    "name": "DLE61",
+    "layout": "single cylinder, upright in drawing",
+    "overallWidthMm": null,
+    "overallHeightMm": null,
+    "overallLengthMm": null,
+    "drawingLengthMm": 172,
+    "shaftAxisToTopMm": 126,
+    "mountingHoles": {
+      "type": "standoff",
+      "upperSpacingMm": 90,
+      "lowerSpacingMm": 72,
+      "verticalSpacingMm": 67
+    },
+    "massG": {
+      "engine": 1370,
+      "exhaust": 150,
+      "ignition": 140,
+      "total": 1660
+    },
+    "sources": {
+      "productPage": "https://dlengine.com/en/rcengine/dle61",
+      "drawings": [
+        "https://dlengine.com/images/rcengine/DLE61/DLE61cc3.jpg",
+        "https://dlengine.com/images/rcengine/DLE61/DLE61cc4.jpg"
+      ]
+    }
+  },
+  {
+    "id": "dle65",
+    "name": "DLE65",
+    "layout": "single cylinder, upright in drawing",
+    "overallWidthMm": null,
+    "overallHeightMm": null,
+    "overallLengthMm": null,
+    "drawingLengthMm": 174,
+    "shaftAxisToTopMm": 126,
+    "mountingHoles": {
+      "type": "standoff",
+      "upperSpacingMm": 90,
+      "lowerSpacingMm": 80,
+      "verticalSpacingMm": 67
+    },
+    "massG": {
+      "engine": 1450,
+      "exhaust": 170,
+      "ignition": 130,
+      "total": 1750
+    },
+    "sources": {
+      "productPage": "https://dlengine.com/en/rcengine/dle65",
+      "drawings": [
+        "https://dlengine.com/images/rcengine/DLE65/DLE65cc1.jpg"
+      ]
+    }
+  },
+  {
+    "id": "dle85",
+    "name": "DLE85",
+    "layout": "single cylinder, upright in drawing",
+    "overallWidthMm": null,
+    "overallHeightMm": null,
+    "overallLengthMm": null,
+    "drawingLengthMm": 200,
+    "shaftAxisToTopMm": 140,
+    "mountingHoles": {
+      "type": "mountingPlate",
+      "upperSpacingMm": 100,
+      "lowerSpacingMm": 100,
+      "verticalSpacingMm": 75
+    },
+    "massG": {
+      "engine": 1940,
+      "exhaust": 250,
+      "ignition": 140,
+      "total": 2330
+    },
+    "sources": {
+      "productPage": "https://dlengine.com/en/rcengine/dle85",
+      "drawings": [
+        "https://dlengine.com/images/rcengine/DLE85/DLE85cc3.jpg",
+        "https://dlengine.com/images/rcengine/DLE85/DLE85cc4.jpg"
+      ]
+    }
+  }
+]
