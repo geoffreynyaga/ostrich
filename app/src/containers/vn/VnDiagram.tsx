@@ -1,3 +1,4 @@
+import { useAtomValue } from "jotai";
 import { useMemo } from "react";
 
 import { SheetChart } from "../../components/chart/SheetChart";
@@ -8,11 +9,15 @@ import { Figure, Notes, Panel } from "../../components/sheet/Panel";
 import { CarriedList } from "../../components/sheet/SheetEntry";
 import { SheetFrame } from "../../components/sheet/SheetFrame";
 import { ValueRow } from "../../components/sheet/ValueRow";
+import { resolvedPlanformAtom } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import {
+  DEFAULT_GUST_INPUTS,
   deriveVn,
+  deriveVnGusts,
   envelopeSpeeds,
   vnEnvelope,
+  type VnGustInputs,
   VnInputs,
   vnWarnings,
 } from "./vnCompute";
@@ -104,14 +109,56 @@ const FIELDS: EntrySpec[] = [
   },
 ];
 
+interface GustEntrySpec extends HintSpec {
+  field: keyof Pick<
+    VnGustInputs,
+    "cruiseGustFps" | "diveGustFps" | "meanChordM" | "aspectRatio"
+  >;
+  unit?: string;
+}
+
+const GUST_FIELDS: GustEntrySpec[] = [
+  {
+    field: "cruiseGustFps",
+    label: "Cruise gust speed",
+    unit: "ft/s",
+    body: "Derived sharp-edged vertical gust velocity at design cruise speed VC.",
+    typical: "50 ft/s up to 20,000 ft under FAR 23.333(c)(1).",
+    cite: "FAR 23.333(c), 23.341",
+  },
+  {
+    field: "diveGustFps",
+    label: "Dive gust speed",
+    unit: "ft/s",
+    body: "Derived sharp-edged vertical gust velocity at design dive speed VD.",
+    typical: "25 ft/s up to 20,000 ft under FAR 23.333(c)(1).",
+    cite: "FAR 23.333(c), 23.341",
+  },
+  {
+    field: "meanChordM",
+    label: "Mean aerodynamic chord",
+    unit: "m",
+    body: "Wing mean chord used in the Pratt aircraft mass ratio μg. Carried automatically when the Wing & Airfoil planform is resolved.",
+    cite: "FAR 23.341(b)",
+  },
+  {
+    field: "aspectRatio",
+    label: "Wing aspect ratio",
+    body: "Used to estimate the 3D wing lift-curve slope for gust response when no aerodynamic sheet slope is carried.",
+    cite: "Raymer 6th ed., §14.3",
+  },
+];
+
 interface ViewState {
   inputs: VnInputs;
-  openSections: { entries: boolean; carried: boolean };
+  gustInputs?: VnGustInputs;
+  openSections: { entries: boolean; gusts?: boolean; carried: boolean };
 }
 
 const DEFAULT_VIEW: ViewState = {
   inputs: WORKBOOK_INPUTS,
-  openSections: { entries: true, carried: false },
+  gustInputs: DEFAULT_GUST_INPUTS,
+  openSections: { entries: true, gusts: true, carried: false },
 };
 
 export default function VnDiagram() {
@@ -120,15 +167,45 @@ export default function VnDiagram() {
     DEFAULT_VIEW
   );
   const { inputs, openSections } = view;
+  const planform = useAtomValue(resolvedPlanformAtom);
+
+  const gustInputs = useMemo<VnGustInputs>(() => {
+    const saved = view.gustInputs ?? DEFAULT_GUST_INPUTS;
+    return planform
+      ? {
+          ...saved,
+          meanChordM: planform.mean,
+          aspectRatio: planform.aspect,
+        }
+      : saved;
+  }, [planform, view.gustInputs]);
 
   const derived = useMemo(() => deriveVn(inputs), [inputs]);
+  const gusts = useMemo(
+    () => deriveVnGusts(inputs, derived, gustInputs),
+    [inputs, derived, gustInputs]
+  );
   const points = useMemo(() => vnEnvelope(inputs, derived), [inputs, derived]);
-  const warnings = useMemo(() => vnWarnings(inputs, derived), [inputs, derived]);
+  const warnings = useMemo(
+    () => vnWarnings(inputs, derived, gusts),
+    [inputs, derived, gusts]
+  );
 
   const setField = (field: keyof VnInputs, next: number) =>
     setView((current) => ({
       ...current,
       inputs: { ...current.inputs, [field]: next },
+    }));
+  const setGustField = (
+    field: GustEntrySpec["field"],
+    next: number
+  ) =>
+    setView((current) => ({
+      ...current,
+      gustInputs: {
+        ...(current.gustInputs ?? DEFAULT_GUST_INPUTS),
+        [field]: next,
+      },
     }));
   const toggle = (key: keyof ViewState["openSections"], open: boolean) =>
     setView((current) => ({
@@ -137,10 +214,16 @@ export default function VnDiagram() {
     }));
 
   const speeds = envelopeSpeeds(inputs, derived);
+  const yMax = Math.max(inputs.limitLoadFactor, gusts.nGustVcPos, gusts.nGustVdPos);
+  const yMin = Math.min(
+    derived.maxNegativeLoadFactor,
+    gusts.nGustVcNeg,
+    gusts.nGustVdNeg
+  );
   const mark = (at: number, name: string) => ({
     name,
     x: [at, at],
-    y: [derived.maxNegativeLoadFactor, inputs.limitLoadFactor],
+    y: [yMin, yMax],
     marker: true,
   });
 
@@ -157,10 +240,13 @@ export default function VnDiagram() {
 
   const loadFactors: Row[] = [
     { label: "Least allowed", value: nf(derived.minimumLimitLoadFactor, 3), hint: { cell: "C2", formula: "2.1 + 24000/(W + 10000)", body: "The least limit load factor the rule allows at this weight.", cite: "FAR 23.337" } },
-    { label: "Limit", value: nf(inputs.limitLoadFactor, 2), hint: { cell: "C3", body: "The chosen limit load factor. Must clear the floor above." } },
-    { label: "Ultimate", value: nf(derived.ultimateLoadFactor, 2), hint: { cell: "C4", formula: "1.5 × limit", body: "Component weights and the wing spar caps are sized for this." } },
+    { label: "Maneuver limit", value: nf(inputs.limitLoadFactor, 2), hint: { cell: "C3", body: "The chosen maneuver limit load factor. Must clear the floor above." } },
+    { label: "Cruise gust (+ / −)", value: `+${nf(gusts.nGustVcPos, 2)} / ${nf(gusts.nGustVcNeg, 2)}`, hint: { formula: "1 ± Kg · Ude · VC · CLα · ρ₀ / (2 W/S)", body: `Pratt gust load factor at cruise speed (Kg = ${nf(gusts.gustAlleviationKg, 3)}, μg = ${nf(gusts.massRatioMu, 1)}).`, cite: "FAR 23.341" } },
+    { label: "Dive gust (+ / −)", value: `+${nf(gusts.nGustVdPos, 2)} / ${nf(gusts.nGustVdNeg, 2)}`, hint: { formula: "1 ± Kg · Ude · VD · CLα · ρ₀ / (2 W/S)", body: "Pratt gust load factor at design dive speed.", cite: "FAR 23.341" } },
+    { label: "Governing limit", value: nf(gusts.governingPositiveLimit, 2), hint: { formula: "max(n_maneuver, n_gust)", body: gusts.gustGovernsPositive ? "Gust loads exceed the maneuver limit and govern the wing structure." : "Maneuver limit exceeds both cruise and dive gusts." } },
+    { label: "Ultimate", value: nf(gusts.governingUltimateLoadFactor, 2), hint: { cell: "C4", formula: "1.5 × governing limit", body: "Component weights and the wing spar caps are sized for this." } },
     { label: "Landing", value: nf(derived.landingLoadFactor, 2), hint: { cell: "C5", formula: "1.5 × gear", body: "Sizes the main and nose gear weights." } },
-    { label: "Most negative", value: nf(derived.maxNegativeLoadFactor, 2), hint: { cell: "C7", formula: "−0.4 × limit", body: "The floor of the envelope." } },
+    { label: "Most negative", value: nf(gusts.governingNegativeLimit, 2), hint: { cell: "C7", formula: "min(−0.4 × limit, n_gust_neg)", body: "The floor of the combined maneuver and gust envelope." } },
   ];
 
   const below = inputs.limitLoadFactor < derived.minimumLimitLoadFactor;
@@ -169,23 +255,25 @@ export default function VnDiagram() {
       title={
         below
           ? `The limit load factor is below the ${nf(derived.minimumLimitLoadFactor)} required`
-          : `The structure must carry ${nf(derived.ultimateLoadFactor)} g`
+          : gusts.gustGovernsPositive
+            ? `Gust loads govern — structure must carry ${nf(gusts.governingUltimateLoadFactor)} g`
+            : `The structure must carry ${nf(derived.ultimateLoadFactor)} g`
       }
-      note={`That is 1.5 times the limit load factor of ${nf(
-        inputs.limitLoadFactor
-      )}. Full control deflection is safe up to ${nf(
-        derived.cornerSpeedKcas,
-        0
-      )} kt.`}
+      note={
+        gusts.gustGovernsPositive
+          ? `Cruise or dive gusts reach ${nf(gusts.governingPositiveLimit)} g (above the ${nf(inputs.limitLoadFactor)} g maneuver limit), giving an ultimate load factor of ${nf(gusts.governingUltimateLoadFactor)} g.`
+          : `That is 1.5 times the limit load factor of ${nf(inputs.limitLoadFactor)}. Cruise gusts reach +${nf(gusts.nGustVcPos)} / ${nf(gusts.nGustVcNeg)} g, inside the maneuver envelope.`
+      }
       results={[
         {
           label: "Ultimate load factor",
-          value: nf(derived.ultimateLoadFactor),
-          over: below,
+          value: nf(gusts.governingUltimateLoadFactor),
+          over: below || gusts.gustGovernsPositive,
         },
         {
-          label: "Landing load factor",
-          value: nf(derived.landingLoadFactor),
+          label: "Cruise gust (+g)",
+          value: nf(gusts.nGustVcPos),
+          over: gusts.gustGovernsPositive,
         },
         {
           label: "Maneuvering speed",
@@ -206,6 +294,21 @@ export default function VnDiagram() {
                 spec={spec}
                 value={inputs[spec.field]}
                 onChange={(next) => setField(spec.field, next)}
+              />
+            ))}
+          </InputSection>
+          <InputSection
+            title="Gust envelope"
+            open={openSections.gusts ?? true}
+            onToggle={(open) => toggle("gusts", open)}
+          >
+            {GUST_FIELDS.map((spec) => (
+              <NumberEntry
+                key={spec.field}
+                id={`vn-gust-${spec.field}`}
+                spec={spec}
+                value={gustInputs[spec.field]}
+                onChange={(next) => setGustField(spec.field, next)}
               />
             ))}
           </InputSection>
@@ -233,26 +336,52 @@ export default function VnDiagram() {
     >
       <Figure
         id="vn-envelope"
-        title="Load factor the aircraft can reach at each speed"
-        body="Below the maneuvering speed the wing stalls before it reaches the limit load factor. Above it the structure sets the limit, so the curve is flat."
-        cite="FAR 23.333"
+        title="Maneuver and gust load factors against airspeed"
+        body="Solid lines show the maneuver envelope (stall parabolas capped at the structural limits). Dashed lines show FAR 23.333 Pratt vertical gust lines at cruise and dive speeds."
+        cite="FAR 23.333, 23.341"
       >
         <SheetChart
-          label="Positive and negative load factor limits against airspeed."
+          label="Positive and negative maneuver and gust load factor limits against airspeed."
           x="Calibrated airspeed, kt"
           y="Load factor, g"
           height={420}
           lines={[
             {
-              name: "Positive limit",
+              name: "Positive maneuver",
               x: speeds,
               y: points.map((p) => p.upperLoadFactor),
               main: true,
             },
             {
-              name: "Negative limit",
+              name: "Negative maneuver",
               x: speeds,
               y: points.map((p) => p.lowerLoadFactor),
+            },
+            {
+              name: `Gust +${gustInputs.cruiseGustFps} ft/s (VC)`,
+              x: [0, inputs.cruiseSpeedKcas, derived.diveSpeedKcas],
+              y: [1, gusts.nGustVcPos, gusts.nGustVdPos],
+              dash: "dash",
+              limit: gusts.gustGovernsPositive,
+            },
+            {
+              name: `Gust −${gustInputs.cruiseGustFps} ft/s (VC)`,
+              x: [0, inputs.cruiseSpeedKcas, derived.diveSpeedKcas],
+              y: [1, gusts.nGustVcNeg, gusts.nGustVdNeg],
+              dash: "dash",
+              limit: gusts.gustGovernsNegative,
+            },
+            {
+              name: `Gust ±${gustInputs.diveGustFps} ft/s (VD)`,
+              x: [0, derived.diveSpeedKcas],
+              y: [1, gusts.nGustVdPos],
+              dash: "dot",
+            },
+            {
+              name: "Negative dive gust",
+              x: [0, derived.diveSpeedKcas],
+              y: [1, gusts.nGustVdNeg],
+              dash: "dot",
             },
             mark(derived.cornerSpeedKcas, "Maneuvering"),
             mark(inputs.cruiseSpeedKcas, "Cruise"),

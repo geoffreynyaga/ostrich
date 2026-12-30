@@ -15,12 +15,18 @@ import { CarriedList, Readings, type Reading } from "../../components/sheet/Shee
 import { Attention, SheetFrame } from "../../components/sheet/SheetFrame";
 import { listOf } from "../../components/sheet/listOf";
 import { resolvedPlanformAtom } from "../../domain/layoutInputs";
+import { ALUMINUM_2024_T3 } from "../../domain/structures";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import {
   AVAILABLE_SHEET_THICKNESSES_IN,
+  type CompositeLayup,
+  compositeMaterialOverrides,
+  DEFAULT_COMPOSITE_LAYUP,
   selectSheet,
   StructureInputs,
   structureWarnings,
+  wingBoxBuckling,
+  type WingBoxMaterialKind,
   wingStructure,
 } from "./structureCompute";
 import { WORKBOOK_INPUTS } from "./structureFixture";
@@ -68,12 +74,16 @@ const CARRIED_FIELDS: EntrySpec[] = [
 
 interface ViewState {
   inputs: StructureInputs;
+  materialKind?: WingBoxMaterialKind;
+  layup?: CompositeLayup;
   openSections: string[];
 }
 
 const DEFAULT_VIEW: ViewState = {
   inputs: WORKBOOK_INPUTS,
-  openSections: ["gauge"],
+  materialKind: "aluminum",
+  layup: DEFAULT_COMPOSITE_LAYUP,
+  openSections: ["gauge", "material"],
 };
 
 const GAUGE_COLUMNS = [
@@ -83,31 +93,57 @@ const GAUGE_COLUMNS = [
   { id: "selected", header: "Selected, in" },
 ];
 
+const BUCKLING_COLUMNS = [
+  { id: "member", header: "Panel" },
+  { id: "applied", header: "Applied shear, psi" },
+  { id: "critical", header: "Buckling limit, psi" },
+  { id: "ratio", header: "Load used" },
+];
+
 export default function WingStructural() {
   const [view, setView] = usePersistentState<ViewState>(
     "kenya-one:structure:view",
     DEFAULT_VIEW
   );
   const planform = useAtomValue(resolvedPlanformAtom);
-  const inputs = useMemo<StructureInputs>(
+  const materialKind: WingBoxMaterialKind = view.materialKind ?? "aluminum";
+  const layup: CompositeLayup = view.layup ?? DEFAULT_COMPOSITE_LAYUP;
+
+  const compositeProps = useMemo(
     () =>
-      planform
-        ? {
-            ...view.inputs,
-            spanM: planform.span,
-            aspectRatio: planform.aspect,
-            wingAreaFt2: planform.area * FT2_PER_M2,
-            meanChordM: planform.mean,
-            rootChordM: planform.root ?? view.inputs.rootChordM,
-          }
-        : view.inputs,
-    [planform, view.inputs]
+      materialKind === "composite" ? compositeMaterialOverrides(layup) : null,
+    [materialKind, layup]
   );
 
+  const inputs = useMemo<StructureInputs>(() => {
+    const withPlanform = planform
+      ? {
+          ...view.inputs,
+          spanM: planform.span,
+          aspectRatio: planform.aspect,
+          wingAreaFt2: planform.area * FT2_PER_M2,
+          meanChordM: planform.mean,
+          rootChordM: planform.root ?? view.inputs.rootChordM,
+        }
+      : view.inputs;
+    if (!compositeProps) return withPlanform;
+    return {
+      ...withPlanform,
+      ultimateCompressiveStressPsi: compositeProps.ultimateCompressiveStressPsi,
+      ultimateShearStressPsi: compositeProps.ultimateShearStressPsi,
+      aluminiumDensityLbfIn3: compositeProps.aluminiumDensityLbfIn3,
+    };
+  }, [planform, view.inputs, compositeProps]);
+
+  const activeMaterial = compositeProps?.material ?? ALUMINUM_2024_T3;
   const result = useMemo(() => wingStructure(inputs), [inputs]);
+  const buckling = useMemo(
+    () => wingBoxBuckling(inputs, result, activeMaterial),
+    [inputs, result, activeMaterial]
+  );
   const warnings = useMemo(
-    () => structureWarnings(inputs, result),
-    [inputs, result]
+    () => structureWarnings(inputs, result, buckling),
+    [inputs, result, buckling]
   );
 
   const setField = (field: keyof StructureInputs, next: number) =>
@@ -115,6 +151,23 @@ export default function WingStructural() {
       ...current,
       inputs: { ...current.inputs, [field]: next },
     }));
+
+  const setMaterialKind = (next: WingBoxMaterialKind) =>
+    setView((current) => ({ ...current, materialKind: next }));
+
+  const setLayup = (field: keyof CompositeLayup, next: number) =>
+    setView((current) => {
+      const cur = current.layup ?? DEFAULT_COMPOSITE_LAYUP;
+      const updated = { ...cur, [field]: next };
+      if (updated.fraction0 + updated.fraction45 > 1) {
+        if (field === "fraction0") {
+          updated.fraction45 = Math.max(0, 1 - updated.fraction0);
+        } else if (field === "fraction45") {
+          updated.fraction0 = Math.max(0, 1 - updated.fraction45);
+        }
+      }
+      return { ...current, layup: updated };
+    });
 
   const toggle = (key: string, open: boolean) =>
     setView((current) => {
@@ -227,7 +280,95 @@ export default function WingStructural() {
       entries={
         <>
           {entries("gauge", "Selected thicknesses", GAUGE_FIELDS)}
-          {entries("material", "Material and rear spar", MATERIAL_FIELDS)}
+          <InputSection title="Material and rear spar" {...section("material")}>
+            <div className="mb-3 flex gap-1.5">
+              {(
+                [
+                  ["aluminum", "2024-T3 aluminum"],
+                  ["composite", "Carbon/epoxy"],
+                ] as const
+              ).map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => setMaterialKind(kind)}
+                  className={`flex-1 rounded px-2 py-1.5 text-xs font-medium transition ${
+                    materialKind === kind
+                      ? "bg-ink text-white"
+                      : "bg-studio-panel text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {materialKind === "composite" ? (
+              <>
+                <NumberEntry
+                  id="str-layup-f0"
+                  spec={{
+                    label: "0° plies (bending)",
+                    unit: "frac",
+                    body: "Fraction of carbon/epoxy plies oriented along the span to carry bending.",
+                    typical: "0.4 to 0.7 for wing boxes.",
+                    cite: "Jones, Mechanics of Composite Materials, Ch. 4",
+                  }}
+                  value={layup.fraction0}
+                  onChange={(next) =>
+                    setLayup("fraction0", Math.max(0, Math.min(1, next)))
+                  }
+                />
+                <NumberEntry
+                  id="str-layup-f45"
+                  spec={{
+                    label: "±45° plies (shear)",
+                    unit: "frac",
+                    body: "Fraction of plies at ±45° to carry shear and torsion. Remaining plies sit at 90°.",
+                    typical: "0.2 to 0.5.",
+                    cite: "Jones, Mechanics of Composite Materials, Ch. 4",
+                  }}
+                  value={layup.fraction45}
+                  onChange={(next) =>
+                    setLayup("fraction45", Math.max(0, Math.min(1, next)))
+                  }
+                />
+                <NumberEntry
+                  id="str-layup-strain"
+                  spec={{
+                    label: "Allowable fiber strain",
+                    body: "Design strain limit for AS4/3501-6 carbon/epoxy accounting for impact damage and holes.",
+                    typical: "0.003 to 0.005.",
+                    cite: "Soden, Hinton & Kaddour, 1998",
+                  }}
+                  value={layup.allowableStrain}
+                  onChange={(next) =>
+                    setLayup("allowableStrain", Math.max(0.001, Math.min(0.015, next)))
+                  }
+                />
+                <NumberEntry
+                  id="str-rearSparChordFraction"
+                  spec={MATERIAL_FIELDS[3]}
+                  value={inputs.rearSparChordFraction}
+                  onChange={(next) => setField("rearSparChordFraction", next)}
+                />
+                <p className="mt-2 text-xs text-ink-muted">
+                  90° plies: {Math.round(Math.max(0, 1 - layup.fraction0 - layup.fraction45) * 100)}% ·
+                  Allowables: {nf(inputs.ultimateCompressiveStressPsi, 0)} psi axial,{" "}
+                  {nf(inputs.ultimateShearStressPsi, 0)} psi shear
+                </p>
+              </>
+            ) : (
+              MATERIAL_FIELDS.map((spec) => (
+                <NumberEntry
+                  key={spec.field}
+                  id={`str-${spec.field}`}
+                  spec={spec}
+                  value={inputs[spec.field]}
+                  onChange={(next) => setField(spec.field, next)}
+                />
+              ))
+            )}
+          </InputSection>
           <InputSection title="From other sheets" {...section("carried")}>
             <CarriedList
               prefix="str"
@@ -271,6 +412,59 @@ export default function WingStructural() {
               ),
             },
           }))}
+        />
+      </Panel>
+
+      <Panel
+        flush
+        title="Plate shear buckling at the root"
+        hint={{
+          body: "Checks whether the unstiffened root skin panel or spar web buckles in shear before reaching material strength. Values above 100% indicate stringers, closer ribs, or a thicker gauge are required.",
+          cite: "Stroud & Agranoff, NASA TN D-8257; Timoshenko & Gere §9.6",
+        }}
+      >
+        <DataTable
+          columns={BUCKLING_COLUMNS}
+          rows={[
+            {
+              id: "skin-buckling",
+              cells: {
+                member: "Root skin cell",
+                applied: nf(buckling.skinShearStressPsi, 0),
+                critical: nf(buckling.skinCriticalShearPsi, 0),
+                ratio: (
+                  <span
+                    className={`font-semibold ${
+                      buckling.skinBucklingIndex > 1
+                        ? "text-accent-dark"
+                        : "text-ink"
+                    }`}
+                  >
+                    {`${Math.round(buckling.skinBucklingIndex * 100)}%`}
+                  </span>
+                ),
+              },
+            },
+            {
+              id: "web-buckling",
+              cells: {
+                member: "Root spar web",
+                applied: nf(buckling.webShearStressPsi, 0),
+                critical: nf(buckling.webCriticalShearPsi, 0),
+                ratio: (
+                  <span
+                    className={`font-semibold ${
+                      buckling.webBucklingIndex > 1
+                        ? "text-accent-dark"
+                        : "text-ink"
+                    }`}
+                  >
+                    {`${Math.round(buckling.webBucklingIndex * 100)}%`}
+                  </span>
+                ),
+              },
+            },
+          ]}
         />
       </Panel>
 
