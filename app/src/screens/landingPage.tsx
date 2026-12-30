@@ -34,6 +34,7 @@ import { ImportStudy } from "../drones/ui/ImportStudy";
 import AircraftSketch from "./AircraftSketch";
 import CreateProject from "./CreateProject";
 import Gallery from "./gallery/Gallery";
+import GalleryDesignDetail from "./gallery/GalleryDesignDetail";
 import { DroneOutline, type DroneShape } from "./landing/DroneOutline";
 import Landing from "./landing/Landing";
 import NotFound from "./NotFound";
@@ -502,6 +503,7 @@ function LandingPage() {
         <Route path="/" element={<ProjectsIndex />} />
         <Route path="/projects" element={<ProjectsIndex always />} />
         <Route path="/gallery" element={<Gallery />} />
+        <Route path="/gallery/:id" element={<GalleryDesignDetail />} />
         <Route path="/templates" element={<Navigate to="/gallery" replace />} />
         <Route
           path="/drones/*"

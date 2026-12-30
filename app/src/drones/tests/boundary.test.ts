@@ -43,6 +43,7 @@ test("only the shared router opens the drone workspace", () => {
   // workspace or read a user's saved studies.
   const galleryImports: Record<string, string[]> = {
     "screens/gallery/Gallery.tsx": ["drones/ui/download"],
+    "screens/gallery/GalleryDesignDetail.tsx": ["drones/ui/download"],
     "screens/gallery/galleryData.ts": [
       "drones/model/designs/tail-sitter-inspection.json",
       "drones/model/designs/vtol-survey.json",

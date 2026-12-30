@@ -11,6 +11,76 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/vtol-survey</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/single-piston-prop</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/cargo-vtol</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/twin-turboprop</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/canard</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/blended-wing</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/glider</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/flying-boat</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/tail-sitter-inspection</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/twin-piston-prop</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/civil-jet</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/four-seat-study</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/agricultural</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/gallery/cargo-bomber</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://ostrich.geoffreynyaga.com/drones</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>

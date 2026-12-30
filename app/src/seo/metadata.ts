@@ -1,4 +1,8 @@
 import { SHEETS } from "../navigation/sheets";
+import {
+  formatFormLabel,
+  getGalleryDesignById,
+} from "../screens/gallery/galleryData";
 import { DEFAULT_SITE_URL, toAbsoluteUrl } from "./siteUrl";
 
 export interface PageMetadata {
@@ -97,6 +101,20 @@ export function resolveRouteMetadata(
       canonical: toAbsoluteUrl("/gallery", siteUrl),
       robots: "index, follow",
     };
+  }
+
+  const galleryMatch = /^\/gallery\/([^/]+)$/.exec(path);
+  if (galleryMatch) {
+    const design = getGalleryDesignById(galleryMatch[1]);
+    if (design) {
+      const kind = design.type === "aircraft" ? "Aircraft" : "Drone";
+      return {
+        title: `${design.name} — 3D ${kind} Design — Ostrich`,
+        description: `${design.name} (${formatFormLabel(design.form)}): ${design.summary} Inspect 3D renders, specifications, and download JSON in Ostrich.`,
+        canonical: toAbsoluteUrl(`/gallery/${design.id}`, siteUrl),
+        robots: "index, follow",
+      };
+    }
   }
 
   if (path === "/projects/create") {

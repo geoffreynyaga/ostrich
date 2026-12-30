@@ -965,3 +965,27 @@ export const GALLERY_DESIGNS: readonly GalleryDesign[] = [
 export const GALLERY_FORMS: readonly string[] = Array.from(
   new Set(GALLERY_DESIGNS.map((design) => design.form))
 );
+
+/** Finds a published gallery design by its URL slug. */
+export function getGalleryDesignById(
+  id: string | undefined
+): GalleryDesign | undefined {
+  if (!id) return undefined;
+  return GALLERY_DESIGNS.find((design) => design.id === id);
+}
+
+/** Returns up to `limit` other gallery designs of the same type for internal linking. */
+export function getRelatedGalleryDesigns(
+  design: GalleryDesign,
+  limit = 3
+): GalleryDesign[] {
+  const peers = GALLERY_DESIGNS.filter((item) => item.type === design.type);
+  const index = peers.findIndex((item) => item.id === design.id);
+  if (index === -1 || peers.length <= 1) return [];
+
+  const related: GalleryDesign[] = [];
+  for (let offset = 1; offset < peers.length && related.length < limit; offset++) {
+    related.push(peers[(index + offset) % peers.length]);
+  }
+  return related;
+}
