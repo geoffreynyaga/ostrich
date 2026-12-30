@@ -37,7 +37,7 @@ export const assemblyAtom = atom((get) =>
   checkAssembly(get(draftAtom), get(flightAtom))
 );
 export const balanceAtom = atom((get) =>
-  balanceCheck(get(draftAtom), get(assemblyAtom), get(startsAtom))
+  balanceCheck(get(draftAtom), get(assemblyAtom))
 );
 export const saveStateAtom = atom<SaveState>("saved");
 

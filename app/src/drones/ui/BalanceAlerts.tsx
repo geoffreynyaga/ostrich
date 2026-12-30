@@ -121,7 +121,7 @@ export function useBalanceMarks() {
 export function useBalanceAlerts({
   motors = false,
 }: { motors?: boolean } = {}): ReactNode[] | null {
-  const { study, starts, update } = useStudy();
+  const { study, update } = useStudy();
   const { draft } = study;
   const result = useAtomValue(assemblyAtom);
   const check = useAtomValue(balanceAtom);
@@ -135,11 +135,10 @@ export function useBalanceAlerts({
             check.geometry,
             check.loads,
             result.status === "ok" ? result : null,
-            check.range,
-            starts.preview
+            check.range
           )
         : null,
-    [check, draft, result, showMotors, starts]
+    [check, draft, result, showMotors]
   );
   if (!check) return null;
 
