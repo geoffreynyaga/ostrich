@@ -22,7 +22,7 @@ import { LAUNCH } from "./launchFields";
 import {
   hasBooms,
   hasLiftRotors,
-  LIFT_ROTORS,
+  rotorCount,
   liftMotors,
   selectedLift,
 } from "./liftSystem";
@@ -326,7 +326,7 @@ export function dragBuildup(
       const cf = mixedSkinFriction(re, mach, 0.1);
       const ff = fuselageFormFactor(boomLen / tubes.length / d);
       // Add modest frontal drag for boom ends + motor pods (Raymer Table 12.6).
-      const podArea = (lifted ? LIFT_ROTORS : 0) * (Math.PI * (d * 1.5) ** 2);
+      const podArea = (lifted ? rotorCount(draft) : 0) * (Math.PI * (d * 1.5) ** 2);
       const cd0 = (cf * ff * 1.1 * swet + 0.35 * podArea) / sRef;
       items.push({
         id: "booms",
@@ -336,7 +336,7 @@ export function dragBuildup(
         formFactor: ff,
         wettedM2: swet,
         cd0,
-        note: `${tubes.length} booms${lifted ? `, ${LIFT_ROTORS} pods` : ""}`,
+        note: `${tubes.length} booms${lifted ? `, ${rotorCount(draft)} pods` : ""}`,
       });
     }
 

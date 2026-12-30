@@ -108,10 +108,11 @@ import {
   benchFigureOfMerit,
   drawnLift,
   LIFT_ID,
+  rotorCount,
   tiltsFront,
   hasBooms,
   hasLiftRotors,
-  LIFT_SYSTEMS,
+  liftSystemsFor,
   selectedLift,
 } from "./liftSystem";
 import { SPAN_LIMIT } from "./limitFields";
@@ -400,7 +401,9 @@ function startFlight(fill: Filler) {
       "Climb to 15 m and land from there at ArduPilot's default speeds. Add any time you hold position"
     );
     const lift = selectedLift(fill.draft);
-    const tested = (lift ? [lift] : LIFT_SYSTEMS).map(benchFigureOfMerit);
+    const tested = (
+      lift ? [lift] : liftSystemsFor(rotorCount(fill.draft))
+    ).map(benchFigureOfMerit);
     fill.put(
       HOVER_FM,
       Math.round(
@@ -1048,7 +1051,7 @@ function startBoomTail(
   const atEnds = drivePlaceOf(draft) === "wing" ? 0 : propeller;
   const lift = hasLiftRotors(draft)
     ? (selectedLift(draft) ??
-      drawnLift(selectedHardware(draft), massKg, tiltsFront(draft)))
+      drawnLift(selectedHardware(draft), massKg, tiltsFront(draft), rotorCount(draft)))
     : null;
   const radius = Math.max(
     (lift?.propDiameterMm ?? 0) / 2000,
@@ -1294,7 +1297,7 @@ function trialLift(shape: Filler, draft: Draft, massKg: number) {
   const kit = selectedHardware(draft);
   const tilts = tiltsFront(draft);
   if (tilts && !kit) return;
-  const candidate = drawnLift(kit, massKg, tilts);
+  const candidate = drawnLift(kit, massKg, tilts, rotorCount(draft));
   if (!candidate) return;
   shape.draft = writeChoices(shape.draft, { [LIFT_ID]: candidate.id });
   if (draft.choices[HOVER_FM.id] !== undefined) return;

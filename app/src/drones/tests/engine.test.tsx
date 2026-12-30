@@ -1,3 +1,6 @@
+import { Box3 } from "three";
+import { measuredModel, PROPELLER_NAME } from "../ui/equipmentModels";
+import { bodyCutAt, bodyVolume } from "../model/geometry";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -382,4 +385,40 @@ test("lift motors that let a mass close are offered when the chosen ones do not"
   await vi.waitFor(() =>
     expect(rows.get(study.id)?.draft.choices[LIFT_ID]).toBe(better.system.id)
   );
+});
+
+test.each(["ellipse", "sections"])("a petrol pusher opens the aft end of a %s body", (bodyShape) => {
+  const draft = draftOf({
+    layout: "conventional",
+    bodyShape,
+    bodySections: "0 0 0 100 0; 50 100 100 40 0; 100 10 10 100 15",
+    bodyLength: "2",
+    bodyNose: "0.5",
+    bodyWidth: "0.2",
+    bodyHeight: "0.25",
+    engineMount: "pusher",
+    "equipment.engine.length": "171",
+    "equipment.engine.width": "150",
+    "equipment.engine.height": "180",
+  });
+  const geometry = geometryOf(draft);
+  const body = geometry.body!;
+  const tractor = geometryOf(changeEngineMount(draft, "tractor")).body!;
+  expect(bodyCutAt(body, 0.5)).toEqual(bodyCutAt(tractor, 0.5));
+  expect(bodyCutAt(body, 2)).toMatchObject({ width: 0.15, height: 0.18, centre: 0 });
+  expect(bodyVolume(body)).toBeGreaterThan(bodyVolume(tractor));
+  const engine = equipment(draft, geometry, null).find(({ id }) => id === "engine")!;
+  expect(engine.point[0] - 0.171 / 2).toBeCloseTo(body.noseX + body.length);
+  const model = measuredModel(engine, 1);
+  const blades = model.getObjectByName(PROPELLER_NAME)!;
+  expect(blades.position.x).toBeCloseTo(0.171 / 2);
+  blades.removeFromParent();
+  const bounds = new Box3().setFromObject(model, true);
+  expect(engine.point[0] + bounds.min.x).toBeCloseTo(body.noseX + body.length);
+  expect(bounds.max.x).toBeCloseTo(blades.position.x);
+  expect(bounds.max.y).toBeCloseTo(0.15 / 2);
+  expect(bounds.min.y).toBeCloseTo(-0.15 / 2);
+  expect(Math.max(bounds.max.z, -bounds.min.z)).toBeLessThanOrEqual(0.18 / 2);
+  const electric = writeChoices(draft, { propulsionType: "battery", motorCount: "1", tail: "u" });
+  expect(geometryOf(electric).body?.firewall).toBeUndefined();
 });

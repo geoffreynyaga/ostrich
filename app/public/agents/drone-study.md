@@ -28,7 +28,7 @@ Links here are relative to the site that served this file.
 - Jet fuel. Energy covers batteries and petrol engines only.
 - Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
-- More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
+- Hover layouts other than four rotors or eight separate lift rotors.
 - Stability of the whole aircraft. The static margin counts the wing and tail alone, and the balance limits are worked out from the same two surfaces unless the person gives their own.
 
 ## Smallest useful file
@@ -115,7 +115,11 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   tilt: Tilting front rotors. The front pair lifts, then tilts to push. The rear pair only lifts.
         //   tail-sitter: Tail-sitter. The whole aircraft pitches over.
         "lift": "separate",
-        // Lift motor layout. Needed when lift is separate or tilt, and the tail is not on booms. How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ to shorten the booms while keeping the rotors clear. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.
+        // Lift booms per side. Needed when launch is vtol and lift is separate. Each boom carries a front and a rear rotor. The outer booms mount under the wing. Only the inner pair continues to a boom-mounted tail.
+        //   one: One per side. Four lift rotors.
+        //   two: Two per side. Eight lift rotors.
+        // "liftBooms": "one | two",
+        // Lift motor layout. Needed when lift is separate or tilt, with one boom per side and no tail on booms. How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ to shorten the booms while keeping the rotors clear. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.
         //   x: X layout. Motors at the corners of a square.
         //   h: H layout. Independent spacing along and across the wing.
         // "liftLayout": "x | h",
@@ -425,7 +429,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Leave out to size it from its specific energy instead.
         // "liftBatteryId": "id",
         // Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.
-        //   Needed when lift is separate (four rotors) or tilt (the rear two). Its voltage has to match the battery.
+        //   Needed when lift is separate (four or eight rotors) or tilt (the rear two). Its voltage has to match the battery.
         "liftSystemId": "mn5008-340-18-6s",
         // Wings held by. Needed when layout is conventional, canard or tandem. How each wing is fixed to the body, and so what carries its bending across. The wing itself always stops at the skin of the body. Frames leave the body clear for equipment but have to carry all of the bending, so they are usually heavier than a tube straight through. Lift area, span and mean chord still count the wing to the centreline, which is the usual convention.
         //   frames: Fittings on body frames. Nothing passes through the body. Heavier.
@@ -547,12 +551,12 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "equipment.powerboard.fitted": "yes",
         // Position of a part's centre in mm, from the leading edge of the wing root: x backwards, y to the right, z up.
         //   The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,
-        //   structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.
+        //   structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3. Two booms per side add lift4 to lift7.
         //   With a petrol engine there is engine and fuel in place of motor0 to motor3 and esc0 to esc3.
         //   With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.
-        //   A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.
-        //   With liftLayout x no lift motor has a y. It is half the front to rear spacing.
-        //   With a tail on booms no lift motor has a y either. It is half of boomSpacing.
+        //   A front lift motor has no y. It takes the y of the rear one on its boom: lift1 and lift5 on the left, lift3 and lift7 on the right.
+        //   With one boom per side and liftLayout x no lift motor has a y. It is half the front to rear spacing.
+        //   With a tail on booms the inner pair takes its spacing from the tail. It is half of boomSpacing.
         //   The landing gear has only an x, in gearFront and gearRear. The rest follows from its height.
         //   A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.
         //   Leave them all out unless the person gave positions. The app suggests a layout to confirm.
@@ -1068,20 +1072,23 @@ For liftBatteryId, with a petrol engine. The voltage has to match the lift motor
 
 ## Lift motors
 
-For liftSystemId. Four are fitted. Together they have to lift more than the takeoff mass.
+For liftSystemId. Four are fitted, or eight with two booms per side. Together they have to lift more than the takeoff mass.
 
-| liftSystemId | Motor and propeller | Battery V | Thrust of four, kg |
-| --- | --- | --- | --- |
-| mn3508-580-14-4s | MN3508 580 KV, P14x4.8, 4S | 14.8 | 6.1 |
-| mn3508-380-15-6s | MN3508 380 KV, P15x5, 6S | 22.2 | 7.5 |
-| mn5008-340-18-6s | MN5008 340 KV, P18x6.1, 6S | 22.2 | 16.9 |
-| mn601-170-21-12s | MN601-S 170 KV, P21x6.3, 12S | 44.4 | 26.4 |
-| vl5009-275-17-12s | VL5009 275 KV, DZ17x6.2, 12S | 44.4 | 34.5 |
-| u10ii-100-28-12s | U10 II 100 KV, G28x9.2, 12S | 44.4 | 34.5 |
-| vl6011-180-22-12s | VL6011 180 KV, VZ22x7.4, 12S | 44.4 | 41.2 |
-| u10ii-100-30-12s | U10 II 100 KV, G30x10.5, 12S | 44.4 | 42.4 |
-| vl6013-210-22-12s | VL6013 210 KV, VZ22x7.4, 12S | 44.4 | 51.6 |
-| vl1028-190-29-12s | VL1028 190 KV, VZ29x11, 12S | 44.4 | 101.9 |
-| vl1032-180-30-12s | VL1032 180 KV, G30x10.5, 12S | 44.4 | 117.1 |
-| vl1035-150-32-14s | VL1035 150 KV, PL32x11, 14S | 51.8 | 132.1 |
-| vl1040-150-32-14s | VL1040 150 KV, VZ32x12, 14S | 51.8 | 157.2 |
+| liftSystemId | Motor and propeller | Rotors | Battery V | Thrust per rotor, kg |
+| --- | --- | --- | --- | --- |
+| mn3508-580-14-4s | MN3508 580 KV, P14x4.8, 4S | 4 or 8 | 14.8 | 1.52 |
+| mn4006-380-13-6s | MN4006 380 KV, P13x4.4, 6S | 8 only | 22.2 | 1.63 |
+| mn3508-380-15-6s | MN3508 380 KV, P15x5, 6S | 4 or 8 | 22.2 | 1.88 |
+| mn4006-380-14-6s | MN4006 380 KV, P14x4.8, 6S | 8 only | 22.2 | 1.98 |
+| mn4006-380-15-6s | MN4006 380 KV, P15x5, 6S | 8 only | 22.2 | 2.23 |
+| mn5008-340-18-6s | MN5008 340 KV, P18x6.1, 6S | 4 or 8 | 22.2 | 4.21 |
+| mn601-170-21-12s | MN601-S 170 KV, P21x6.3, 12S | 4 or 8 | 44.4 | 6.61 |
+| vl5009-275-17-12s | VL5009 275 KV, DZ17x6.2, 12S | 4 or 8 | 44.4 | 8.62 |
+| u10ii-100-28-12s | U10 II 100 KV, G28x9.2, 12S | 4 or 8 | 44.4 | 8.63 |
+| vl6011-180-22-12s | VL6011 180 KV, VZ22x7.4, 12S | 4 or 8 | 44.4 | 10.29 |
+| u10ii-100-30-12s | U10 II 100 KV, G30x10.5, 12S | 4 or 8 | 44.4 | 10.60 |
+| vl6013-210-22-12s | VL6013 210 KV, VZ22x7.4, 12S | 4 or 8 | 44.4 | 12.89 |
+| vl1028-190-29-12s | VL1028 190 KV, VZ29x11, 12S | 4 or 8 | 44.4 | 25.48 |
+| vl1032-180-30-12s | VL1032 180 KV, G30x10.5, 12S | 4 or 8 | 44.4 | 29.27 |
+| vl1035-150-32-14s | VL1035 150 KV, PL32x11, 14S | 4 or 8 | 51.8 | 33.02 |
+| vl1040-150-32-14s | VL1040 150 KV, VZ32x12, 14S | 4 or 8 | 51.8 | 39.30 |

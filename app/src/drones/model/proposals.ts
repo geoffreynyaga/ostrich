@@ -9,7 +9,13 @@ import {
 } from "./powerSystem";
 import { ENGINE_MOUNT, isPetrol, ruledOut } from "./engine";
 import { HARDWARE } from "./hardware";
-import { hasLiftRotors, LIFT_ID, LIFT_SYSTEMS, tiltsFront } from "./liftSystem";
+import {
+  hasLiftRotors,
+  LIFT_ID,
+  liftSystemsFor,
+  rotorCount,
+  tiltsFront,
+} from "./liftSystem";
 import { geometryOf } from "./designFields";
 import {
   enteredAxes,
@@ -113,8 +119,8 @@ function proposalFields(draft: Draft): FieldSpec[] {
             kind: "choice" as const,
             step: "equipment" as const,
             label: "Lift motors",
-            hint: "Motor, propeller and controller at each position that only lifts: four with separate lift rotors, the rear two when the front pair tilts. They share the one battery on board.",
-            options: LIFT_SYSTEMS.map(({ id, name, test }) => ({
+            hint: "Motor, propeller and controller at each position that only lifts: four or eight with separate lift rotors, the rear two when the front pair tilts. They share the one battery on board.",
+            options: liftSystemsFor(rotorCount(draft)).map(({ id, name, test }) => ({
               value: id,
               label: name,
               note: `${test.thrustKg} kg static thrust each`,

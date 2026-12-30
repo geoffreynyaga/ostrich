@@ -16,7 +16,6 @@ import {
   type RotorMargin,
 } from "./rotorMargins";
 import {
-  ENGINE_MOUNT,
   installedEngine,
   isPetrol,
   petrolFields,
@@ -28,7 +27,8 @@ import {
   liftChecks,
   LIFT_ID,
   liftMotors,
-  LIFT_SYSTEMS,
+  rotorCount,
+  liftSystemsFor,
   RECOMMENDED_HOVER_THRUST_RATIO,
   selectedLift,
   thrustToWeight,
@@ -483,7 +483,8 @@ export function evaluateFlight(
           installed?.kit ?? null,
           takeoffKg,
           tiltsFront(draft),
-          pack?.battery
+          pack?.battery,
+          rotorCount(draft)
         )
       : []),
     ...(fit ? [fit] : []),
@@ -523,7 +524,7 @@ export function evaluateFlight(
  * when none closes and also passes the lift motor checks.
  */
 export function liftThatCloses(draft: Draft) {
-  const closing = LIFT_SYSTEMS.flatMap((system) => {
+  const closing = liftSystemsFor(rotorCount(draft)).flatMap((system) => {
     const result = evaluateFlight(
       writeChoices(draft, { [LIFT_ID]: system.id })
     );
@@ -535,7 +536,7 @@ export function liftThatCloses(draft: Draft) {
     )
       return [];
     const { takeoffKg } = result;
-    return [{ system, takeoffKg, ratio: thrustToWeight(system, takeoffKg) }];
+    return [{ system, takeoffKg, ratio: thrustToWeight(system, takeoffKg, undefined, rotorCount(draft)) }];
   });
   const recommended = closing.filter(
     ({ ratio }) => ratio >= RECOMMENDED_HOVER_THRUST_RATIO
@@ -676,14 +677,13 @@ export function checkAssembly(
 // flight inputs stable through those edits, including their resolution state.
 export function flightInputs(draft: Draft): Draft {
   const affectsFlight = (id: string) =>
-    !id.startsWith("equipment.") &&
+    (!id.startsWith("equipment.") || /^equipment\.engine\.(length|width|height)$/.test(id)) &&
     !(
       [
         "equipmentSetup",
         ...cgKeys,
         CG_TARGET.id,
         "payloadShape",
-        ENGINE_MOUNT.id,
         ...GEAR_FIELDS.map((field) => field.id),
       ] as string[]
     ).includes(id);

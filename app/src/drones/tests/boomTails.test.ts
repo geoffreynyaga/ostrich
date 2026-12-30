@@ -430,3 +430,22 @@ test("a design compared by shape brings its tail and booms", () => {
   );
   expect(geometryOf(withShapeOf(boomed, plain)).booms).toBeUndefined();
 });
+
+test("only the inner lift booms extend to the tail with eight rotors", () => {
+  const { parts, geometry } = builtWith({
+    ...VTOL,
+    tail: "inverted-u",
+    liftBooms: "two",
+  });
+  const tubes = boomTubes(parts, geometry.booms);
+  expect(parts.filter(liftsInHover)).toHaveLength(8);
+  expect(tubes).toHaveLength(4);
+  for (const i of [0, 1]) {
+    expect(tubes[i].to[0]).toBeCloseTo(geometry.booms!.toX);
+    const outer = tubes[i + 2];
+    expect(Math.abs(outer.from[1])).toBeGreaterThan(Math.abs(tubes[i].from[1]));
+    expect(outer.to[0]).toBeCloseTo(
+      parts.find(({ id }) => id === (i ? "lift7" : "lift5"))!.point[0]
+    );
+  }
+});

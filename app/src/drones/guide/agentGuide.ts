@@ -89,6 +89,7 @@ import { LANDING, LAUNCH } from "../model/launchFields";
 import {
   LAYOUT,
   LIFT,
+  LIFT_BOOMS,
   LIFT_LAYOUT,
   LIFT_SIDE,
   MATERIAL_ID,
@@ -195,7 +196,8 @@ export const WHEN: Record<string, string> = {
   [LANDING.id]: "launch is catapult, and then only net or parachute",
   [LIFT.id]: "launch is vtol",
   [TAIL.id]: "layout is conventional, and lift is not tail-sitter",
-  [LIFT_LAYOUT.id]: `${LIFTS}, and the tail is not on booms`,
+  [LIFT_BOOMS.id]: "launch is vtol and lift is separate",
+  [LIFT_LAYOUT.id]: `${LIFTS}, with one boom per side and no tail on booms`,
   [LIFT_SIDE.id]: LIFTS,
   [OUTBOUND_KM.id]: TO_SITE,
   [RETURN_KM.id]: BACK,
@@ -438,6 +440,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         LAYOUT,
         TAIL,
         LIFT,
+        LIFT_BOOMS,
         LIFT_LAYOUT,
         LIFT_SIDE,
       ].map(entryOf),
@@ -583,7 +586,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         LIFT_ID,
         [
           "Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.",
-          "  Needed when lift is separate (four rotors) or tilt (the rear two). Its voltage has to match the battery.",
+          "  Needed when lift is separate (four or eight rotors) or tilt (the rear two). Its voltage has to match the battery.",
         ],
         "id"
       ),
@@ -613,12 +616,12 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       other("equipment.battery.x", [
         "Position of a part's centre in mm, from the leading edge of the wing root: x backwards, y to the right, z up.",
         "  The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,",
-        "  structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.",
+        "  structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3. Two booms per side add lift4 to lift7.",
         "  With a petrol engine there is engine and fuel in place of motor0 to motor3 and esc0 to esc3.",
         "  With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.",
-        "  A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.",
-        "  With liftLayout x no lift motor has a y. It is half the front to rear spacing.",
-        "  With a tail on booms no lift motor has a y either. It is half of boomSpacing.",
+        "  A front lift motor has no y. It takes the y of the rear one on its boom: lift1 and lift5 on the left, lift3 and lift7 on the right.",
+        "  With one boom per side and liftLayout x no lift motor has a y. It is half the front to rear spacing.",
+        "  With a tail on booms the inner pair takes its spacing from the tail. It is half of boomSpacing.",
         "  The landing gear has only an x, in gearFront and gearRear. The rest follows from its height.",
         "  A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.",
         "  Leave them all out unless the person gave positions. The app suggests a layout to confirm.",
@@ -1032,7 +1035,7 @@ Links here are relative to the site that served this file.
 - Jet fuel. Energy covers batteries and petrol engines only.
 - Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
-- More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
+- Hover layouts other than four rotors or eight separate lift rotors.
 - Stability of the whole aircraft. The static margin counts the wing and tail alone, and the balance limits are worked out from the same two surfaces unless the person gives their own.
 
 ## Smallest useful file
@@ -1156,15 +1159,16 @@ ${table(
 
 ## Lift motors
 
-For ${LIFT_ID}. Four are fitted. Together they have to lift more than the takeoff mass.
+For ${LIFT_ID}. Four are fitted, or eight with two booms per side. Together they have to lift more than the takeoff mass.
 
 ${table(
-  [LIFT_ID, "Motor and propeller", "Battery V", "Thrust of four, kg"],
-  LIFT_SYSTEMS.map(({ id, name, volts, test }) => [
+  [LIFT_ID, "Motor and propeller", "Rotors", "Battery V", "Thrust per rotor, kg"],
+  LIFT_SYSTEMS.map(({ id, name, rotors, volts, test }) => [
     id,
     name,
+    rotors ? `${rotors} only` : "4 or 8",
     volts,
-    (4 * test.thrustKg).toFixed(1),
+    test.thrustKg.toFixed(2),
   ])
 )}
 `);

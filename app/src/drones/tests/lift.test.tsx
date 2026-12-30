@@ -12,6 +12,7 @@ import {
   drawnLift,
   LIFT_ID,
   LIFT_SYSTEMS,
+  liftSystemsFor,
   liftChecks,
   RECOMMENDED_HOVER_THRUST_RATIO,
   thrustToWeight,
@@ -682,4 +683,64 @@ test("a hover estimate looks unresolved until it is confirmed", async () => {
     screen.getByRole("button", { name: "Confirm hover time" })
   );
   expect(hoverTime).toHaveAttribute("data-waiting", "false");
+});
+
+test("two booms per side use eight lift assemblies and revert for tilt", () => {
+  const draft = draftOf({ ...survey, liftBooms: "two", liftLayout: "x" });
+  const rotors = lifts(draft);
+  expect(rotors).toHaveLength(8);
+  expect(boomPairs(rotors)).toHaveLength(4);
+  const motor = LIFT_SYSTEMS.find(({ id }) => id === survey.liftSystemId)!;
+  const result = solved(draft);
+  expect(result.items.find(({ label }) => label === "Lift rotors")?.kg)
+    .toBeCloseTo(8 * motor.kg);
+  expect(result.evidence.find(({ id }) => id === "lift-thrust")?.detail)
+    .toContain("8 rotors");
+  expect(result.evidence.find(({ id }) => id === "lift-supply")?.detail)
+    .toContain(`${(8 * motor.test.amps).toFixed(0)} A`);
+  expect(lifts(writeChoices(draft, { lift: "tilt" }))).toHaveLength(2);
+});
+
+test("VTOL layout lets the outer booms move independently", async () => {
+  const user = userEvent.setup();
+  const study = testStudy(survey);
+  const { rows } = renderDrones("/equipment", study);
+  await user.click(await screen.findByRole("button", { name: "VTOL layout" }));
+  await user.click(screen.getByRole("button", { name: "Two per side" }));
+  const inputs = await screen.findAllByRole("textbox", { name: /^Boom from centre/ });
+  expect(inputs).toHaveLength(2);
+  await user.clear(inputs[1]);
+  await user.type(inputs[1], "810");
+  await vi.waitFor(() => {
+    const choices = rows.get(study.id)?.draft.choices;
+    expect(choices?.["equipment.lift5.y"]).toBe("-810");
+    expect(choices?.["equipment.lift7.y"]).toBe("810");
+    expect(choices?.["equipment.lift3.y"]).toBe(survey["equipment.lift3.y"]);
+  });
+});
+
+test("eight-rotor sets are offered only with eight rotors", () => {
+  const small = LIFT_SYSTEMS.find(({ id }) => id === "mn4006-380-15-6s")!;
+  expect(liftSystemsFor(4)).not.toContain(small);
+  expect(liftSystemsFor(8)).toContain(small);
+  expect(liftSystemsFor(4, small)).toContain(small);
+});
+
+test("switching to eight recommends a smaller set and waits for acceptance", async () => {
+  const user = userEvent.setup();
+  const study = testStudy(survey);
+  const { rows } = renderDrones("/equipment", study);
+  await user.click(await screen.findByRole("button", {name: "VTOL layout"}));
+  expect(screen.queryByText("Eight-rotor sizing")).toBeNull();
+  await user.click(screen.getByRole("button", {name: "Two per side"}));
+  const apply = await screen.findByRole("button", {name: /Use 8 × 15″/});
+  expect(rows.get(study.id)?.draft.choices[LIFT_ID]).toBe(LIFT);
+  await user.click(apply);
+  await vi.waitFor(() => {
+    const choices = rows.get(study.id)?.draft.choices;
+    expect(choices?.[LIFT_ID]).toBe("mn4006-380-15-6s");
+    expect(choices?.hardwareId).toBe(KIT);
+  });
+  await user.click(screen.getByRole("button", {name: "One per side"}));
+  expect(screen.queryByText("Eight-rotor sizing")).toBeNull();
 });
