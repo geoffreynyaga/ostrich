@@ -54,7 +54,7 @@ export function EntryRow({
   const step = reach ? niceStep(Math.abs(reach) / 100) : 1;
 
   return (
-    <div className="px-5 py-2.5">
+    <div className="group px-5 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-copy font-medium text-ink">
           <label htmlFor={field.id}>
@@ -70,6 +70,8 @@ export function EntryRow({
               body: field.hint,
               typical: field.typical,
               cite: field.cite,
+              estimate:
+                start?.basis === field.cite ? undefined : start?.basis,
             }}
           />
         </span>
@@ -84,7 +86,7 @@ export function EntryRow({
                 draft: toggleLock(current.draft, field.id),
               }))
             }
-            className="ml-auto text-small text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:text-ink"
+            className="ml-auto text-small text-ink-muted transition-opacity hover:text-ink [@media(hover:hover)]:[&:not(:focus-visible,[aria-pressed=true],.group:hover_*)]:opacity-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:text-ink"
           >
             {locked ? "Locked" : "Lock"}
           </button>
@@ -107,7 +109,6 @@ export function EntryRow({
         <EstimateNote
           id={`${field.id}-status`}
           label={field.label}
-          basis={start?.basis ?? field.cite}
           onConfirm={confirm}
         />
       ) : null}
@@ -115,16 +116,16 @@ export function EntryRow({
         <p
           id={`${field.id}-status`}
           className={`m-0 mt-1.5 flex justify-end gap-3 text-small ${
-            waiting ? "text-ink-muted" : "text-accent-dark"
+            waiting && !restore ? "sr-only" : "text-accent-dark"
           }`}
         >
-          {reading.message}
+          <span className={waiting ? "sr-only" : ""}>{reading.message}</span>
           {restore ? (
             <button
               type="button"
               aria-label={`Use the estimate for ${field.label.toLowerCase()}`}
               onClick={restore}
-              className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="text-ink underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               Use estimate
             </button>

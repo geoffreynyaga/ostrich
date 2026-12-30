@@ -12,6 +12,7 @@ import { useBalanceAlerts } from "../ui/BalanceAlerts";
 import { BodyProfile } from "../ui/BodyProfile";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, isSolid, type View } from "../ui/DesignViews";
+import { useEstimate } from "../ui/Estimate";
 import { FigureNote } from "../../components/chart/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
 import { useFitBody } from "../ui/FitBody";
@@ -32,6 +33,7 @@ const DRAWINGS = [
 export function FuselageStep() {
   const { study, starts, update } = useStudy();
   const { draft } = study;
+  const { start } = useEstimate(BODY_SECTIONS);
   const { body } = useMemo(() => geometryOf(draft), [draft]);
   const drawn = useMemo(() => geometryOf(starts.preview), [starts]);
   const [view, setView] = useState<{ name: View }>({ name: "3D" });
@@ -115,7 +117,15 @@ export function FuselageStep() {
         hasSections(starts.preview) ? (
           <PanelSection
             title={BODY_SECTIONS.label}
-            hint={{ label: BODY_SECTIONS.label, body: BODY_SECTIONS.hint }}
+            hint={{
+              label: BODY_SECTIONS.label,
+              body: BODY_SECTIONS.hint,
+              estimate:
+                start?.basis ??
+                (draft.provisional.includes(BODY_SECTIONS.id)
+                  ? "scaled to the current body dimensions."
+                  : undefined),
+            }}
           >
             <SectionPanel body={drawn.body} index={index} onIndex={setPicked} />
           </PanelSection>

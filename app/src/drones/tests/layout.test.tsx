@@ -101,7 +101,7 @@ test("a study can let go of the aircraft it started from", async () => {
   });
   expect(rootChord).not.toBe("0.5");
   const { rows } = renderDrones("/design", study);
-  await screen.findByText(/dimensions of Decode-2/);
+  await screen.findByText("Dimensions of Decode-2");
   await user.click(
     screen.getByRole("button", { name: "Calculate from the mission" })
   );

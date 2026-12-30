@@ -129,6 +129,12 @@ export interface AltitudeProfile {
   conflicts: string[];
 }
 
+/** "Outbound and return altitudes", from the labels of flight phases. */
+const altitudesOf = (labels: string[]) =>
+  `${new Intl.ListFormat("en-GB").format(
+    labels.map((label, i) => (i ? label.toLowerCase() : label))
+  )} ${labels.length === 1 ? "altitude" : "altitudes"}`;
+
 /**
  * Heights on one common reference. A height above sea level is only comparable
  * with one above launch once the launch elevation is known.
@@ -154,6 +160,8 @@ export function altitudeProfile(draft: Draft): AltitudeProfile {
   if (ceilingM !== null && ceilingM <= 0)
     conflicts.push("The maximum altitude is not above the launch point.");
 
+  const above: string[] = [];
+  const below: string[] = [];
   const phases = phasesOf(draft).map(({ id, label }) => {
     const entered = metres(CRUISE_ALTITUDES[id]);
     const heightM = aboveLaunch(entered, cruiseDatum);
@@ -162,12 +170,18 @@ export function altitudeProfile(draft: Draft): AltitudeProfile {
       ceilingDatum !== null && ceilingDatum === cruiseDatum
         ? entered !== null && ceiling !== null && entered > ceiling
         : heightM !== null && ceilingM !== null && heightM > ceilingM;
-    if (overLimit)
-      conflicts.push(`${label} altitude is above the maximum altitude.`);
-    if (heightM !== null && heightM <= 0)
-      conflicts.push(`${label} altitude is not above the launch point.`);
+    if (overLimit) above.push(label);
+    if (heightM !== null && heightM <= 0) below.push(label);
     return { id, label, heightM };
   });
+  if (above.length)
+    conflicts.push(
+      `${altitudesOf(above)} ${above.length === 1 ? "is" : "are"} above the maximum altitude.`
+    );
+  if (below.length)
+    conflicts.push(
+      `${altitudesOf(below)} ${below.length === 1 ? "is" : "are"} not above the launch point.`
+    );
 
   return { elevationM: elevation, ceilingM, phases, conflicts };
 }

@@ -47,7 +47,7 @@ export function ChordGraph({ wing, areaM2 }: { wing: Surface; areaM2: number }) 
         </g>
       </svg>
       <figcaption className="mt-1.5 text-small text-ink-muted">
-        Dashed: ellipse of equal area, the shape with the least induced drag.
+        Dashed: ellipse of equal area
       </figcaption>
     </figure>
   );

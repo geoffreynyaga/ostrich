@@ -1,4 +1,5 @@
 import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
+import { Hint } from "../../components/sheet/Hint";
 import { optionLabel, type ChoiceField } from "../model/fields";
 import type { Start } from "../model/starts";
 import { EstimateNote } from "./Estimate";
@@ -27,6 +28,18 @@ export function Segmented({
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-2.5">
       <span id={`${field.id}-label`} className="text-copy font-medium text-ink">
         {field.label}
+        {chosen === null && start ? (
+          <span className="ml-2">
+            <Hint
+              inputId={field.id}
+              spec={{
+                label: field.label,
+                body: field.hint,
+                estimate: start.basis,
+              }}
+            />
+          </span>
+        ) : null}
         {value ? null : (
           <span className="ml-2 text-small font-normal text-attention-line">
             Choose one.
@@ -59,7 +72,6 @@ export function Segmented({
       {chosen === null && start ? (
         <EstimateNote
           label={field.label}
-          basis={start.basis}
           onConfirm={() => onChange(start.value)}
         />
       ) : null}

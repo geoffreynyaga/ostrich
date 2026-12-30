@@ -460,8 +460,8 @@ export function EquipmentStep() {
     alerts.push(
       <Todo key="hinge">
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {onHinge.map(({ id: servo, message }) => (
-            <li key={servo}>{message}</li>
+          {onHinge.map(({ message }) => (
+            <li key={message}>{message}</li>
           ))}
         </ul>
       </Todo>
@@ -516,7 +516,13 @@ export function EquipmentStep() {
   const shownParts = partsIn(section);
   const place =
     selected && shownParts.includes(selected) ? (
-      <PanelSection title={selected.name}>
+      <PanelSection
+        title={selected.name}
+        hint={{
+          label: `Position of ${selected.name}`,
+          body: "Measured from the wing root leading edge on the centreline.",
+        }}
+      >
         <PartPosition part={selected} geometry={geometry} write={write} />
         <PartSize part={selected} write={write} />
         {selected.id === "battery" ? (
@@ -658,11 +664,11 @@ export function EquipmentStep() {
       <>
         {place}
         <PanelSection>
-          <p className="m-0 mb-2 text-small text-ink-muted">
-            {petrol
-              ? "The battery feeds the lift rotors and the electronics. The engine burns the fuel."
-              : "The battery is part of the power system."}
-          </p>
+          {petrol ? (
+            <p className="m-0 mb-2 text-small text-ink-muted">
+              The battery feeds the lift rotors and the electronics.
+            </p>
+          ) : null}
           <Button onClick={() => open("motors")}>
             {petrol ? "Choose the battery" : "Choose a power system"}
           </Button>
@@ -849,7 +855,7 @@ export function EquipmentStep() {
               selected={selected.id}
               flagged={[
                 ...[...hits, ...crossing].flatMap(({ ids }) => ids),
-                ...onHinge.map(({ id: servo }) => servo),
+                ...onHinge.flatMap(({ ids }) => ids),
               ]}
               cg={cg !== null}
               onSelect={select}

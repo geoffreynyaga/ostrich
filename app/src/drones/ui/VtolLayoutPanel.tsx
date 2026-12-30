@@ -223,7 +223,13 @@ export function VtolLayoutPanel({
 
     if (!frontLeft || !rearLeft || !frontRight || !rearRight) return null;
     return (
-      <PanelSection title={title}>
+      <PanelSection
+        title={title}
+        hint={{
+          label: title,
+          body: "Front and rear are measured aft from the wing root leading edge. Set them independently to balance around the CG.",
+        }}
+      >
         <div className="py-1">
           {square || (geometry.booms && !outer) ? (
             <>
@@ -321,11 +327,6 @@ export function VtolLayoutPanel({
             />
           ) : null}
         </div>
-
-        <p className="m-0 mt-1 text-small text-ink-muted">
-          Fore and aft from the wing root leading edge. Set front and rear
-          independently to balance around the CG.
-        </p>
 
         <dl className="m-0 mt-3 flex flex-col gap-1 border-t border-studio-fill pt-2.5 text-small [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-ink-muted">
           {boomOutMm !== null ? (

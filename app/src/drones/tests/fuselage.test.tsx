@@ -94,7 +94,7 @@ test("a typed size is taken on Enter, and Escape puts it back", async () => {
 test("sections nobody has confirmed are marked", async () => {
   const { bodySections: _, ...unshaped } = SHAPED;
   await open(unshaped);
-  expect(screen.getAllByText(/^Estimate\. /).length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Estimate").length).toBeGreaterThan(0);
   expect(screen.getByText("Drawn from estimates.")).toBeVisible();
 });
 

@@ -162,8 +162,8 @@ export function ControlsStep() {
               </Todo>
             ) : null}
             {bend ? <Todo>{bend}</Todo> : null}
-            {onHinge.map(({ id, message }) => (
-              <Todo key={id}>{message}</Todo>
+            {onHinge.map(({ message }) => (
+              <Todo key={message}>{message}</Todo>
             ))}
             {rudder && !rudder.holds ? (
               <Notice>

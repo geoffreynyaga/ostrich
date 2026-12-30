@@ -333,7 +333,7 @@ export function servosOnHinge(controls: ControlSurface[], parts: Part[]) {
   if (!aileron?.hinge) return [];
   const { ends, hinge, label } = aileron;
   const [inner, outer] = hinge;
-  return parts.flatMap((part) => {
+  const found = parts.flatMap((part) => {
     const size = drawnSize(part);
     if (part.kind !== "servo" || part.invalid || !size) return [];
     const [x, y] = part.point;
@@ -349,12 +349,19 @@ export function servosOnHinge(controls: ControlSurface[], parts: Part[]) {
     );
     const overMm = x * MM_PER_M + size[0] / 2 - hingeX * MM_PER_M;
     if (overMm <= 0) return [];
-    return [
-      {
-        id: part.id,
-        overMm,
-        message: `${part.name} reaches ${toText(overMm, 1)} mm behind the ${label.toLowerCase()} hinge line. Move it forward, or make the ${label.toLowerCase()} chord smaller.`,
-      },
-    ];
+    return [{ id: part.id, name: part.name, overMm, over: toText(overMm, 1) }];
+  });
+  const surface = label.toLowerCase();
+  return [...new Set(found.map(({ over }) => over))].map((over) => {
+    const servos = found.filter((servo) => servo.over === over);
+    const names = new Intl.ListFormat("en-GB").format(
+      servos.map(({ name }, i) => (i ? name.toLowerCase() : name))
+    );
+    const [reach, them] = servos.length === 1 ? ["reaches", "it"] : ["reach", "them"];
+    return {
+      ids: servos.map(({ id }) => id),
+      overMm: servos[0].overMm,
+      message: `${names} ${reach} ${over} mm behind the ${surface} hinge line. Move ${them} forward, or make the ${surface} chord smaller.`,
+    };
   });
 }

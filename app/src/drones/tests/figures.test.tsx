@@ -39,7 +39,7 @@ test("the time on the dial and the step's estimates are confirmed separately", a
   await user.keyboard("{ArrowDown}");
   expect(screen.getByLabelText(/^Required time (min|h)$/)).toHaveValue("58");
   await user.click(screen.getByRole("button", { name: "Confirm this estimate" }));
-  expect(screen.queryByText(/^Estimate\. /)).toBeNull();
+  expect(screen.queryByText("Estimate")).toBeNull();
 });
 
 test("the landscape separates flight ASL from height over launch ground", async () => {

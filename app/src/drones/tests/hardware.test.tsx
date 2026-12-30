@@ -64,6 +64,7 @@ test("only feasible hardware gets suggested, and installing it keeps the user's 
   expect(write).toHaveBeenCalledWith({ hardwareId: "x2820-920-11-3700" });
   const installed = writeChoices(draft, write.mock.calls[0][0]);
   rerender(<HardwarePicker draft={installed} result={null} write={write} />);
+  await user.click(screen.getByText("Specs and sources"));
   expect(screen.getByText(/Tattu 4S 3700 mAh 45C per charge/)).toBeVisible();
   await user.selectOptions(
     screen.getByRole("combobox", { name: "Power system" }),

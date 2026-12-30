@@ -1,13 +1,41 @@
 import { Link } from "react-router-dom";
 import { useMemo } from "react";
+import { Hint, type HintSpec } from "../../components/sheet/Hint";
 import { isLocked } from "../model/fields";
 import { selectedLift, liftChecks, rotorCount, tiltsFront } from "../model/liftSystem";
 import { installedPower } from "../model/powerSystem";
 import { commercialOf, referenceOf } from "../model/referenceAirframes";
 import { hasSizingEntries, resizeToMission } from "../model/resize";
 import { startsOf } from "../model/starts";
+import type { Draft } from "../model/study";
 import { useStudy } from "../state/StudyProvider";
 import { Button } from "./controls";
+
+/** Where the dimensions come from and what keeps them fixed. */
+function sourceOf(draft: Draft): HintSpec | null {
+  const frame = referenceOf(draft);
+  const craft = commercialOf(draft);
+  const name = frame?.name ?? craft?.name;
+  const battery = installedPower(draft)
+    ? "Equipment fixes the battery mass. Longer flights can use up the reserve without increasing span."
+    : "";
+  const reset = "Unlocked equipment positions reset. Undo restores them.";
+  if (name) {
+    const drawn = frame
+      ? `Drawn with one body and one fin. Keane et al., Tables ${frame.tables}.`
+      : (craft?.drawn ?? "");
+    return {
+      label: `Dimensions of ${name}`,
+      body: `${drawn} These dimensions stay fixed when the mission changes. Calculating keeps your edits. ${reset} ${battery}`.trim(),
+    };
+  }
+  if (hasSizingEntries(draft))
+    return {
+      label: "Confirmed dimensions",
+      body: `They stay fixed when the mission changes. Resizing replaces unlocked wing, body and tail dimensions with estimates. ${reset} ${battery}`.trim(),
+    };
+  return battery ? { label: "Battery mass is fixed", body: battery } : null;
+}
 
 export function ReferenceNote({ onResize }: { onResize: () => void }) {
   const {
@@ -41,30 +69,20 @@ export function ReferenceNote({ onResize }: { onResize: () => void }) {
       : [];
   if (!name && !fixed && !pack && !trial && target.missionStatus === "ok")
     return null;
+  const source = sourceOf(draft);
   return (
     <div className="px-5 py-2 text-small text-ink-muted">
-      {name && (
-        <p className="m-0 text-copy text-ink">
-          These are the dimensions of {name}.{" "}
-          {frame
-            ? `Drawn with one body and one fin. Keane et al., Tables ${frame.tables}.`
-            : craft?.drawn}
-        </p>
-      )}
-      {(name || fixed) && (
-        <p className="my-1">
-          {name
-            ? "Reference dimensions stay fixed when the mission changes. Calculating keeps your edits."
-            : "Confirmed dimensions stay fixed. Resizing replaces unlocked wing, body and tail dimensions with estimates."}{" "}
-          Unlocked equipment positions reset. Undo restores them.
+      {source && (
+        <p className="m-0 mb-1 flex items-center gap-2 text-copy font-medium text-ink">
+          {source.label}
+          <Hint inputId="dimensions-source" spec={source} />
         </p>
       )}
       {trial && (
         <p className="my-1">
-          Estimated lift motors and propellers based on {trial.name}. Choose
-          hardware on{" "}
+          Lift motors are estimated from {trial.name}.{" "}
           <Link className="underline" to={`/drones/${id}/equipment`}>
-            Equipment
+            Choose them on Equipment
           </Link>
           .
         </p>
@@ -74,12 +92,6 @@ export function ReferenceNote({ onResize }: { onResize: () => void }) {
           {issue.detail}
         </p>
       ))}
-      {pack && (
-        <p className="my-1">
-          Equipment fixes the battery mass. Longer flights can use up the
-          reserve without increasing span.
-        </p>
-      )}
       {target.missionStatus !== "ok" ? (
         <p className="my-1 text-accent-dark">
           {target.missionMessage ??
@@ -103,7 +115,7 @@ export function ReferenceNote({ onResize }: { onResize: () => void }) {
         (name || fixed) &&
         target.preview.choices.span && (
           <p className="my-1">
-            Estimated span after resizing is {target.preview.choices.span} m.
+            Resizing gives a span of about {target.preview.choices.span} m.
           </p>
         )
       )}

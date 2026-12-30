@@ -96,7 +96,7 @@ test("each power system matches its pack, controller and bench test", () => {
 test("the span is resized from Design", async () => {
   const user = userEvent.setup();
   renderDrones("/design", testStudy(HUGE));
-  await user.type(await screen.findByRole("textbox", { name: /Resize to span/ }), "5{Enter}");
+  await user.type(await screen.findByRole("textbox", { name: /New span/ }), "5{Enter}");
   expect(await screen.findByRole("textbox", { name: /^Span/ })).toHaveValue(
     "5"
   );

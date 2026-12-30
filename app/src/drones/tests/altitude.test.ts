@@ -44,6 +44,24 @@ test("one shared reference compares without the launch elevation", () => {
   ]);
 });
 
+test("legs above the same limit share one message", () => {
+  const { conflicts } = altitudeProfile(
+    draft({
+      profile: "station-return",
+      launchElevation: "0",
+      ceiling: "120",
+      ceilingDatum: "launch",
+      cruiseDatum: "launch",
+      outboundAltitude: "300",
+      stationAltitude: "120",
+      returnAltitude: "300",
+    })
+  );
+  expect(conflicts).toEqual([
+    "Outbound and return altitudes are above the maximum altitude.",
+  ]);
+});
+
 test("switching units converts entries and returns to the same numbers", () => {
   const start = draft({ ...BASE, outboundAltitude: "oops" });
   const feet = writeChoices(start, convertAltitudes(start, "ft"));
