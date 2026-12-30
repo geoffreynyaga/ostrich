@@ -280,6 +280,7 @@ export const WHEN: Record<string, string> = {
     `${LIFTS}, or ${ON_BOOMS}`
   ),
   ...each([GEAR.id, GEAR_CLEARANCE.id], LIFTS),
+  ...each([LIFT_TILT.id, LIFT_TILT_ANGLE.id], LIFTS),
   [PROPELLER_STOP.id]: `lift is separate, and ${PROPULSION_TYPE.id} is battery`,
   ...each(
     [TOUCHDOWN, LEG_ANGLE, LEG_WIDTH, LEG_THICKNESS, LEG_MATERIAL].map(
