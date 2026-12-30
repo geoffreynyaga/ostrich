@@ -55,6 +55,10 @@ export interface HintSpec {
   texValues?: string;
   /** Textbook citation, when the formula has one. */
   cite?: string;
+  /** Where a value nobody has confirmed comes from. */
+  estimate?: string;
+  /** What each option of a choice means. */
+  optionNotes?: readonly { label: string; note: string }[];
 }
 
 function renderTex(src: string) {
@@ -179,6 +183,17 @@ export function Hint({ inputId, spec }: { inputId: string; spec: HintSpec }) {
               style={{ top: position?.top ?? 0, left: position?.left ?? 0 }}
             >
               {spec.body}
+              {spec.optionNotes?.map(({ label, note }) => (
+                <span key={label} className="mt-1.5 block">
+                  <span className="font-semibold">{label}.</span>{" "}
+                  <span className="text-white/70">{note}</span>
+                </span>
+              ))}
+              {spec.estimate ? (
+                <span className="mt-2 block text-white/70">
+                  Estimate: {spec.estimate}
+                </span>
+              ) : null}
               {estimate ? (
                 <span className="mt-2 block text-white/70">
                   {untilDrawnNote(estimate)}

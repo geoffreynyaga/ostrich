@@ -6,6 +6,7 @@ import { readChoice } from "../model/fields";
 import { PROFILE } from "../model/missionFields";
 import { useStudy } from "../state/StudyProvider";
 import { openSteps } from "../model/requirements";
+import { openStarts } from "../model/starts";
 import { STEPS } from "../steps";
 import { ConfirmStarts, listOf } from "./Estimate";
 import { ViewBarSlot } from "./ViewBar";
@@ -143,13 +144,16 @@ export function StepFrame({
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const { study } = useStudy();
+  const { study, starts } = useStudy();
   const wide = !(alerts || summary.length || rail || after);
   const known = summary.filter(({ value }) => value !== null);
   const held = summary
     .filter(({ value }) => value === null)
     .map(({ label }) => label);
-  const waits = Boolean(openSteps(study.draft).get(step)?.waiting);
+  const attention = openSteps(study.draft).get(step);
+  const waits =
+    Boolean(attention?.waiting) ||
+    openStarts(study.draft, starts, step).length > 0;
 
   return (
     <ViewBarSlot.Provider value={slot}>
@@ -202,8 +206,10 @@ export function StepFrame({
             <ConfirmStarts step={step} results={held} />
             {held.length && !waits ? (
               <p className="m-0 px-5 py-[18px] text-ink-body">
-                {listOf(held)} {held.length === 1 ? "is" : "are"} not available
-                yet.
+                {listOf(held)}{" "}
+                {attention?.problems
+                  ? `${held.length === 1 ? "waits" : "wait"} for the errors on this page.`
+                  : `${held.length === 1 ? "is" : "are"} not available yet.`}
               </p>
             ) : null}
             {known.length ? (

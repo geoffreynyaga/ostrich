@@ -412,7 +412,7 @@ test("VTOL survey groups recommended 6S motors apart from other voltages", async
   expect(
     screen.queryByText(/times the takeoff weight\. 2 is recommended\./)
   ).toBeNull();
-  expect(screen.getByText(/The cause is motor position/)).toBeInTheDocument();
+  expect(screen.getByText(/Moving the front motors/)).toBeInTheDocument();
 
   await user.click(
     screen.getByRole("checkbox", { name: /Show motors below MTOW/ })

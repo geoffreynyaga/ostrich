@@ -212,6 +212,7 @@ export function AirfoilStep() {
               label: "Wing airfoil",
               body: "Choose Clark Y or enter any NACA 4- or 5-digit designation. When the wing thickness entry differs from the section's own thickness, thickness is scaled while keeping the camber line.",
               cite: "UIUC Airfoil Coordinates Database; NACA Reports 460 and 610; Gudmundsson Ch. 8",
+              estimate: start?.basis,
             }}
           >
             <div className="flex flex-wrap gap-1.5">
@@ -270,7 +271,6 @@ export function AirfoilStep() {
             {start || draft.provisional.includes(AIRFOIL_KEY) ? (
               <EstimateNote
                 label={AIRFOIL.label}
-                basis={start?.basis}
                 onConfirm={confirm}
               />
             ) : null}

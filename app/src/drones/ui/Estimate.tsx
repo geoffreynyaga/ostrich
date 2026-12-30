@@ -39,22 +39,20 @@ export function useEstimate(field: FieldSpec): {
   };
 }
 
-/** Says a value is an estimate and where it comes from, until confirmed. */
+/** Marks a value as an estimate until it is confirmed. Its source is in the hint. */
 export function EstimateNote({
   id,
   label,
-  basis,
   onConfirm,
 }: {
   id?: string;
   label: string;
-  basis?: string;
   onConfirm: () => void;
 }) {
   return (
     <div className="clear-both flex w-full items-center justify-between gap-2.5 pt-1.5">
       <span id={id} className="min-w-0 text-small text-ink-muted">
-        Estimate.{basis ? ` ${basis}` : null}
+        Estimate
       </span>
       <Button
         className="flex-none !px-3"

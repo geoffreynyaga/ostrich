@@ -78,7 +78,7 @@ function motorAdvice(fix: MotorFix | null): string | null {
       ? `The CG is off target. Moving the battery ${away(moved.byMm)} fixes this.`
       : "The CG is off target. Bringing it back fixes this.";
   const follow = moved ? ` and the battery ${away(moved.byMm)}` : "";
-  return `The cause is motor position, not the CG. With the front motors at ${toText(fix.frontMm, 0)} mm, ${away(fix.byMm)}${follow}, each has at least ${toText(fix.margin, 2)}.${
+  return `Moving the front motors ${away(fix.byMm)}${follow} gives ${toText(fix.margin, 2)}.${
     fix.margin < RECOMMENDED_HOVER_THRUST_RATIO
       ? ` Reaching ${RECOMMENDED_HOVER_THRUST_RATIO} needs stronger motors.`
       : ""
@@ -93,7 +93,7 @@ function motorHint(fix: MotorFix | null): HintSpec {
       : "The battery cannot bring it all the way back to the target.";
   return {
     ...MOTOR_HINT,
-    body: `${MOTOR_HINT.body} Moving the front motors shifts the balance point ${away(fix.cgShiftMm)}. ${battery}`,
+    body: `${MOTOR_HINT.body} The cause here is motor position, not the CG. Moving the front motors to ${toText(fix.frontMm, 0)} mm shifts the balance point ${away(fix.cgShiftMm)}. ${battery}`,
   };
 }
 

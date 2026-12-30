@@ -341,13 +341,14 @@ test("a petrol engine is chosen on Equipment with its figures shown", async () =
   );
 });
 
-test("a power system shows what its maker says, its propellers and each weight", () => {
+test("a power system shows what its maker says, its propellers and each weight", async () => {
   const kit = HARDWARE.find(({ id }) => id.startsWith("at8020-12s"))!;
   const { draft } = testStudy({ ...FLYING_WING, hardwareId: kit.id });
   const { container } = render(
     <HardwarePicker draft={draft} result={null} write={vi.fn()} />
   );
   const shown = within(container);
+  await userEvent.click(shown.getByText("Specs and sources"));
   expect(shown.getByText(kit.about!)).toBeVisible();
   expect(shown.getByText(`${kit.props} inch`)).toBeVisible();
   expect(

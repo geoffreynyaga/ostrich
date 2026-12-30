@@ -157,7 +157,7 @@ test("more wind needs more rudder, until the travel runs out", () => {
 test("a servo behind the hinge line is reported and left where it is", () => {
   const parts = equipment(draft, geometry, null);
   const found = servosOnHinge(Object.values(surfacesOf()), parts);
-  expect(found.map(({ id }) => id)).toEqual(["left", "right"]);
+  expect(found.map(({ ids }) => ids)).toEqual([["left", "right"]]);
   expect(found[0].overMm).toBeCloseTo(7.95, 2);
   const forward = parts.map((part) => ({
     ...part,
@@ -232,7 +232,7 @@ test("the Controls step lists the surfaces and what to fix", async () => {
     screen.getByRole("textbox", { name: /^Rudder chord ratio/ })
   ).toBeVisible();
   expect(
-    screen.getByText(/Right servo reaches 8 mm behind the aileron hinge line/)
+    screen.getByText(/Left servo and right servo reach 8 mm behind the aileron hinge line/)
   ).toBeVisible();
   expect(screen.getByRole("alert")).toHaveTextContent(
     /20 km\/h crosswind needs 43\.1° of rudder/

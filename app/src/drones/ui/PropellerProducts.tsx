@@ -26,8 +26,10 @@ export function PropellerProducts({ draft }: { draft: Draft }) {
       </p>
     );
   return (
-    <section aria-label="Propeller recommendations" className="mt-4 text-small">
-      <h3 className="m-0 text-copy font-semibold">Propeller recommendations</h3>
+    <details className="mt-4 text-small">
+      <summary className="cursor-pointer text-ink-muted">
+        Propeller recommendations
+      </summary>
       {targets.map((target) => {
         const matches = matchPropellers(target, data);
         const item = ({ product: p, documented }: (typeof matches)[number]) => (
@@ -50,18 +52,19 @@ export function PropellerProducts({ draft }: { draft: Draft }) {
                 p.rotation?.join("/"),
               ]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(", ")}
             </div>
           </div>
         );
         return (
           <div key={target.role} className="mt-3">
             <strong>
-              {target.role} ·{" "}
+              {target.role},{" "}
               {target.configuration === "pair"
                 ? "CW/CCW pair"
-                : target.configuration}{" "}
-              · {toText(target.propDiameterMm / MM_PER_INCH, 2)} ×{" "}
+                : target.configuration}
+              ,{" "}
+              {toText(target.propDiameterMm / MM_PER_INCH, 2)} ×{" "}
               {toText(target.propPitchMm / MM_PER_INCH, 2)}″
             </strong>
             {matches.length ? (
@@ -87,6 +90,6 @@ export function PropellerProducts({ draft }: { draft: Draft }) {
         manufacturer. Size matches do not establish thrust or change the design
         mass.
       </p>
-    </section>
+    </details>
   );
 }

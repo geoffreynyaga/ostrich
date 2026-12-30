@@ -190,10 +190,6 @@ export function SectionPanel({
       {start || provisional ? (
         <EstimateNote
           label={BODY_SECTIONS.label}
-          basis={
-            start?.basis ??
-            "Cross-sections scaled to the current body dimensions."
-          }
           onConfirm={confirm}
         />
       ) : null}

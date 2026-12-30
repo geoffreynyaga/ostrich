@@ -229,32 +229,6 @@ export function HardwarePicker({
         </p>
       )}
 
-      {kit && (
-        <Specs
-          about={kit.about}
-          rows={[
-            {
-              label: "Drive",
-              value: `${count} × ${kit.motor.name}, ${kit.prop.name}`,
-              note: `Motor ${massAndSize(kit.motor.kg - kit.prop.kg, kit.motor.sizeMm)}. Propeller ${massLabel(kit.prop.kg)}`,
-            },
-            ...(kit.props
-              ? [{ label: "Propellers tested", value: `${kit.props} inch` }]
-              : []),
-            {
-              label: "ESC",
-              value: kit.esc.name,
-              note: massAndSize(kit.esc.kg, kit.esc.sizeMm),
-            },
-            {
-              label: "Battery",
-              value: `${kit.battery.name} per charge (${toText(kit.battery.wh, 1)} Wh)`,
-              note: massAndSize(kit.battery.kg, kit.battery.sizeMm),
-            },
-          ]}
-        />
-      )}
-
       {(fitting.length > 0 || kit) && unconfirmedPositions && (
         <p className="m-0 mt-1.5 text-small text-ink-muted">
           Fit checks exclude unconfirmed positions.
@@ -264,6 +238,29 @@ export function HardwarePicker({
       {kit && (
         <details className="mt-2 text-small text-ink-muted">
           <summary className="cursor-pointer">Specs and sources</summary>
+          <Specs
+            about={kit.about}
+            rows={[
+              {
+                label: "Drive",
+                value: `${count} × ${kit.motor.name}, ${kit.prop.name}`,
+                note: `Motor ${massAndSize(kit.motor.kg - kit.prop.kg, kit.motor.sizeMm)}. Propeller ${massLabel(kit.prop.kg)}`,
+              },
+              ...(kit.props
+                ? [{ label: "Propellers tested", value: `${kit.props} inch` }]
+                : []),
+              {
+                label: "ESC",
+                value: kit.esc.name,
+                note: massAndSize(kit.esc.kg, kit.esc.sizeMm),
+              },
+              {
+                label: "Battery",
+                value: `${kit.battery.name} per charge (${toText(kit.battery.wh, 1)} Wh)`,
+                note: massAndSize(kit.battery.kg, kit.battery.sizeMm),
+              },
+            ]}
+          />
           <dl className="m-0 mt-1.5 flex flex-col gap-1 [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:text-right [&_dd]:text-ink">
             <div>
               <dt>Bench max</dt>
@@ -294,7 +291,9 @@ export function HardwarePicker({
         </details>
       )}
 
-      {!unavailable && excluded.length > 0 && (
+      {!unavailable &&
+        excluded.length > 0 &&
+        (showAll || fitting.length === 0) && (
         <details className="mt-2 text-small text-ink-muted">
           <summary className="cursor-pointer">
             Why {excluded.length}{" "}

@@ -70,5 +70,5 @@ test("Equipment shows matched catalogue propellers for a confirmed petrol pusher
     { timeout: 5000 }
   );
   expect(link).toHaveAttribute("href", expect.stringContaining("xoarintl.com"));
-  expect(screen.getByText(/Cruise · pusher · 23 × 10″/)).toBeInTheDocument();
+  expect(screen.getByText(/Cruise, pusher, 23 × 10″/)).toBeInTheDocument();
 });

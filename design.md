@@ -102,9 +102,9 @@ Both workspaces use the same shell.
 
 **Choice cards.** An outline drawing of the aircraft from above, nose up, then a name and one plain line. The selected card has a 2px ink outline.
 
-**Entries.** Label, unit in muted text, help button, then the value aligned right on a dashed underline. An empty entry says "Not set".
+**Entries.** Label, unit in muted text, help button, then the value aligned right on a dashed underline. An empty entry says "Not set", with no second message under it.
 
-**Estimates.** Yellow wash behind the value, then "Estimate." with its source and a Confirm button. Do not write PROVISIONAL.
+**Estimates.** Yellow wash behind the value, then "Estimate" and a Confirm button. The source goes in the help text. Do not write PROVISIONAL.
 
 **Results that cannot be calculated yet.** Do not show a column of dashes. Name the results and say what they are waiting for: "Wing area and aspect ratio appear once you confirm these."
 
@@ -136,6 +136,13 @@ Both workspaces use the same shell.
 - One name for each thing across both workspaces. Choose "takeoff" or "take-off", and "airfoil" or "aerofoil". The app currently mixes them.
 - Titles are full statements when there is a result to report.
 - Separate facts with commas or a new line, not dots.
+
+### Text in the right panel
+
+- Show labels, values, problems and actions. Put explanations, sources, measurement references and what each option means in the help text.
+- A problem gets one message, even when several parts or flight legs share it: "Outbound and return altitudes are above the maximum altitude."
+- When an error on the page holds back results, say so: "Flight time waits for the errors on this page."
+- Fold product specs, sources and recommendations under a one-line summary.
 
 ## Accessibility
 

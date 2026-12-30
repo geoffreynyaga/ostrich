@@ -76,6 +76,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
         label: "Airfoil section",
         body: "The Clark Y, or any NACA 4- or 5-digit section by its number. The drawing is at the section thickness of the wing: a thicker or thinner entry changes the thickness and keeps the camber line. The zero-lift angle and pitching moment come from thin-airfoil theory, measured from the line between the leading and trailing edges. Reflexed sections such as 23112 suit tailless flying wings. The tailplane, foreplane and fin use a symmetric NACA 0012 section (12% thickness).",
         cite: "UIUC Airfoil Coordinates Database, CLARK Y AIRFOIL; NACA Reports 460 and 610; Abbott and von Doenhoff, Theory of Wing Sections",
+        estimate: start?.basis,
       }}
     >
       <div className="flex flex-wrap gap-1.5">
@@ -128,11 +129,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
       </div>
 
       {start || draft.provisional.includes(AIRFOIL_KEY) ? (
-        <EstimateNote
-          label={AIRFOIL.label}
-          basis={start?.basis}
-          onConfirm={confirm}
-        />
+        <EstimateNote label={AIRFOIL.label} onConfirm={confirm} />
       ) : null}
 
       {current.error ? (
@@ -174,34 +171,6 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
             />
           </svg>
 
-          <dl className="m-0 mt-2 flex flex-col gap-1 text-small">
-            <div className="flex justify-between gap-2">
-              <dt className="text-ink-muted">Section</dt>
-              <dd className="m-0 font-semibold text-ink">
-                {section.name}
-                {current.isConfirmed ? "" : ", not confirmed"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-ink-muted">Own thickness / position</dt>
-              <dd className="m-0 text-ink">
-                {toText(section.thicknessToChord * 100, 1)}% at{" "}
-                {toText(section.maxThicknessPosition * 100, 0)}% c
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-ink-muted">Zero-lift angle</dt>
-              <dd className="m-0 text-ink">
-                {toText(section.theory.zeroLiftAlphaDeg, 2)}°
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-ink-muted">Pitching moment Cm,c/4</dt>
-              <dd className="m-0 text-ink">
-                {toText(section.theory.momentCoefficientQuarterChord, 3)}
-              </dd>
-            </div>
-          </dl>
 
           {thicknessDiffers && sectionTcPct !== null ? (
             <button
@@ -222,31 +191,54 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
         </>
       ) : null}
 
-      {reynolds ? (
-        <div className="mt-3 border-t border-studio-fill pt-2.5">
-          <div className="mb-1 text-small font-medium text-ink">
-            Cruise Reynolds numbers
-          </div>
-          <dl className="m-0 flex flex-col gap-1 text-small">
+      {reynolds?.lowReWarning ? (
+        <p className="mb-0 mt-1.5 text-small text-ink-muted">
+          Tip Reynolds number is below 200k, so section CL max may be lower than
+          published.
+        </p>
+      ) : null}
+      {section ? (
+        <details className="mt-3 text-small">
+          <summary className="cursor-pointer text-ink-muted">
+            Section figures
+          </summary>
+          <dl className="m-0 mt-2 flex flex-col gap-1">
             <div className="flex justify-between gap-2">
-              <dt className="text-ink-muted">Root / MAC / Tip</dt>
+              <dt className="text-ink-muted">Own thickness / position</dt>
               <dd className="m-0 text-ink">
-                {formatRe(reynolds.rootRe)} / {formatRe(reynolds.macRe)} /{" "}
-                {formatRe(reynolds.tipRe)}
+                {toText(section.thicknessToChord * 100, 1)}% at{" "}
+                {toText(section.maxThicknessPosition * 100, 0)}% c
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-ink-muted">Cruise Mach</dt>
-              <dd className="m-0 text-ink">{reynolds.mach.toFixed(3)}</dd>
+              <dt className="text-ink-muted">Zero-lift angle</dt>
+              <dd className="m-0 text-ink">
+                {toText(section.theory.zeroLiftAlphaDeg, 2)}°
+              </dd>
             </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ink-muted">Pitching moment Cm,c/4</dt>
+              <dd className="m-0 text-ink">
+                {toText(section.theory.momentCoefficientQuarterChord, 3)}
+              </dd>
+            </div>
+            {reynolds ? (
+              <>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-muted">Reynolds, root / MAC / tip</dt>
+                  <dd className="m-0 text-ink">
+                    {formatRe(reynolds.rootRe)} / {formatRe(reynolds.macRe)} /{" "}
+                    {formatRe(reynolds.tipRe)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-muted">Cruise Mach</dt>
+                  <dd className="m-0 text-ink">{reynolds.mach.toFixed(3)}</dd>
+                </div>
+              </>
+            ) : null}
           </dl>
-          {reynolds.lowReWarning ? (
-            <p className="mb-0 mt-1.5 text-small text-ink-muted">
-              Tip Reynolds number is below 200k; thin laminar-bubble effects can
-              reduce section CL max compared with full-scale tunnel data.
-            </p>
-          ) : null}
-        </div>
+        </details>
       ) : null}
       <SectionAnalysis
         designation={

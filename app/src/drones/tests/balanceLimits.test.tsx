@@ -302,7 +302,7 @@ test("the front motor warning gives the position that fixes it", async () => {
     await screen.findByText(/Front lift motors at 1\.67 times their load/)
   ).toBeInTheDocument();
   expect(
-    screen.getByText(/The cause is motor position, not the CG/)
+    screen.getByText(/Moving the front motors 177 mm forward and the battery 81 mm aft gives 2\.07\./)
   ).toBeInTheDocument();
   await user.click(screen.getByText("Move the motors and battery"));
   await waitFor(() =>

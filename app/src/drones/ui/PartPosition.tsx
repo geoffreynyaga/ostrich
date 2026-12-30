@@ -100,9 +100,6 @@ export function PartPosition({
           </div>
         );
       })}
-      <p className="m-0 mt-1 text-small text-ink-muted">
-        From the wing root leading edge on the centreline.
-      </p>
     </>
   );
 }

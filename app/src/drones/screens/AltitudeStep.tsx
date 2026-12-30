@@ -138,11 +138,15 @@ export function AltitudeStep() {
       }
       after={
         drawable ? (
-          <PanelSection>
+          <PanelSection
+            title="Drag to change"
+            hint={{
+              label: "Drag to change",
+              body: "Heights above ground assume level ground at the launch elevation. Vertical spacing is illustrative.",
+            }}
+          >
             <p className="m-0 text-small text-ink-muted">
-              Drag the aircraft, the launch point or the maximum line. Heights
-              above ground assume level ground at the launch elevation, and
-              vertical spacing is illustrative.
+              The aircraft, the launch point and the maximum line can be moved.
             </p>
           </PanelSection>
         ) : null

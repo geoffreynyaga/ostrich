@@ -77,14 +77,19 @@ test("an estimate stays provisional until it is confirmed", async () => {
   expect(screen.getByLabelText(/^Friction coefficient \[?/)).toHaveValue(
     "0.0055"
   );
-  expect(screen.getByText(/^Estimate\. /)).toBeVisible();
+  expect(screen.getByText("Estimate")).toBeVisible();
+  expect(screen.queryByText(/Raymer/)).toBeNull();
+  await user.hover(
+    screen.getByRole("button", { name: "Help for Friction coefficient" })
+  );
+  expect(screen.getByRole("tooltip")).toHaveTextContent(/Raymer/);
   expect(
     screen.getByRole("heading", { name: "1 estimate to confirm" })
   ).toBeVisible();
   await user.click(
     screen.getByRole("button", { name: "Confirm friction coefficient" })
   );
-  expect(screen.queryByText(/^Estimate\. /)).toBeNull();
+  expect(screen.queryByText("Estimate")).toBeNull();
   expect(screen.getByText("Where the mass goes")).toBeVisible();
 });
 

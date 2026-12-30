@@ -103,7 +103,7 @@ export function PayloadStep() {
           ? [{ label: "Payload", value: "None" }]
           : [
               { label: "Heaviest load", value: kg(plan.heaviestKg) },
-              { label: "At landing", value: kg(plan.landingKg) },
+              { label: "Load at landing", value: kg(plan.landingKg) },
             ]
       }
       rail={

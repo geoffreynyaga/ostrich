@@ -144,7 +144,13 @@ export function DesignStep() {
         drawable ? (
           <>
             {geometry.wing && geometry.areaM2 !== null ? (
-              <PanelSection title="Chord along half the span">
+              <PanelSection
+                title="Chord along half the span"
+                hint={{
+                  label: "Chord along half the span",
+                  body: "The chord from the root to the tip, against an ellipse of the same area. The ellipse has the least induced drag.",
+                }}
+              >
                 <ChordGraph wing={geometry.wing} areaM2={geometry.areaM2} />
               </PanelSection>
             ) : null}

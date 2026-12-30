@@ -191,7 +191,6 @@ export function LiftPicker({
   const belowRecommendedSelected =
     ratio !== null && ratio > 1 && ratio < RECOMMENDED_HOVER_THRUST_RATIO;
   const count = liftMotors(draft);
-  const motor = lift?.sources[0];
 
   const group = (key: string, label: string, items: LiftOption[]) =>
     items.length > 0 ? (
@@ -341,7 +340,7 @@ export function LiftPicker({
         </p>
       ) : null}
 
-      {lift && motor ? (
+      {lift ? (
         <>
           {tilts && !front ? (
             <p className="m-0 mt-1.5 text-small text-ink-muted">
@@ -372,16 +371,6 @@ export function LiftPicker({
               },
             ]}
           />
-          <p className="m-0 mt-2 text-small text-ink-muted">
-            <a
-              className="underline"
-              href={motor.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {motor.name}
-            </a>
-          </p>
           <details className="mt-1.5 text-small text-ink-muted">
             <summary className="cursor-pointer">Lift motor specs</summary>
             <Specs

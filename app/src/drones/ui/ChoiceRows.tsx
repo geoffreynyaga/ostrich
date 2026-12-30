@@ -26,7 +26,12 @@ export function ChoiceRows({
         {field.label}
         <Hint
           inputId={field.id}
-          spec={{ label: field.label, body: field.hint }}
+          spec={{
+            label: field.label,
+            body: field.hint,
+            optionNotes: field.options,
+            estimate: start?.basis,
+          }}
         />
         {selected ? null : (
           <span className="ml-auto text-small font-normal text-attention-line">
@@ -57,19 +62,17 @@ export function ChoiceRows({
             />
             <span>
               {option.label}
-              <span className="block text-small text-ink-muted">
-                {refusal ?? option.note}
-              </span>
+              {refusal ? (
+                <span className="block text-small text-ink-muted">
+                  {refusal}
+                </span>
+              ) : null}
             </span>
           </label>
         );
       })}
       {start ? (
-        <EstimateNote
-          label={field.label}
-          basis={start.basis}
-          onConfirm={confirm}
-        />
+        <EstimateNote label={field.label} onConfirm={confirm} />
       ) : null}
     </fieldset>
   );

@@ -27,12 +27,12 @@ export function ResizeWing({ onResize }: { onResize: () => void }) {
     <div className="px-5 py-2">
       <div className="flex items-center gap-2">
         <label htmlFor="resize-span">
-          Resize to span <span className="text-ink-muted">m</span>
+          New span <span className="text-ink-muted">m</span>
         </label>
         <Hint
           inputId="resize-span"
           spec={{
-            label: "Resize to span",
+            label: "New span",
             body: "The wing keeps its shape at the new span. Body, tail and part positions return to estimates for that wing. Locked entries stay as they are. Undo brings everything back.",
           }}
         />
