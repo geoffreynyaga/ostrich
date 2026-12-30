@@ -17,6 +17,8 @@
 - [How to read a constraint diagram](https://ostrich.geoffreynyaga.com/guides/read-constraint-diagram): Stall, takeoff, climb, ceiling, and cruise constraint curves on the power-loading vs. wing-loading plane.
 - [How to size a fixed-wing UAV battery](https://ostrich.geoffreynyaga.com/guides/size-fixed-wing-uav-battery): Electric fixed-wing drone energy balance, specific energy, discharge limits, and reserve sizing.
 - [NACA airfoil geometry and polar analysis](https://ostrich.geoffreynyaga.com/guides/naca-airfoil-analysis): NACA 4-digit and 5-digit geometry, thin-airfoil theory integrals, and NeuralFoil viscous 2D polars.
+- [Aircraft and UAV V-n diagram: manoeuvre and gust flight envelope](https://ostrich.geoffreynyaga.com/guides/aircraft-vn-diagram): Interactive manoeuvre and FAR 23 Pratt vertical gust flight envelope calculator with VA, VC, VD, Kg, and governing structural load factor.
+- [Aircraft and UAV component drag build-up (CD,0)](https://ostrich.geoffreynyaga.com/guides/component-drag-buildup): Interactive zero-lift drag calculator using mixed Blasius/Prandtl-Schlichting skin friction, Raymer form factors, interference factors, and VTOL rotor/gimbal drag.
 
 ## Machine-readable documentation for agents
 

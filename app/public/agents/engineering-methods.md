@@ -22,6 +22,8 @@
 - [How to read an aircraft constraint diagram](https://ostrich.geoffreynyaga.com/guides/read-constraint-diagram) (Aircraft): Identify the feasible design space from stall, takeoff, climb, cruise, turn, and ceiling curves on a wing-loading chart.
 - [How to size a fixed-wing UAV battery](https://ostrich.geoffreynyaga.com/guides/size-fixed-wing-uav-battery) (Drones): Calculate battery mass fraction, takeoff mass growth, and phase-by-phase electrical energy for fixed-wing electric drones.
 - [How to generate and analyse NACA airfoils](https://ostrich.geoffreynyaga.com/guides/naca-airfoil-analysis) (Aerodynamics): Generate 4-digit and 5-digit NACA coordinates analytically, compute thin-airfoil properties, and inspect viscous 2D polars.
+- [Aircraft and UAV V-n diagram: manoeuvre and gust flight envelope](https://ostrich.geoffreynyaga.com/guides/aircraft-vn-diagram) (Structures): Plot the positive and negative manoeuvre boundaries alongside FAR 23 Pratt vertical gust lines to find the governing limit and ultimate structural load factors.
+- [Aircraft and UAV component drag build-up (CD,0)](https://ostrich.geoffreynyaga.com/guides/component-drag-buildup) (Aerodynamics): Build zero-lift parasite drag (CD,0) from component wetted areas, Reynolds-dependent skin friction, thickness and fineness form factors, interference factors, and miscellaneous drag.
 
 ## How to estimate aircraft maximum takeoff weight
 
@@ -491,3 +493,180 @@ Thin-airfoil theory cannot predict profile drag, boundary-layer transition, or s
 - [Analyse an airfoil in Ostrich](https://ostrich.geoffreynyaga.com/projects/create)
 - [Start a drone study](https://ostrich.geoffreynyaga.com/drones/create)
 - [Browse design gallery](https://ostrich.geoffreynyaga.com/gallery)
+
+## Aircraft and UAV V-n diagram: manoeuvre and gust flight envelope
+
+- URL: https://ostrich.geoffreynyaga.com/guides/aircraft-vn-diagram
+- Category: Structures
+- Summary: Plot the positive and negative manoeuvre boundaries alongside FAR 23 Pratt vertical gust lines to find the governing limit and ultimate structural load factors.
+
+### What this calculation answers
+
+Every wing spar, carry-through structure, and tail attachment must be sized for the highest aerodynamic load the airframe will see in flight. A V-n diagram maps equivalent airspeed on the horizontal axis against normal load factor n (lift divided by weight) on the vertical axis, showing both aerodynamic stall limits and structural strength limits on one chart.
+
+This calculation answers the stall speed VS, corner (manoeuvring) speed VA, design dive speed VD, Pratt gust alleviation factor Kg, gust load factors at cruise and dive, and whether pilot/autopilot manoeuvres or atmospheric turbulence set the governing structural limit load factor and 1.5x ultimate load factor.
+
+### Governing equations
+
+#### Aerodynamic stall boundary parabola
+
+- Description: Maximum aerodynamic load factor equals half sea-level air density times airspeed squared times wing area times maximum lift coefficient divided by weight
+- Formula (TeX): `n_{\text{stall}}(V) = \frac{\frac{1}{2}\,\rho_0\,V^2\,S\,C_{L,\max}}{W} = \frac{\rho_0\,C_{L,\max}}{2\,(W/S)}\,V^2`
+
+Below the manoeuvring speed VA, the wing stalls before reaching the structural limit load factor. The same parabolic form applies in inverted flight using the negative maximum lift coefficient CL,max,neg (typically around -0.75 times positive CL,max for cambered sections).
+
+| Symbol (TeX) | Meaning | Units |
+| --- | --- | --- |
+| `n_{\text{stall}}` | Maximum load factor before aerodynamic stall | g (dimensionless) |
+| `\rho_0` | Sea-level standard air density (1.225 kg/m³) | kg / m³ |
+| `V` | Equivalent airspeed | m / s |
+| `W / S` | Wing loading (weight per unit reference wing area) | N / m² |
+| `C_{L,\max}` | Clean positive (or negative) maximum lift coefficient | dimensionless |
+
+#### Stall speed, corner speed, and FAR 23 normal-category floor
+
+- Description: Stall speed, corner manoeuvring speed, and FAR 23.337 minimum positive limit load factor
+- Formula (TeX): `V_S = \sqrt{\frac{2\,(W/S)}{\rho_0\,C_{L,\max}}}, \qquad V_A = V_S\sqrt{n_{\text{lim},+}}, \qquad n_{\min} = \min\!\left(3.8,\; 2.1 + \frac{24000}{W_{\text{lb}} + 10000}\right)`
+
+Corner speed VA is where the positive stall parabola meets the horizontal positive limit load factor n_lim,+. Below VA, full pitch deflection stalls the wing before overstressing the structure. Under 14 CFR §23.337, normal-category aeroplanes require at least n_min positive limit load (capped at 3.8 g for light aircraft) and at least -0.4 times the positive limit in negative g.
+
+| Symbol (TeX) | Meaning | Units |
+| --- | --- | --- |
+| `V_S` | 1 g clean stall speed at sea level | m / s |
+| `V_A` | Design manoeuvring (corner) speed | m / s |
+| `n_{\text{lim},+}` | Design positive manoeuvre limit load factor | g |
+| `W_{\text{lb}}` | Maximum takeoff weight in pounds-force | lbf |
+
+#### Pratt gust alleviation factor and gust load increment
+
+- Description: Aeroplane mass ratio, Pratt gust alleviation factor Kg, and vertical gust load factor increment
+- Formula (TeX): `\mu_g = \frac{2\,(W/S)_{\text{mass}}}{\rho_0\,\bar{c}\,C_{L_\alpha}}, \qquad K_g = \frac{0.88\,\mu_g}{5.3 + \mu_g}, \qquad n_{\text{gust}} = 1 \pm \frac{K_g\,U_{de}\,V\,C_{L_\alpha}\,\rho_0}{2\,(W/S)_{\text{force}}}`
+
+A vertical gust changes angle of attack by approximately Ude/V. Because the aircraft begins accelerating vertically as it enters the gust, the Pratt alleviation factor Kg reduces the peak load increment below the rigid sharp-edged value. Standard 14 CFR §23.333 derived gust velocities at sea level are Ude = 15.24 m/s (50 ft/s) at cruise speed VC and 7.62 m/s (25 ft/s) at dive speed VD. The 3D wing lift-curve slope CL_alpha is estimated from aspect ratio via the Helmbold/Polhamus relation or Ostrich's browser Vortex Lattice solver.
+
+| Symbol (TeX) | Meaning | Units |
+| --- | --- | --- |
+| `\mu_g` | Aeroplane mass ratio | dimensionless |
+| `\bar{c}` | Wing mean aerodynamic chord | m |
+| `C_{L_\alpha}` | 3D wing lift-curve slope | 1 / rad |
+| `K_g` | Pratt gust alleviation factor | dimensionless |
+| `U_{de}` | Derived equivalent vertical gust velocity | m / s |
+
+#### Governing limit and ultimate structural load factor
+
+- Description: Governing positive limit load factor and 1.5 times ultimate structural load factor
+- Formula (TeX): `n_{\text{gov}} = \max\!\left(n_{\text{lim},+},\; n_{\text{gust},V_C,+},\; n_{\text{gust},V_D,+}\right), \qquad n_{\text{ult}} = 1.5\,n_{\text{gov}}`
+
+The structure must carry the governing limit load factor without permanent yielding and the 1.5x ultimate load factor without failure. Low-wing-loading UAVs frequently experience higher positive and negative gust load factors than their nominal 3.8 g manoeuvre limit.
+
+| Symbol (TeX) | Meaning | Units |
+| --- | --- | --- |
+| `n_{\text{gov}}` | Governing positive limit load factor | g |
+| `n_{\text{ult}}` | Ultimate structural design load factor (1.5 safety factor) | g |
+
+### Typical design trade-offs
+
+- **Low wing loading makes gusts govern over manoeuvres:** Because gust load increment scales inversely with wing loading, lightly loaded mapping UAVs and sailplanes often see gust loads above 4.5 g to 6 g in a 15.24 m/s gust even when manoeuvres are limited to 3.8 g. Raising wing loading or lowering aspect ratio reduces gust sensitivity at the cost of higher stall speed or induced drag.
+- **Higher dive speed expands the structural box:** FAR 23 typically sets dive speed VD at 1.40 times cruise speed VC (while small UAVs often use 1.25 to 1.40). A larger VD/VC margin protects against inadvertent overspeed in a descent, but increases dynamic pressure at dive and raises dive gust loads and aeroelastic flutter requirements.
+- **Corner speed VA must stay below dive speed VD:** If a very high limit load factor or very low CL,max pushes corner speed VA past dive speed VD, the wing cannot aerodynamically pull the structural limit before exceeding redline airspeed.
+
+### References
+
+- 14 CFR §23.333 (Flight envelope), §23.335 (Design airspeeds), §23.337 (Limit maneuvering load factors), and §23.341 (Gust load factors).
+- Daniel P. Raymer, Aircraft Design: A Conceptual Approach (6th ed.), Section 14.3 (Flight Loads and V-n Diagram).
+- Andy J. Keane, Andras Sobester, and James P. Scanlan, Small Unmanned Fixed-wing Aircraft Design: A Practical Approach (2017), Section 11.3.
+
+### Run in Ostrich
+
+- [Run V-n diagram in an aircraft project](https://ostrich.geoffreynyaga.com/projects/create)
+- [Verify a drone flight envelope](https://ostrich.geoffreynyaga.com/drones/create)
+- [Open stall speed calculator](https://ostrich.geoffreynyaga.com/calculators/stall-speed)
+- [Browse 3D design gallery](https://ostrich.geoffreynyaga.com/gallery)
+
+## Aircraft and UAV component drag build-up (CD,0)
+
+- URL: https://ostrich.geoffreynyaga.com/guides/component-drag-buildup
+- Category: Aerodynamics
+- Summary: Build zero-lift parasite drag (CD,0) from component wetted areas, Reynolds-dependent skin friction, thickness and fineness form factors, interference factors, and miscellaneous drag.
+
+### What this calculation answers
+
+Zero-lift parasite drag coefficient (CD,0) sets cruise power, maximum airspeed, climb margin, and battery or fuel endurance. Relying on a single guessed equivalent skin-friction number hides which part of the airframe actually drives drag.
+
+This method sums skin friction, pressure form drag, and interference drag across the wing, fuselage, empennage, landing gear, and UAV-specific components such as external camera gimbals and stopped VTOL lift propellers, then applies a leakage and protuberance allowance to obtain total CD,0 and equivalent skin-friction coefficient Cfe.
+
+### Governing equations
+
+#### Component drag build-up summation
+
+- Description: Total zero-lift drag coefficient equals one plus leakage fraction times the sum of component friction-form-interference drag and miscellaneous frontal drag over reference wing area
+- Formula (TeX): `C_{D,0} = (1 + f_{\text{misc}})\left[\frac{1}{S_{\text{ref}}}\sum_c C_{f,c}\,FF_c\,Q_c\,S_{\text{wet},c} + \sum_m C_{D\pi,m}\,Q_m\,\frac{A_{\text{front},m}}{S_{\text{ref}}}\right]`
+
+Each streamlined component contributes proportionally to its wetted area ratio Swet/Sref, flat-plate skin-friction coefficient Cf evaluated at its own characteristic Reynolds number, form factor FF for pressure drag due to thickness or fineness, and interference factor Q for junction flow.
+
+| Symbol (TeX) | Meaning | Units |
+| --- | --- | --- |
+| `C_{D,0}` | Total zero-lift parasite drag coefficient | dimensionless |
+| `C_{f,c}` | Mixed laminar-turbulent flat-plate skin friction coefficient | dimensionless |
+| `FF_c` | Component pressure-drag form factor | dimensionless |
+| `Q_c` | Component interference factor | dimensionless |
+| `S_{\text{wet},c} / S_{\text{ref}}` | Component wetted area divided by wing reference area | dimensionless |
+| `f_{\text{misc}}` | Leakage, control gaps, and protuberance allowance | fraction |
+
+#### Mixed laminar (Blasius) and turbulent (Prandtl-Schlichting) skin friction
+
+- Description: Blasius laminar skin friction, Prandtl-Schlichting turbulent skin friction with compressibility correction, and laminar-fraction weighted blend
+- Formula (TeX): `C_{f,\text{lam}} = \frac{1.328}{\sqrt{Re}}, \qquad C_{f,\text{turb}} = \frac{0.455}{(\log_{10} Re)^{2.58}\,(1 + 0.144\,M^2)^{0.65}}, \qquad C_f = x_{\text{lam}}\,C_{f,\text{lam}} + (1 - x_{\text{lam}})\,C_{f,\text{turb}}`
+
+Reynolds number Re = rho * V * L / mu is evaluated from ISA density and Sutherland dynamic viscosity using mean chord for wings/tails and total length for fuselages. Small composite UAV wings flying at Re = 150,000 to 400,000 typically sustain 15% to 40% laminar run, whereas riveted metal light-aircraft wings often transition near 10%.
+
+| Symbol (TeX) | Meaning | Units |
+| --- | --- | --- |
+| `Re` | Component Reynolds number at cruise airspeed and altitude | dimensionless |
+| `M` | Cruise Mach number | dimensionless |
+| `x_{\text{lam}}` | Laminar boundary-layer fraction of chord or length | fraction (0 to 1) |
+
+#### Lifting-surface and fuselage form factors (Raymer Eqs. 12.30–12.31)
+
+- Description: Raymer lifting-surface form factor from thickness ratio and sweep, and fuselage form factor from fineness ratio
+- Formula (TeX): `FF_{\text{surface}} = \left[1 + \frac{0.6}{(x/c)_m}\left(\frac{t}{c}\right) + 100\left(\frac{t}{c}\right)^4\right]\max\!\left(1,\; 1.34\,M^{0.18}(\cos\Lambda_m)^{0.28}\right), \qquad FF_{\text{body}} = 1 + \frac{60}{f^3} + \frac{f}{400}`
+
+Thicker airfoils and stubby fuselages with low fineness ratio f = L / D experience stronger adverse pressure gradients and higher pressure drag. Conventional empennages use interference Q = 1.04, V-tails use Q = 1.03, and twin-boom H-tails use Q = 1.08 (Raymer p. 425).
+
+| Symbol (TeX) | Meaning | Units |
+| --- | --- | --- |
+| `t / c` | Airfoil maximum thickness-to-chord ratio | dimensionless |
+| `(x/c)_m` | Chordwise location of maximum thickness (typically 0.30) | chord fraction |
+| `\Lambda_m` | Sweep angle of maximum-thickness line | deg |
+| `f = L / D_{\text{eq}}` | Fuselage fineness ratio | dimensionless |
+
+#### Protuberances, fixed landing gear, and stopped VTOL lift rotors
+
+- Description: Incremental zero-lift drag contributions from fixed landing gear, semi-faired external camera gimbals, and stopped VTOL lift propellers
+- Formula (TeX): `\Delta C_{D,0,\text{gear}} = \frac{1.2\times 1.4\,A_{\text{gear}}}{S_{\text{ref}}}, \qquad \Delta C_{D,0,\text{gimbal}} = \frac{0.5\,A_{\text{gimbal}}}{S_{\text{ref}}}, \qquad \Delta C_{D,0,\text{rotors}} = \frac{1.1\,N_r\,(0.035\,A_{\text{disc}})}{S_{\text{ref}}}`
+
+Non-streamlined items are evaluated on their frontal area rather than wetted area. On quadplane VTOL UAVs, four stopped lift propellers and their booms routinely add 20% to 35% of total cruise parasite drag unless blades fold or align cleanly with the freestream.
+
+| Symbol (TeX) | Meaning | Units |
+| --- | --- | --- |
+| `A_{\text{gear}},\; A_{\text{gimbal}}` | Frontal projected area of fixed gear or external payload | m² |
+| `N_r,\; A_{\text{disc}}` | Number of stopped lift rotors and single rotor disc area | count, m² |
+
+### Typical design trade-offs
+
+- **Wetted area ratio drives baseline drag more than small airfoil changes:** For a clean aircraft, total wetted area divided by wing reference area (Swet/Sref) is typically 4 to 6. Shaving fuselage cross-section or tail boom diameter often saves more cruise drag than switching between two similar 12% airfoils.
+- **Fixed gear, gimbals, and stopped VTOL rotors dominate drag budgets:** A single unfaired camera turret or four stopped VTOL lift propellers can contribute as much drag as the entire fuselage. Check component shares before optimizing wing laminar flow.
+- **Low Reynolds numbers raise UAV skin friction sharply:** Because Cf rises as Reynolds number drops, a 2 m fixed-wing drone cruising at 22 m/s has roughly double the skin-friction coefficient of a general aviation aircraft, making surface smoothness and laminar preservation especially valuable.
+
+### References
+
+- Daniel P. Raymer, Aircraft Design: A Conceptual Approach (6th ed.), Chapter 12 (Eqs. 12.16, 12.30, 12.31, Sections 12.5.3 and 12.5.9, Table 12.6, pp. 425–430).
+- Snorri Gudmundsson, General Aviation Aircraft Design: Applied Methods and Procedures (2013), Chapter 15 (Drag Analysis, pp. 681–685).
+- Jay Gundlach, Designing Unmanned Aircraft Systems: A Comprehensive Approach (AIAA, 2012), Chapter 5 (Section 5.4 and VTOL rotor drag).
+
+### Run in Ostrich
+
+- [Run full drag build-up in an aircraft project](https://ostrich.geoffreynyaga.com/projects/create)
+- [Check drone drag build-up](https://ostrich.geoffreynyaga.com/drones/create)
+- [Read constraint diagram guide](https://ostrich.geoffreynyaga.com/guides/read-constraint-diagram)
+- [Browse 3D design gallery](https://ostrich.geoffreynyaga.com/gallery)
