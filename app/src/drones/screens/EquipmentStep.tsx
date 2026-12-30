@@ -85,6 +85,7 @@ import { useFitBody } from "../ui/FitBody";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LandingGear } from "../ui/LandingGear";
 import { LiftPicker } from "../ui/LiftPicker";
+import { LiftTilt } from "../ui/LiftTilt";
 import { PropellerProducts } from "../ui/PropellerProducts";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
 import { PartPosition } from "../ui/PartPosition";
@@ -595,6 +596,11 @@ export function EquipmentStep() {
                 result={ok}
                 write={write}
               />
+            ) : null}
+            {lifted ? (
+              <div className="-mx-5">
+                <LiftTilt />
+              </div>
             ) : null}
             {petrol ? (
               <EnginePicker

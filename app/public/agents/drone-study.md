@@ -456,6 +456,14 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
         "boomWall": "1.4",
+        // Lift motor lean. Needed when lift is separate or tilt. Which way the tops of the lift motors lean, seen from the front. A small lean adds thrust in the turning direction, so the aircraft holds its heading better in a hover.
+        //   inward: Inward. Towards the fuselage.
+        //   outward: Outward. Away from the fuselage.
+        "equipment.liftTilt.direction": "inward",
+        // Lean angle, degrees (0 or more, up to 45). Needed when lift is separate or tilt. Angle of each lift motor shaft from upright, built into the mount or set with shims.
+        //   Usual: 2 to 3 degrees.
+        //   Source: ArduPilot Plane documentation, QuadPlane yaw authority.
+        "equipment.liftTilt.angle": "2.5",
         // Landing gear type. Needed when lift is separate or tilt. What the aircraft stands on. An electric cruise motor stays off on the ground, so small studs under the body are enough. A petrol engine is started on the ground with its propeller turning, so it needs legs that hold the propeller clear.
         //   studs: Studs. Four under the body.
         //   legs: Bent legs. Two U-shaped plates, front and rear.

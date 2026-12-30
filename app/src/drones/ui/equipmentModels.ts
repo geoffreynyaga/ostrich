@@ -256,7 +256,10 @@ export function measuredModel(part: Part, pointSize: number) {
   const [length, width, height] = size;
   // Under a boom the whole motor hangs upside down.
   const held = new T.Group();
-  if (part.below) held.rotation.x = Math.PI;
+  // Positive turns a motor on the right wing towards the fuselage.
+  const lean =
+    (Math.sign(part.point[1]) * (part.cantDeg ?? 0) * Math.PI) / 180;
+  held.rotation.x = (part.below ? Math.PI : 0) + lean;
   asset.add(held);
   const model = part.gear
     ? gearModel(part.gear)

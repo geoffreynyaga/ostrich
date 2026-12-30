@@ -46,6 +46,7 @@ import {
   squaresLift,
   tiltsFront,
 } from "./liftSystem";
+import { liftCantDeg } from "./liftTilt";
 import {
   AVIONICS_PARTS,
   estimateSize,
@@ -172,6 +173,8 @@ export interface Part {
   derived?: readonly Axis[];
   /** How many packs stacked in its height make up a battery. */
   modules?: number;
+  /** Degrees a lift motor leans, positive towards the fuselage. */
+  cantDeg?: number;
   /** Whether it hangs under its boom with the propeller facing down. */
   below?: true;
   /** Highest static bench thrust of a motor that lifts, once it is chosen. */
@@ -594,6 +597,7 @@ export function equipment(
       ...(kind === "battery" && {
         modules: (liftBattery ?? kit?.battery)?.modules,
       }),
+      ...(kind === "lift" && { cantDeg: liftCantDeg(preview) ?? undefined }),
       estimate: sizeMm
         ? null
         : estimate(

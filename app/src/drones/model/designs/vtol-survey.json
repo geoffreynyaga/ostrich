@@ -82,6 +82,8 @@
   "boomMaterial": "carbon",
   "boomOuter": "25",
   "boomWall": "1.4",
+  "equipment.liftTilt.direction": "inward",
+  "equipment.liftTilt.angle": "2.5",
   "landingGear": "studs",
   "propellerStop": "clear",
   "gearClearance": "30",

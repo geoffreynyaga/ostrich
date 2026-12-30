@@ -29,6 +29,7 @@ import { breakConflict, designFields, hasBody } from "./designFields";
 import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
+import { LIFT_TILT, LIFT_TILT_ANGLE } from "./liftTilt";
 import { landingField, landingOf, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT, LIFT_BOOMS, LIFT_LAYOUT, LIFT_SIDE, TAIL } from "./layoutFields";
 import { gearFields } from "./landingGear";
@@ -168,6 +169,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...(hasBooms(draft) ? BOOM_FIELDS : []),
   ...wingFieldsOf(draft),
   ...gearFields(draft),
+  ...(hasLiftRotors(draft) ? [LIFT_TILT, LIFT_TILT_ANGLE] : []),
   ...sparFields(draft),
   ...ribFields(draft),
   ...controlFields(draft),

@@ -1083,6 +1083,8 @@ function createScene(host: HTMLDivElement, props: Props) {
         part.engineId,
         part.pusher,
         part.below,
+        part.cantDeg,
+        Math.sign(part.point[1]),
         unit,
       ]);
     for (const child of [...gear.children]) {

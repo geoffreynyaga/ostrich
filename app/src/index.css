@@ -131,7 +131,25 @@
     stroke-dasharray: 1;
     animation: motor-frame 6s ease-out infinite;
   }
+  .lift-figure {
+    --run: running;
+  }
+  .lift-lean {
+    transition: transform 0.5s cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  .lift-thrust {
+    animation: lift-thrust 0.9s ease-in-out infinite alternate;
+  }
   @media (prefers-reduced-motion: reduce) {
+    .lift-figure {
+      --run: paused;
+    }
+    .lift-lean {
+      transition: none;
+    }
+    .lift-thrust {
+      animation: none;
+    }
     .motor-card .motor-frame {
       animation: none !important;
     }
@@ -141,6 +159,11 @@
   }
 }
 
+@keyframes lift-thrust {
+  to {
+    transform: translateY(-5px);
+  }
+}
 @keyframes motor-turn {
   to {
     transform: rotate(360deg);
