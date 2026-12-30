@@ -596,7 +596,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         LIFT_ID,
         [
           "Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.",
-          "  Needed when lift is separate (four or eight rotors) or tilt (the rear two). Its voltage has to match the battery.",
+          `  Needed when ${LIFT_ROTORS_WHEN}. Separate lift uses four or eight rotors. Tilt uses this set for the rear two. Its voltage has to match the battery.`,
         ],
         "id"
       ),

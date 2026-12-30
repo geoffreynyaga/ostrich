@@ -125,7 +125,7 @@ describe("lift motor lean", () => {
   const vtol = (lift: string) =>
     draftOf({ launch: "vtol", layout: "conventional", lift });
   const asked = (draft: Draft) =>
-    fieldsOf(draft).filter((field) => LEAN.includes(field as ChoiceField));
+    fieldsOf(draft).filter((field) => LEAN.some(({ id }) => id === field.id));
 
   test.each(["separate", "tilt"])("is asked for with %s lift", (lift) => {
     expect(asked(vtol(lift))).toEqual(LEAN);

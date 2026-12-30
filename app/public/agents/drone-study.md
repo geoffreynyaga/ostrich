@@ -430,7 +430,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Leave out to size it from its specific energy instead.
         // "liftBatteryId": "id",
         // Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.
-        //   Needed when lift is separate (four or eight rotors) or tilt (the rear two). Its voltage has to match the battery.
+        //   Needed when launch is vtol and lift is separate or tilt. Separate lift uses four or eight rotors. Tilt uses this set for the rear two. Its voltage has to match the battery.
         "liftSystemId": "mn5008-340-18-6s",
         // Wings held by. Needed when layout is conventional, canard or tandem. How each wing is fixed to the body, and so what carries its bending across. The wing itself always stops at the skin of the body. Frames leave the body clear for equipment but have to carry all of the bending, so they are usually heavier than a tube straight through. Lift area, span and mean chord still count the wing to the centreline, which is the usual convention.
         //   frames: Fittings on body frames. Nothing passes through the body. Heavier.
