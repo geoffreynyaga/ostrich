@@ -15,6 +15,7 @@ import {
   quantityStatusesAtom,
   wingAreaFt2Atom,
 } from "../../domain/atoms";
+import tokens from "../../design-tokens";
 import { FT2_PER_M2 } from "../../domain/constants";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { AeroClassTable } from "./AeroClassTable";
@@ -39,6 +40,8 @@ interface ViewState {
 }
 
 const DEFAULT_VIEW: ViewState = { openSections: ["requirements"] };
+
+const { chart, ink } = tokens.colors;
 
 const formatNumber = (value: number, digits = 2) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(value);
@@ -118,9 +121,9 @@ export default function PerformanceConstraints() {
   const altitude = phaseLines("altitude");
   const seaLevel = phaseLines("seaLevel");
   const stall = [
-    { name: "5 kt slower", x, y: curves.map((p) => p.clStallMinus5), dash: "dot" as const },
-    { name: `Stall at ${formatNumber(numbers.stallSpeedKcas, 0)} kt`, x, y: curves.map((p) => p.clStallBase), main: true },
-    { name: "5 kt faster", x, y: curves.map((p) => p.clStallPlus5), dash: "dash" as const },
+    { name: "5 kt slower", x, y: curves.map((p) => p.clStallMinus5), color: ink.muted, dash: "dot" as const },
+    { name: `Stall at ${formatNumber(numbers.stallSpeedKcas, 0)} kt`, x, y: curves.map((p) => p.clStallBase), color: chart.blue, main: true },
+    { name: "5 kt faster", x, y: curves.map((p) => p.clStallPlus5), color: ink.muted, dash: "dash" as const },
   ];
 
   const derivedValues: Partial<Record<MissionField, string>> = {

@@ -395,7 +395,7 @@ test("an older saved study without wing joint entries still opens, previews, and
   // Opens on Equipment -> Wing joints and shows suggested choices to confirm.
   const user = userEvent.setup();
   renderDrones("/equipment", imported);
-  const menu = await screen.findByRole("group", { name: "Equipment sections" });
+  const menu = await screen.findByRole("group", { name: "Sections" });
   await user.click(within(menu).getByRole("button", { name: "Wing joints" }));
   expect(screen.getByRole("heading", { name: "Wing joints" })).toBeVisible();
   expect(screen.getByText(/Needs confirmed wing joint choices/i)).toBeVisible();

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { LineChart, niceDomain } from "../../components/chart/LineChart";
+import tokens from "../../design-tokens";
 import {
   ENVELOPE_FIELDS,
   flightEnvelope,
@@ -14,7 +15,9 @@ import { EntryRow } from "../ui/EntryRow";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 
-/** Loads the aircraft can meet, by manoeuvre in ink and by gust in dashes. */
+const { chart } = tokens.colors;
+
+/** Loads the aircraft can meet, by manoeuvre in blue and by gust in amber dashes. */
 function EnvelopeChart({ envelope }: { envelope: FlightEnvelope }) {
   const { manoeuvreCurve, vaKmh, vcKmh, vdKmh, governingLimitG } = envelope;
   const manoeuvres = [
@@ -52,16 +55,16 @@ function EnvelopeChart({ envelope }: { envelope: FlightEnvelope }) {
           <>
             <polygon
               points={outline(manoeuvres)}
-              fill="#fdfcfa"
-              stroke="#14171a"
+              fill={chart["blue-wash"]}
+              stroke={chart.blue}
               strokeWidth={3}
               strokeLinejoin="round"
             />
             <polygon
               points={outline(gusts)}
               fill="none"
-              stroke="#5a6068"
-              strokeWidth={2}
+              stroke={chart.amber}
+              strokeWidth={2.5}
               strokeDasharray="8 5"
               strokeLinejoin="round"
             />
@@ -88,7 +91,7 @@ function EnvelopeChart({ envelope }: { envelope: FlightEnvelope }) {
             <text
               x={scale.x(vdKmh) + 12}
               y={scale.y(manoeuvreCurve[manoeuvreCurve.length - 1].upperN) + 5}
-              fill="#14171a"
+              fill={chart.blue}
               fontWeight={600}
             >
               Manoeuvre
@@ -96,6 +99,7 @@ function EnvelopeChart({ envelope }: { envelope: FlightEnvelope }) {
             <text
               x={scale.x(vdKmh) + 12}
               y={scale.y(envelope.nGustVdPos) + 5}
+              fill={chart.amber}
               fontWeight={600}
             >
               Gust

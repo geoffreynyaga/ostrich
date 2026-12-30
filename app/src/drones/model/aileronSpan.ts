@@ -6,7 +6,7 @@ import {
 } from "./controlFields";
 import type { Geometry, Surface, TailBooms } from "./designFields";
 import type { Part } from "./equipment";
-import { readNumber, type NumberField } from "./fields";
+import { readNumber, usualOf, type NumberField } from "./fields";
 import { bodySide, readRibs, RIB_SEPARATION_M } from "./ribs";
 import { isWing } from "./section";
 import type { Draft } from "./study";
@@ -14,7 +14,6 @@ import { MM_PER_M } from "./tube";
 
 export type Span = [number, number];
 
-const USUAL: Span = [60, 95];
 /** Room between a boom, or its joint piece, and the end of an aileron. */
 const BOOM_GAP_MM = 10;
 
@@ -62,12 +61,15 @@ export function aileronSpan(
     const reading = readNumber(draft, field);
     return reading.status === "ok" ? reading.value : null;
   };
+  const ends = [AILERON_INNER_PCT, AILERON_OUTER_PCT].map(
+    (field) => usualOf(field, draft)!.value
+  );
   const inner = entry(AILERON_INNER_PCT);
   const outer = entry(AILERON_OUTER_PCT);
-  const from = inner ?? USUAL[0];
+  const from = inner ?? ends[0];
   const usual: Span = [
     from,
-    Math.min(100, Math.max(from + LEAST_SPAN_PCT, outer ?? USUAL[1])),
+    Math.min(100, Math.max(from + LEAST_SPAN_PCT, outer ?? ends[1])),
   ];
   const bands = boomBands(parts, booms);
   if (!wing || !bands.length || (inner !== null && outer !== null))
@@ -85,8 +87,8 @@ export function aileronSpan(
   const rollMoment = ([a, b]: Span) => b ** 2 - a ** 2;
   const clear = (
     [
-      [inner ?? Math.max(side, end - (USUAL[1] - USUAL[0])), end],
-      [inner ?? Math.max(USUAL[0], high), outer ?? USUAL[1]],
+      [inner ?? Math.max(side, end - (ends[1] - ends[0])), end],
+      [inner ?? Math.max(ends[0], high), outer ?? ends[1]],
     ] as Span[]
   )
     .filter(

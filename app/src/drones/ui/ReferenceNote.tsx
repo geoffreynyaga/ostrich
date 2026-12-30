@@ -9,7 +9,9 @@ import { hasSizingEntries, resizeToMission } from "../model/resize";
 import { startsOf } from "../model/starts";
 import type { Draft } from "../model/study";
 import { useStudy } from "../state/StudyProvider";
+import { STEPS } from "../steps";
 import { Button } from "./controls";
+import { listed } from "./listed";
 
 /** Where the dimensions come from and what keeps them fixed. */
 function sourceOf(draft: Draft): HintSpec | null {
@@ -70,6 +72,10 @@ export function ReferenceNote({ onResize }: { onResize: () => void }) {
   if (!name && !fixed && !pack && !trial && target.missionStatus === "ok")
     return null;
   const source = sourceOf(draft);
+  const blocked = new Map<string, string[]>();
+  target.missionIssues.forEach(({ step, message }) =>
+    blocked.set(step, [...new Set([...(blocked.get(step) ?? []), message])])
+  );
   return (
     <div className="px-5 py-2 text-small text-ink-muted">
       {source && (
@@ -93,24 +99,34 @@ export function ReferenceNote({ onResize }: { onResize: () => void }) {
         </p>
       ))}
       {target.missionStatus !== "ok" ? (
-        <p className="my-1 text-accent-dark">
-          {target.missionMessage ??
-            (target.missionStatus === "blocked"
-              ? "Resolve these entries to size the aircraft."
-              : "Mass and dimensions did not converge. Review range and payload.")}
-          {target.missionIssues.map(({ step, message }) => (
-            <Link
-              key={`${step}-${message}`}
-              className="block underline"
-              to={`/drones/${id}/${step}`}
-            >
-              {message}
-            </Link>
-          ))}
-          {name || fixed
-            ? " Current dimensions are unchanged."
-            : " The drawing is a rough estimate."}
-        </p>
+        <>
+          <p
+            className={`my-1 ${target.missionStatus === "blocked" ? "" : "text-accent-dark"}`}
+          >
+            {target.missionMessage ??
+              (target.missionStatus === "blocked"
+                ? "Sizing the aircraft needs these entries."
+                : "Mass and dimensions did not converge. Review range and payload.")}
+          </p>
+          <ul className="my-2 flex list-none flex-col gap-2 p-0">
+            {[...blocked].map(([step, messages]) => (
+              <li key={step}>
+                <Link
+                  className="font-medium text-ink underline underline-offset-4 hover:no-underline"
+                  to={`/drones/${id}/${step}`}
+                >
+                  {STEPS.find(({ path }) => path === step)?.label ?? step}
+                </Link>
+                <span className="block">{listed(messages)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="my-1">
+            {name || fixed
+              ? "Current dimensions are unchanged."
+              : "The drawing is a rough estimate."}
+          </p>
+        </>
       ) : (
         (name || fixed) &&
         target.preview.choices.span && (

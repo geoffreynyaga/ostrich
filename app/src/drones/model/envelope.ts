@@ -4,7 +4,7 @@ import { GRAVITY_MPS2, SEA_LEVEL_DENSITY_KG_M3 } from "../../domain/constants";
 import { geometryOf } from "./designFields";
 import { evaluate } from "./evaluate";
 import { MAX_LIFT } from "./evidenceFields";
-import { readNumber, type NumberField } from "./fields";
+import { numberOrUsual, readNumber, type NumberField } from "./fields";
 import { CRUISE_SPEED } from "./sizingFields";
 import type { Draft } from "./study";
 import { solveLattice } from "./vortexLattice";
@@ -17,8 +17,9 @@ export const ENV_LIMIT_G: NumberField = {
   unit: "g",
   optional: true,
   schema: z.number().min(1, "Level flight is 1 g."),
-  hint: "Maximum positive manoeuvre load factor. Leave blank for 3.8 g (FAR 23 normal / STANAG 4671 baseline).",
+  hint: "Maximum positive manoeuvre load factor.",
   typical: "3.8 to 4.4 g for small fixed-wing UAVs",
+  range: [3.8, 4.4],
   cite: "Keane et al., §11.3; 14 CFR §23.337",
 };
 
@@ -30,8 +31,9 @@ export const ENV_NEG_G: NumberField = {
   unit: "g",
   optional: true,
   schema: z.number().lt(0, "Enter a negative load factor."),
-  hint: "Maximum negative manoeuvre load factor. Leave blank for −0.4 × positive limit.",
+  hint: "Maximum negative manoeuvre load factor.",
   typical: "−1.5 to −2.0 g",
+  range: [-2, -1.5],
   cite: "14 CFR §23.337(b)",
 };
 
@@ -43,8 +45,9 @@ export const ENV_DIVE_RATIO: NumberField = {
   unit: "",
   optional: true,
   schema: z.number().min(1.1, "Dive speed must exceed cruise speed by at least 10%."),
-  hint: "Ratio of design dive speed to cruise speed. Leave blank for 1.25 (typical UAV) or use 1.40 (FAR 23).",
+  hint: "Ratio of design dive speed to cruise speed. FAR 23 uses 1.40.",
   typical: "1.25 to 1.40",
+  range: [1.25, 1.4],
   cite: "Raymer, Aircraft Design, 6th ed., §14.3; 14 CFR §23.335",
 };
 
@@ -56,8 +59,10 @@ export const ENV_GUST_VC: NumberField = {
   unit: "m/s",
   optional: true,
   schema: z.number().nonnegative("Enter 0 or more."),
-  hint: "Derived sharp-edged vertical gust velocity at cruise speed VC. Leave blank for 15.24 m/s (50 ft/s, FAR 23.333).",
+  hint: "Derived sharp-edged vertical gust velocity at cruise speed VC. FAR 23.333 sets 15.24 m/s, or 50 ft/s.",
   typical: "10 to 15.24 m/s",
+  range: [10, 15.24],
+  start: "15.24",
   cite: "Raymer, 6th ed., §14.3; 14 CFR §23.333 & §23.341",
 };
 
@@ -69,8 +74,10 @@ export const ENV_GUST_VD: NumberField = {
   unit: "m/s",
   optional: true,
   schema: z.number().nonnegative("Enter 0 or more."),
-  hint: "Derived vertical gust velocity at dive speed VD. Leave blank for 7.62 m/s (25 ft/s, FAR 23.333).",
+  hint: "Derived vertical gust velocity at dive speed VD. FAR 23.333 sets 7.62 m/s, or 25 ft/s.",
   typical: "5 to 7.62 m/s",
+  range: [5, 7.62],
+  start: "7.62",
   cite: "Raymer, 6th ed., §14.3; 14 CFR §23.333 & §23.341",
 };
 
@@ -158,13 +165,13 @@ export function flightEnvelope(draft: Draft): FlightEnvelope | EnvelopeBlocked {
   const vcKmh = numOr(draft, CRUISE_SPEED, 72);
   const vcMps = vcKmh / 3.6;
 
-  const nLimitPos = numOr(draft, ENV_LIMIT_G, 3.8);
-  const nLimitNeg = numOr(draft, ENV_NEG_G, -0.4 * nLimitPos);
-  const diveRatio = numOr(draft, ENV_DIVE_RATIO, 1.25);
+  const nLimitPos = numberOrUsual(draft, ENV_LIMIT_G);
+  const nLimitNeg = numberOrUsual(draft, ENV_NEG_G);
+  const diveRatio = numberOrUsual(draft, ENV_DIVE_RATIO);
   const vdMps = vcMps * diveRatio;
   const vdKmh = vdMps * 3.6;
-  const uVc = numOr(draft, ENV_GUST_VC, 15.24);
-  const uVd = numOr(draft, ENV_GUST_VD, 7.62);
+  const uVc = numberOrUsual(draft, ENV_GUST_VC);
+  const uVd = numberOrUsual(draft, ENV_GUST_VD);
 
   const rho0 = SEA_LEVEL_DENSITY_KG_M3;
   const ar = geometry.aspectRatio;

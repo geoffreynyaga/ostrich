@@ -7,7 +7,6 @@ import { dragHandles } from "../model/dragHandles";
 import { equipment } from "../model/equipment";
 import { writeChoices } from "../model/fields";
 import type { Point } from "../model/mesh";
-import { rotorWarnings } from "../model/rotorClearance";
 import { roughMasses } from "../model/starts";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -21,6 +20,7 @@ import { DetailedModels } from "./DetailedModels";
 import { downloadFile } from "./download";
 import { Unavailable } from "./Unavailable";
 import { useDetailedModels } from "./useDetailedModels";
+import { SECTION_ROOM } from "./SectionMenu";
 import { ViewBar, ViewChoice, ViewToggles } from "./ViewBar";
 
 const AircraftScene = lazy(() => import("./AircraftScene"));
@@ -96,10 +96,6 @@ export function DesignViews({
     [study.draft, geometry, result, starts]
   );
   const models = useDetailedModels(study.draft, motors);
-  const warnings = useMemo(
-    () => rotorWarnings(geometry, motors, starts.preview),
-    [geometry, motors, starts.preview]
-  );
   const { check, mark, shortfalls } = useBalanceMarks();
   const cg = check?.cgs[0] ?? null;
   const { thickness } = geometry;
@@ -150,6 +146,7 @@ export function DesignViews({
           parts={motors}
           models={models}
           view={view}
+          roomTop={SECTION_ROOM}
           handles={handling ? handles : undefined}
           onHandle={(changes) =>
             update((current) => ({
@@ -174,21 +171,6 @@ export function DesignViews({
   return (
     <>
       {figure}
-      {warnings.length > 0 && (
-        <div
-          role="alert"
-          className="absolute inset-x-3 top-3 z-10 mx-auto max-h-[30%] max-w-md overflow-auto rounded-md bg-accent-wash px-3 py-2 text-small text-accent-dark lg:left-[236px] lg:right-[336px]"
-        >
-          <strong>Check boom and propeller clearance</strong>
-          {warnings.map((message) => (
-            <div key={message}>{message}</div>
-          ))}
-          <div>
-            The layout allows 10% of the rotor radius beyond each tip. Negative
-            gaps indicate overlap in plan view.
-          </div>
-        </div>
-      )}
       <ViewBar>
         <ViewChoice
           label="View"

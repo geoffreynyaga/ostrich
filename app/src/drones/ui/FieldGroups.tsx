@@ -10,7 +10,8 @@ const LOCKABLE = ["design", "fuselage"];
 
 /**
  * Entry rows in collapsible groups, one group per part of the subject. A closed
- * group says how many of its rows need attention.
+ * group says how many of its rows need attention. One group alone has no title,
+ * because the section menu names it.
  */
 export function FieldGroups({
   groups,
@@ -26,6 +27,21 @@ export function FieldGroups({
   return (
     <>
       {groups.map(({ title, fields }) => {
+        const rows = fields.map((field) => {
+          if (field.kind === "sections" || field.kind === "airfoil")
+            return null;
+          return field.kind === "choice" ? (
+            <ChoiceRows key={field.id} field={field} />
+          ) : (
+            <div key={field.id} onChangeCapture={() => onEdit?.(field.id)}>
+              <EntryRow
+                field={field}
+                lockable={LOCKABLE.includes(field.step)}
+              />
+            </div>
+          );
+        });
+        if (groups.length === 1) return <div key={title}>{rows}</div>;
         const open = !closed.includes(title);
         const waiting = fields.filter((field) =>
           problemWith(draft, field)
@@ -51,20 +67,7 @@ export function FieldGroups({
                 </span>
               ) : null}
             </summary>
-            {fields.map((field) => {
-              if (field.kind === "sections" || field.kind === "airfoil")
-                return null;
-              return field.kind === "choice" ? (
-                <ChoiceRows key={field.id} field={field} />
-              ) : (
-                <div key={field.id} onChangeCapture={() => onEdit?.(field.id)}>
-                  <EntryRow
-                    field={field}
-                    lockable={LOCKABLE.includes(field.step)}
-                  />
-                </div>
-              );
-            })}
+            {rows}
           </details>
         );
       })}

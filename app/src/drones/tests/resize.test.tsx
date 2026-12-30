@@ -7,7 +7,7 @@ import { HARDWARE } from "../model/hardware";
 import { resizeWing } from "../model/resize";
 import { roughMasses, startsOf } from "../model/starts";
 import { setStudyStore } from "../storage/studyStore";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
 
@@ -97,6 +97,7 @@ test("the span is resized from Design", async () => {
   const user = userEvent.setup();
   renderDrones("/design", testStudy(HUGE));
   await user.type(await screen.findByRole("textbox", { name: /New span/ }), "5{Enter}");
+  await openSection("Wing");
   expect(await screen.findByRole("textbox", { name: /^Span/ })).toHaveValue(
     "5"
   );

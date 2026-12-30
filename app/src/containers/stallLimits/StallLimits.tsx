@@ -26,6 +26,7 @@ import {
   stallSpeedKcasAtom,
   wingLoadingOverrideAtom,
 } from "../../domain/atoms";
+import tokens from "../../design-tokens";
 import { liftCoefficientForStallSpeed } from "../../domain/missionUtils";
 import {
   deriveMission,
@@ -34,6 +35,8 @@ import {
 } from "../performanceConstraints/missionCompute";
 import { useMissionSheet } from "../performanceConstraints/usePerformanceSheet";
 import { StallLimitTable } from "./StallLimitTable";
+
+const { chart, ink } = tokens.colors;
 
 const formatNumber = (value: number, digits = 2) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(
@@ -122,6 +125,7 @@ export default function StallLimits() {
     x,
     y: x.map((wingLoading) => liftCoefficientForStallSpeed(wingLoading, speed)),
     main: speed === stallSpeed,
+    color: speed === stallSpeed ? chart.blue : ink.muted,
     dash: REGULATORY_LIMITS[speed] ? undefined : ("dot" as const),
   }));
   const powerLines = PHASES.map(({ name, key, dash }) => ({

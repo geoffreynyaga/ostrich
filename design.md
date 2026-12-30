@@ -24,15 +24,22 @@ Ostrich is one product with two workspaces: general aviation and drones. They sh
 | Yellow | `#F5C400` | new: `attention` | Waiting on you |
 | Yellow wash | `#FFF1B8` | new: `attention.wash` | Behind an estimate or a pending decision |
 | Yellow line | `#8A6D00` | new: `attention.line` | Dashed underline on an estimated value |
+| Blue | `#3662E3` | `chart.blue` | The secondary colour: the main thing a chart or figure shows |
+| Blue wash | `#DFE6F8` | `chart.blue-wash` | The area under or inside a blue line |
 | Red | `#E8452B` | `accent` | Limit lines and failed bars |
 | Red text | `#B7361F` | `accent.dark` | Words and figures about a limit or failure |
 | Red wash | `#FDECE7` | `accent.wash` | The region past a limit, and error messages |
 
-### Yellow and red each mean one thing
+### Yellow, blue and red each mean one thing
 
 - **Yellow means it is your move.** Use it for estimates to confirm, a result ready to carry to later sheets, the button that creates or names a study, and the first action on the landing page. Text on yellow is ink, never white. Allow one yellow button per screen.
+- **Blue shows a result.** It is the secondary colour after ink. Use it for the first line of a chart, the filled part of a dial or bar, and the airframe in a tile chart. Buttons, links and selected items stay ink.
 - **Red means a limit or a failure.** Use it for stall limits, a part outside the wing, or a failed endurance check. Never use it for a button, an estimate, a selected item, the design point, a date or decoration.
 - Colour never carries the meaning alone. Pair it with a word, a count or a shape.
+
+### Chart colours
+
+Lines and parts take these in order, and each one passes 4.5:1 as text on the canvas: blue `#3662E3`, amber `#A3570A`, purple `#7C4FB8`, green `#1B7A50`. Source: `chart` in `design-tokens.ts`. Use muted ink for what belongs to no group, such as leakage or subsystems. A colour stays with the same thing when others come and go. Red is not in the list, because it means a limit.
 
 ### Equipment colours
 
@@ -76,6 +83,7 @@ Both workspaces use the same shell.
 | Centre | Fills | The drawing or chart, then the toolbar |
 | Right | 312px | What needs attention, results, then entries |
 
+- When a step has more entries than the right panel can show at once, split them into sections with a menu at the top of the centre area. See Section menu.
 - Start content at the top of the centre area. Do not centre it vertically.
 - Order the right panel by urgency: attention, results, entries.
 - The toolbar holds the previous step, view controls and the next step.
@@ -100,23 +108,33 @@ Both workspaces use the same shell.
 
 **Switches that combine.** Dimensions and Propellers can both be on, so they sit on a panel with fill behind each one that is on. A trough always means exactly one is chosen.
 
-**Choice cards.** An outline drawing of the aircraft from above, nose up, then a name and one plain line. The selected card has a 2px ink outline.
+**Section menu.** A trough above the content, or over the drawing, with one item for each part of the step: "Wing", "Wing tips", "Tailplane". The right panel shows the entries of the chosen part, and problems and results stay above them. An item carries a yellow dot when it has entries to settle and a red dot when it has a problem. Picking a cross-section on Fuselage or a part on Equipment opens its section. Equipment, Design, Fuselage, Sizing and Controls use it.
 
-**Entries.** Label, unit in muted text, help button, then the value aligned right on a dashed underline. An empty entry says "Not set", with no second message under it.
+**Choice cards.** An outline drawing of the aircraft from above, nose up, then a name. What each option means goes in the help text of the group. A card that cannot be chosen says why on the card. The selected card has a 2px ink outline.
 
-**Estimates.** Yellow wash behind the value, then "Estimate" and a Confirm button. The source goes in the help text. Do not write PROVISIONAL.
+**Entries.** Label, unit in muted text, help button, then the value aligned right on a dashed underline. An empty entry says "Not set", with no second message under it. Without a recommended range, this box is the only control.
+
+**Sliders.** Add a slider under the box only when a source gives a recommended least and most. The two numbers stand at its ends, and the box can still take a number outside them, which then reads "Outside the usual 5 to 15". The entry starts at the middle of the range as an estimate. Three kinds of entry start at a better number instead: a bench test of the chosen motor, the published size of the reference aircraft, and a value set by regulation. Never make up a range to get a slider.
+
+**Help.** A small muted `?` after the label, lighter than the label. Its circle appears on hover and focus.
+
+**Estimates.** Yellow wash behind the value, then "Estimate" and an underlined "Confirm" on one line below it. The source goes in the help text. Do not write PROVISIONAL.
 
 **Results that cannot be calculated yet.** Do not show a column of dashes. Name the results and say what they are waiting for: "Wing area and aspect ratio appear once you confirm these."
 
-**Problems.** One sentence each on red wash: what is wrong, then what to do. Group a long list by the sheet where it is fixed, with a link to that sheet.
+**Problems.** A marker, a title of a few words in ink, then what is wrong and what to do in body text, on the panel background: "Not enough clearance". The marker is a yellow triangle when something should be checked and a red disc when a limit is passed. Do not set the message itself in red. List several parts with one problem as one item, such as "Rear lift motors". Group a long list by the sheet where it is fixed, with a link to that sheet.
 
 **Tables.** Panel background, 1px fill dividers and muted column headings. No dark header row. Align figures right.
 
 ## Charts
 
-- Your design's line is ink and 2.5 to 3px wide. Comparison lines are muted, 2px, and told apart by dash.
-- Drone constraint curves may use hue as well as dash: climb `#3662E3`, turn `#A85F17`, ceiling `#2F7A56`, cruise ink.
+- Your design's line is blue and 2.5 to 3px wide. Other lines take the next chart colours, 2px, and differ by dash as well as colour.
+- When the lines are phases, each keeps its colour and the one that decides the design is drawn heavier.
+- When the lines are one quantity at several values, such as a row of stall speeds, your design's line is blue and the others are muted.
+- When the lines are several methods for one answer, as on Takeoff weight, your design's line is ink and the others are muted.
+- Fill the area a line encloses or stands on with blue wash.
 - Label lines at their ends. Avoid a separate legend.
+- Show the parts of a whole, such as mass or drag, as tiles sized by share, largest first. Colour them by kind of part, with a key below, then list the exact figures. Do not use a row of bars for this.
 - The design point is an ink dot, 8px radius, with a 3px ring in the background colour. A white dot with an ink ring means it can be dragged.
 - Draw a limit as a dashed red line with red wash past it, and name it on the chart.
 - Use round tick values. Fit the scale to the curves. If a limit is far off the scale, state it beside the chart. The drone constraint chart ran to 375 W/kg while every curve sat below 70.

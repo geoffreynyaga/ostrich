@@ -39,6 +39,7 @@ export const BOOM_WALL: NumberField = {
   schema: positive,
   hint: "Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.",
   typical: "0.75 to 2 mm for carbon tubes on aircraft up to 30 kg",
+  range: [0.75, 2],
   cite: `${KEANE}, section 14.1`,
 };
 export const BOOM_FIELDS = [BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL];

@@ -158,8 +158,8 @@ export function RotorSizing() {
                 <div
                   className={
                     best?.system === system
-                      ? "h-full bg-ink"
-                      : "h-full bg-ink-muted"
+                      ? "h-full bg-chart-blue"
+                      : "h-full bg-chart-blue/40"
                   }
                   style={{ width: `${(100 * ratio) / max}%` }}
                 />

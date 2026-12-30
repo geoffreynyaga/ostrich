@@ -81,6 +81,7 @@ export const HOVER_FM: NumberField = {
     .max(100, "Figure of merit cannot pass 100."),
   hint: "Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors. Small propellers at full throttle on a bench come out lower than the typical range.",
   typical: "70 to 80%",
+  range: [70, 80],
   cite: "Gundlach, Designing Unmanned Aircraft Systems, Eq. 8.10",
 };
 

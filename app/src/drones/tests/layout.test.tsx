@@ -52,7 +52,7 @@ test("going back to change the launch keeps the layout", async () => {
   );
 });
 
-test("VTOL is chosen on Layout when Launch was skipped", async () => {
+test("Layout links to Launch when it was skipped", async () => {
   const user = userEvent.setup();
   const study = testStudy();
   const { rows } = renderDrones("/mission", study);
@@ -61,7 +61,9 @@ test("VTOL is chosen on Layout when Launch was skipped", async () => {
   );
   expect(screen.queryByText("Vertical lift arrangement")).toBeNull();
 
-  await user.click(screen.getByRole("button", { name: "VTOL" }));
+  await user.click(screen.getByRole("link", { name: "Choose one" }));
+  await user.click(await screen.findByRole("radio", { name: /^VTOL/ }));
+  await user.click(screen.getByRole("link", { name: "Layout →" }));
   await user.click(screen.getByRole("radio", { name: /Conventional/ }));
   await user.click(screen.getByRole("radio", { name: /Separate lift rotors/ }));
   expect(screen.getByRole("link", { name: "Edit dimensions →" })).toBeVisible();

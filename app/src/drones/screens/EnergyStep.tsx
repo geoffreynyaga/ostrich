@@ -81,9 +81,9 @@ export function EnergyStep() {
       {ok ? (
         <div className="flex flex-col gap-6">
           {ok.gaps.length ? (
-            <Notice>
-              Not included, because no method here covers it:{" "}
-              {ok.gaps.join(", ").toLowerCase()}. The{" "}
+            <Notice title="More energy is needed than shown">
+              No method here covers {ok.gaps.join(", ").toLowerCase()}, so its
+              energy is not counted. The{" "}
               {fuel ? "battery and tank need" : "battery needs"} more than is
               shown.
             </Notice>

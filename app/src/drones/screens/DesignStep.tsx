@@ -1,5 +1,6 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 
+import { AIRFOIL } from "../model/airfoil";
 import {
   breakConflict,
   designGroups,
@@ -14,6 +15,7 @@ import { useStudy } from "../state/StudyProvider";
 import { AirframeDimensions } from "../ui/AirframeDimensions";
 import { AirfoilPanel } from "../ui/AirfoilPanel";
 import { useBalanceAlerts } from "../ui/BalanceAlerts";
+import { useClearanceAlert } from "../ui/ClearanceAlert";
 import { ChordGraph } from "../ui/ChordGraph";
 import { CruiseLift, useCruiseLift } from "../ui/CruiseLift";
 import { ButtonLink } from "../ui/controls";
@@ -56,7 +58,13 @@ export function DesignStep() {
   );
   // The lift is slow to solve, so it may trail behind an entry being dragged.
   const cruise = useCruiseLift(useDeferredValue(geometry));
-  const alerts = useBalanceAlerts({ motors: true });
+  const clearance = useClearanceAlert(drawn);
+  const balance = useBalanceAlerts({ motors: true });
+  const [section, setSection] = useState("aircraft");
+  const groups = designGroups(starts.preview).filter(
+    ({ title }) => title !== "Body"
+  );
+  const group = groups.find(({ title }) => title === section);
   const chosen = readChoice(draft, LAYOUT);
   const drawable = Boolean(chosen && drawn.wing);
   const provisional = openStarts(draft, starts, "design").length > 0;
@@ -93,11 +101,71 @@ export function DesignStep() {
       </>
     );
 
+  const wing = groups[0].title;
+  const panels: Partial<Record<string, ReactNode>> = {
+    aircraft: (
+      <>
+        <div className="py-2">
+          <ReferenceNote onResize={refit} />
+          <MaterialPicker />
+          {drawable ? <ResizeWing onResize={refit} /> : null}
+        </div>
+        {drawable ? (
+          <PanelSection title="Outside dimensions">
+            <AirframeDimensions hasBody={Boolean(drawn.body)} />
+          </PanelSection>
+        ) : null}
+        {drawable && parent ? (
+          <PanelSection>
+            <p className="m-0 text-small text-ink-muted">
+              The dashed outline is revision {revisionLabel(study, parent.id)}.
+            </p>
+          </PanelSection>
+        ) : null}
+      </>
+    ),
+    [wing]:
+      geometry.wing && geometry.areaM2 !== null ? (
+        <PanelSection
+          title="Chord along half the span"
+          hint={{
+            label: "Chord along half the span",
+            body: "The chord from the root to the tip, against an ellipse of the same area. The ellipse has the least induced drag.",
+          }}
+        >
+          <ChordGraph wing={geometry.wing} areaM2={geometry.areaM2} />
+        </PanelSection>
+      ) : null,
+    airfoil: <AirfoilPanel geometry={geometry} />,
+    lift: <CruiseLift cruise={cruise} />,
+  };
+
   return (
     <StepFrame
       step="design"
       title="Design"
-      alerts={alerts}
+      sections={{
+        options: [
+          { id: "aircraft", label: "Aircraft" },
+          ...groups.map(({ title, fields }) => ({
+            id: title,
+            label: title,
+            fields,
+          })),
+          { id: "airfoil", label: "Airfoil", fields: [AIRFOIL] },
+          ...(cruise.lattice ? [{ id: "lift", label: "Lift" }] : []),
+        ],
+        value: group || ["airfoil", "lift"].includes(section) ? section : "aircraft",
+        onChange: setSection,
+      }}
+      alerts={
+        clearance || balance ? (
+          <>
+            {clearance}
+            {balance}
+          </>
+        ) : null
+      }
       bleed={drawable && drawn.thickness !== null && isSolid(view.name)}
       summary={[
         { label: "Wing area", value: shown(geometry.areaM2, 3, " m²") },
@@ -125,51 +193,17 @@ export function DesignStep() {
         { label: "Wetted area", value: shown(geometry.wettedM2, 3, " m²") },
       ]}
       rail={
-        <>
-          <ReferenceNote onResize={refit} />
-          <MaterialPicker />
-          {drawable ? <ResizeWing onResize={refit} /> : null}
+        group ? (
           <FieldGroups
-            groups={designGroups(starts.preview).filter(
-              ({ title }) => title !== "Body"
-            )}
+            groups={[group]}
             onEdit={(id) => {
               const name = viewShowing(id, view.name);
               if (name !== view.name) setView({ name });
             }}
           />
-        </>
-      }
-      after={
-        drawable ? (
-          <>
-            {geometry.wing && geometry.areaM2 !== null ? (
-              <PanelSection
-                title="Chord along half the span"
-                hint={{
-                  label: "Chord along half the span",
-                  body: "The chord from the root to the tip, against an ellipse of the same area. The ellipse has the least induced drag.",
-                }}
-              >
-                <ChordGraph wing={geometry.wing} areaM2={geometry.areaM2} />
-              </PanelSection>
-            ) : null}
-            <CruiseLift cruise={cruise} />
-            <AirfoilPanel geometry={geometry} />
-            <PanelSection title="Outside dimensions">
-              <AirframeDimensions hasBody={Boolean(drawn.body)} />
-            </PanelSection>
-            {parent ? (
-              <PanelSection>
-                <p className="m-0 text-small text-ink-muted">
-                  The dashed outline is revision{" "}
-                  {revisionLabel(study, parent.id)}.
-                </p>
-              </PanelSection>
-            ) : null}
-          </>
         ) : null
       }
+      after={panels[section] ?? (group ? null : panels.aircraft)}
     >
       {figure}
     </StepFrame>

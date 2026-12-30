@@ -13,7 +13,7 @@ import { DESIGNS } from "../model/designs";
 import { resizeToMission } from "../model/resize";
 import { confirmStarts, openStarts, startsOf } from "../model/starts";
 import { setStudyStore } from "../storage/studyStore";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
 
@@ -127,11 +127,10 @@ test("confirmed geometry returns to estimates in one undoable action", async () 
 test("the retained pod can be confirmed without editing a section", async () => {
   const study = { ...testStudy({}), draft: mission };
   const { rows } = renderDrones("/fuselage", study);
-  await userEvent
-    .setup()
-    .click(
-      await screen.findByRole("button", { name: "Confirm cross-sections" })
-    );
+  await openSection("Cross-sections");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Confirm cross-sections" })
+  );
   await waitFor(() =>
     expect(rows.get(study.id)!.draft.provisional).not.toContain("bodySections")
   );
@@ -146,7 +145,7 @@ test("an incomplete mission links to missing fields and offers no solved span", 
   expect(
     await screen.findByRole("button", { name: "Resize to mission" })
   ).toBeDisabled();
-  expect(screen.getByRole("link", { name: "Flight profile" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Mission" })).toHaveAttribute(
     "href",
     `/drones/${study.id}/mission`
   );
@@ -231,7 +230,7 @@ test("a manually positioned rear rotor with insufficient tail clearance is flagg
   });
   renderDrones("/design", { ...testStudy({}), draft });
   expect(
-    await screen.findByText(/to tailplane in plan view/i)
+    await screen.findByText(/the tailplane.*, needs .* mm clear/)
   ).toBeInTheDocument();
 });
 
@@ -258,6 +257,31 @@ test.each([
     }
   }
 );
+test("the left and right rotor with one problem share a message", () => {
+  const { starts, parts, geometry } = layoutAt({
+    "equipment.lift1.x": "600",
+    "equipment.lift1.y": "-300",
+    "equipment.lift3.x": "600",
+    "equipment.lift3.y": "300",
+  });
+  const tail = rotorWarnings(geometry, parts, starts.preview).filter(
+    ({ problem }) => problem.includes("the tailplane")
+  );
+  expect(tail.map((found) => found.parts)).toEqual(["Rear lift motors"]);
+});
+
+test("the aileron estimates are the ends that are drawn", () => {
+  const { starts, parts, geometry } = layoutAt({});
+  const [aileron] = controlSurfaces(starts.preview, geometry, parts);
+  const half = geometry.spanM! / 2;
+  const estimates = ["ctrlAileronInnerPct", "ctrlAileronOuterPct"].map((id) =>
+    Number(starts.byId.get(id)?.value)
+  );
+  aileron.ends.forEach((end, i) =>
+    expect(estimates[i]).toBeCloseTo((100 * end) / half, 1)
+  );
+});
+
 test("a manually placed joint inside the aileron is reported without moving it", () => {
   const { starts, parts, geometry } = layoutAt({
     "equipment.lift1.y": "-940",
@@ -265,7 +289,7 @@ test("a manually placed joint inside the aileron is reported without moving it",
     ctrlAileronOuterPct: "95",
   });
   expect(boomPairs(parts)[0][0].point[1]).toBe(-0.94);
-  expect(rotorWarnings(geometry, parts, starts.preview).join(" ")).toContain(
-    "Left boom fitting"
-  );
+  expect(
+    rotorWarnings(geometry, parts, starts.preview).map((found) => found.parts)
+  ).toContain("Left boom fitting");
 });

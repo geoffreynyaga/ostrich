@@ -12,7 +12,12 @@ import { exposedArea, geometryOf, type Surface } from "./designFields";
 import { densityKgM3 } from "./energy";
 import { equipment } from "./equipment";
 import type { Evaluation } from "./evaluate";
-import { readChoice, readNumber, type NumberField } from "./fields";
+import {
+  numberOrUsual,
+  readChoice,
+  readNumber,
+  type NumberField,
+} from "./fields";
 import {
   bodyWettedArea,
   meanChord,
@@ -45,8 +50,9 @@ export const WING_LAMINAR_SHARE: NumberField = {
   unit: "%",
   optional: true,
   schema: pct,
-  hint: "Share of wing chord with laminar boundary layer before transition. Leave blank for 25% (smooth composite UAV wing).",
+  hint: "Share of wing chord with laminar boundary layer before transition.",
   typical: "15 to 40% for smooth composite or foam UAV wings at Re 100k–500k",
+  range: [15, 40],
   cite: "Raymer, Aircraft Design, 6th ed., §12.5.3; Gundlach, §5.4",
 };
 
@@ -58,8 +64,9 @@ export const BODY_LAMINAR_SHARE: NumberField = {
   unit: "%",
   optional: true,
   schema: pct,
-  hint: "Share of fuselage length with laminar flow. Leave blank for 10%.",
+  hint: "Share of fuselage length with laminar flow.",
   typical: "5 to 15% for smooth drone fuselages",
+  range: [5, 15],
   cite: "Raymer, Aircraft Design, 6th ed., §12.5.3",
 };
 
@@ -71,8 +78,9 @@ export const EXCRESCENCE_SHARE: NumberField = {
   unit: "%",
   optional: true,
   schema: pct,
-  hint: "Allowance for control horns, gaps, antennae, and fasteners on top of component drag. Leave blank for 5%.",
+  hint: "Allowance for control horns, gaps, antennae, and fasteners on top of component drag.",
   typical: "5 to 10% for fixed-wing UAVs",
+  range: [5, 10],
   cite: "Raymer, Aircraft Design, 6th ed., §12.5.9",
 };
 
@@ -224,33 +232,9 @@ export function dragBuildup(
   const mach = speedMps / speedOfSoundMps(altM);
   const sRef = geometry.liftingM2;
 
-  const wingLam =
-    (readNumber(draft, WING_LAMINAR_SHARE).status === "ok"
-      ? (
-          readNumber(draft, WING_LAMINAR_SHARE) as {
-            status: "ok";
-            value: number;
-          }
-        ).value
-      : 25) / 100;
-  const bodyLam =
-    (readNumber(draft, BODY_LAMINAR_SHARE).status === "ok"
-      ? (
-          readNumber(draft, BODY_LAMINAR_SHARE) as {
-            status: "ok";
-            value: number;
-          }
-        ).value
-      : 10) / 100;
-  const excShare =
-    (readNumber(draft, EXCRESCENCE_SHARE).status === "ok"
-      ? (
-          readNumber(draft, EXCRESCENCE_SHARE) as {
-            status: "ok";
-            value: number;
-          }
-        ).value
-      : 5) / 100;
+  const wingLam = numberOrUsual(draft, WING_LAMINAR_SHARE) / 100;
+  const bodyLam = numberOrUsual(draft, BODY_LAMINAR_SHARE) / 100;
+  const excShare = numberOrUsual(draft, EXCRESCENCE_SHARE) / 100;
 
   const tc = geometry.thickness;
   const items: DragItem[] = [];

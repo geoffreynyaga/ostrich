@@ -3,7 +3,6 @@ import { useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
 import {
   createColumnHelper,
-  flexRender,
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
@@ -14,15 +13,59 @@ import { FRICTION } from "../model/sizingFields";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { Button } from "../ui/controls";
+import { DataTable } from "../ui/DataTable";
 import { EntryRow } from "../ui/EntryRow";
+import { ShareMap } from "../ui/ShareMap";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 
 const column = createColumnHelper<DragItem>();
+const percent = (share: number) => `${Math.round(share * 100)}%`;
 const formatRe = (re: number | null) => {
   if (re === null) return "";
   return re >= 1e6 ? `${(re / 1e6).toFixed(2)}M` : `${Math.round(re / 1000)}k`;
 };
+
+const COLUMNS = [
+  column.accessor("label", { header: "Component" }),
+  column.accessor("reynolds", {
+    header: "Reynolds number",
+    cell: (info) => formatRe(info.getValue()),
+  }),
+  column.accessor("cf", {
+    header: "Friction, Cf × 10⁴",
+    cell: (info) =>
+      info.getValue() === null ? "" : toText(info.getValue()! * 1e4, 1),
+  }),
+  column.accessor("formFactor", {
+    header: "Form factor",
+    cell: (info) =>
+      info.getValue() === null ? "" : toText(info.getValue()!, 2),
+  }),
+  column.accessor("cd0", {
+    header: "CD0 × 10⁴",
+    cell: (info) => toText(info.getValue() * 1e4, 1),
+  }),
+  column.accessor("note", { header: "Basis" }),
+];
+
+const KINDS = {
+  "Wing and tail": "bg-chart-blue",
+  "Body, booms and gear": "bg-chart-green",
+  "Stopped propellers": "bg-chart-amber",
+  "External payload": "bg-chart-purple",
+  Leakage: "bg-ink-muted",
+};
+
+const KIND_OF: Partial<Record<string, keyof typeof KINDS>> = {
+  fuselage: "Body, booms and gear",
+  booms: "Body, booms and gear",
+  "landing-gear": "Body, booms and gear",
+  "stopped-rotors": "Stopped propellers",
+  "external-payload": "External payload",
+};
+
+const LEAKAGE = "Leakage and excrescence";
 
 export function DragStep() {
   const { study, update } = useStudy();
@@ -34,61 +77,20 @@ export function DragStep() {
   );
   const ok = result.status === "ok" ? result : null;
 
-  const columns = useMemo(
-    () => [
-      column.accessor("label", {
-        header: "Component",
-        cell: (info) => (
-          <span className="font-medium text-ink">{info.getValue()}</span>
-        ),
-      }),
-      column.accessor("reynolds", {
-        header: "Re",
-        cell: (info) => formatRe(info.getValue()),
-      }),
-      column.accessor("cf", {
-        header: "Cf × 10⁴",
-        cell: (info) =>
-          info.getValue() === null ? "" : toText(info.getValue()! * 1e4, 1),
-      }),
-      column.accessor("formFactor", {
-        header: "FF",
-        cell: (info) =>
-          info.getValue() === null ? "" : toText(info.getValue()!, 2),
-      }),
-      column.accessor("cd0", {
-        header: "CD0 × 10⁴",
-        cell: (info) => (
-          <span className="font-semibold text-ink">
-            {toText(info.getValue() * 1e4, 1)}
-          </span>
-        ),
-      }),
-      column.accessor("note", {
-        header: "Basis",
-        cell: (info) => (
-          <span className="text-ink-muted">{info.getValue()}</span>
-        ),
-      }),
-    ],
-    []
+  const parts = useMemo(
+    () => (ok ? [...ok.items].sort((a, b) => b.cd0 - a.cd0) : []),
+    [ok]
   );
-
   const table = useReactTable({
-    data: ok?.items ?? [],
-    columns,
+    data: parts,
+    columns: COLUMNS,
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const topItem = ok?.items.reduce((top, item) =>
-    item.cd0 > top.cd0 ? item : top
-  );
+  const topItem = parts[0];
   const topName = topItem?.label.replace(/^[A-Z](?=[a-z])/, (first) =>
     first.toLowerCase()
   );
-  const largest = ok
-    ? Math.max(...ok.items.map((item) => item.cd0), ok.excrescenceCd0, 1e-6)
-    : 1;
 
   return (
     <StepFrame
@@ -96,7 +98,7 @@ export function DragStep() {
       title={ok ? `Most drag comes from the ${topName}` : "Drag"}
       note={
         ok && topItem
-          ? `That is ${Math.round((topItem.cd0 / ok.totalCd0) * 100)}% of the drag without lift.`
+          ? `That is ${percent(topItem.cd0 / ok.totalCd0)} of the drag without lift.`
           : undefined
       }
       summary={[
@@ -147,104 +149,62 @@ export function DragStep() {
     >
       {ok ? (
         <div className="flex flex-col gap-7">
-          <div>
-            <h2 className="mb-3 mt-0 text-lead font-semibold text-ink">
-              Drag without lift, by component
-            </h2>
-            <div className="overflow-x-auto">
-              <table className="w-full max-w-[920px] border-collapse text-copy">
-                <thead>
-                  {table.getHeaderGroups().map((group) => (
-                    <tr
-                      key={group.id}
-                      className="border-b border-studio-fill text-left text-small text-ink-muted"
-                    >
-                      {group.headers.map((header) => (
-                        <th key={header.id} className="py-2 pr-4 font-medium">
-                          {header.isPlaceholder
-                            ? null
-                            : flexRender(
-                                header.column.columnDef.header,
-                                header.getContext()
-                              )}
-                        </th>
-                      ))}
-                    </tr>
-                  ))}
-                </thead>
-                <tbody>
-                  {table.getRowModel().rows.map((row) => (
-                    <tr key={row.id} className="border-b border-studio-fill">
-                      {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="py-2 pr-4 text-ink-body">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                  <tr className="border-b border-studio-fill">
-                    <td colSpan={4} className="py-2 pr-4 font-medium text-ink">
-                      Leakage and excrescence
-                    </td>
-                    <td className="py-2 pr-4 font-semibold text-ink">
-                      {toText(ok.excrescenceCd0 * 1e4, 1)}
-                    </td>
-                    <td className="py-2 pr-4 text-ink-muted">
-                      Percentage of component sum
-                    </td>
-                  </tr>
-                  <tr>
-                    <td
-                      colSpan={4}
-                      className="py-2.5 pr-4 font-semibold text-ink"
-                    >
-                      Total CD0
-                    </td>
-                    <td className="py-2.5 pr-4 font-semibold text-ink">
-                      {toText(ok.totalCd0 * 1e4, 1)}
-                    </td>
-                    <td className="py-2.5 pr-4 text-ink-muted">
-                      CD0 = {toText(ok.totalCd0, 4)}, Swet/Sref ={" "}
-                      {toText(ok.wettedM2 / ok.wingAreaM2, 2)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <ShareMap
+            label={`Share of the drag without lift. The ${topName} makes ${percent(topItem.cd0 / ok.totalCd0)}.`}
+            kinds={KINDS}
+            shares={[
+              ...parts.map(({ id, label, cd0 }) => ({
+                label,
+                value: cd0,
+                kind: KIND_OF[id] ?? "Wing and tail",
+              })),
+              { label: LEAKAGE, value: ok.excrescenceCd0, kind: "Leakage" },
+            ]}
+          />
 
-          <table className="w-full max-w-[860px] border-collapse">
-            <caption className="mb-3 text-left text-copy font-semibold text-ink">
-              Share of zero-lift drag
+          <table className="w-full max-w-[860px] border-collapse text-copy text-ink-body [&_td]:py-2 [&_td]:text-right [&_th]:py-2 [&_th]:font-normal [&_thead_th]:text-right [&_thead_th]:text-small [&_thead_th]:text-ink-muted [&_tr>:first-child]:text-left [&_tr]:border-b [&_tr]:border-studio-rule">
+            <caption className="mb-1 text-left text-lead font-semibold text-ink">
+              Drag without lift, by component
             </caption>
+            <thead>
+              <tr>
+                <th scope="col">Component</th>
+                <th scope="col">CD0 × 10⁴</th>
+                <th scope="col">Share</th>
+              </tr>
+            </thead>
             <tbody>
-              {[
-                ...ok.items.map(({ label, cd0 }) => ({ label, cd0 })),
-                { label: "Leakage & misc", cd0: ok.excrescenceCd0 },
-              ].map(({ label, cd0 }) => (
-                <tr key={label}>
-                  <th
-                    scope="row"
-                    className="w-[180px] py-1.5 text-left text-copy font-normal text-ink-body"
-                  >
-                    {label}
-                  </th>
-                  <td className="py-1.5" aria-hidden="true">
-                    <div
-                      className="h-3.5 rounded-sm bg-ink"
-                      style={{ width: `${(cd0 / largest) * 100}%` }}
-                    />
-                  </td>
-                  <td className="w-[90px] py-1.5 pl-4 text-right text-copy text-ink">
-                    {Math.round((cd0 / ok.totalCd0) * 100)}%
-                  </td>
-                </tr>
-              ))}
+              {[...parts, { label: LEAKAGE, cd0: ok.excrescenceCd0 }]
+                .sort((a, b) => b.cd0 - a.cd0)
+                .map(({ label, cd0 }) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    <td>{toText(cd0 * 1e4, 1)}</td>
+                    <td className="font-semibold text-ink">
+                      {percent(cd0 / ok.totalCd0)}
+                    </td>
+                  </tr>
+                ))}
+              <tr className="font-semibold text-ink">
+                <th scope="row" className="!font-semibold">
+                  Total
+                </th>
+                <td>{toText(ok.totalCd0 * 1e4, 1)}</td>
+                <td>100%</td>
+              </tr>
             </tbody>
           </table>
+
+          <details className="max-w-[920px]">
+            <summary className="cursor-pointer text-copy font-medium text-ink">
+              How each figure is worked out
+            </summary>
+            <DataTable table={table} />
+            <p className="mb-0 mt-3 text-small text-ink-muted">
+              {LEAKAGE} is a percentage of the component sum. Wetted area over
+              wing area is {toText(ok.wettedM2 / ok.wingAreaM2, 2)}.
+            </p>
+          </details>
         </div>
       ) : (
         <Unavailable>

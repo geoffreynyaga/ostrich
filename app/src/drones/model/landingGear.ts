@@ -100,6 +100,7 @@ export const LEG_ANGLE: NumberField = {
   schema: positive.max(75, "Keep the angle at or below 75°."),
   hint: "How far each leg leans outwards. A larger angle gives a wider stance and a softer leg.",
   typical: "32 to 36 degrees on bent carbon legs sold for model aircraft",
+  range: [32, 36],
   cite: SOLD_LEGS,
 };
 export const LEG_WIDTH: NumberField = {
@@ -111,6 +112,7 @@ export const LEG_WIDTH: NumberField = {
   schema: positive,
   hint: "Width of the leg plate, measured fore and aft.",
   typical: "20 to 25 mm on bent carbon legs sold for small model engines",
+  range: [20, 25],
   cite: SOLD_LEGS,
 };
 export const LEG_THICKNESS: NumberField = {

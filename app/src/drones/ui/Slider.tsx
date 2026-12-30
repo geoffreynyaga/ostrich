@@ -12,8 +12,10 @@ export function Slider({
   value: number;
 }) {
   const share = max > min ? (value - min) / (max - min) : 0;
+  const part = Math.min(1, Math.max(0, share));
   const style = {
-    "--share": `${Math.min(1, Math.max(0, share)) * 100}%`,
+    "--share": `${part * 100}%`,
+    "--part": part,
   } as CSSProperties;
   return (
     <input

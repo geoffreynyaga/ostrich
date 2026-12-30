@@ -23,7 +23,7 @@ export function StrengthUsed({
       </div>
       <div className="my-1 h-1 rounded-full bg-studio-fill">
         <div
-          className={`h-1 rounded-full ${over ? "bg-accent" : "bg-ink"}`}
+          className={`h-1 rounded-full ${over ? "bg-accent" : "bg-chart-blue"}`}
           style={{ width: `${Math.min(100, share * 100)}%` }}
         />
       </div>

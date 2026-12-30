@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { activeSizingGroups, installedPower } from "../model/powerSystem";
 import { toText } from "../model/fields";
 import { firstEstimate } from "../model/sizing";
@@ -15,8 +17,33 @@ const CLASS_LABELS: Record<string, string> = {
   UAV_High_Altitude: "Raymer High Altitude UAV",
 };
 
+/** Which groups of entries each section holds. The rest go under power. */
+const SECTIONS = [
+  { id: "flight", label: "Flight and drag", titles: ["Flight", "Drag"] },
+  { id: "mass", label: "Mass", titles: ["Mass"] },
+  { id: "class", label: "Class check", titles: ["Class check"] },
+];
+
 export function SizingStep() {
   const { draft } = useStudy().study;
+  const [section, setSection] = useState("flight");
+  const all = activeSizingGroups(draft);
+  const named = SECTIONS.map(({ id, label, titles }) => ({
+    id,
+    label,
+    groups: all.filter(({ title }) => titles.includes(title)),
+  }));
+  const power = {
+    id: "power",
+    label: "Battery and propulsion",
+    groups: all.filter((group) =>
+      named.every(({ groups }) => !groups.includes(group))
+    ),
+  };
+  const sections = [named[0], named[1], power, named[2]].filter(
+    ({ groups }) => groups.length > 0
+  );
+  const shown = sections.find(({ id }) => id === section) ?? sections[0];
   const installed = installedPower(draft);
   const result = firstEstimate(draft);
   const ok = result.status === "ok" ? result : null;
@@ -96,9 +123,18 @@ export function SizingStep() {
             ]
           : []),
       ]}
-      rail={<FieldGroups groups={activeSizingGroups(draft)} />}
+      sections={{
+        options: sections.map(({ id, label, groups }) => ({
+          id,
+          label,
+          fields: groups.flatMap(({ fields }) => fields),
+        })),
+        value: shown.id,
+        onChange: setSection,
+      }}
+      rail={<FieldGroups groups={shown.groups} />}
       after={
-        check && deltaPts !== null ? (
+        shown.id === "class" && check && deltaPts !== null ? (
           <PanelSection
             title="Empty weight check"
             hint={{

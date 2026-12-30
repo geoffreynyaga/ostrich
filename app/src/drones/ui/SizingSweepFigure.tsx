@@ -3,6 +3,7 @@ import {
   niceDomain,
   type Point,
 } from "../../components/chart/LineChart";
+import tokens from "../../design-tokens";
 import { toText } from "../model/fields";
 import type { FirstEstimate } from "../model/sizing";
 
@@ -40,7 +41,7 @@ export function SizingSweepFigure({ result }: { result: FirstEstimate }) {
         y={niceDomain(0, Math.max(...points.map(([, y]) => y)), 5)}
         xLabel={`${result.energyLabel} share of takeoff mass, %`}
         yLabel="Takeoff mass, kg"
-        series={[{ label: "Mass", points, main: true }]}
+        series={[{ label: "Mass", points, main: true, color: tokens.colors.chart.blue }]}
         limit={{ x: runaway, label: "No solution" }}
         point={{ at: [share, result.loadedKg], label: `Your design, ${mass}` }}
       />

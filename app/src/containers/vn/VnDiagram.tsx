@@ -9,6 +9,7 @@ import { Figure, Notes, Panel } from "../../components/sheet/Panel";
 import { CarriedList } from "../../components/sheet/SheetEntry";
 import { SheetFrame } from "../../components/sheet/SheetFrame";
 import { ValueRow } from "../../components/sheet/ValueRow";
+import tokens from "../../design-tokens";
 import { resolvedPlanformAtom } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import {
@@ -22,6 +23,8 @@ import {
   vnWarnings,
 } from "./vnCompute";
 import { WORKBOOK_INPUTS } from "./vnFixture";
+
+const { chart } = tokens.colors;
 
 const nf = (value: number, digits = 2) => {
   if (!Number.isFinite(value)) return "—";
@@ -345,23 +348,36 @@ export default function VnDiagram() {
           x="Calibrated airspeed, kt"
           y="Load factor, g"
           height={420}
+          area={[
+            ...speeds.map((speed, i) => ({
+              x: speed,
+              y: points[i].upperLoadFactor,
+            })),
+            ...speeds
+              .map((speed, i) => ({ x: speed, y: points[i].lowerLoadFactor }))
+              .reverse(),
+          ]}
+          areaColor={chart["blue-wash"]}
           lines={[
             {
               name: "Positive maneuver",
               x: speeds,
               y: points.map((p) => p.upperLoadFactor),
+              color: chart.blue,
               main: true,
             },
             {
               name: "Negative maneuver",
               x: speeds,
               y: points.map((p) => p.lowerLoadFactor),
+              color: chart.blue,
             },
             {
               name: `Gust +${gustInputs.cruiseGustFps} ft/s (VC)`,
               x: [0, inputs.cruiseSpeedKcas, derived.diveSpeedKcas],
               y: [1, gusts.nGustVcPos, gusts.nGustVdPos],
               dash: "dash",
+              color: chart.amber,
               limit: gusts.gustGovernsPositive,
             },
             {
@@ -369,18 +385,21 @@ export default function VnDiagram() {
               x: [0, inputs.cruiseSpeedKcas, derived.diveSpeedKcas],
               y: [1, gusts.nGustVcNeg, gusts.nGustVdNeg],
               dash: "dash",
+              color: chart.amber,
               limit: gusts.gustGovernsNegative,
             },
             {
               name: `Gust ±${gustInputs.diveGustFps} ft/s (VD)`,
               x: [0, derived.diveSpeedKcas],
               y: [1, gusts.nGustVdPos],
+              color: chart.green,
               dash: "dot",
             },
             {
               name: "Negative dive gust",
               x: [0, derived.diveSpeedKcas],
               y: [1, gusts.nGustVdNeg],
+              color: chart.green,
               dash: "dot",
             },
             mark(derived.cornerSpeedKcas, "Maneuvering"),
