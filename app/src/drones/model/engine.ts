@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import pistonEngines from "../../data/pistonEngines.json";
 import { KG_PER_LB } from "../../domain/constants";
 import { pistonPowerFactor } from "../../domain/missionUtils";
 import type { Check } from "./energy";
@@ -44,6 +45,7 @@ export interface Engine {
   dimensions: string;
   /** A box around them. The maker gives no overall width or height. */
   boxMm: Point;
+  singleCylinder: boolean;
   source: string;
 }
 
@@ -68,6 +70,23 @@ interface Row {
   aboveMm: number;
   /** Mounting holes, across and up. The DLE20RA has a beam mount. */
   mountMm: [number, number | null];
+  /** Body width, and reach below the shaft, scaled off the front drawing. */
+  scaledMm?: { width: number; below: number };
+}
+
+/** The published figures of a single-cylinder engine. */
+function single(model: string): Pick<Row, "grams" | "lengthMm" | "aboveMm" | "mountMm"> {
+  const spec = pistonEngines.find((entry) => entry.id === `dle${model}`)!;
+  const { massG, mountingHoles: holes } = spec;
+  return {
+    grams: [massG.engine, massG.exhaust, massG.ignition],
+    lengthMm: spec.drawingLengthMm,
+    aboveMm: spec.shaftAxisToTopMm,
+    mountMm: [
+      holes.acrossMm ?? holes.upperSpacingMm ?? holes.lowerSpacingMm!,
+      holes.verticalSpacingMm ?? null,
+    ],
+  };
 }
 
 // From the tables and drawings on each DLE product page. DLE's HP is metric,
@@ -85,10 +104,7 @@ const ROWS: Row[] = [
       [16, 6],
       [17, 6],
     ],
-    grams: [660, 80, 140],
-    lengthMm: 138,
-    aboveMm: 93,
-    mountMm: [60, null],
+    ...single("20ra"),
   },
   {
     model: "30",
@@ -102,10 +118,7 @@ const ROWS: Row[] = [
       [19, 8],
       [20, 8],
     ],
-    grams: [920, 60, 130],
-    lengthMm: 160,
-    aboveMm: 110,
-    mountMm: [70, 54],
+    ...single("30"),
   },
   {
     model: "35ra",
@@ -119,10 +132,7 @@ const ROWS: Row[] = [
       [20, 8],
       [20, 10],
     ],
-    grams: [930, 120, 140],
-    lengthMm: 162,
-    aboveMm: 110,
-    mountMm: [80, 54],
+    ...single("35ra"),
   },
   {
     model: "40",
@@ -154,10 +164,8 @@ const ROWS: Row[] = [
       [23, 8],
       [23, 10],
     ],
-    grams: [1330, 150, 140],
-    lengthMm: 171,
-    aboveMm: 125,
-    mountMm: [90, 66],
+    ...single("55ra"),
+    scaledMm: { width: 109, below: 45 },
   },
   {
     model: "61",
@@ -171,10 +179,7 @@ const ROWS: Row[] = [
       [23, 10],
       [24, 8],
     ],
-    grams: [1370, 150, 140],
-    lengthMm: 172,
-    aboveMm: 126,
-    mountMm: [90, 67],
+    ...single("61"),
   },
   {
     model: "60",
@@ -206,10 +211,7 @@ const ROWS: Row[] = [
       [24, 9],
       [24, 10],
     ],
-    grams: [1450, 170, 130],
-    lengthMm: 174,
-    aboveMm: 126,
-    mountMm: [90, 67],
+    ...single("65"),
   },
   {
     model: "85",
@@ -222,10 +224,7 @@ const ROWS: Row[] = [
       [26, 9],
       [27, 8],
     ],
-    grams: [1940, 250, 140],
-    lengthMm: 200,
-    aboveMm: 140,
-    mountMm: [100, 75],
+    ...single("85"),
   },
   {
     model: "111",
@@ -318,10 +317,11 @@ const ROWS: Row[] = [
 
 export const ENGINES: Engine[] = ROWS.map((row) => {
   const { model, cc, watts, rpm, thrustKg, props, grams, mountMm } = row;
-  const { lengthMm, widthMm, aboveMm } = row;
+  const { lengthMm, widthMm, aboveMm, scaledMm } = row;
   const [across, up] = mountMm;
   const [diameter, pitch] = props[props.length - 1];
   const [engineG, exhaustG, ignitionG] = grams;
+  const below = scaledMm?.below ?? (up ?? across) / 2;
   const cylinders = widthMm ? `${widthMm} mm across the cylinders, ` : "";
   const holes = up ? `${across} × ${up} mm` : `${across} mm`;
   return {
@@ -335,8 +335,9 @@ export const ENGINES: Engine[] = ROWS.map((row) => {
     props: props.map((size) => size.join("×")).join(", "),
     propDiameterMm: diameter * MM_PER_INCH,
     propPitchMm: pitch * MM_PER_INCH,
-    dimensions: `${lengthMm} mm long, ${cylinders}${aboveMm} mm above the shaft. Mounting holes ${holes} apart`,
-    boxMm: [lengthMm, widthMm ?? across, aboveMm + (up ?? across) / 2],
+    dimensions: `${lengthMm} mm long, ${cylinders}${aboveMm} mm above the shaft. Mounting holes ${holes} apart.${scaledMm ? ` Estimated body width ${scaledMm.width} mm and height ${aboveMm + below} mm.` : ""}`,
+    boxMm: [lengthMm, widthMm ?? scaledMm?.width ?? across, aboveMm + below],
+    singleCylinder: !widthMm,
     source: `https://dlengine.com/en/rcengine/dle${model}`,
   };
 });

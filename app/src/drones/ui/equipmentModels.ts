@@ -18,7 +18,7 @@ const GOLD = 0xe7b84f;
  * A part filling a box of `size` metres, centred on the origin with its front
  * towards negative X. The main body carries the legend colour.
  */
-export function partModel(kind: Kind, size: Point, petrol = false) {
+export function partModel(kind: Kind, size: Point, petrol?: "single" | "twin") {
   const group = new T.Group();
   const [l, w, h] = size;
   const main = new T.Color(LEGEND[kind].color);
@@ -90,6 +90,17 @@ export function partModel(kind: Kind, size: Point, petrol = false) {
     barrel(SILVER, [-0.36, -0.14], r * 0.22, r * 0.14);
     barrel(DARK, [-0.48, -0.36], r * 0.08);
     barrel(SILVER, [-0.5, -0.46], r * 0.13);
+    if (petrol === "single") {
+      block(DARK, [0.02, 0, 0.26], [0.36, 0.7, 0.3]);
+      row(8, (at) =>
+        block(SILVER, [0.02, 0, 0.27 + at * 0.32], [0.44, 1, 0.018])
+      );
+      block(SILVER, [0.02, 0, 0.45], [0.34, 0.66, 0.05]);
+      barrel(GOLD, [0, 0.06], r * 0.05).position.z = 0.45 * h;
+      block(DARK, [0.28, 0, 0.2], [0.2, 0.4, 0.2]);
+      block(SILVER, [0.02, 0.44, 0.02], [0.5, 0.12, 0.22]);
+      return group;
+    }
     for (const side of [-1, 1]) {
       block(DARK, [0, side * 0.32, 0], [0.44, 0.32, 0.38]);
       row(7, (at) =>
@@ -258,12 +269,15 @@ export function measuredModel(part: Part, pointSize: number) {
   const held = new T.Group();
   if (part.below) held.rotation.x = Math.PI;
   asset.add(held);
+  const cylinders = part.singleCylinder ? "single" : "twin";
+  const petrol =
+    part.id === "engine" && part.pusher ? cylinders : undefined;
   const model = part.gear
     ? gearModel(part.gear)
     : partModel(
         part.kind,
         upright ? [height, width, length] : size,
-        part.id === "engine" && Boolean(part.pusher)
+        petrol
       );
   if (part.pusher) model.rotation.z = Math.PI;
   if (upright) model.rotation.y = Math.PI / 2;

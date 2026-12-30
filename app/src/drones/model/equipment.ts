@@ -154,6 +154,8 @@ export interface Part {
   tilts?: true;
   /** Whether the propeller turns behind the engine. */
   pusher?: boolean;
+  /** Whether a petrol engine has one upright cylinder instead of a flat pair. */
+  singleCylinder?: boolean;
   outerBoom?: boolean;
   /** Which end of a tail boom a cruise motor sits on. */
   boomEnd?: "front" | "rear";
@@ -752,7 +754,7 @@ export function equipment(
       "Propulsion",
       [pusher ? nose + bay + reach : nose - reach, 0, 0],
       1,
-      { pusher }
+      { pusher, singleCylinder: engine?.singleCylinder }
     );
   }
   const { booms: tailBooms } = geometry;
