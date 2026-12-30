@@ -14,6 +14,7 @@ import { ButtonLink } from "../ui/controls";
 import { DesignViews, isSolid, type View } from "../ui/DesignViews";
 import { FigureNote } from "../../components/chart/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
+import { useFitBody } from "../ui/FitBody";
 import { SectionFigure } from "../ui/SectionFigure";
 import { SectionPanel } from "../ui/SectionPanel";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
@@ -36,7 +37,9 @@ export function FuselageStep() {
   const [view, setView] = useState<{ name: View }>({ name: "3D" });
   const [show, setShow] = useState<"sections" | "aircraft">("sections");
   const [picked, setPicked] = useState<number>();
-  const alerts = useBalanceAlerts({ motors: true });
+  const balanceAlerts = useBalanceAlerts({ motors: true });
+  const fitBody = useFitBody();
+  const alerts = fitBody ? [...(balanceAlerts ?? []), fitBody] : balanceAlerts;
   const groups = designGroups(starts.preview).filter(
     ({ title }) => title === "Body"
   );

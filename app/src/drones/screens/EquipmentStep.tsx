@@ -81,6 +81,7 @@ import {
   MountPicker,
 } from "../ui/EnginePicker";
 import { EntryRow } from "../ui/EntryRow";
+import { useFitBody } from "../ui/FitBody";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LandingGear } from "../ui/LandingGear";
 import { LiftPicker } from "../ui/LiftPicker";
@@ -310,6 +311,7 @@ export function EquipmentStep() {
   const cruise = useCruiseLift(exact);
   const tubes = wingTubing(starts.preview, geometry, parts);
   const balanceAlerts = useBalanceAlerts({ motors: true });
+  const fitBody = useFitBody();
   const { mark, shortfalls } = useBalanceMarks();
   const controls = controlSurfaces(starts.preview, geometry, parts);
   const ribs = plates(starts.preview, geometry, parts, controls);
@@ -473,6 +475,7 @@ export function EquipmentStep() {
         </ul>
       </Notice>
     );
+  if (fitBody) alerts.push(fitBody);
   if (result.status === "failed") {
     alerts.push(<Notice key="masses">{result.message}</Notice>);
     if (betterLift && !isLocked(draft, LIFT_ID))

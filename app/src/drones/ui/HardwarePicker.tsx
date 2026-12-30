@@ -223,6 +223,12 @@ export function HardwarePicker({
         </div>
       )}
 
+      {active && active.toFix.length > 0 && (
+        <p className="m-0 mt-2 text-small text-accent-dark">
+          Fix on this layout: {formatReasons(active.toFix)}.
+        </p>
+      )}
+
       {kit && (
         <Specs
           about={kit.about}

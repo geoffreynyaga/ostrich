@@ -14,13 +14,15 @@ import type { Draft } from "./study";
 export interface HardwareOption {
   kit: Hardware;
   result: EvaluationResult;
-  /** Checks that explicitly failed, plus any broken user limits. */
+  /** Checks the system itself fails, plus any broken user limits. */
   failed: string[];
+  /** Failed layout checks, which moving equipment or resizing the body can clear. */
+  toFix: string[];
   /** Checks not yet evaluated that prevent ranking this option as best. */
   unchecked: string[];
   /** Combined blockers kept for callers that need every reason. */
   reasons: string[];
-  /** Passes every checked calculation and user limit. */
+  /** Passes every check on the system itself and every user limit. */
   fits: boolean;
   wh: number | null;
 }
@@ -53,20 +55,33 @@ export function compareHardware(
         kit,
         result,
         failed: [],
+        toFix: [],
         unchecked: [],
         reasons: [],
         fits: false,
         wh: null,
       };
 
+    const flight = flights[index];
+    const flightIds = new Set(
+      flight.status === "ok" ? flight.evidence.map((item) => item.id) : []
+    );
+    const toFix = result.evidence
+      .filter((item) => !flightIds.has(item.id) && item.finding === "not-met")
+      .map((item) => item.label);
     const failed = [
       ...result.evidence
-        .filter((item) => item.finding === "not-met")
+        .filter((item) => flightIds.has(item.id) && item.finding === "not-met")
         .map((item) => item.label),
       ...brokenLimits(next, result),
     ];
     const unchecked = result.evidence
-      .filter((item) => item.finding !== "not-met" && item.blocksComparison)
+      .filter(
+        (item) =>
+          flightIds.has(item.id) &&
+          item.finding !== "not-met" &&
+          item.blocksComparison
+      )
       .map((item) => item.label);
     const reasons = [...failed, ...unchecked];
     const wh = result.energy.packs.reduce((sum, pack) => sum + pack.drawnWh, 0);
@@ -74,6 +89,7 @@ export function compareHardware(
       kit,
       result,
       failed,
+      toFix,
       unchecked,
       reasons,
       fits: failed.length === 0,

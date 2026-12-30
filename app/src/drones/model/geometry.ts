@@ -351,6 +351,31 @@ export function cutHolds(
 const FIT_CUTS = 200;
 const HALVINGS = 30;
 
+/** Where to cut a body to test a fit, in metres from the front. */
+const fitCuts = ({ length, sections }: BodyLine) =>
+  [
+    ...new Set([
+      ...Array.from(
+        { length: FIT_CUTS + 1 },
+        (_, index) => (index / FIT_CUTS) * length
+      ),
+      ...(sections?.map(({ at }) => at * length) ?? []),
+    ]),
+  ].sort((a, b) => a - b);
+
+/** Whether a box fits between two distances from the front of a body. */
+export const holdsBetween = (
+  body: BodyLine,
+  [from, to]: [number, number],
+  off: [number, number],
+  size: [number, number]
+): boolean =>
+  from >= 0 &&
+  to <= body.length &&
+  [from, ...fitCuts(body).filter((at) => at > from && at < to), to].every(
+    (along) => cutHolds(bodyCutAt(body, along), off, size)
+  );
+
 /**
  * Every stretch along a body that takes a box of this width and height so far
  * off the wing root line, in metres from the front.
@@ -361,16 +386,7 @@ export function stretchesHolding(
   size: [number, number]
 ): [number, number][] {
   const fits = (along: number) => cutHolds(bodyCutAt(body, along), off, size);
-  const grid = Array.from(
-    { length: FIT_CUTS + 1 },
-    (_, index) => (index / FIT_CUTS) * body.length
-  );
-  const points = [
-    ...new Set([
-      ...grid,
-      ...(body.sections?.map(({ at }) => at * body.length) ?? []),
-    ]),
-  ].sort((a, b) => a - b);
+  const points = fitCuts(body);
   const runs: [number, number][] = [];
   for (let index = 0; index < points.length; index++) {
     if (!fits(points[index])) continue;
