@@ -9,7 +9,7 @@ export interface PageMetadata {
 }
 
 const HOME_DESCRIPTION =
-  "Size general aviation aircraft and drones in Ostrich. Compare weight, drag and power for MDO studies and import drone files for AI-assisted aircraft design.";
+  "Design aircraft and fixed-wing drones in your browser. Calculate takeoff weight, wing area, power requirements and flight performance with free, open-source software.";
 
 const DRONES_DESCRIPTION =
   "Design and size hand-launched, catapult, runway, and VTOL fixed-wing drones in the browser. Explore mission range, altitude, payload, equipment selection, mass, energy, and reference airframes.";
@@ -73,7 +73,7 @@ export function resolveRouteMetadata(
 
   if (path === "/") {
     return {
-      title: "Aircraft Design for General Aviation and Drones | Ostrich",
+      title: "Free Open-Source Aircraft Design Software | Ostrich",
       description: HOME_DESCRIPTION,
       canonical: toAbsoluteUrl("/", siteUrl),
       robots: "index, follow",

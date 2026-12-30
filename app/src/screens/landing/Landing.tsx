@@ -96,9 +96,9 @@ export default function Landing() {
         />
         <div className={`relative w-full ${WIDTH}`}>
           <h1 className="m-0 max-w-[700px] pt-10 text-display lg:pt-16">
-            Aircraft design
+            Aircraft and drone{" "}
             <br />
-            in your browser
+            design software
           </h1>
           <p className="m-0 max-w-[410px] text-pretty pt-7 text-[19px] leading-[1.45] text-ink-body">
             Size a light aircraft or a drone, and see whether it flies the

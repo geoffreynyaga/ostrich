@@ -207,6 +207,12 @@ test("the landing page starts either workflow and opens drone and aircraft examp
   renderAt("/");
 
   expect(
+    screen.getByRole("heading", {
+      level: 1,
+      name: "Aircraft and drone design software",
+    })
+  ).toBeVisible();
+  expect(
     screen.getByRole("link", { name: "Design an aircraft" })
   ).toHaveAttribute("href", "/projects/create");
   expect(screen.getByRole("link", { name: "Design a drone" })).toHaveAttribute(
