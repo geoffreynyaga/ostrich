@@ -732,6 +732,10 @@ def fold_size_rows(bank):
             del bank.rows[row["id"]]
 
 
+# This page's weight column repeats the one on the 5 to 10 inch pusher page.
+COPIED_WEIGHTS = "xoar-x-gemfan-vortex-electric-glass-fiber-nylon-rc-props-11-to-16-inch-pusher-pack-of-2"  # fmt: skip
+
+
 def add_shop_variant(bank, product, variant, text, key, specs, main_specs, singles):
     sku = variant["sku"].strip()
     url = f"{SHOP}{product['handle']}?variant={variant['id'].rsplit('/', 1)[1]}"
@@ -793,7 +797,12 @@ def add_shop_variant(bank, product, variant, text, key, specs, main_specs, singl
     listed = listed_spec(text)
     apply_listed(row, key, listed, pitch)
     found = spec_for(specs, diameter, pitch)
-    if found:
+    if found and product["handle"] == COPIED_WEIGHTS:
+        row["weightPublished"] = found[1]["published"]
+        apply_spec(row, key, {**found[1], "published": None})
+        credit(row, key, "weightPublished")
+        note(row, f"The page prints {found[1]['published']}, but its weight column repeats the 5 to 9 in sizes of the smaller pusher set, so weightG is empty.")  # fmt: skip
+    elif found:
         apply_spec(row, *found)
         if pitch not in found[1]["pitches"]:
             note(row, "The published size table lists this diameter but not this pitch; its weight is the average for the diameter.")  # fmt: skip
