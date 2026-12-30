@@ -117,6 +117,46 @@ export function resolveRouteMetadata(
     }
   }
 
+  if (path === "/calculators") {
+    return {
+      title: "Aircraft Engineering Calculators — Wing Loading, Stall Speed & MTOW — Ostrich",
+      description:
+        "Free browser-based aircraft engineering calculators for wing loading (W/S), ISA stall speed, and iterative maximum takeoff weight (MTOW) sizing using Raymer, Gudmundsson, Roskam, and Sadraey methods.",
+      canonical: toAbsoluteUrl("/calculators", siteUrl),
+      robots: "index, follow",
+    };
+  }
+
+  if (path === "/calculators/wing-loading") {
+    return {
+      title: "Aircraft Wing Loading Calculator (W/S) — Metric & Imperial — Ostrich",
+      description:
+        "Calculate aircraft wing loading (W/S) in lb/ft², kg/m², and N/m² with wing-area sensitivity curves and typical category comparisons from Raymer and Gudmundsson.",
+      canonical: toAbsoluteUrl("/calculators/wing-loading", siteUrl),
+      robots: "index, follow",
+    };
+  }
+
+  if (path === "/calculators/stall-speed") {
+    return {
+      title: "Aircraft Stall Speed Calculator (ISA Altitude & CLmax) — Ostrich",
+      description:
+        "Calculate true and equivalent aircraft stall speed from wing loading, maximum lift coefficient (CLmax), and ISA standard atmosphere altitude, with altitude and CLmax curves.",
+      canonical: toAbsoluteUrl("/calculators/stall-speed", siteUrl),
+      robots: "index, follow",
+    };
+  }
+
+  if (path === "/calculators/mtow") {
+    return {
+      title: "Aircraft MTOW Calculator — Iterative Takeoff Weight Sizing — Ostrich",
+      description:
+        "Estimate aircraft maximum takeoff weight (MTOW) iteratively across Raymer, Gudmundsson, Roskam, and Sadraey methods with payload, fuel, and empty weight breakdown.",
+      canonical: toAbsoluteUrl("/calculators/mtow", siteUrl),
+      robots: "index, follow",
+    };
+  }
+
   if (path === "/projects/create") {
     return {
       title: "Create Aircraft Project — Ostrich",

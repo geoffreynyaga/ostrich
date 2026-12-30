@@ -21,6 +21,19 @@ test("the home page, its source, llms.txt and the sitemap link to the published 
     "href",
     "/gallery"
   );
+  expect(screen.getByRole("link", { name: "Calculators" })).toHaveAttribute(
+    "href",
+    "/calculators"
+  );
+  const sitemap = readFileSync("public/sitemap.xml", "utf8");
+  for (const calcPath of [
+    "/calculators",
+    "/calculators/wing-loading",
+    "/calculators/stall-speed",
+    "/calculators/mtow",
+  ]) {
+    expect(sitemap).toContain(calcPath);
+  }
   expect(
     screen.queryByRole("link", { name: "Drones" })
   ).not.toBeInTheDocument();
