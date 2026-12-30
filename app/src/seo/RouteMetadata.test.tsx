@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router-dom";
 
 import { GALLERY_DESIGNS } from "../screens/gallery/galleryData";
+import { GUIDES } from "../screens/guides/guideData";
 import { resolveRouteMetadata } from "./metadata";
 import { RouteMetadata } from "./RouteMetadata";
 
@@ -71,6 +72,38 @@ describe("resolveRouteMetadata", () => {
         "Aircraft MTOW Calculator — Iterative Takeoff Weight Sizing — Ostrich",
       canonical: "https://ostrich.aero/calculators/mtow",
       robots: "index, follow",
+    });
+
+    expect(resolveRouteMetadata("/guides", origin)).toMatchObject({
+      title: "Aircraft and Drone Design Guides — Ostrich",
+      canonical: "https://ostrich.aero/guides",
+      robots: "index, follow",
+    });
+  });
+
+  test("resolves unique indexable metadata for every engineering guide and 404s unknown slugs", () => {
+    const titles = new Set<string>();
+    const descriptions = new Set<string>();
+
+    for (const guide of GUIDES) {
+      const metadata = resolveRouteMetadata(`/guides/${guide.slug}/`, origin);
+      expect(metadata).toEqual({
+        title: guide.seoTitle,
+        description: guide.seoDescription,
+        canonical: `https://ostrich.aero/guides/${guide.slug}`,
+        robots: "index, follow",
+      });
+      titles.add(metadata.title);
+      descriptions.add(metadata.description);
+    }
+
+    expect(titles.size).toBe(GUIDES.length);
+    expect(descriptions.size).toBe(GUIDES.length);
+
+    expect(resolveRouteMetadata("/guides/unknown-guide", origin)).toMatchObject({
+      title: "Page Not Found — Ostrich",
+      canonical: null,
+      robots: "noindex, nofollow",
     });
   });
 

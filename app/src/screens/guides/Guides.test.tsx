@@ -1,0 +1,146 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Provider, createStore } from "jotai";
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+
+import LandingPage from "../landingPage";
+import { GUIDES } from "./guideData";
+
+function renderRoute(path: string) {
+  return render(
+    <Provider store={createStore()}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={[path]}>
+          <LandingPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </Provider>
+  );
+}
+
+afterEach(() => {
+  document.title = "";
+  document.head.innerHTML = "";
+});
+
+describe("Engineering guides routes", () => {
+  test("renders the /guides index with links to all 5 guides and Ostrich workspaces", () => {
+    renderRoute("/guides");
+
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Aircraft and drone design guides",
+      })
+    ).toBeVisible();
+
+    for (const guide of GUIDES) {
+      const link = screen.getByRole("link", { name: guide.title });
+      expect(link).toHaveAttribute("href", `/guides/${guide.slug}`);
+    }
+
+    expect(
+      screen.getByRole("link", { name: "New aircraft project" })
+    ).toHaveAttribute("href", "/projects/create");
+    expect(
+      screen.getByRole("link", { name: "New drone study" })
+    ).toHaveAttribute("href", "/drones/create");
+    expect(
+      screen.getByRole("link", { name: "Browse design gallery" })
+    ).toHaveAttribute("href", "/gallery");
+
+    expect(document.title).toBe("Aircraft and Drone Design Guides — Ostrich");
+    expect(
+      document.head
+        .querySelector('meta[name="robots"]')
+        ?.getAttribute("content")
+    ).toBe("index, follow");
+    expect(
+      document.head
+        .querySelector('link[rel="canonical"]')
+        ?.getAttribute("href")
+    ).toBe("https://ostrich.geoffreynyaga.com/guides");
+  });
+
+  test.each(GUIDES)(
+    "renders /guides/$slug with equations, trade-offs, references, CTAs, and SEO metadata",
+    (guide) => {
+      const { container } = renderRoute(`/guides/${guide.slug}`);
+
+      expect(
+        screen.getByRole("heading", { level: 1, name: guide.title })
+      ).toBeVisible();
+      expect(
+        screen.getByRole("heading", { name: "What this calculation answers" })
+      ).toBeVisible();
+      expect(
+        screen.getByRole("heading", { name: "Governing equations" })
+      ).toBeVisible();
+      expect(
+        screen.getByRole("heading", { name: "Typical design trade-offs" })
+      ).toBeVisible();
+      expect(
+        screen.getByRole("heading", { name: "References" })
+      ).toBeVisible();
+      expect(
+        screen.getByRole("heading", { name: "Apply this in Ostrich" })
+      ).toBeVisible();
+
+      expect(container.querySelectorAll(".katex").length).toBeGreaterThan(0);
+
+      expect(
+        screen.getByRole("link", { name: guide.primaryAction.label })
+      ).toHaveAttribute("href", guide.primaryAction.to);
+
+      expect(screen.getByRole("link", { name: "All guides" })).toHaveAttribute(
+        "href",
+        "/guides"
+      );
+
+      expect(document.title).toBe(guide.seoTitle);
+      expect(
+        document.head
+          .querySelector('meta[name="description"]')
+          ?.getAttribute("content")
+      ).toBe(guide.seoDescription);
+      expect(
+        document.head
+          .querySelector('meta[name="robots"]')
+          ?.getAttribute("content")
+      ).toBe("index, follow");
+      expect(
+        document.head
+          .querySelector('link[rel="canonical"]')
+          ?.getAttribute("href")
+      ).toBe(`https://ostrich.geoffreynyaga.com/guides/${guide.slug}`);
+    }
+  );
+
+  test("renders not-found page with noindex, nofollow for unknown guide slugs", () => {
+    renderRoute("/guides/not-a-real-guide");
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Page not found" })
+    ).toBeVisible();
+    expect(document.title).toBe("Page Not Found — Ostrich");
+    expect(
+      document.head
+        .querySelector('meta[name="robots"]')
+        ?.getAttribute("content")
+    ).toBe("noindex, nofollow");
+    expect(
+      document.head.querySelector('link[rel="canonical"]')
+    ).not.toBeInTheDocument();
+  });
+
+  test("links /guides from the landing page footer", () => {
+    renderRoute("/");
+
+    const footerNav = screen.getByRole("navigation", { name: "Footer" });
+    expect(
+      within(footerNav).getByRole("link", { name: "Guides" })
+    ).toHaveAttribute("href", "/guides");
+  });
+});

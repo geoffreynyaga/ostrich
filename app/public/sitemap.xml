@@ -101,6 +101,36 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://ostrich.geoffreynyaga.com/guides</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/guides/estimate-aircraft-mtow</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/guides/size-aircraft-wing</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/guides/read-constraint-diagram</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/guides/size-fixed-wing-uav-battery</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://ostrich.geoffreynyaga.com/guides/naca-airfoil-analysis</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://ostrich.geoffreynyaga.com/drones</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>

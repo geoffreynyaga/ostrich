@@ -3,6 +3,10 @@ import {
   formatFormLabel,
   getGalleryDesignById,
 } from "../screens/gallery/galleryData";
+import {
+  getGuideBySlug,
+  GUIDES_INDEX_METADATA,
+} from "../screens/guides/guideData";
 import { DEFAULT_SITE_URL, toAbsoluteUrl } from "./siteUrl";
 
 export interface PageMetadata {
@@ -157,6 +161,27 @@ export function resolveRouteMetadata(
     };
   }
 
+  if (path === "/guides") {
+    return {
+      title: GUIDES_INDEX_METADATA.title,
+      description: GUIDES_INDEX_METADATA.description,
+      canonical: toAbsoluteUrl("/guides", siteUrl),
+      robots: "index, follow",
+    };
+  }
+
+  const guideMatch = /^\/guides\/([^/]+)$/.exec(path);
+  if (guideMatch) {
+    const guide = getGuideBySlug(guideMatch[1]);
+    if (guide) {
+      return {
+        title: guide.seoTitle,
+        description: guide.seoDescription,
+        canonical: toAbsoluteUrl(`/guides/${guide.slug}`, siteUrl),
+        robots: "index, follow",
+      };
+    }
+  }
   if (path === "/projects/create") {
     return {
       title: "Create Aircraft Project — Ostrich",
