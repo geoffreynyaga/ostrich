@@ -197,25 +197,40 @@ function readable(raw: string): string {
 
 const engineName = ({ family, name }: SrefEngineSpec) => `${family} ${name}`;
 
-const engineRating = ({ engine_type: type, hp, thrust_lbf: thrust }: SrefEngineSpec) =>
+const engineRating = (
+  { engine_type: type, hp, thrust_lbf: thrust }: SrefEngineSpec,
+  count = 1
+) =>
   type === "turbofan"
-    ? `${formatNumber(thrust ?? 0, 0)} lb thrust`
-    : `${formatNumber(hp, 0)} hp`;
+    ? `${formatNumber((thrust ?? 0) * count, 0)} lb thrust`
+    : `${formatNumber(hp * count, 0)} hp`;
 
-const FIT_COLUMNS = [
-  { id: "engine", header: "Engine" },
-  { id: "rating", header: "Rating" },
-  { id: "spare", header: "Above the need" },
-  { id: "weight", header: "Dry weight, lb" },
-];
+const fitColumns = (engineCount: number) =>
+  engineCount > 1
+    ? [
+        { id: "engine", header: "Engine" },
+        { id: "rating", header: "Each engine" },
+        { id: "total", header: `Total (×${engineCount})` },
+        { id: "spare", header: "Above the need" },
+        { id: "weight", header: "Dry weight each, lb" },
+      ]
+    : [
+        { id: "engine", header: "Engine" },
+        { id: "rating", header: "Rating" },
+        { id: "spare", header: "Above the need" },
+        { id: "weight", header: "Dry weight, lb" },
+      ];
 
-const ENGINE_COLUMNS = [
+const engineColumns = (engineCount: number) => [
   { id: "engine", header: "Engine" },
   { id: "type", header: "Type" },
-  { id: "rating", header: "Rating" },
+  { id: "rating", header: engineCount > 1 ? "Each engine" : "Rating" },
   { id: "rpm", header: "Speed, rpm" },
   { id: "overhaul", header: "Between overhauls, h" },
-  { id: "weight", header: "Dry weight, lb" },
+  {
+    id: "weight",
+    header: engineCount > 1 ? "Dry weight each, lb" : "Dry weight, lb",
+  },
   { id: "fuel", header: "Fuel" },
 ];
 
@@ -272,6 +287,11 @@ function FuelSrefDesign() {
   const wingLoadingValue = Number(values.wingLoading);
   const powerLoadingValue = Number(values.powerLoading);
   const engineCountValue = Number(values.engineCount);
+  const engineCount =
+    Number.isFinite(engineCountValue) && engineCountValue >= 0
+      ? Math.round(engineCountValue)
+      : 1;
+  const multiEngine = engineCount > 1;
 
   const wingAreaM2 =
     Number.isFinite(designWeightLb) &&
@@ -808,6 +828,15 @@ function FuelSrefDesign() {
     </button>
   );
 
+  const shortlistAside = (() => {
+    if (multiEngine) {
+      return jet
+        ? `${engineCount} engines · ${formatNumber(thrustRequiredLbf, 0)} lb thrust total`
+        : `${engineCount} engines · ${formatNumber(powerRequiredHp, 1)} hp total`;
+    }
+    return engineCount === 1 ? "1 engine" : undefined;
+  })();
+
   return (
     <SheetFrame
       title={
@@ -863,23 +892,38 @@ function FuelSrefDesign() {
                 label: "Thrust needed",
                 value: `${formatNumber(thrustRequiredLbf, 0)} lb`,
               },
-              {
-                label: "Each engine",
-                value: `${formatNumber(thrustPerEngineLbf, 0)} lb`,
-              },
+              ...(multiEngine
+                ? [
+                    {
+                      label: "Each engine",
+                      value: `${formatNumber(thrustPerEngineLbf, 0)} lb`,
+                    },
+                  ]
+                : []),
             ]
           : [
               {
                 label: "Power needed",
                 value: `${formatNumber(powerRequiredHp, 1)} hp`,
               },
-              {
-                label: "Each engine",
-                value: `${formatNumber(powerPerEngineHp, 1)} hp`,
-              },
+              ...(multiEngine
+                ? [
+                    {
+                      label: "Each engine",
+                      value: `${formatNumber(powerPerEngineHp, 1)} hp`,
+                    },
+                  ]
+                : []),
             ]),
         ...(selectedEngine
-          ? [{ label: "Engine", value: engineName(selectedEngine) }]
+          ? [
+              {
+                label: "Engine",
+                value: multiEngine
+                  ? `${engineCount} × ${engineName(selectedEngine)}`
+                  : engineName(selectedEngine),
+              },
+            ]
           : []),
       ]}
       beforeEntries={
@@ -978,9 +1022,10 @@ function FuelSrefDesign() {
         flush
         title={
           jet
-            ? `Engines closest to ${formatNumber(thrustPerEngineLbf, 0)} lb thrust`
-            : `Engines closest to ${formatNumber(powerPerEngineHp, 1)} hp`
+            ? `Engines closest to ${formatNumber(thrustPerEngineLbf, 0)} lb thrust${multiEngine ? " each" : ""}`
+            : `Engines closest to ${formatNumber(powerPerEngineHp, 1)} hp${multiEngine ? " each" : ""}`
         }
+        aside={shortlistAside}
       >
         {catalog.isError ? (
           <p role="alert" className="m-0 px-5 pb-4 text-accent-dark">
@@ -1001,13 +1046,16 @@ function FuelSrefDesign() {
         ) : null}
         {recommendations.length ? (
           <DataTable
-            columns={FIT_COLUMNS}
+            columns={fitColumns(engineCount)}
             rows={recommendations.map(({ engine, margin }) => ({
               id: String(engine.number),
               chosen: engine.number === selectedNumber,
               cells: {
                 engine: engineButton(engine),
                 rating: engineRating(engine),
+                ...(multiEngine
+                  ? { total: engineRating(engine, engineCount) }
+                  : {}),
                 spare: `${formatNumber(margin * 100, 0)}%`,
                 weight: formatNumber(engine.weight_lb, 0),
               },
@@ -1019,7 +1067,7 @@ function FuelSrefDesign() {
       {engines.length ? (
         <Folded title="All engines">
           <DataTable
-            columns={ENGINE_COLUMNS}
+            columns={engineColumns(engineCount)}
             rows={engines.map((engine) => ({
               id: String(engine.number),
               chosen: engine.number === selectedNumber,
