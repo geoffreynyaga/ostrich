@@ -1,0 +1,853 @@
+[
+  {
+    "id": "holybro-pixhawk-4",
+    "name": "Pixhawk 4, plastic case",
+    "maker": "Holybro",
+    "form": "enclosed",
+    "sizeMm": [
+      84,
+      44,
+      12
+    ],
+    "massG": 31.2,
+    "mountingHoles": {
+      "diameterMm": 2.3,
+      "thread": null,
+      "alongMm": 60,
+      "acrossMm": 32,
+      "firstFromRearMm": 12
+    },
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk4"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pixhawk-4-aluminium",
+    "name": "Pixhawk 4, aluminium case",
+    "maker": "Holybro",
+    "form": "enclosed",
+    "sizeMm": [
+      84,
+      44,
+      12
+    ],
+    "massG": 48.5,
+    "mountingHoles": {
+      "diameterMm": 2.3,
+      "thread": null,
+      "alongMm": 60,
+      "acrossMm": 32,
+      "firstFromRearMm": 12
+    },
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk4"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pixhawk-5x-standard",
+    "name": "Pixhawk 5X, standard baseboard",
+    "maker": "Holybro",
+    "form": "enclosed",
+    "sizeMm": [
+      103.4,
+      52.4,
+      21
+    ],
+    "massG": 74,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": "M2",
+      "alongMm": 58,
+      "acrossMm": 43,
+      "firstFromRearMm": 23.2
+    },
+    "module": {
+      "sizeMm": [
+        38.8,
+        31.8,
+        14.6
+      ],
+      "fromFrontMm": 34
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk5x"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pixhawk-5x-module",
+    "name": "Pixhawk 5X, module alone",
+    "maker": "Holybro",
+    "form": "module",
+    "sizeMm": [
+      38.8,
+      31.8,
+      14.6
+    ],
+    "massG": 23,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": "M2",
+      "alongMm": 31.4,
+      "acrossMm": 24.4,
+      "firstFromRearMm": 3.7
+    },
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk5x"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pixhawk-6c",
+    "name": "Pixhawk 6C, aluminium case",
+    "maker": "Holybro",
+    "form": "enclosed",
+    "sizeMm": [
+      84.8,
+      44,
+      12.4
+    ],
+    "massG": 59.3,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk6c"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pixhawk-6c-mini-a",
+    "name": "Pixhawk 6C Mini, model A",
+    "maker": "Holybro",
+    "form": "enclosed",
+    "sizeMm": [
+      53.3,
+      39,
+      16.2
+    ],
+    "massG": 39.2,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk6c_mini"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pixhawk-6x-standard",
+    "name": "Pixhawk 6X, standard baseboard",
+    "maker": "Holybro",
+    "form": "enclosed",
+    "sizeMm": [
+      103.4,
+      52.4,
+      null
+    ],
+    "massG": 74,
+    "mountingHoles": null,
+    "module": {
+      "sizeMm": [
+        38.8,
+        31.8,
+        14.6
+      ],
+      "fromFrontMm": 34
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk6x"
+    ],
+    "notes": [
+      "Height of the assembled unit is not published. Baseboard 16.7 mm, module 14.6 mm."
+    ]
+  },
+  {
+    "id": "holybro-pixhawk-6x-mini",
+    "name": "Pixhawk 6X, mini baseboard",
+    "maker": "Holybro",
+    "form": "enclosed",
+    "sizeMm": [
+      72.8,
+      43.4,
+      null
+    ],
+    "massG": 49.5,
+    "mountingHoles": null,
+    "module": {
+      "sizeMm": [
+        38.8,
+        31.8,
+        14.6
+      ],
+      "fromFrontMm": null
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk6x"
+    ],
+    "notes": [
+      "Height of the assembled unit is not published. Baseboard 14.2 mm, module 14.6 mm."
+    ]
+  },
+  {
+    "id": "holybro-pixhawk-6x-module",
+    "name": "Pixhawk 6X, module alone",
+    "maker": "Holybro",
+    "form": "module",
+    "sizeMm": [
+      38.8,
+      31.8,
+      14.6
+    ],
+    "massG": 23,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk6x"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pixhawk-6x-rt-module",
+    "name": "Pixhawk 6X-RT, module alone",
+    "maker": "Holybro",
+    "form": "module",
+    "sizeMm": [
+      38.8,
+      31.8,
+      14.6
+    ],
+    "massG": 23,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk6x-rt"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pixhawk-6x-pro-module",
+    "name": "Pixhawk 6X Pro, module alone",
+    "maker": "Holybro",
+    "form": "module",
+    "sizeMm": [
+      38.8,
+      31.8,
+      30.1
+    ],
+    "massG": 50,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/pixhawk6x_pro"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-durandal",
+    "name": "Durandal",
+    "maker": "Holybro",
+    "form": "enclosed",
+    "sizeMm": [
+      80,
+      45,
+      20.5
+    ],
+    "massG": 68.8,
+    "mountingHoles": {
+      "diameterMm": 2.3,
+      "thread": null,
+      "alongMm": 52.5,
+      "acrossMm": 37.5,
+      "firstFromRearMm": 16.6
+    },
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/durandal"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pix32-v5-module",
+    "name": "Pix32 v5, module alone",
+    "maker": "Holybro",
+    "form": "module",
+    "sizeMm": [
+      44.8,
+      44.8,
+      13.5
+    ],
+    "massG": 33,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": "M2",
+      "alongMm": 37.5,
+      "acrossMm": 37.5,
+      "firstFromRearMm": 3.65
+    },
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/holybro_pix32_v5"
+    ],
+    "notes": []
+  },
+  {
+    "id": "holybro-pix32-v6-module",
+    "name": "Pix32 v6, module alone",
+    "maker": "Holybro",
+    "form": "module",
+    "sizeMm": [
+      44.8,
+      44.8,
+      13.5
+    ],
+    "massG": 36,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/holybro_pix32_v6"
+    ],
+    "notes": []
+  },
+  {
+    "id": "cubepilot-cube-orange",
+    "name": "Cube Orange with standard carrier",
+    "maker": "CubePilot",
+    "form": "enclosed",
+    "sizeMm": [
+      94.5,
+      44.3,
+      null
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": {
+      "sizeMm": [
+        38.25,
+        38.25,
+        22.3
+      ],
+      "fromFrontMm": null
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cubepilot_cube_orange"
+    ],
+    "notes": [
+      "Height of the assembled unit is not published. Carrier 17.3 mm, cube 22.3 mm."
+    ]
+  },
+  {
+    "id": "cubepilot-cube-orange-module",
+    "name": "Cube Orange, cube alone",
+    "maker": "CubePilot",
+    "form": "module",
+    "sizeMm": [
+      38.25,
+      38.25,
+      22.3
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cubepilot_cube_orange"
+    ],
+    "notes": []
+  },
+  {
+    "id": "cubepilot-cube-orange-plus",
+    "name": "Cube Orange+ with standard carrier",
+    "maker": "CubePilot",
+    "form": "enclosed",
+    "sizeMm": [
+      94.5,
+      44.3,
+      null
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": {
+      "sizeMm": [
+        38.25,
+        38.25,
+        22.3
+      ],
+      "fromFrontMm": null
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cubepilot_cube_orangeplus"
+    ],
+    "notes": [
+      "Height of the assembled unit is not published. Carrier 17.3 mm, cube 22.3 mm."
+    ]
+  },
+  {
+    "id": "cubepilot-cube-orange-plus-module",
+    "name": "Cube Orange+, cube alone",
+    "maker": "CubePilot",
+    "form": "module",
+    "sizeMm": [
+      38.25,
+      38.25,
+      22.3
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cubepilot_cube_orangeplus"
+    ],
+    "notes": []
+  },
+  {
+    "id": "cuav-v5-plus",
+    "name": "V5+",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      85.5,
+      42,
+      33
+    ],
+    "massG": 90,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-cuav-v5plus-overview.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "cuav-v5-nano",
+    "name": "V5 nano",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      60,
+      40,
+      14
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-cuav-v5nano-overview.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "cuav-x7-plus",
+    "name": "X7+",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      77,
+      45.5,
+      39
+    ],
+    "massG": 101,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-cuav-x7-family-overview.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "cuav-x7-plus-pro",
+    "name": "X7+ Pro",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      77,
+      45.5,
+      39
+    ],
+    "massG": 105,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-cuav-x7-family-overview.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "cuav-nora",
+    "name": "Nora",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      64,
+      46,
+      22
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cuav_nora",
+      "https://ardupilot.org/copter/docs/common-cuav-nora-overview.html"
+    ],
+    "notes": [
+      "CUAV material gives 75 g, 91 g and 101 g, so the mass is left out."
+    ]
+  },
+  {
+    "id": "cuav-pixhawk-v6x",
+    "name": "Pixhawk V6X, standard baseboard",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      90.13,
+      44.95,
+      29.24
+    ],
+    "massG": 99,
+    "mountingHoles": null,
+    "module": {
+      "sizeMm": [
+        38.65,
+        31.65,
+        16.75
+      ],
+      "fromFrontMm": 18
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cuav_pixhawk_v6x"
+    ],
+    "notes": []
+  },
+  {
+    "id": "cuav-x25-evo",
+    "name": "X25 EVO",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      76.5,
+      45.45,
+      32.2
+    ],
+    "massG": 110,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": "M2",
+      "alongMm": 51,
+      "acrossMm": 28,
+      "firstFromRearMm": 12.25
+    },
+    "module": {
+      "sizeMm": [
+        37,
+        37,
+        19.7
+      ],
+      "fromFrontMm": 18.6
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cuav_x25-evo"
+    ],
+    "notes": [
+      "Without the clip-on feet, which bring the height to 38.7 mm."
+    ]
+  },
+  {
+    "id": "cuav-x25-mega",
+    "name": "X25 MEGA",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      76.5,
+      45.45,
+      32.2
+    ],
+    "massG": null,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": "M2",
+      "alongMm": 51,
+      "acrossMm": 28,
+      "firstFromRearMm": 12.25
+    },
+    "module": {
+      "sizeMm": [
+        37,
+        37,
+        19.7
+      ],
+      "fromFrontMm": 18.6
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cuav_x25-mega"
+    ],
+    "notes": [
+      "Without the clip-on feet, which bring the height to 38.7 mm."
+    ]
+  },
+  {
+    "id": "cuav-x25-super",
+    "name": "X25 SUPER",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      76.5,
+      45.45,
+      32.2
+    ],
+    "massG": null,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": "M2",
+      "alongMm": 51,
+      "acrossMm": 28,
+      "firstFromRearMm": 12.25
+    },
+    "module": {
+      "sizeMm": [
+        37,
+        37,
+        19.7
+      ],
+      "fromFrontMm": 18.6
+    },
+    "source": [
+      "https://docs.px4.io/main/en/flight_controller/cuav_x25-super"
+    ],
+    "notes": [
+      "Without the clip-on feet, which bring the height to 38.7 mm."
+    ]
+  },
+  {
+    "id": "cuav-7-nano",
+    "name": "7-Nano",
+    "maker": "CUAV",
+    "form": "enclosed",
+    "sizeMm": [
+      31.8,
+      30.75,
+      25.75
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-CUAV-7-Nano.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "matek-h743-wing-v3",
+    "name": "H743-WING V3",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      54,
+      36,
+      13
+    ],
+    "massG": 30,
+    "mountingHoles": {
+      "diameterMm": 4,
+      "thread": null,
+      "alongMm": 30.5,
+      "acrossMm": 30.5,
+      "firstFromRearMm": null
+    },
+    "module": null,
+    "source": [
+      "https://rotorgeeks.com/matek-flight-controller-h743-wing-v3",
+      "https://www.hobbyrc.co.uk/matek-h743-wing-v3-flight-controller"
+    ],
+    "notes": [
+      "Figures come from resellers. The maker page could not be read."
+    ]
+  },
+  {
+    "id": "matek-f765-wing",
+    "name": "F765-WING",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      54,
+      36,
+      13
+    ],
+    "massG": 26,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekf765-wing.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "matek-f765-wse",
+    "name": "F765-WSE",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      44,
+      29,
+      14.5
+    ],
+    "massG": 22,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekf765-wse.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "matek-f405-wing",
+    "name": "F405-WING",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      56,
+      36,
+      15
+    ],
+    "massG": 25,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekf405-wing.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "matek-f405-se",
+    "name": "F405-SE",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      46,
+      36,
+      null
+    ],
+    "massG": 10,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": null,
+      "alongMm": 30.5,
+      "acrossMm": 30.5,
+      "firstFromRearMm": null
+    },
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekf405-se.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "matek-f405-std",
+    "name": "F405-STD",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      36,
+      36,
+      null
+    ],
+    "massG": 7,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": null,
+      "alongMm": 30.5,
+      "acrossMm": 30.5,
+      "firstFromRearMm": null
+    },
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekf405.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "matek-f405-ctr",
+    "name": "F405-CTR",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      36,
+      36,
+      null
+    ],
+    "massG": 10,
+    "mountingHoles": {
+      "diameterMm": null,
+      "thread": null,
+      "alongMm": 30.5,
+      "acrossMm": 30.5,
+      "firstFromRearMm": null
+    },
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekf405.html"
+    ],
+    "notes": []
+  },
+  {
+    "id": "matek-h743-slim",
+    "name": "H743-SLIM",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      null,
+      null,
+      null
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekh743-wing.html"
+    ],
+    "notes": [
+      "The page gives no size."
+    ]
+  },
+  {
+    "id": "matek-h743-mini",
+    "name": "H743-MINI",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      null,
+      null,
+      null
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekh743-wing.html"
+    ],
+    "notes": [
+      "The page gives no size."
+    ]
+  },
+  {
+    "id": "matek-f405-te",
+    "name": "F405-TE",
+    "maker": "Matek",
+    "form": "board",
+    "sizeMm": [
+      null,
+      null,
+      null
+    ],
+    "massG": null,
+    "mountingHoles": null,
+    "module": null,
+    "source": [
+      "https://ardupilot.org/copter/docs/common-matekf405-te.html"
+    ],
+    "notes": [
+      "The page gives no size."
+    ]
+  }
+]

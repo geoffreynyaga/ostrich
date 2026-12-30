@@ -29,9 +29,15 @@ import {
   type Part,
 } from "../model/equipment";
 import { liftsInHover } from "../model/hover";
+import { shaftPoint } from "../model/propellerClearance";
 import { toText } from "../model/fields";
 import { bodyFrames, jointFittings } from "../model/wingBuild";
 import type { DragHandle } from "../model/dragHandles";
+import {
+  addDetail,
+  removeDetail,
+  turnDetail,
+} from "./detailedModel";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
 import {
   createBalanceOverlay,
@@ -40,6 +46,7 @@ import {
 } from "./sceneBalance";
 import { createHandles } from "./sceneHandles";
 import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
+import type { DetailedParts } from "./useDetailedModels";
 import { createSky, SUN, SUNLIGHT, type Place } from "./sceneSky";
 import {
   createFloor,
@@ -82,6 +89,8 @@ type Props = {
   /** Drawn behind as a dashed outline at the same scale. */
   parent?: Geometry;
   parts: Part[];
+  /** Imported models, by part. A part without one keeps its light drawing. */
+  models?: DetailedParts;
   /** A new object aims the camera again, even at the same view. */
   view: { name: SceneView };
   /** What is around the aircraft in the photo view. */
@@ -510,10 +519,9 @@ function createScene(host: HTMLDivElement, props: Props) {
     let lifts = 0;
     for (const part of current.parts) {
       const order = liftsInHover(part) ? lifts++ : 0;
-      const turning = gear
-        .getObjectByName(part.id)
-        ?.getObjectByName(BLADES_NAME);
-      if (!turning) continue;
+      const asset = gear.getObjectByName(part.id);
+      const turning = asset?.getObjectByName(BLADES_NAME);
+      if (!asset || !turning) continue;
       const on = spinning(part);
       const sign = TURN_SIGN[order % TURN_SIGN.length];
       turning.scale.z = sign;
@@ -521,6 +529,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       // Stopped lift blades lie along the boom, where they drag the least.
       const rest = part.kind === "lift" ? Math.PI / 2 : 0;
       turning.rotation.x = on ? sign * angle + order * 0.6 : rest;
+      turnDetail(asset, part, turning.rotation.x);
     }
     washes.children.forEach((column) => {
       ((column as T.Mesh).material as T.ShaderMaterial).uniforms.time.value =
@@ -1022,9 +1031,9 @@ function createScene(host: HTMLDivElement, props: Props) {
   function layGround() {
     const lowest = Math.min(
       bounds.min.z,
-      ...current.parts.map(({ kind, point, propDiameterMm }) =>
-        kind === "motor"
-          ? point[2] - (propDiameterMm ?? 0) / 2000
+      ...current.parts.map((part) =>
+        part.kind === "motor"
+          ? shaftPoint(part)[2] - (part.propDiameterMm ?? 0) / 2000
           : bounds.min.z
       )
     );
@@ -1071,14 +1080,20 @@ function createScene(host: HTMLDivElement, props: Props) {
         part.estimate,
         part.propDiameterMm,
         part.propPitchMm,
+        part.engineId,
         part.pusher,
         part.below,
         unit,
       ]);
     for (const child of [...gear.children]) {
       const part = next.parts.find((p) => p.id === child.name);
-      if (!part || child.userData.shape !== shapeOf(part)) {
+      if (
+        !part ||
+        child.userData.shape !== shapeOf(part) ||
+        child.userData.detail !== next.models?.[part.id]
+      ) {
         gear.remove(child);
+        removeDetail(child);
         dispose(child);
       }
     }
@@ -1088,6 +1103,9 @@ function createScene(host: HTMLDivElement, props: Props) {
         asset = measuredModel(part, unit);
         asset.name = part.id;
         asset.userData.shape = shapeOf(part);
+        const detail = next.models?.[part.id];
+        asset.userData.detail = detail;
+        if (detail) addDetail(asset, part, detail);
         gear.add(asset);
       }
       asset.traverse((item) => {
@@ -1227,6 +1245,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       observer.disconnect();
       cancelAnimationFrame(frame);
       controls.dispose();
+      removeDetail(gear);
       dispose(scene, true);
       spent.forEach((material) => material.dispose());
       light.dispose();

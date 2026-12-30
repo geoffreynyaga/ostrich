@@ -1,0 +1,367 @@
+[
+  {
+    "id": "sunnysky-x2820",
+    "name": "X2820",
+    "maker": "SunnySky",
+    "diameterMm": 35,
+    "lengthMm": 61,
+    "bodyLengthMm": 42,
+    "massG": 138,
+    "slots": 12,
+    "poles": 14,
+    "shaftMm": {
+      "inner": 5,
+      "outer": 5
+    },
+    "style": "long-can",
+    "mountingHoles": null,
+    "source": "https://en.rcsunnysky.com/x-fixedwingseries/1104.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-at3520-long-shaft",
+    "name": "AT3520 long shaft",
+    "maker": "T-MOTOR",
+    "diameterMm": 43,
+    "lengthMm": 65,
+    "bodyLengthMm": null,
+    "massG": 218,
+    "slots": 12,
+    "poles": 14,
+    "shaftMm": {
+      "inner": 5,
+      "outer": 5
+    },
+    "style": "long-can",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/at3520-long-shaft-fixed-wing-motor.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-at4130-long-shaft",
+    "name": "AT4130 long shaft",
+    "maker": "T-MOTOR",
+    "diameterMm": 50,
+    "lengthMm": 79,
+    "bodyLengthMm": null,
+    "massG": 408,
+    "slots": 12,
+    "poles": 14,
+    "shaftMm": {
+      "inner": 6,
+      "outer": 6
+    },
+    "style": "long-can",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/at4130-long-shaft-fixed-wing-motor.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-at5220-a",
+    "name": "AT5220-A",
+    "maker": "T-MOTOR",
+    "diameterMm": 60,
+    "lengthMm": 107.3,
+    "bodyLengthMm": null,
+    "massG": 450,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 10,
+      "outer": 8
+    },
+    "style": "long-can",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/at5220-a-fixed-wing-motor.html",
+    "notes": [
+      "The 220 KV motor weighs 450 g and the 380 KV one 465 g."
+    ]
+  },
+  {
+    "id": "tmotor-at7215-long-shaft",
+    "name": "AT7215 long shaft",
+    "maker": "T-MOTOR",
+    "diameterMm": 81.4,
+    "lengthMm": 57.9,
+    "bodyLengthMm": null,
+    "massG": 550,
+    "slots": 24,
+    "poles": 22,
+    "shaftMm": {
+      "inner": null,
+      "outer": null
+    },
+    "style": "long-can",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/at7215-fixed-wing-motor.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-at8020",
+    "name": "AT8020",
+    "maker": "T-MOTOR",
+    "diameterMm": 90,
+    "lengthMm": 70.8,
+    "bodyLengthMm": null,
+    "massG": 865,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 12,
+      "outer": 10
+    },
+    "style": "long-can",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/at8020-fixed-wing-motor.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-at8025",
+    "name": "AT8025",
+    "maker": "T-MOTOR",
+    "diameterMm": 90,
+    "lengthMm": 75.8,
+    "bodyLengthMm": null,
+    "massG": 985,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 12,
+      "outer": 10
+    },
+    "style": "long-can",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/at8025-fixed-wing-motor.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-mn3508",
+    "name": "MN3508",
+    "maker": "T-MOTOR",
+    "diameterMm": 41.8,
+    "lengthMm": 26.5,
+    "bodyLengthMm": null,
+    "massG": 103,
+    "slots": 12,
+    "poles": 14,
+    "shaftMm": {
+      "inner": 4,
+      "outer": 4
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://www.ligpower.com/product/mn3508-kv580-motor-navigator-type.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-mn4006",
+    "name": "MN4006",
+    "maker": "T-MOTOR",
+    "diameterMm": 44.35,
+    "lengthMm": 21,
+    "bodyLengthMm": null,
+    "massG": 68,
+    "slots": 18,
+    "poles": 24,
+    "shaftMm": {
+      "inner": null,
+      "outer": null
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/mn4006-kv380-motor-antigravity-type.html",
+    "notes": [
+      "The page prints a 40 mm shaft on a 44 mm motor, so the shaft is left out."
+    ]
+  },
+  {
+    "id": "tmotor-mn5008",
+    "name": "MN5008",
+    "maker": "T-MOTOR",
+    "diameterMm": 55.6,
+    "lengthMm": 32,
+    "bodyLengthMm": null,
+    "massG": 135,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 6,
+      "outer": null
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://www.ligpower.com/product/mn5008-kv340-motor-antigravity-type.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-mn601-s",
+    "name": "MN601-S",
+    "maker": "T-MOTOR",
+    "diameterMm": 68.8,
+    "lengthMm": 34.9,
+    "bodyLengthMm": null,
+    "massG": 250,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 6,
+      "outer": 6
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://www.ligpower.com/product/mn601-s-kv170-motor-navigator-type.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-u10-ii",
+    "name": "U10 II",
+    "maker": "T-MOTOR",
+    "diameterMm": 98.6,
+    "lengthMm": 33.1,
+    "bodyLengthMm": null,
+    "massG": 415,
+    "slots": 36,
+    "poles": 42,
+    "shaftMm": {
+      "inner": 15,
+      "outer": null
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/u10-2-u-efficiency.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-vl5009",
+    "name": "VL5009",
+    "maker": "T-MOTOR",
+    "diameterMm": 55.6,
+    "lengthMm": 38.85,
+    "bodyLengthMm": null,
+    "massG": 280,
+    "slots": 18,
+    "poles": 20,
+    "shaftMm": {
+      "inner": 6,
+      "outer": 4
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/vl5009-brushless-motor-for-uavs.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-vl6011",
+    "name": "VL6011",
+    "maker": "T-MOTOR",
+    "diameterMm": 67.2,
+    "lengthMm": 38.4,
+    "bodyLengthMm": null,
+    "massG": 300,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 6,
+      "outer": 4
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/vl6011-powerful-drone-motor-for-uavs.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-vl6013",
+    "name": "VL6013",
+    "maker": "T-MOTOR",
+    "diameterMm": 68.8,
+    "lengthMm": 39.4,
+    "bodyLengthMm": null,
+    "massG": 388,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 6,
+      "outer": 6
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/vl6013-heavy-drone-motor-for-uavs.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-vl1028",
+    "name": "VL1028",
+    "maker": "T-MOTOR",
+    "diameterMm": 109.6,
+    "lengthMm": 52.5,
+    "bodyLengthMm": null,
+    "massG": 940,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 12,
+      "outer": 10
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/vl1028-drone-motors-for-heavy-lifting.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-vl1032",
+    "name": "VL1032",
+    "maker": "T-MOTOR",
+    "diameterMm": 109.6,
+    "lengthMm": 56,
+    "bodyLengthMm": null,
+    "massG": 1090,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 12,
+      "outer": 10
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/vl1032-big-drone-motor-for-heavy-lift-uavs.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-vl1035",
+    "name": "VL1035",
+    "maker": "T-MOTOR",
+    "diameterMm": 109.6,
+    "lengthMm": 61,
+    "bodyLengthMm": null,
+    "massG": 1205,
+    "slots": 24,
+    "poles": 28,
+    "shaftMm": {
+      "inner": 12,
+      "outer": 10
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/vl1035-large-drone-motors-for-heavy-lift-uavs.html",
+    "notes": []
+  },
+  {
+    "id": "tmotor-vl1040",
+    "name": "VL1040",
+    "maker": "T-MOTOR",
+    "diameterMm": 107.2,
+    "lengthMm": 64.8,
+    "bodyLengthMm": null,
+    "massG": 1100,
+    "slots": 36,
+    "poles": 42,
+    "shaftMm": {
+      "inner": 12,
+      "outer": 10
+    },
+    "style": "pancake",
+    "mountingHoles": null,
+    "source": "https://store.tmotor.com/product/vl1040-kv150-vtol-uav-motor.html",
+    "notes": []
+  }
+]

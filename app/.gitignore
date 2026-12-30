@@ -11,6 +11,9 @@
 # production
 /build
 
+# 3D model pack, built with `bun model-pack/build.ts`
+/model-pack/dist
+
 # misc
 .DS_Store
 .env.local
