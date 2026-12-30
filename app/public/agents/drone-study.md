@@ -119,11 +119,11 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   one: One per side. Four lift rotors.
         //   two: Two per side. Eight lift rotors.
         // "liftBooms": "one | two",
-        // Lift motor layout. Needed when lift is separate or tilt, with one boom per side and no tail on booms. How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ to shorten the booms while keeping the rotors clear. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.
+        // Lift motor layout. Needed when launch is vtol and lift is separate or tilt, with one boom per side and no tail on booms. How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ to shorten the booms while keeping the rotors clear. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.
         //   x: X layout. Motors at the corners of a square.
         //   h: H layout. Independent spacing along and across the wing.
         // "liftLayout": "x | h",
-        // Lift motor side. Needed when lift is separate or tilt. Which side of the booms the lift motors sit on. Under the boom the propeller faces down, so its wash leaves without meeting the boom, but the landing gear has to be taller to keep the blades off the ground. Each motor still pushes the aircraft up. Front motors that tilt sit on the end of the boom either way.
+        // Lift motor side. Needed when launch is vtol and lift is separate or tilt. Which side of the booms the lift motors sit on. Under the boom the propeller faces down, so its wash leaves without meeting the boom, but the landing gear has to be taller to keep the blades off the ground. Each motor still pushes the aircraft up. Front motors that tilt sit on the end of the boom either way.
         //   above: On top. Propellers face up.
         //   below: Underneath. Propellers face down.
         // "liftSide": "above | below",
@@ -437,36 +437,36 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   tube: One tube through the body. The spar runs through, with a peg behind it.
         //   tubes: Two tubes through the body. Common on small foam aircraft.
         "wingHold": "frames",
-        // Parts in each wing. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Two parts are shorter to carry, and to mould or print, and they meet at the lift boom. The joint adds mass and has to pass the bending on. No span is known above which a wing has to be split, so go by your transport case and the size of your mould or printer.
+        // Parts in each wing. Needed when launch is vtol and lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Two parts are shorter to carry, and to mould or print, and they meet at the lift boom. The joint adds mass and has to pass the bending on. No span is known above which a wing has to be split, so go by your transport case and the size of your mould or printer.
         //   one: One part. Body to tip.
         //   two: An inner and an outer part. They join at the lift boom.
         "wingParts": "two",
-        // Boom meets the wing. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. A boom inside the wing takes the place of the spar there, so the spar stops on each side of it and a joint piece carries the load around. A boom under the wing leaves the spar whole, and the lift motors sit lower.
+        // Boom meets the wing. Needed when launch is vtol and lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. A boom inside the wing takes the place of the spar there, so the spar stops on each side of it and a joint piece carries the load around. A boom under the wing leaves the spar whole, and the lift motors sit lower.
         //   between: Between the two parts. Inside a wing-shaped joint piece.
         //   under: Under the wing. Clamped in a saddle.
         "boomMount": "between",
-        // Boom material. Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. What the two tubes that carry the lift motors or the tail are made of. It sets their stiffness, strength and mass.
+        // Boom material. Needed when launch is vtol and lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. What the two tubes that carry the lift motors or the tail are made of. It sets their stiffness, strength and mass.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
         //   composite: Carbon/epoxy laminate (0/+/-45/90). 88 GPa stiffness, 352 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
         "boomMaterial": "carbon",
-        // Boom outside diameter, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Each tube runs from the front lift motor to the rear one on its side, and on to a tail that stands on booms. Without lift motors it starts at the wing. A wider tube bends far less for the same mass.
+        // Boom outside diameter, mm (above 0). Needed when launch is vtol and lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Each tube runs from the front lift motor to the rear one on its side, and on to a tail that stands on booms. Without lift motors it starts at the wing. A wider tube bends far less for the same mass.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
         "boomOuter": "25",
-        // Boom wall thickness, mm (above 0). Needed when lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
+        // Boom wall thickness, mm (above 0). Needed when launch is vtol and lift is separate or tilt, or tail is u, inverted-u, inverted-v or leaning. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
         //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
         "boomWall": "1.4",
-        // Lift motor lean. Needed when lift is separate or tilt. Which way the tops of the lift motors lean, seen from the front. A small lean adds thrust in the turning direction, so the aircraft holds its heading better in a hover.
+        // Lift motor lean. Needed when launch is vtol and lift is separate or tilt. Which way the tops of the lift motors lean, seen from the front. A small lean adds thrust in the turning direction, so the aircraft holds its heading better in a hover.
         //   inward: Inward. Towards the fuselage.
         //   outward: Outward. Away from the fuselage.
         "equipment.liftTilt.direction": "inward",
-        // Lean angle, degrees (0 or more, up to 45). Needed when lift is separate or tilt. Angle of each lift motor shaft from upright, built into the mount or set with shims.
+        // Lean angle, degrees (0 or more, up to 45). Needed when launch is vtol and lift is separate or tilt. Angle of each lift motor shaft from upright, built into the mount or set with shims.
         //   Usual: 2 to 3 degrees.
         //   The app suggests 2.5.
         //   Source: ArduPilot Plane documentation, QuadPlane yaw authority.
         "equipment.liftTilt.angle": "2.5",
-        // Landing gear type. Needed when lift is separate or tilt. What the aircraft stands on. An electric cruise motor stays off on the ground, so small studs under the body are enough. A petrol engine is started on the ground with its propeller turning, so it needs legs that hold the propeller clear.
+        // Landing gear type. Needed when launch is vtol and lift is separate or tilt. What the aircraft stands on. An electric cruise motor stays off on the ground, so small studs under the body are enough. A petrol engine is started on the ground with its propeller turning, so it needs legs that hold the propeller clear.
         //   studs: Studs. Four under the body.
         //   legs: Bent legs. Two U-shaped plates, front and rear.
         "landingGear": "studs",
@@ -474,25 +474,25 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   clear: Level or folded. Held level by the controller, or a folding propeller.
         //   any: At any angle. A blade can point down.
         "propellerStop": "clear",
-        // Ground clearance, mm (above 0). Needed when lift is separate or tilt. Space left under the lowest point after the legs have bent. Allow for the grass and uneven ground where you land. No published figure for small unmanned aircraft was found, so none is suggested. The 7 inch propeller rule in 14 CFR 23.925 is for crewed aircraft.
+        // Ground clearance, mm (above 0). Needed when launch is vtol and lift is separate or tilt. Space left under the lowest point after the legs have bent. Allow for the grass and uneven ground where you land. No published figure for small unmanned aircraft was found, so none is suggested. The 7 inch propeller rule in 14 CFR 23.925 is for crewed aircraft.
         "gearClearance": "30",
-        // Touchdown speed, m/s (above 0). Needed when lift is separate or tilt, and landingGear is legs. Downward speed the legs have to stop. The rotors are taken to carry the weight until the legs have bent.
+        // Touchdown speed, m/s (above 0). Needed when launch is vtol and lift is separate or tilt, and landingGear is legs. Downward speed the legs have to stop. The rotors are taken to carry the weight until the legs have bent.
         //   Usual: 0.5 m/s for ArduPilot's final descent. 1 to 1.5 m/s counts as a hard landing.
         //   Source: Raymer, Aircraft Design: A Conceptual Approach, 6th ed., p. 355.
         // "touchdownSpeed": "m/s",
-        // Leg angle, degrees from vertical (above 0, up to 75). Needed when lift is separate or tilt, and landingGear is legs. How far each leg leans outwards. A larger angle gives a wider stance and a softer leg.
+        // Leg angle, degrees from vertical (above 0, up to 75). Needed when launch is vtol and lift is separate or tilt, and landingGear is legs. How far each leg leans outwards. A larger angle gives a wider stance and a softer leg.
         //   Usual: 32 to 36 degrees on bent carbon legs sold for model aircraft.
         //   The app suggests 34.
         //   Source: 260 Series carbon landing gear, 30 and 70 class, AliExpress item 1005012693160473, read December 2026.
         // "legAngle": "degrees from vertical",
-        // Plate width, mm (above 0). Needed when lift is separate or tilt, and landingGear is legs. Width of the leg plate, measured fore and aft.
+        // Plate width, mm (above 0). Needed when launch is vtol and lift is separate or tilt, and landingGear is legs. Width of the leg plate, measured fore and aft.
         //   Usual: 20 to 25 mm on bent carbon legs sold for small model engines.
         //   The app suggests 22.5.
         //   Source: 260 Series carbon landing gear, 30 and 70 class, AliExpress item 1005012693160473, read December 2026.
         // "legWidth": "mm",
-        // Plate thickness, mm (above 0). Needed when lift is separate or tilt, and landingGear is legs. Thickness of the leg plate. A thicker plate bends less and lowers the stress, but passes a harder landing on to the body.
+        // Plate thickness, mm (above 0). Needed when launch is vtol and lift is separate or tilt, and landingGear is legs. Thickness of the leg plate. A thicker plate bends less and lowers the stress, but passes a harder landing on to the body.
         // "legThickness": "mm",
-        // Plate material. Needed when lift is separate or tilt, and landingGear is legs. What the bent legs are made of. It sets their stiffness, strength and mass.
+        // Plate material. Needed when launch is vtol and lift is separate or tilt, and landingGear is legs. What the bent legs are made of. It sets their stiffness, strength and mass.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
         //   composite: Carbon/epoxy laminate (0/+/-45/90). 88 GPa stiffness, 352 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
@@ -772,7 +772,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "costAirframeUsd": "USD",
         // Forward propulsion, USD (0 or more). Optional. Cruise motors, speed controllers and propellers, or the petrol engine, propeller and tank.
         // "costPropulsionUsd": "USD",
-        // VTOL lift system, USD (0 or more). Optional, used when lift is separate or tilt. Lift motors, controllers, propellers, and booms.
+        // VTOL lift system, USD (0 or more). Optional, used when launch is vtol and lift is separate or tilt. Lift motors, controllers, propellers, and booms.
         // "costLiftUsd": "USD",
         // Avionics and links, USD (0 or more). Optional. Autopilot, GPS, telemetry radio, RC receiver, servos, and wiring.
         // "costAvionicsUsd": "USD",
