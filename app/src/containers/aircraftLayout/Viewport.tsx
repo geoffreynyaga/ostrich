@@ -117,6 +117,9 @@ function overlayMarks(
       const isSide = view.camera === "side";
       const fills = isSide ? [guides.sideFill] : guides.planFills;
       const lines = isSide ? guides.sideLines : guides.planLines;
+      const [rgb, ink] = guides.occupied
+        ? ["232, 69, 43", "#b7361f"]
+        : ["64, 116, 189", "#2f5a99"];
       ctx.save();
       ctx.beginPath();
       for (const poly of fills) {
@@ -129,7 +132,7 @@ function overlayMarks(
         }
         ctx.closePath();
       }
-      ctx.fillStyle = "rgba(232, 69, 43, 0.14)";
+      ctx.fillStyle = `rgba(${rgb}, 0.14)`;
       ctx.fill("nonzero");
       ctx.beginPath();
       for (const seg of lines) {
@@ -141,7 +144,7 @@ function overlayMarks(
           ctx.lineTo(p.x, p.y);
         }
       }
-      ctx.strokeStyle = "rgba(232, 69, 43, 0.82)";
+      ctx.strokeStyle = `rgba(${rgb}, 0.82)`;
       ctx.lineWidth = 1.75;
       ctx.setLineDash([7, 4]);
       ctx.stroke();
@@ -155,7 +158,7 @@ function overlayMarks(
         const cy = T.MathUtils.clamp(pt.y, 18, h - 18);
         ctx.fillStyle = "rgba(241, 240, 236, 0.9)";
         ctx.fillRect(cx - pad / 2, cy - 10, pad, 20);
-        ctx.fillStyle = "#b7361f";
+        ctx.fillStyle = ink;
         ctx.textAlign = "center";
         ctx.fillText(label, cx, cy + 4);
       }

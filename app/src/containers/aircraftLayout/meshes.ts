@@ -6,6 +6,7 @@ import {
   solidSkin,
 } from "../../components/scene/studio";
 import {
+  type Engine,
   loftPoint,
   type Person,
   type Point,
@@ -253,6 +254,75 @@ function occupant(group: T.Group, { at, height, pilot }: Person) {
   }
 }
 
+/** Nacelle that houses a wing engine and closes over the wing behind it. */
+function nacelle(
+  g: T.Group,
+  { at: [x, y, z], size: [l, h, w] }: Engine,
+  wing: Surface,
+  cover: T.Material,
+  intake: T.Material
+) {
+  const span = Math.abs(z) / wing.reach,
+    side = Math.sign(z);
+  const [leading] = surfacePoint(wing, 0, 0, span, side),
+    [aft, wingY] = surfacePoint(wing, 0.75, 0, span, side);
+  const back = x + l,
+    full = Math.max(back, leading),
+    end = Math.max(aft, full + l / 4);
+  const ring = (at: number, scale: number, u: number): Point => {
+    const c = Math.cos(u * tau),
+      s = Math.sin(u * tau);
+    const blend = T.MathUtils.smoothstep(at, back, end);
+    // A rounded box, so the corners of the engine stay inside.
+    return [
+      at,
+      y +
+        (wingY - y) * blend +
+        0.6 * h * scale * Math.sign(s) * Math.abs(s) ** 0.5,
+      z + 0.6 * w * scale * Math.sign(c) * Math.abs(c) ** 0.5,
+    ];
+  };
+  const lip = 0.72;
+  skinGrid(g, cover, 72, 64, (t, u) => {
+    const at = x + (end - x) * t;
+    const nose = Math.min(1, (at - x) / (0.2 * l)),
+      tail = Math.max(0, (at - full) / (end - full));
+    const scale =
+      (lip + (1 - lip) * Math.sin((nose * Math.PI) / 2)) *
+      Math.sqrt(1 - tail ** 2);
+    return ring(at, scale, u);
+  });
+  skinGrid(g, intake, 1, 64, (t, u) => ring(x + 0.02 * l, lip * t, u));
+}
+
+/** Tubes from the back of a wing engine to the front spar. */
+function engineMount(
+  g: T.Group,
+  { at: [x, y, z], size: [l, h, w] }: Engine,
+  wing: Surface,
+  material: T.Material
+) {
+  const back = x + l;
+  for (const i of [-1, 1]) {
+    const [sparX, sparY] = surfacePoint(
+      wing,
+      0.24,
+      i * wing.ratio * 0.3,
+      Math.abs(z) / wing.reach,
+      Math.sign(z)
+    );
+    if (back >= sparX) return;
+    for (const k of [-0.3, 0.3])
+      tube(
+        g,
+        material,
+        [back, y + i * h * 0.3, z + k * w],
+        [sparX, sparY, z + k * w],
+        0.02
+      );
+  }
+}
+
 export function buildAircraft(
   scene: SceneData,
   skin: Skin,
@@ -444,12 +514,13 @@ export function buildAircraft(
       );
     }
   }
-  for (const {
-    at: [x, y, z],
-    size: [l, h, w],
-    cylinders,
-    kind,
-  } of scene.engines ?? []) {
+  for (const engine of scene.engines ?? []) {
+    const {
+      at: [x, y, z],
+      size: [l, h, w],
+      cylinders,
+      kind,
+    } = engine;
     const g = part("engines");
     if (kind === "turbofan") {
       const nacelle =
@@ -491,7 +562,11 @@ export function buildAircraft(
       }
       continue;
     }
-    if (!internal && scene.finish) {
+    const { wing } = scene;
+    if (wing && z !== 0 && Math.abs(z) <= wing.reach) {
+      if (cover) nacelle(g, engine, wing, cover, dark);
+      if (internal) engineMount(g, engine, wing, metal);
+    } else if (!internal && scene.finish) {
       const cowling = solidSkin(scene.finish);
       skinGrid(g, cowling, 36, 48, (t, u) => {
         const angle = u * tau;

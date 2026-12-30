@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import * as a from "../../../domain/atoms";
 import { landingGear } from "../../../domain/landingGear";
 import { layoutInputsAtom } from "../../../domain/layoutInputs";
+import { surfacePoint } from "../../../domain/layout/model";
 import { PartSection } from "../PartSection";
 import { useLayout } from "../useLayout";
 
@@ -234,6 +235,49 @@ test("a saved nose engine position is kept and reported when a second engine is 
     expect(at[0]).toBeLessThan(wing!.x);
   }
   expect(result.current.warnings).toEqual([]);
+});
+
+test.each([
+  [twin, 2],
+  [turboprop, 2],
+  [turboprop, 4],
+])("wing engines touch the leading edge (%#)", (design, engines) => {
+  const { store, result } = open({ ...design, engines });
+  act(() => store.set(a.sweepQuarterChordDegAtom, 12));
+  const { wing, engines: placed } = result.current.scene;
+  expect(placed).toHaveLength(engines);
+  for (const { at, size } of placed!) {
+    const [leading] = surfacePoint(
+      { ...wing!, incidence: 0, twist: 0 },
+      0,
+      0,
+      Math.abs(at[2]) / wing!.reach,
+      Math.sign(at[2])
+    );
+    expect(at[0] + size[0]).toBeCloseTo(leading, 2);
+  }
+});
+
+test("a saved engine position short of the wing is kept, marked and easy to reset", () => {
+  const { result, part, field } = open(twin);
+  const { value } = field("engines", "x");
+  act(() => field("engines", "x").set(value));
+  expect(part("engines").stale).toBeUndefined();
+
+  const short = (Number(value) - 0.4).toFixed(3);
+  act(() => field("engines", "x").set(short));
+  expect(result.current.scene.engines![0].at[0]).toBe(Number(short));
+  expect(part("engines").stale!.values).toEqual([
+    {
+      label: "Propeller plane",
+      saved: short + " m",
+      estimate: Number(value).toFixed(3) + " m",
+    },
+  ]);
+
+  act(() => part("engines").stale!.restore());
+  expect(field("engines", "x")).toMatchObject({ value, estimate: true });
+  expect(part("engines").stale).toBeUndefined();
 });
 
 test("a chosen engine position away from the nose is not reported", () => {
