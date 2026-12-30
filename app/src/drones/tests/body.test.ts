@@ -234,7 +234,7 @@ test("a box fits in a second bay behind a narrow waist", () => {
   expect(rails[1][1]).toBeCloseTo(nose * 1000 + 950, 3);
   expect(clashes(draft, geometry, [cube("battery", 0.75)])).toEqual([]);
   expect(clashes(draft, geometry, [cube("battery", 0.55)])).toEqual([
-    { ids: ["battery"], message: "battery extends outside the body." },
+    { ids: ["battery"], message: "battery extends outside the body. Move it or enlarge the body." },
   ]);
   const travel = batteryTravel(draft, geometry, [
     [cube("battery", 0.75), cube("fc", 0.2, "computer")],

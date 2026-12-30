@@ -99,7 +99,7 @@ test("a part inside the body clears frame-held wings, and hits a through-tube sp
   };
   expect(clashOf("frames", "0")).toEqual([]);
   expect(clashOf("tube", "0")).toEqual([
-    "Main battery is in the way of the wing spar.",
+    "Main battery is in the way of the wing spar. Move it above, below or away from the tube.",
   ]);
   expect(clashOf("tube", "-48")).toEqual([]);
 });

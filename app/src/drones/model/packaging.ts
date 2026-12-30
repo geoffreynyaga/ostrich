@@ -1,10 +1,10 @@
 import { cgRange, type CgRange } from "./balanceLimits";
 import { boomsOnAileron, controlSurfaces } from "./controlSurfaces";
-import type { Geometry, Body } from "./designFields";
+import { BODY, type Geometry, type Body } from "./designFields";
 import { balance, drawnSize, overlaps, setupId, type Part } from "./equipment";
-import { readChoice } from "./fields";
+import { isLocked, readChoice } from "./fields";
 import { MOUNT } from "./payloadFields";
-import { stretchesHolding } from "./geometry";
+import { holdsBetween, stretchesHolding } from "./geometry";
 import { airframeHits, shaftPoint, turns } from "./propellerClearance";
 import { sectionHeights } from "./section";
 import type { Draft } from "./study";
@@ -56,6 +56,78 @@ export function bodyRail(body: Body, part: Part): [number, number] | null {
 
 const inRails = (rails: [number, number][], xMm: number) =>
   rails.some(([low, high]) => xMm >= low && xMm <= high);
+
+const INTERNAL_KINDS = [
+  "computer",
+  "companion",
+  "powerboard",
+  "receiver",
+  "battery",
+  "fuel",
+];
+
+/** Whether a part has to sit inside the body. */
+const isInternal = (draft: Draft, part: Part) =>
+  INTERNAL_KINDS.includes(part.kind) ||
+  (part.group === "Payload" && readChoice(draft, MOUNT) === "internal");
+
+/** Whether a part is inside the body where it is placed. */
+function insideBody(body: Body, part: Part) {
+  const [x, y, z] = part.point;
+  if (!part.sizeMm) return false;
+  if (!body.sections && !body.firewall)
+    return inRails(bodyRails(body, part), x * 1000);
+  const [length, width, height] = part.sizeMm.map((mm) => mm / 1000);
+  const middle = x - body.noseX;
+  return holdsBetween(
+    body,
+    [middle - length / 2, middle + length / 2],
+    [y, z],
+    [width, height]
+  );
+}
+
+const BODY_STEP_M = 0.005;
+const BODY_STEPS = 80;
+
+/**
+ * The smallest body width and height that take every internal part where it
+ * is placed. Null when all are inside already, or no size in reach does it.
+ * A locked width or height stays as it is.
+ */
+export function bodyToFit(
+  draft: Draft,
+  body: Body,
+  parts: Part[]
+): { width: number; height: number } | null {
+  const inside = parts.filter(
+    (part) =>
+      part.sizeMm &&
+      !part.invalid &&
+      !part.provisional &&
+      isInternal(draft, part)
+  );
+  const holds = (width: number, height: number) =>
+    inside.every((part) => insideBody({ ...body, width, height }, part));
+  if (holds(body.width, body.height)) return null;
+  const widest = isLocked(draft, BODY.width.id) ? 0 : BODY_STEPS;
+  const tallest = isLocked(draft, BODY.height.id) ? 0 : BODY_STEPS;
+  // Rounded to whole millimetres, which is what gets written to the study.
+  const grown = (size: number, steps: number) =>
+    steps ? Math.ceil((size + steps * BODY_STEP_M) * 1000 - 1e-6) / 1000 : size;
+  let best: { width: number; height: number } | null = null;
+  // A taller body never needs more width, so the search only narrows.
+  let wide = widest;
+  for (let tall = 0; tall <= tallest; tall++) {
+    const height = grown(body.height, tall);
+    if (!holds(grown(body.width, wide), height)) continue;
+    while (wide > 0 && holds(grown(body.width, wide - 1), height)) wide--;
+    const width = grown(body.width, wide);
+    if (!best || width * height < best.width * best.height)
+      best = { width, height };
+  }
+  return best;
+}
 
 const CHORDWISE_CHECKS = 8;
 
@@ -161,25 +233,15 @@ export function clashes(
         if (overlaps(a, box))
           issues.push({
             ids: [a.id],
-            message: `${a.name} is in the way of the ${name}.`,
+            message: `${a.name} is in the way of the ${name}. Move it above, below or away from the tube.`,
           });
-    const internal =
-      [
-        "computer",
-        "companion",
-        "powerboard",
-        "receiver",
-        "battery",
-        "fuel",
-      ].includes(a.kind) ||
-      (a.group === "Payload" && readChoice(draft, MOUNT) === "internal");
-    const bodyFits = Boolean(
-      geometry.body && inRails(bodyRails(geometry.body, a), a.point[0] * 1000)
-    );
+    const internal = isInternal(draft, a);
+    const bodyFits = Boolean(geometry.body && insideBody(geometry.body, a));
     if (internal && geometry.body && !bodyFits) {
       issues.push({
         ids: [a.id],
-        message: a.name + " extends outside the body.",
+        message:
+          a.name + " extends outside the body. Move it or enlarge the body.",
       });
     }
     if (
@@ -198,7 +260,7 @@ export function clashes(
       if (overlaps(a, b))
         issues.push({
           ids: [a.id, b.id],
-          message: a.name + " overlaps " + b.name + ".",
+          message: a.name + " overlaps " + b.name + ". Move one of them.",
         });
       issues.push(...discClash(a, b));
     }
