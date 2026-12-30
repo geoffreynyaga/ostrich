@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router-dom";
 
+import { GALLERY_DESIGNS } from "../screens/gallery/galleryData";
 import { resolveRouteMetadata } from "./metadata";
 import { RouteMetadata } from "./RouteMetadata";
 
@@ -76,6 +77,34 @@ describe("resolveRouteMetadata", () => {
       canonical: null,
       robots: "noindex, nofollow",
     });
+
+    expect(
+      resolveRouteMetadata("/gallery/does-not-exist", origin)
+    ).toMatchObject({
+      title: "Page Not Found — Ostrich",
+      canonical: null,
+      robots: "noindex, nofollow",
+    });
+  });
+
+  test("gives every gallery design route unique metadata, self canonical, and indexable robots", () => {
+    const titles = new Set<string>();
+    const descriptions = new Set<string>();
+
+    for (const design of GALLERY_DESIGNS) {
+      const meta = resolveRouteMetadata(`/gallery/${design.id}`, origin);
+      expect(meta).toMatchObject({
+        canonical: `${origin}/gallery/${design.id}`,
+        robots: "index, follow",
+      });
+      expect(meta.title).toContain(design.name);
+      expect(meta.description).toContain(design.name);
+      titles.add(meta.title);
+      descriptions.add(meta.description);
+    }
+
+    expect(titles.size).toBe(GALLERY_DESIGNS.length);
+    expect(descriptions.size).toBe(GALLERY_DESIGNS.length);
   });
 });
 
@@ -109,6 +138,42 @@ describe("RouteMetadata", () => {
     ).toBe("https://ostrich.geoffreynyaga.com/drones");
 
     await user.click(screen.getByRole("link", { name: "Missing" }));
+
+    expect(document.title).toBe("Page Not Found — Ostrich");
+    expect(
+      document.head
+        .querySelector('meta[name="robots"]')
+        ?.getAttribute("content")
+    ).toBe("noindex, nofollow");
+    expect(
+      document.head.querySelector('link[rel="canonical"]')
+    ).not.toBeInTheDocument();
+  });
+
+  test("sets self-referencing canonical for gallery design routes and clears it for unknown gallery IDs", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/gallery/single-piston-prop"]}>
+        <RouteMetadata />
+        <Link to="/gallery/unknown-design">Unknown design</Link>
+      </MemoryRouter>
+    );
+
+    expect(document.title).toBe(
+      "Single piston prop — 3D Aircraft Design — Ostrich"
+    );
+    expect(
+      document.head
+        .querySelector('meta[name="robots"]')
+        ?.getAttribute("content")
+    ).toBe("index, follow");
+    expect(
+      document.head
+        .querySelector('link[rel="canonical"]')
+        ?.getAttribute("href")
+    ).toBe("https://ostrich.geoffreynyaga.com/gallery/single-piston-prop");
+
+    await user.click(screen.getByRole("link", { name: "Unknown design" }));
 
     expect(document.title).toBe("Page Not Found — Ostrich");
     expect(

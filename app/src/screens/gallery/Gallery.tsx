@@ -51,10 +51,15 @@ function DesignCard({
   const typeLabel = design.type === "aircraft" ? "Aircraft" : "Drone";
   const formLabel = formatFormLabel(design.form);
   const paxLabel = formatPaxLabel(design);
+  const detailPath = `/gallery/${design.id}`;
 
   return (
     <article className="mb-6 break-inside-avoid overflow-hidden rounded-lg bg-studio-panel">
-      <div className="bg-studio-canvas">
+      <Link
+        to={detailPath}
+        aria-label={`View ${design.name} details`}
+        className={`block bg-studio-canvas ${PAGE_FOCUS}`}
+      >
         <img
           src={activeView.src}
           alt={activeView.alt}
@@ -63,12 +68,17 @@ function DesignCard({
           loading={eager ? "eager" : "lazy"}
           className="block h-auto w-full"
         />
-      </div>
+      </Link>
 
       <div className="flex flex-col gap-4 p-5">
         <div className="flex items-start justify-between gap-3">
           <h2 className="m-0 text-[20px] font-semibold leading-[1.25] tracking-[-0.01em] text-ink">
-            {design.name}
+            <Link
+              to={detailPath}
+              className={`text-ink no-underline hover:underline ${PAGE_FOCUS}`}
+            >
+              {design.name}
+            </Link>
           </h2>
           <span className="flex-none rounded-md bg-studio-fill px-2.5 py-1 text-[13px] font-medium text-ink-body">
             {typeLabel}
@@ -126,15 +136,23 @@ function DesignCard({
           ))}
         </dl>
 
-        <button
-          type="button"
-          aria-label={`Download ${design.name} JSON`}
-          onClick={() => downloadJson(design.jsonFilename, design.buildJson())}
-          className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-studio-fill px-4 text-[15px] font-semibold text-ink transition-colors hover:bg-studio-trough active:bg-studio-rule ${PAGE_FOCUS}`}
-        >
-          <DownloadIcon />
-          <span>Download JSON</span>
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to={detailPath}
+            className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-studio-trough px-4 text-[15px] font-semibold text-ink no-underline transition-colors hover:bg-studio-rule active:bg-studio-trough ${PAGE_FOCUS}`}
+          >
+            View details
+          </Link>
+          <button
+            type="button"
+            aria-label={`Download ${design.name} JSON`}
+            onClick={() => downloadJson(design.jsonFilename, design.buildJson())}
+            className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg bg-studio-fill px-4 text-[15px] font-semibold text-ink transition-colors hover:bg-studio-trough active:bg-studio-rule ${PAGE_FOCUS}`}
+          >
+            <DownloadIcon />
+            <span>Download JSON</span>
+          </button>
+        </div>
       </div>
     </article>
   );
