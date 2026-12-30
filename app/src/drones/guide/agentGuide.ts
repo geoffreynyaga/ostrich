@@ -12,6 +12,7 @@ import { CG_TARGET } from "../model/balanceLimits";
 import { AIRFOIL, AIRFOIL_FORMAT } from "../model/airfoil";
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
+import { LIFT_TILT, LIFT_TILT_ANGLE } from "../model/liftTilt";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { CONSTRAINT_FIELDS } from "../model/constraints";
 import { CONTROLS_FIELDS, RUDDER_FIELDS } from "../model/controlFields";
@@ -592,6 +593,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       ),
       ...[WING_HOLD, WING_PARTS, BOOM_MOUNT].map(entryOf),
       ...BOOM_FIELDS.map(entryOf),
+      ...[LIFT_TILT, LIFT_TILT_ANGLE].map(entryOf),
       ...GEAR_FIELDS.map(entryOf),
       ...[
         SPAR_MATERIAL,

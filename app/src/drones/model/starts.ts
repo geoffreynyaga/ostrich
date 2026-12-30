@@ -152,6 +152,7 @@ import {
   SUBSYSTEMS_SHARE,
   USABLE_SHARE,
 } from "./sizingFields";
+import { LIFT_TILT, LIFT_TILT_ANGLE } from "./liftTilt";
 import { LOAD_FACTOR, SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL } from "./spar";
 import type { Draft } from "./study";
 import { isVee, onBooms, tailOf } from "./tail";
@@ -1236,6 +1237,12 @@ function startLandingGear(fill: Filler) {
   );
 }
 
+function startLiftTilt(fill: Filler) {
+  if (!hasLiftRotors(fill.draft)) return;
+  fill.choose(LIFT_TILT, "inward", "The usual way for a QuadPlane, ArduPilot");
+  fill.put(LIFT_TILT_ANGLE, 2.5, "Middle of 2 to 3 degrees, ArduPilot");
+}
+
 function startRibs(fill: Filler) {
   const { spanM, wing } = geometryOf(fill.draft);
   if (!spanM || !wing) return;
@@ -1326,6 +1333,7 @@ export function startsOf(draft: Draft): Starts {
   startFlight(mission);
   startWingJoints(mission);
   startLandingGear(mission);
+  startLiftTilt(mission);
   mission.put(REACH, 20, `The usual study range in ${RAYMER} chapter 19`);
   mission.choose(METHOD, "evolution", "Finds better designs in the same tries");
 

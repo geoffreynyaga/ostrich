@@ -131,7 +131,14 @@
     stroke-dasharray: 1;
     animation: motor-frame 6s ease-out infinite;
   }
+  .lift-tilt {
+    transform: rotate(var(--lean));
+    animation: lift-tilt 3s ease-in-out infinite;
+  }
   @media (prefers-reduced-motion: reduce) {
+    .lift-tilt {
+      animation: none;
+    }
     .motor-card .motor-frame {
       animation: none !important;
     }
@@ -141,6 +148,16 @@
   }
 }
 
+@keyframes lift-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35%,
+  75% {
+    transform: rotate(var(--lean));
+  }
+}
 @keyframes motor-turn {
   to {
     transform: rotate(360deg);
