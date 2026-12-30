@@ -50,12 +50,18 @@ describe("aircraft type catalogue and Raymer Table 3.1 constants", () => {
 
 describe("engine reference catalogue", () => {
   it("covers piston, turboprop, and turbofan families with unique numbers", () => {
-    expect(ENGINE_CATALOG).toHaveLength(29);
+    expect(ENGINE_CATALOG).toHaveLength(35);
     const numbers = ENGINE_CATALOG.map((engine) => engine.number);
     expect(new Set(numbers).size).toBe(numbers.length);
 
     const types = new Set(ENGINE_CATALOG.map((engine) => engine.engine_type));
     expect(types).toEqual(new Set(["piston", "turboprop", "turbofan"]));
+
+    // Covers the 350–700 hp per-engine band (e.g. high-output twins and light turboprops).
+    const midRange = ENGINE_CATALOG.filter(
+      (engine) => engine.engine_type !== "turbofan" && engine.hp >= 350 && engine.hp < 700
+    );
+    expect(midRange.length).toBeGreaterThanOrEqual(5);
 
     const turbofans = ENGINE_CATALOG.filter(
       (engine) => engine.engine_type === "turbofan"

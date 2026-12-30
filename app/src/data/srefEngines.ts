@@ -93,7 +93,7 @@ export const ENGINE_CATALOG: readonly SrefEngineSpec[] = [
   piston(10, "Continental", "IO-520-B,BA,BB", 285, 2700, "8.50:1", 1700, 406, "100/100LL"),
   piston(11, "Continental", "TSIO-520-B,BB", 285, 2700, "7.50:1", 1400, 407, "100/100LL"),
 
-  // --- light piston extensions ---
+  // --- light & high-output piston extensions ---
   piston(12, "Continental", "O-200-A", 100, 2750, "7.0:1", 1800, 170),
   piston(13, "Lycoming", "O-320-D2J", 160, 2700, "7.0:1", 2000, 288),
   piston(14, "Lycoming", "IO-360-A4M", 180, 2700, "8.5:1", 2000, 277),
@@ -102,8 +102,15 @@ export const ENGINE_CATALOG: readonly SrefEngineSpec[] = [
   piston(17, "Rotax", "915 iS", 135, 5800, "10.5:1", 2000, 137, "MOGAS"),
   piston(18, "Lycoming", "IO-540-K1F5", 300, 2700, "8.7:1", 2000, 300),
   piston(19, "Continental", "IO-550-N", 310, 2700, "8.6:1", 2000, 419),
+  piston(30, "Lycoming", "TIO-540-J2B", 350, 2575, "7.30:1", 1800, 518, "100/100LL"),
+  // Geared: 2,233 rpm propeller shaft (3,350 rpm crankshaft, 0.667:1 reduction).
+  piston(31, "Continental", "GTSIO-520-L", 375, 2233, "7.5:1", 1600, 485, "100/100LL"),
+  piston(32, "Lycoming", "IO-720-A1B", 400, 2650, "8.7:1", 1800, 597, "100/100LL"),
 
   // --- turboprops ---
+  turboprop(33, "Rolls-Royce", "M250-B17F", 450, 2030, 3500, 205),
+  turboprop(34, "Pratt & Whitney Canada", "PT6A-21", 550, 2200, 3600, 330),
+  turboprop(35, "Pratt & Whitney Canada", "PT6A-114A", 675, 1900, 3600, 360),
   turboprop(20, "Pratt & Whitney Canada", "PT6A-34", 750, 2200, 7000, 348),
   turboprop(21, "Pratt & Whitney Canada", "PT6A-42", 850, 2200, 7000, 392),
   turboprop(22, "GE Aerospace", "H80", 800, 2200, 7000, 445),

@@ -268,15 +268,39 @@ test("recommends the closest engine that covers the power per engine", async () 
   // 508.7 hp over 2 engines is 254.3 hp each. The IO-540-D at 260 hp is the
   // closest fit; the turbofan is excluded because thrust is not horsepower.
   const shortlist = screen
-    .getByRole("heading", { name: "Engines closest to 254.3 hp" })
+    .getByRole("heading", { name: "Engines closest to 254.3 hp each" })
     .closest("section")!;
+  expect(shortlist).toHaveTextContent("2 engines · 508.7 hp total");
+  expect(shortlist).toHaveTextContent("Each engine");
+  expect(shortlist).toHaveTextContent("Total (×2)");
   expect(shortlist).toHaveTextContent("Lycoming IO-540-D");
+  expect(shortlist).toHaveTextContent("260 hp");
+  expect(shortlist).toHaveTextContent("520 hp");
   expect(shortlist).not.toHaveTextContent("FJ44-4A");
 
   // Selected by default, and carried into the results.
   expect(
     screen.getByText("Engine", { selector: "dt" }).nextElementSibling
-  ).toHaveTextContent("Lycoming IO-540-D");
+  ).toHaveTextContent("2 × Lycoming IO-540-D");
+});
+
+test("shows a single rating column without a multiplier for a one-engine aircraft", async () => {
+  window.localStorage.setItem("design:engineCount", "1");
+  renderPage();
+  await screen.findByText("All engines");
+
+  const shortlist = screen
+    .getByRole("heading", { name: "Engines closest to 508.7 hp" })
+    .closest("section")!;
+  expect(shortlist).toHaveTextContent("1 engine");
+  expect(shortlist).toHaveTextContent("Rating");
+  expect(shortlist).not.toHaveTextContent("Total (×");
+  expect(shortlist).toHaveTextContent("Pratt & Whitney Canada PT6A-67AG");
+
+  expect(
+    screen.getByText("Engine", { selector: "dt" }).nextElementSibling
+  ).toHaveTextContent("Pratt & Whitney Canada PT6A-67AG");
+  expect(screen.queryByText("Each engine", { selector: "dt" })).toBeNull();
 });
 
 test("the engine catalog is fetched once, not per solve", async () => {
