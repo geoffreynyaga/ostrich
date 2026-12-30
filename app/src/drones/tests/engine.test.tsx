@@ -10,6 +10,7 @@ import { ENGINES, FUEL_KG_PER_LITRE, installationKg } from "../model/engine";
 import { equipment, placement } from "../model/equipment";
 import { evaluate, liftThatCloses, type Evaluation } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
+import { ENGINE_SHAPES } from "../model/engineShape";
 import { BATTERIES, HARDWARE, selectedHardware } from "../model/hardware";
 import { LIFT_ID, LIFT_SYSTEMS } from "../model/liftSystem";
 import { changeEngineMount } from "../model/powerSystem";
@@ -419,7 +420,7 @@ test.each(["ellipse", "sections"])("a petrol pusher opens the aft end of a %s bo
   expect(bounds.max.y).toBeCloseTo(0.15 / 2);
   expect(bounds.min.y).toBeCloseTo(-0.15 / 2);
   expect(Math.max(bounds.max.z, -bounds.min.z)).toBeLessThanOrEqual(0.18 / 2);
-  expect(engine.singleCylinder).toBe(true);
+  expect(engine.engineId).toBe("dle55ra");
   const electric = writeChoices(draft, { propulsionType: "battery", motorCount: "1", tail: "u" });
   expect(geometryOf(electric).body?.firewall).toBeUndefined();
 });
@@ -432,7 +433,7 @@ test.each(["tractor", "pusher"])(
       (p) => p.id === "engine"
     )!;
     const spec = ENGINES.find((e) => e.id === "dle55ra")!;
-    expect(spec.singleCylinder).toBe(true);
+    expect(ENGINE_SHAPES[spec.id].layout).toBe("single");
     expect(spec.boxMm).toEqual([171, 109, 170]);
     expect(spec.kg).toBeCloseTo(1.62);
     expect(spec.propDiameterMm).toBeCloseTo(584.2, 6);

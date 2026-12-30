@@ -45,6 +45,9 @@ describe("Standalone engineering calculators", () => {
     expect(
       screen.getByRole("link", { name: /start an aircraft project/i })
     ).toHaveAttribute("href", "/projects/create");
+    expect(
+      screen.getByRole("link", { name: /read engineering guides/i })
+    ).toHaveAttribute("href", "/guides");
   });
 
   test("wing loading calculator starts unfilled, blocks calculation until valid, and loads worked example", async () => {

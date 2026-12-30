@@ -4,6 +4,7 @@ import pistonEngines from "../../data/pistonEngines.json";
 import { KG_PER_LB } from "../../domain/constants";
 import { pistonPowerFactor } from "../../domain/missionUtils";
 import type { Check } from "./energy";
+import { ENGINE_SHAPES, engineBox } from "./engineShape";
 import {
   readChoice,
   readNumber,
@@ -43,9 +44,8 @@ export interface Engine {
   propPitchMm: number;
   /** Maker's dimensions in words. */
   dimensions: string;
-  /** A box around them. The maker gives no overall width or height. */
+  /** A box around the engine, partly scaled off the maker's drawing. */
   boxMm: Point;
-  singleCylinder: boolean;
   source: string;
 }
 
@@ -70,8 +70,6 @@ interface Row {
   aboveMm: number;
   /** Mounting holes, across and up. The DLE20RA has a beam mount. */
   mountMm: [number, number | null];
-  /** Body width, and reach below the shaft, scaled off the front drawing. */
-  scaledMm?: { width: number; below: number };
 }
 
 /** The published figures of a single-cylinder engine. */
@@ -165,7 +163,6 @@ const ROWS: Row[] = [
       [23, 10],
     ],
     ...single("55ra"),
-    scaledMm: { width: 109, below: 45 },
   },
   {
     model: "61",
@@ -317,11 +314,14 @@ const ROWS: Row[] = [
 
 export const ENGINES: Engine[] = ROWS.map((row) => {
   const { model, cc, watts, rpm, thrustKg, props, grams, mountMm } = row;
-  const { lengthMm, widthMm, aboveMm, scaledMm } = row;
+  const { lengthMm, widthMm, aboveMm } = row;
   const [across, up] = mountMm;
   const [diameter, pitch] = props[props.length - 1];
   const [engineG, exhaustG, ignitionG] = grams;
-  const below = scaledMm?.below ?? (up ?? across) / 2;
+  const boxMm = engineBox(ENGINE_SHAPES[`dle${model}`]);
+  const scaled = widthMm
+    ? `height ${boxMm[2]} mm`
+    : `body width ${boxMm[1]} mm and height ${boxMm[2]} mm`;
   const cylinders = widthMm ? `${widthMm} mm across the cylinders, ` : "";
   const holes = up ? `${across} × ${up} mm` : `${across} mm`;
   return {
@@ -335,9 +335,8 @@ export const ENGINES: Engine[] = ROWS.map((row) => {
     props: props.map((size) => size.join("×")).join(", "),
     propDiameterMm: diameter * MM_PER_INCH,
     propPitchMm: pitch * MM_PER_INCH,
-    dimensions: `${lengthMm} mm long, ${cylinders}${aboveMm} mm above the shaft. Mounting holes ${holes} apart.${scaledMm ? ` Estimated body width ${scaledMm.width} mm and height ${aboveMm + below} mm.` : ""}`,
-    boxMm: [lengthMm, widthMm ?? scaledMm?.width ?? across, aboveMm + below],
-    singleCylinder: !widthMm,
+    dimensions: `${lengthMm} mm long, ${cylinders}${aboveMm} mm above the shaft. Mounting holes ${holes} apart. Estimated ${scaled}.`,
+    boxMm,
     source: `https://dlengine.com/en/rcengine/dle${model}`,
   };
 });

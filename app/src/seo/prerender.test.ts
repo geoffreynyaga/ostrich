@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { renderEngineeringMethodsMarkdown } from "./engineeringMethodsMarkdown";
 import {
   emitPrerenderedPages,
   extractSitemapHtmlRoutes,
@@ -88,7 +89,96 @@ describe("renderRouteHtml", () => {
       doc.querySelector('meta[name="robots"]')?.getAttribute("content")
     ).toBe("noindex, nofollow");
     expect(doc.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(doc.querySelector('script[type="application/ld+json"]')).toBeNull();
     expect(html).toContain("<h1>Page not found</h1>");
+  });
+
+  test("prerenders full engineering guide content, equations, references, and TechArticle JSON-LD", () => {
+    const html = renderRouteHtml(
+      templateHtml,
+      "/guides/estimate-aircraft-mtow",
+      "https://ostrich.aero"
+    );
+    const doc = parseHtml(html);
+
+    expect(html).toContain(
+      "<h1>How to estimate aircraft maximum takeoff weight</h1>"
+    );
+    expect(html).toContain("<h2>Governing equations</h2>");
+    expect(html).toContain("Iterative takeoff weight balance");
+    expect(html).toContain("Raymer Table 3.1");
+    expect(html).toContain('href="/calculators/mtow"');
+    expect(html).toContain('href="/agents/engineering-methods.md"');
+
+    const jsonLdTag = doc.querySelector('script[type="application/ld+json"]');
+    expect(jsonLdTag).not.toBeNull();
+    const jsonLd = JSON.parse(jsonLdTag!.textContent ?? "{}") as {
+      "@graph": Array<{ "@type": string; headline?: string; citation?: string[] }>;
+    };
+    const article = jsonLd["@graph"].find(
+      (node) => node["@type"] === "TechArticle"
+    );
+    expect(article?.headline).toBe(
+      "How to estimate aircraft maximum takeoff weight"
+    );
+    expect(article?.citation?.length).toBeGreaterThan(0);
+  });
+
+  test("prerenders calculator details with WebApplication JSON-LD and paired guide link", () => {
+    const html = renderRouteHtml(
+      templateHtml,
+      "/calculators/wing-loading",
+      "https://ostrich.aero"
+    );
+    const doc = parseHtml(html);
+
+    expect(html).toContain("Aircraft wing loading calculator");
+    expect(html).toContain('href="/guides/size-aircraft-wing"');
+
+    const jsonLdTag = doc.querySelector('script[type="application/ld+json"]');
+    expect(jsonLdTag).not.toBeNull();
+    const jsonLd = JSON.parse(jsonLdTag!.textContent ?? "{}") as {
+      "@graph": Array<{ "@type": string; name?: string }>;
+    };
+    expect(
+      jsonLd["@graph"].some((node) => node["@type"] === "WebApplication")
+    ).toBe(true);
+  });
+
+  test("prerenders gallery design specs with CreativeWork JSON-LD", () => {
+    const html = renderRouteHtml(
+      templateHtml,
+      "/gallery/vtol-survey",
+      "https://ostrich.aero"
+    );
+    const doc = parseHtml(html);
+
+    expect(html).toContain("<table>");
+    const jsonLdTag = doc.querySelector('script[type="application/ld+json"]');
+    expect(jsonLdTag).not.toBeNull();
+    const jsonLd = JSON.parse(jsonLdTag!.textContent ?? "{}") as {
+      "@graph": Array<{ "@type": string }>;
+    };
+    expect(
+      jsonLd["@graph"].some((node) => node["@type"] === "CreativeWork")
+    ).toBe(true);
+  });
+});
+
+describe("agent discovery artifacts", () => {
+  test("public/agents/engineering-methods.md stays synchronized with guideData and calculator catalog", () => {
+    const onDisk = readFileSync("public/agents/engineering-methods.md", "utf8");
+    expect(onDisk).toBe(renderEngineeringMethodsMarkdown());
+  });
+
+  test("public/llms.txt lists guides, calculators, 3D gallery, and agent Markdown references", () => {
+    const llms = readFileSync("public/llms.txt", "utf8");
+    expect(llms).toContain("https://ostrich.geoffreynyaga.com/guides");
+    expect(llms).toContain("https://ostrich.geoffreynyaga.com/calculators");
+    expect(llms).toContain("https://ostrich.geoffreynyaga.com/gallery");
+    expect(llms).toContain(
+      "https://ostrich.geoffreynyaga.com/agents/engineering-methods.md"
+    );
   });
 });
 
@@ -122,22 +212,22 @@ describe("emitPrerenderedPages", () => {
         canonical: "https://ostrich.geoffreynyaga.com/",
       },
       {
-        file: "gallery/index.html",
+        file: "gallery.html",
         title: "3D Aircraft and Drone Design Gallery — Ostrich",
         canonical: "https://ostrich.geoffreynyaga.com/gallery",
       },
       {
-        file: "drones/index.html",
+        file: "drones.html",
         title: "Drone Design Studies — Fixed-Wing & VTOL UAV Sizing — Ostrich",
         canonical: "https://ostrich.geoffreynyaga.com/drones",
       },
       {
-        file: "projects/create/index.html",
+        file: "projects/create.html",
         title: "Create Aircraft Project — Ostrich",
         canonical: "https://ostrich.geoffreynyaga.com/projects/create",
       },
       {
-        file: "drones/create/index.html",
+        file: "drones/create.html",
         title: "Create Drone Study — Ostrich",
         canonical: "https://ostrich.geoffreynyaga.com/drones/create",
       },
@@ -160,7 +250,7 @@ describe("emitPrerenderedPages", () => {
 
     for (const route of sitemapRoutes) {
       const file =
-        route === "/" ? "index.html" : `${route.replace(/^\/+/, "")}/index.html`;
+        route === "/" ? "index.html" : `${route.replace(/^\/+/, "")}.html`;
       const fullPath = resolve(outDir, file);
       expect(existsSync(fullPath)).toBe(true);
       const doc = parseHtml(readFileSync(fullPath, "utf8"));
@@ -183,7 +273,7 @@ describe("emitPrerenderedPages", () => {
 
     expect(seenTitles.size).toBe(sitemapRoutes.length);
     expect(seenDescriptions.size).toBe(sitemapRoutes.length);
-    expect(existsSync(resolve(outDir, "agents/drone-study.md/index.html"))).toBe(
+    expect(existsSync(resolve(outDir, "agents/drone-study.md.html"))).toBe(
       false
     );
 
@@ -197,19 +287,34 @@ describe("emitPrerenderedPages", () => {
     expect(notFoundDoc.querySelector('link[rel="canonical"]')).toBeNull();
   });
 
-  test("public/_redirects falls back SPA dynamic routes without swallowing unknown 404s", () => {
-    const redirects = readFileSync("public/_redirects", "utf8");
-    const lines = redirects
+  test("public/_redirects serves the app at project and study addresses only", () => {
+    const rules = readFileSync("public/_redirects", "utf8")
       .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("#"));
+      .filter((line) => line.trim())
+      .map((line) => line.trim().split(/\s+/));
+    const sources = rules.map(([from]) => from);
 
-    expect(lines.some((line) => line.startsWith("/* "))).toBe(false);
-    expect(redirects).toMatch(/^\/projects\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/projects\/\*\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/drones\/\*\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/gallery\/\*\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/calculators\/\*\s+\/index\.html\s+200$/m);
-    expect(redirects).toMatch(/^\/guides\/\*\s+\/index\.html\s+200$/m);
+    // Cloudflare Pages ignores a wildcard rule that targets /index.html.
+    expect(rules.filter(([, to]) => to.endsWith("/index.html"))).toEqual([]);
+    expect(rules).toContainEqual(["/projects", "/", "200"]);
+    expect(rules).toContainEqual(["/projects/*", "/", "200"]);
+    expect(rules).toContainEqual(["/drones/*", "/", "200"]);
+    expect(sources).not.toContain("/*");
+
+    // A 200 wildcard hides the files under it unless an earlier rule names them.
+    const wildcards = sources.filter((from) => from.endsWith("/*"));
+    const hidden = extractSitemapHtmlRoutes(
+      readFileSync("public/sitemap.xml", "utf8")
+    ).filter((route) =>
+      wildcards.some(
+        (from) =>
+          route.startsWith(from.slice(0, -1)) &&
+          !sources.slice(0, sources.indexOf(from)).includes(route)
+      )
+    );
+    expect(hidden).toEqual([]);
+    expect(sources.indexOf("/drones/aircraft/*")).toBeLessThan(
+      sources.indexOf("/drones/*")
+    );
   });
 });

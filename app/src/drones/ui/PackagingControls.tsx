@@ -21,6 +21,7 @@ import { readText, toText } from "../model/fields";
 import type { Geometry } from "../model/designFields";
 import { useStudy } from "../state/StudyProvider";
 import { VALUE_INPUT } from "./controls";
+import { ModelPicker } from "./DetailedModels";
 import { Slider } from "./Slider";
 
 type Write = (values: Record<string, string>) => void;
@@ -95,6 +96,7 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
     (part.kind === "battery" && selectedLiftBattery(draft));
   return (
     <div className="mt-2 flex flex-col gap-1.5">
+      {!fixed && <ModelPicker part={part} write={write} />}
       {fixed ? (
         <>
           <span>

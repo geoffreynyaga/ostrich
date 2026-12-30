@@ -1,7 +1,10 @@
 import {
+  compositeMaterialOverrides,
   CORRECT_B562_TO_TAPER_SQUARED,
+  DEFAULT_COMPOSITE_LAYUP,
   selectSheet,
   structureWarnings,
+  wingBoxBuckling,
   wingStructure,
 } from "./structureCompute";
 import { WORKBOOK_INPUTS } from "./structureFixture";
@@ -85,5 +88,30 @@ describe("structureCompute parity with the Wing Structural sheet", () => {
     const thin = { ...WORKBOOK_INPUTS, webThicknessIn: 0.025 };
     const keys = structureWarnings(thin, wingStructure(thin)).map((w) => w.key);
     expect(keys).toContain("web-thin");
+  });
+
+  it("checks root skin and web plate shear buckling and flags thin webs", () => {
+    const thin = { ...WORKBOOK_INPUTS, webThicknessIn: 0.025 };
+    const res = wingStructure(thin);
+    const buckling = wingBoxBuckling(thin, res);
+    expect(buckling.webBucklingIndex).toBeGreaterThan(1);
+    const keys = structureWarnings(thin, res, buckling).map((w) => w.key);
+    expect(keys).toContain("web-buckling");
+  });
+
+  it("computes lighter carbon/epoxy wing-box allowables via composite laminate theory", () => {
+    const comp = compositeMaterialOverrides(DEFAULT_COMPOSITE_LAYUP);
+    expect(comp.aluminiumDensityLbfIn3).toBeLessThan(
+      WORKBOOK_INPUTS.aluminiumDensityLbfIn3
+    );
+    const compInputs = {
+      ...WORKBOOK_INPUTS,
+      ultimateCompressiveStressPsi: comp.ultimateCompressiveStressPsi,
+      ultimateShearStressPsi: comp.ultimateShearStressPsi,
+      aluminiumDensityLbfIn3: comp.aluminiumDensityLbfIn3,
+    };
+    const compResult = wingStructure(compInputs);
+    const alResult = wingStructure(WORKBOOK_INPUTS);
+    expect(compResult.wingWeightLbf).toBeLessThan(alResult.wingWeightLbf);
   });
 });

@@ -25,6 +25,9 @@ export default function CalculatorsIndex() {
           <Link to="/drones/create" className={PAGE_BUTTON.ink}>
             Design a drone
           </Link>
+          <Link to="/guides" className={PAGE_BUTTON.quiet}>
+            Read engineering guides
+          </Link>
         </div>
       </header>
 

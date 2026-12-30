@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+import { GRAVITY_MPS2 } from "../../domain/constants";
+import {
+  ALUMINUM_6061_T6,
+  WOVEN_CARBON_EPOXY,
+  analyzeCapsAndWebsSection,
+  analyzeTubeSection,
+  compositeLaminate,
+  type StructuralMaterial,
+} from "../../domain/structures";
 import type { Surface } from "./designFields";
 import {
   readChoice,
@@ -75,11 +84,116 @@ export const LOAD_FACTOR: NumberField = {
   cite: `${KEANE}, section 11.3`,
 };
 
+export type SparSectionKind = "tube" | "box" | "ibeam";
+
+export const SPAR_SECTION: ChoiceField = {
+  id: "sparSection",
+  kind: "choice",
+  step: "equipment",
+  label: "Spar section",
+  fallback: "tube",
+  hint: "Cross-section shape of the wing spar. Round tubes carry torsion cleanly; box spars resist bending and torsion; I-beams are light in bending but rely on the wing skin for torsion.",
+  options: [
+    {
+      value: "tube",
+      label: "Round tube",
+      note: "Off-the-shelf round carbon or aluminium tube",
+    },
+    {
+      value: "box",
+      label: "Box spar",
+      note: "Two caps and two shear webs forming a closed torsion cell",
+    },
+    {
+      value: "ibeam",
+      label: "I-beam",
+      note: "Two caps and one shear web; skin carries wing torsion",
+    },
+  ],
+};
+
+export const SPAR_WIDTH: NumberField = {
+  id: "sparWidth",
+  kind: "number",
+  step: "equipment",
+  label: "Spar width",
+  unit: "mm",
+  optional: true,
+  schema: positive,
+  hint: "Chordwise width of a box or I-beam spar. Leave blank to match the spar height.",
+  typical: "1 to 2 times the spar height",
+  cite: "Raymer, Aircraft Design, 6th ed., §14.4",
+};
+
+export const SPAR_PLY_0: NumberField = {
+  id: "sparPly0",
+  kind: "number",
+  step: "equipment",
+  label: "0-degree ply fraction",
+  unit: "",
+  optional: true,
+  schema: z.number().min(0, "Enter 0 to 1.").max(1, "Enter 0 to 1."),
+  hint: "Fraction of unidirectional carbon plies running along the span to carry bending. Leave blank for 0.65.",
+  typical: "0.55 to 0.75 for spar caps and tubes",
+  cite: "Jones, Mechanics of Composite Materials, Ch. 4",
+};
+
+export const SPAR_PLY_45: NumberField = {
+  id: "sparPly45",
+  kind: "number",
+  step: "equipment",
+  label: "45-degree ply fraction",
+  unit: "",
+  optional: true,
+  schema: z.number().min(0, "Enter 0 to 1.").max(1, "Enter 0 to 1."),
+  hint: "Fraction of plies at +/-45 degrees to carry shear and torsion. Remaining plies lie at 90 degrees. Leave blank for 0.25.",
+  typical: "0.20 to 0.40",
+  cite: "Jones, Mechanics of Composite Materials, Ch. 4",
+};
+
+export function sparSectionOf(draft: Draft): SparSectionKind {
+  const value = readChoice(draft, SPAR_SECTION);
+  if (value === "box" || value === "ibeam") return value;
+  return "tube";
+}
+
+export function sparStructuralMaterial(
+  draft: Draft,
+  tube: Tube
+): StructuralMaterial {
+  if (tube.material.id === "aluminium") return ALUMINUM_6061_T6;
+  if (tube.material.id === "composite") {
+    const f0Read = readNumber(draft, SPAR_PLY_0);
+    const f45Read = readNumber(draft, SPAR_PLY_45);
+    const f0 = f0Read.status === "ok" ? f0Read.value : 0.65;
+    const f45 = Math.min(
+      1 - f0,
+      f45Read.status === "ok" ? f45Read.value : 0.25
+    );
+    return compositeLaminate({
+      fraction0: f0,
+      fraction45: Math.max(0, f45),
+      allowableStrain: 0.004,
+    });
+  }
+  return WOVEN_CARBON_EPOXY;
+}
+
 /** What the spar needs entered, given the material chosen. */
-export const sparFields = (draft: Draft): FieldSpec[] =>
-  draft.choices[SPAR_MATERIAL.id] === NONE
-    ? [SPAR_MATERIAL]
-    : [SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR];
+export const sparFields = (draft: Draft): FieldSpec[] => {
+  const material = draft.choices[SPAR_MATERIAL.id];
+  if (material === NONE) return [SPAR_MATERIAL];
+  const section = sparSectionOf(draft);
+  return [
+    SPAR_MATERIAL,
+    SPAR_SECTION,
+    SPAR_OUTER,
+    SPAR_WALL,
+    ...(section !== "tube" ? [SPAR_WIDTH] : []),
+    ...(material === "composite" ? [SPAR_PLY_0, SPAR_PLY_45] : []),
+    LOAD_FACTOR,
+  ];
+};
 
 export const readSpar = (draft: Draft): TubeReading | { status: "none" } => {
   const material = readChoice(draft, SPAR_MATERIAL);
@@ -345,4 +459,217 @@ export function sparLoad(
 export function strengthUsed(tube: Tube, momentNm: number) {
   const stressMpa = bendingMpa(tube, momentNm);
   return { stressMpa, share: stressMpa / tube.material.strengthMpa };
+}
+
+export interface SparSectionCheck {
+  sectionKind: SparSectionKind;
+  momentNm: number;
+  shearN: number;
+  torqueNm: number;
+  tipMm: number;
+  stressMpa: number;
+  axialStrengthIndex: number;
+  shearStrengthIndex: number;
+  bucklingIndex: number;
+  maxFailureIndex: number;
+  governingMode: "bending" | "shear/torsion" | "buckling";
+  massPerLengthKgM: number;
+}
+
+function evaluateSparSection(
+  draft: Draft,
+  tube: Tube,
+  momentNm: number,
+  shearN: number,
+  torqueNm: number
+) {
+  const sectionKind = sparSectionOf(draft);
+  const material = sparStructuralMaterial(draft, tube);
+  const heightM = tube.outerMm / 1000;
+  const wallM = tube.wallMm / 1000;
+  const widthRead = readNumber(draft, SPAR_WIDTH);
+  const widthM =
+    widthRead.status === "ok" ? widthRead.value / 1000 : heightM;
+
+  if (sectionKind === "tube") {
+    const res = analyzeTubeSection({
+      outerDiameterM: heightM,
+      wallThicknessM: wallM,
+      material,
+      bendingMomentNm: momentNm,
+      shearN,
+      torqueNm,
+    });
+    const governingMode: SparSectionCheck["governingMode"] =
+      res.bucklingIndex >= res.axialStrengthIndex &&
+      res.bucklingIndex >= res.shearStrengthIndex
+        ? "buckling"
+        : res.shearStrengthIndex >= res.axialStrengthIndex
+          ? "shear/torsion"
+          : "bending";
+    return {
+      sectionKind,
+      eiNm2: res.eiNm2,
+      stressMpa: res.axialStressPa / 1e6,
+      axialStrengthIndex: res.axialStrengthIndex,
+      shearStrengthIndex: res.shearStrengthIndex,
+      bucklingIndex: res.bucklingIndex,
+      maxFailureIndex: res.maxFailureIndex,
+      governingMode,
+      massPerLengthKgM: res.massPerLengthKgM,
+    };
+  }
+
+  // For box and I-beam sections, outerMm is section height and wallMm is cap/web thickness.
+  const capM = Math.min(wallM, heightM * 0.45);
+  const webM = Math.min(wallM, widthM * 0.45);
+  const res = analyzeCapsAndWebsSection({
+    kind: sectionKind,
+    widthM,
+    heightM,
+    capThicknessM: capM,
+    webThicknessM: webM,
+    capMaterial: material,
+    bendingMomentNm: momentNm,
+    shearN,
+    // An open I-beam cannot carry wing torsion alone; assume skin carries torsion.
+    torqueNm: sectionKind === "ibeam" ? 0 : torqueNm,
+  });
+  const axialIndex = Math.max(
+    res.capAxialStrengthIndex,
+    res.webAxialStrengthIndex
+  );
+  const shearIndex = Math.max(
+    res.capShearStrengthIndex,
+    res.webShearStrengthIndex
+  );
+  const bucklingIndex = Math.max(res.capBucklingIndex, res.webBucklingIndex);
+  const governingMode: SparSectionCheck["governingMode"] =
+    bucklingIndex >= axialIndex && bucklingIndex >= shearIndex
+      ? "buckling"
+      : shearIndex >= axialIndex
+        ? "shear/torsion"
+        : "bending";
+  return {
+    sectionKind,
+    eiNm2: res.eiNm2,
+    stressMpa: res.capAxialStressPa / 1e6,
+    axialStrengthIndex: axialIndex,
+    shearStrengthIndex: shearIndex,
+    bucklingIndex,
+    maxFailureIndex: res.maxFailureIndex,
+    governingMode,
+    massPerLengthKgM: res.massPerLengthKgM,
+  };
+}
+
+/**
+ * Full structural check of the wing spar under aerodynamic bending, shear, and
+ * pitching torque: evaluates material strength, shear/torsion, and thin-walled
+ * tube crippling or plate buckling (Raymer Eq. 14.33, NASA SP-8007, NASA TN D-8257).
+ */
+export function sparStructuralCheck(
+  draft: Draft,
+  tube: Tube,
+  wing: Surface,
+  strips: Strip[],
+  newtonsPerMetre: number[],
+  pressurePa: number,
+  loadFactor: number,
+  sectionMoment = -0.05
+): SparSectionCheck {
+  const line = sparLine(wing);
+  const from = line[0][1];
+  const lengthM = lengthOf(line);
+  const {
+    from: root,
+    to: end,
+    axis: [, ay],
+  } = sparPlaneAxes(wing, from);
+
+  let momentNm = 0;
+  let shearN = 0;
+  let torqueNm = 0;
+  const loads: { force: number; out: number }[] = [];
+  for (const { index, y, width } of stripsBeyond(wing, strips, from)) {
+    const force = loadFactor * newtonsPerMetre[index] * width;
+    const out = lengthOf(sparBetween(wing, from, y));
+    const { x, chord } = sectionAt(wing, y);
+    const sparX =
+      root[0] + ((end[0] - root[0]) * (y - root[1])) / (end[1] - root[1]);
+    shearN += force;
+    momentNm += force * out;
+    torqueNm +=
+      force * (sparX - (x + QUARTER * chord)) * ay +
+      pressurePa * sectionMoment * chord ** 2 * width;
+    loads.push({ force, out });
+  }
+
+  const evalRes = evaluateSparSection(draft, tube, momentNm, shearN, torqueNm);
+  const tipM = loads.reduce(
+    (sum, { force, out }) =>
+      sum + (force * out ** 2 * (3 * lengthM - out)) / (6 * evalRes.eiNm2),
+    0
+  );
+
+  return {
+    sectionKind: evalRes.sectionKind,
+    momentNm,
+    shearN,
+    torqueNm,
+    tipMm: tipM * 1000,
+    stressMpa: evalRes.stressMpa,
+    axialStrengthIndex: evalRes.axialStrengthIndex,
+    shearStrengthIndex: evalRes.shearStrengthIndex,
+    bucklingIndex: evalRes.bucklingIndex,
+    maxFailureIndex: evalRes.maxFailureIndex,
+    governingMode: evalRes.governingMode,
+    massPerLengthKgM: evalRes.massPerLengthKgM,
+  };
+}
+
+export interface VtolSparLoadResult {
+  boomY: number;
+  boomForceN: number;
+  momentNm: number;
+  shearN: number;
+  maxFailureIndex: number;
+  governingMode: SparSectionCheck["governingMode"];
+}
+
+/**
+ * Wing spar root bending and shear check under vertical takeoff hover thrust
+ * from wing-mounted VTOL lift booms (one-half of total thrust per wing boom at
+ * the chosen hover thrust-to-weight margin).
+ */
+export function vtolSparLoad(
+  draft: Draft,
+  tube: Tube,
+  wing: Surface,
+  boomOffsetM: number | null,
+  takeoffKg: number,
+  thrustMargin = 2.0
+): VtolSparLoadResult | null {
+  if (boomOffsetM === null) return null;
+  const from = sparLine(wing)[0][1];
+  const boomY = Math.abs(boomOffsetM);
+  if (!(boomY > from + 1e-6)) return null;
+  // Each wing boom carries half the total lift-rotor vertical thrust at takeoff.
+  const boomForceN = 0.5 * takeoffKg * GRAVITY_MPS2 * thrustMargin;
+  const armM = lengthOf(sparBetween(wing, from, boomY));
+  const momentNm = boomForceN * armM;
+  const res = evaluateSparSection(draft, tube, momentNm, boomForceN, 0);
+  return {
+    boomY,
+    boomForceN,
+    momentNm,
+    shearN: boomForceN,
+    maxFailureIndex: res.maxFailureIndex,
+    governingMode: res.governingMode,
+  };
+}
+
+/** Mass per unit length (kg/m) of the configured spar section (tube, box, or I-beam). */
+export function sparMassPerLengthKgM(draft: Draft, tube: Tube): number {
+  return evaluateSparSection(draft, tube, 0, 0, 0).massPerLengthKgM;
 }

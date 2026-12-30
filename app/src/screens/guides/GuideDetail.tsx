@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { PAGE_BUTTON, PAGE_FOCUS } from "../../components/pageButton";
 import NotFound from "../NotFound";
+import { GuideCalculator } from "./guideCalculators";
 import { getGuideBySlug, type Guide } from "./guideData";
 import { InlineMath, MathBlock } from "./MathBlock";
 
@@ -93,6 +94,8 @@ export default function GuideDetail() {
             ))}
           </div>
         </section>
+
+        <GuideCalculator slug={guide.slug} />
 
         <section
           aria-labelledby="governing-equations"

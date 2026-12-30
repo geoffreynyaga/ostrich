@@ -1,0 +1,514 @@
+[
+  {
+    "id": "tattu-4s-3700-45c",
+    "name": "Tattu 4S 3700 mAh 45C",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 4,
+    "parallel": 1,
+    "capacityMah": 3700,
+    "nominalV": 14.8,
+    "ratingC": 45,
+    "continuousA": null,
+    "pulseA": null,
+    "connector": "XT60",
+    "sizeMm": [
+      136,
+      44,
+      29
+    ],
+    "massG": 361,
+    "source": "https://www.genstattu.com/tattu-3700mah-45c-4s1p-lipo-battery-pack-with-xt60-plug.html",
+    "notes": []
+  },
+  {
+    "id": "tattu-4s-5200-35c",
+    "name": "Tattu 4S 5200 mAh 35C",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 4,
+    "parallel": 1,
+    "capacityMah": 5200,
+    "nominalV": 14.8,
+    "ratingC": 35,
+    "continuousA": null,
+    "pulseA": null,
+    "connector": "XT60",
+    "sizeMm": [
+      133,
+      45,
+      33.5
+    ],
+    "massG": 436.5,
+    "source": "https://genstattu.com/tattu-5200mah-14-8v-35c-4s1p-lipo-battery-pack-with-xt60-plug.html",
+    "notes": []
+  },
+  {
+    "id": "tattu-4s-16000-30c-r1",
+    "name": "Tattu 4S 16000 mAh 30C, 1590 g listing",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 4,
+    "parallel": 1,
+    "capacityMah": 16000,
+    "nominalV": 14.8,
+    "ratingC": 30,
+    "continuousA": null,
+    "pulseA": null,
+    "connector": "XT90",
+    "sizeMm": [
+      193,
+      76,
+      44.5
+    ],
+    "massG": 1590,
+    "source": "https://genstattu.com/tattu-16000mah-30c-14-8v-4s-lipo-battery-pack-with-xt90s-f-plug/",
+    "notes": []
+  },
+  {
+    "id": "tattu-4s-16000-30c-r2",
+    "name": "Tattu 4S 16000 mAh 30C, 1351 g listing",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 4,
+    "parallel": 1,
+    "capacityMah": 16000,
+    "nominalV": 14.8,
+    "ratingC": 30,
+    "continuousA": 60,
+    "pulseA": 90,
+    "connector": "XT90",
+    "sizeMm": [
+      194,
+      76,
+      44
+    ],
+    "massG": 1351,
+    "source": "https://genstattu.com/tattu-16000mah-30c-14-8v-4s-lipo-battery-pack-with-xt90s-f-plug/",
+    "notes": []
+  },
+  {
+    "id": "tattu-6s-8000-25c",
+    "name": "Tattu 6S 8000 mAh 25C",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 8000,
+    "nominalV": 22.2,
+    "ratingC": 25,
+    "continuousA": 40,
+    "pulseA": 80,
+    "connector": "XT60",
+    "sizeMm": [
+      168,
+      65,
+      51
+    ],
+    "massG": 1160,
+    "source": "https://genstattu.com/tattu-8000mah-22-2v-25c-6s1p-lipo-battery-pack-with-xt60-plug.html",
+    "notes": []
+  },
+  {
+    "id": "tattu-6s-16000-30c",
+    "name": "Tattu 6S 16000 mAh 30C",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 16000,
+    "nominalV": 22.2,
+    "ratingC": 30,
+    "continuousA": 60,
+    "pulseA": 90,
+    "connector": "XT90",
+    "sizeMm": [
+      192,
+      76,
+      65
+    ],
+    "massG": 1988,
+    "source": "https://genstattu.com/ta-30c-16000-6s1p-xt90.html",
+    "notes": [
+      "The page also lists 190 mm and 1974 g."
+    ]
+  },
+  {
+    "id": "tattu-6s-30000-25c",
+    "name": "Tattu 6S 30000 mAh 25C",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 30000,
+    "nominalV": 22.2,
+    "ratingC": 25,
+    "continuousA": 90,
+    "pulseA": 130,
+    "connector": "AS150 + XT150",
+    "sizeMm": [
+      217,
+      120,
+      65
+    ],
+    "massG": 3505,
+    "source": "https://genstattu.com/tattu-30000mah-22-2v-25c-6s1p-lipo-battery-pack.html",
+    "notes": [
+      "The page also lists 3673 g."
+    ]
+  },
+  {
+    "id": "tattu-6s-23000-25c-hv",
+    "name": "Tattu 6S 23000 mAh 25C, 22.8 V",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiHV",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 23000,
+    "nominalV": 22.8,
+    "ratingC": 25,
+    "continuousA": 100,
+    "pulseA": 130,
+    "connector": "AS150 + XT150",
+    "sizeMm": [
+      211,
+      92,
+      65
+    ],
+    "massG": 2600,
+    "source": "https://genstattu.com/tattu-22-8v-25c-6s-23000-mah-lipo-battery-with-as150-xt150-plug-for-uav.html",
+    "notes": [
+      "The page also lists 2473 g."
+    ]
+  },
+  {
+    "id": "tattu-plus-6s-22000-25c",
+    "name": "Tattu Plus 6S 22000 mAh 25C",
+    "maker": "Gens Ace Tattu Plus",
+    "chemistry": "LiPo",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 22000,
+    "nominalV": 22.2,
+    "ratingC": 25,
+    "continuousA": 80,
+    "pulseA": 120,
+    "connector": "AS150 + XT150",
+    "sizeMm": [
+      214,
+      96,
+      68
+    ],
+    "massG": 2650,
+    "source": "https://genstattu.com/ta-p2-25c-22000-6s1p-as150.html",
+    "notes": [
+      "The page also lists 213 × 96 × 69 mm."
+    ]
+  },
+  {
+    "id": "tattu-plus-12s-16000-15c",
+    "name": "Tattu Plus 12S 16000 mAh 15C",
+    "maker": "Gens Ace Tattu Plus",
+    "chemistry": "LiPo",
+    "cells": 12,
+    "parallel": 1,
+    "capacityMah": 16000,
+    "nominalV": 44.4,
+    "ratingC": 15,
+    "continuousA": null,
+    "pulseA": null,
+    "connector": "AS150U-F or XT90-S",
+    "sizeMm": [
+      217,
+      150,
+      80
+    ],
+    "massG": 4141,
+    "source": "https://www.batteryspace.com/Tattu-Plus-1.0-44.4V-16000mAh-15C-Smart-Battery-Pack.aspx",
+    "notes": [
+      "Figures come from a reseller."
+    ]
+  },
+  {
+    "id": "tattu-plus-12s-22000-25c",
+    "name": "Tattu Plus 12S 22000 mAh 25C",
+    "maker": "Gens Ace Tattu Plus",
+    "chemistry": "LiPo",
+    "cells": 12,
+    "parallel": 1,
+    "capacityMah": 22000,
+    "nominalV": 44.4,
+    "ratingC": 25,
+    "continuousA": 100,
+    "pulseA": 150,
+    "connector": "AS150U",
+    "sizeMm": [
+      235,
+      172,
+      116
+    ],
+    "massG": 5800,
+    "source": "https://genstattu.com/tattu-plus-22000mah-44-4v-25c-12s1p-lipo-smart-battery-pack-with-as150-plug/",
+    "notes": [
+      "The page also lists 6000 g."
+    ]
+  },
+  {
+    "id": "tattu-pro-14s-22000-25c",
+    "name": "Tattu Pro 14S 22000 mAh 25C",
+    "maker": "Gens Ace Tattu Pro",
+    "chemistry": "LiPo",
+    "cells": 14,
+    "parallel": 1,
+    "capacityMah": 22000,
+    "nominalV": 51.8,
+    "ratingC": 25,
+    "continuousA": 100,
+    "pulseA": 150,
+    "connector": "AS150U-F",
+    "sizeMm": [
+      226,
+      166,
+      110
+    ],
+    "massG": 7000,
+    "source": "https://genstattu.com/tattu-pro-22000mah-51-8v-25c-14s-1p-lipo-smart-battery-pack-with-as150u-f-plug/",
+    "notes": [
+      "The page also lists 238 × 174 × 117 mm and 7350 g."
+    ]
+  },
+  {
+    "id": "tattu-pro-14s-22000-25c-hv",
+    "name": "Tattu Pro 14S 22000 mAh 25C, 53.2 V",
+    "maker": "Gens Ace Tattu Pro",
+    "chemistry": "LiHV",
+    "cells": 14,
+    "parallel": 1,
+    "capacityMah": 22000,
+    "nominalV": 53.2,
+    "ratingC": 25,
+    "continuousA": 100,
+    "pulseA": 150,
+    "connector": "AS150U-F",
+    "sizeMm": [
+      238,
+      174,
+      117
+    ],
+    "massG": 7200,
+    "source": "https://genstattu.com/tattu-pro-22000mah-53-2v-25c-14s1p-hv-lipo-smart-battery-pack-with-as150u-f-plug/",
+    "notes": [
+      "The page also lists 226 × 166.5 × 110 mm and 6550 g."
+    ]
+  },
+  {
+    "id": "tattu-4-14s-20000-35c",
+    "name": "Tattu 4.0 14S 20000 mAh",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 14,
+    "parallel": 1,
+    "capacityMah": 20000,
+    "nominalV": 53.2,
+    "ratingC": null,
+    "continuousA": 180,
+    "pulseA": 300,
+    "connector": "Molex",
+    "sizeMm": [
+      251,
+      103,
+      261
+    ],
+    "massG": 7900,
+    "source": "https://genstattu.com/tattu-4-0-20000mah-53-2v-14s1p-35c-lipo-smart-battery-pack-with-molex-plug/",
+    "notes": [
+      "Continuous current for up to 1 minute and pulse for up to 3 s. The page gives both 25C and 35C, so the rating is left out."
+    ]
+  },
+  {
+    "id": "tattu-neo-12s-26000-10c",
+    "name": "Tattu Neo Compact 12S 26000 mAh 10C",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "LiPo",
+    "cells": 12,
+    "parallel": 1,
+    "capacityMah": 26000,
+    "nominalV": 44.4,
+    "ratingC": 10,
+    "continuousA": 38.4,
+    "pulseA": 93,
+    "connector": "AS150U-F",
+    "sizeMm": [
+      117,
+      96,
+      244
+    ],
+    "massG": 4180,
+    "source": "https://genstattu.com/tattu-neo-compact-26000mah-12s-44-4v-10c-smart-lipo-battery-with-as150u-f-plug-neo-compact/",
+    "notes": [
+      "The page also lists 4250 g."
+    ]
+  },
+  {
+    "id": "tattu-semi-solid-12s-33000-10c",
+    "name": "Tattu semi-solid 12S 33000 mAh 10C",
+    "maker": "Gens Ace Tattu",
+    "chemistry": "Semi-solid lithium",
+    "cells": 12,
+    "parallel": 1,
+    "capacityMah": 33000,
+    "nominalV": 44.4,
+    "ratingC": 10,
+    "continuousA": 49.5,
+    "pulseA": 150,
+    "connector": "AS150U-F",
+    "sizeMm": [
+      212,
+      91.5,
+      117.2
+    ],
+    "massG": 4672,
+    "source": "https://genstattu.com/tattu-semi-solid-state-330wh-kg-33000mah-10c-44-4v-12s1p-lipo-battery-pack-with-as150u-f-plug/",
+    "notes": []
+  },
+  {
+    "id": "tattu-r-line-5-6s-1400-150c",
+    "name": "Tattu R-Line 5.0 6S 1400 mAh 150C",
+    "maker": "Gens Ace Tattu R-Line",
+    "chemistry": "LiPo",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 1400,
+    "nominalV": 22.2,
+    "ratingC": 150,
+    "continuousA": null,
+    "pulseA": null,
+    "connector": "XT60",
+    "sizeMm": [
+      78,
+      39,
+      42
+    ],
+    "massG": 222,
+    "source": "https://genstattu.com/tattu-r-line-version-5-0-1400mah-6s-150c-22-2v-lipo-battery-pack-with-xt60-plug/",
+    "notes": []
+  },
+  {
+    "id": "tattu-r-line-4-8s-1300",
+    "name": "Tattu R-Line 4.0 8S 1300 mAh",
+    "maker": "Gens Ace Tattu R-Line",
+    "chemistry": "LiPo",
+    "cells": 8,
+    "parallel": 1,
+    "capacityMah": 1300,
+    "nominalV": 29.6,
+    "ratingC": null,
+    "continuousA": null,
+    "pulseA": null,
+    "connector": "XT60",
+    "sizeMm": [
+      76,
+      38,
+      44
+    ],
+    "massG": 260,
+    "source": "https://genstattu.com/tattu-1300mah-8s-150c-29-6v-r-line-version-4-0-lipo-battery-pack-with-xt60-plug/",
+    "notes": [
+      "The page gives both 130C and 150C, so the rating is left out."
+    ]
+  },
+  {
+    "id": "gens-ace-6s-5000-45c-g-tech",
+    "name": "Gens Ace G-Tech 6S 5000 mAh 45C",
+    "maker": "Gens Ace",
+    "chemistry": "LiPo",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 5000,
+    "nominalV": 22.2,
+    "ratingC": 45,
+    "continuousA": null,
+    "pulseA": null,
+    "connector": "EC5",
+    "sizeMm": [
+      157,
+      46,
+      44
+    ],
+    "massG": 682,
+    "source": "https://genstattu.com/gens-ace-5000mah-6s-45c-22-2v-g-tech-lipo-battery-pack-with-ec5-plug/",
+    "notes": []
+  },
+  {
+    "id": "upgrade-energy-dark-lithium-6s-4100",
+    "name": "Dark Lithium 6S 4100 mAh",
+    "maker": "Upgrade Energy",
+    "chemistry": "Li-ion",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 4100,
+    "nominalV": 22.2,
+    "ratingC": null,
+    "continuousA": 45,
+    "pulseA": null,
+    "connector": "XT60",
+    "sizeMm": [
+      72,
+      42,
+      64
+    ],
+    "massG": 420,
+    "source": "https://www.getfpv.com/planes/upgrade-energy-dark-lithium-4100mah-6s-22-2v-25c-li-ion-battery.html",
+    "notes": [
+      "Figures come from a reseller. 25C disagrees with 45 A, so the rating is left out."
+    ]
+  },
+  {
+    "id": "strix-power-stix-6s2p-10000",
+    "name": "Power Stix 6S2P 10000 mAh",
+    "maker": "STRIX",
+    "chemistry": "Li-ion",
+    "cells": 6,
+    "parallel": 2,
+    "capacityMah": 10000,
+    "nominalV": 22.2,
+    "ratingC": null,
+    "continuousA": 45,
+    "pulseA": null,
+    "connector": "XT60",
+    "sizeMm": [
+      129,
+      79,
+      45
+    ],
+    "massG": 915,
+    "source": "https://www.readymaderc.com/products/details/87049-strix-power-stix-10000mah-6s2p-21700-lithium-ion-xt60",
+    "notes": [
+      "The mass includes the leads."
+    ]
+  },
+  {
+    "id": "lumenier-nav-6s-5000",
+    "name": "NAV 6S 5000 mAh",
+    "maker": "Lumenier",
+    "chemistry": "Li-ion",
+    "cells": 6,
+    "parallel": 1,
+    "capacityMah": 5000,
+    "nominalV": null,
+    "ratingC": null,
+    "continuousA": 35,
+    "pulseA": 90,
+    "connector": "XT60",
+    "sizeMm": [
+      85,
+      45,
+      65
+    ],
+    "massG": 499,
+    "source": "https://www.lumenier.com/products/lumenier-nav-5000mah-6s-21700-lithium-ion-battery-xt60",
+    "notes": [
+      "Size and mass come from resellers. 35 A applies with an 80 °C cut-off."
+    ]
+  }
+]

@@ -201,6 +201,9 @@ export function CalculatorShell({
   equations: ReactNode;
   citations: readonly string[];
 }) {
+  const currentCalculator = CALCULATOR_CATALOG.find(
+    (item) => item.id === currentId
+  );
   const otherCalculators = CALCULATOR_CATALOG.filter(
     (item) => item.id !== currentId
   );
@@ -282,6 +285,16 @@ export function CalculatorShell({
               <li key={cite}>{cite}</li>
             ))}
           </ul>
+          {currentCalculator ? (
+            <div className="pt-2">
+              <Link
+                to={`/guides/${currentCalculator.guideSlug}`}
+                className={PAGE_BUTTON.quiet}
+              >
+                Read guide: {currentCalculator.guideTitle}
+              </Link>
+            </div>
+          ) : null}
         </div>
       </section>
 
