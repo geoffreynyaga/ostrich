@@ -3,6 +3,7 @@ import { z } from "zod";
 import { KG_PER_LB } from "../../domain/constants";
 import { pistonPowerFactor } from "../../domain/missionUtils";
 import type { Check } from "./energy";
+import { ENGINE_SHAPES, engineBox } from "./engineShape";
 import {
   readChoice,
   readNumber,
@@ -42,7 +43,7 @@ export interface Engine {
   propPitchMm: number;
   /** Maker's dimensions in words. */
   dimensions: string;
-  /** A box around them. The maker gives no overall width or height. */
+  /** A box around the engine, partly scaled off the maker's drawing. */
   boxMm: Point;
   source: string;
 }
@@ -336,7 +337,7 @@ export const ENGINES: Engine[] = ROWS.map((row) => {
     propDiameterMm: diameter * MM_PER_INCH,
     propPitchMm: pitch * MM_PER_INCH,
     dimensions: `${lengthMm} mm long, ${cylinders}${aboveMm} mm above the shaft. Mounting holes ${holes} apart`,
-    boxMm: [lengthMm, widthMm ?? across, aboveMm + (up ?? across) / 2],
+    boxMm: engineBox(ENGINE_SHAPES[`dle${model}`]),
     source: `https://dlengine.com/en/rcengine/dle${model}`,
   };
 });

@@ -10,10 +10,18 @@ export const turns = ({ kind, tilts }: Part): ("level" | "upright")[] => {
   return [kind === "lift" ? "level" : "upright"];
 };
 
+/** Where the shaft runs, level with the middle of the part. */
+export const shaftPoint = ({ point: [x, y, z], shaftMm = 0 }: Part): Point => [
+  x,
+  y,
+  z + shaftMm / 1000,
+];
+
 /** The flat discs that the blades of a part sweep, in metres. */
 export function discsOf(part: Part) {
-  const { kind, point, sizeMm, propDiameterMm, pusher, below } = part;
+  const { kind, sizeMm, propDiameterMm, pusher, below } = part;
   if (!sizeMm || !propDiameterMm) return [];
+  const point = shaftPoint(part);
   return turns(part).map((turn) => {
     // A lift rotor turns above or under its motor, a pusher behind, others ahead.
     const level = turn === "level";

@@ -7,6 +7,7 @@ import {
   type GearPair,
 } from "../model/landingGear";
 import type { Point } from "../model/mesh";
+import { engineModel } from "./engineModel";
 import { LEGEND } from "./equipmentLegend";
 import { propeller } from "./sceneRotor";
 
@@ -18,7 +19,7 @@ const GOLD = 0xe7b84f;
  * A part filling a box of `size` metres, centred on the origin with its front
  * towards negative X. The main body carries the legend colour.
  */
-export function partModel(kind: Kind, size: Point, petrol = false) {
+export function partModel(kind: Kind, size: Point) {
   const group = new T.Group();
   const [l, w, h] = size;
   const main = new T.Color(LEGEND[kind].color);
@@ -82,23 +83,6 @@ export function partModel(kind: Kind, size: Point, petrol = false) {
   } else if (kind === "fuel") {
     outline(block(main, [0, 0, -0.04], [1, 1, 0.92]));
     block(DARK, [-0.3, 0, 0.46], [0.14, 0.28, 0.08]);
-  } else if (petrol) {
-    // Schematic exposed engine, contained inside the equipment envelope.
-    const r = Math.min(w, h);
-    outline(block(DARK, [0.46, 0, 0], [0.08, 0.76, 0.9]));
-    block(main, [0.12, 0, 0], [0.64, 0.38, 0.64]);
-    barrel(SILVER, [-0.36, -0.14], r * 0.22, r * 0.14);
-    barrel(DARK, [-0.48, -0.36], r * 0.08);
-    barrel(SILVER, [-0.5, -0.46], r * 0.13);
-    for (const side of [-1, 1]) {
-      block(DARK, [0, side * 0.32, 0], [0.44, 0.32, 0.38]);
-      row(7, (at) =>
-        block(SILVER, [0, side * (0.32 + at * 0.32), 0], [0.5, 0.02, 0.46])
-      );
-      block(SILVER, [0, side * 0.48, 0], [0.44, 0.04, 0.38]);
-      block(DARK, [0.18, side * 0.21, 0.34], [0.34, 0.18, 0.2]);
-      barrel(SILVER, [-0.19, 0.4], r * 0.09).position.set(0.105 * l, side * 0.21 * w, 0.4 * h);
-    }
   } else if (kind === "motor" || kind === "lift") {
     const r = Math.min(w, h) / 2;
     barrel(SILVER, [0.4, 0.5], r * 0.72);
@@ -238,6 +222,7 @@ function gearModel(pair: GearPair) {
 }
 
 export const PROPELLER_NAME = "propeller";
+export const BODY_NAME = "body";
 
 /**
  * A part at true scale about its centre. An unsettled size gets a dashed box.
@@ -260,11 +245,10 @@ export function measuredModel(part: Part, pointSize: number) {
   asset.add(held);
   const model = part.gear
     ? gearModel(part.gear)
-    : partModel(
-        part.kind,
-        upright ? [height, width, length] : size,
-        part.id === "engine" && Boolean(part.pusher)
-      );
+    : part.engineId
+      ? engineModel(part.engineId, size)
+      : partModel(part.kind, upright ? [height, width, length] : size);
+  model.name = BODY_NAME;
   if (part.pusher) model.rotation.z = Math.PI;
   if (upright) model.rotation.y = Math.PI / 2;
   held.add(model);
@@ -279,7 +263,10 @@ export function measuredModel(part: Part, pointSize: number) {
     if (upright) {
       blades.rotation.y = Math.PI / 2;
       blades.position.z = height / 2;
-    } else blades.position.x = ((part.pusher ? 1 : -1) * length) / 2;
+    } else {
+      blades.position.x = ((part.pusher ? 1 : -1) * length) / 2;
+      blades.position.z = (part.shaftMm ?? 0) / 1000;
+    }
     held.add(blades);
   }
   if (!part.sizeMm && sizeMm) {

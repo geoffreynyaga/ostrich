@@ -31,6 +31,7 @@ import {
   selectedEngine,
   selectedLiftBattery,
 } from "./engine";
+import { shaftAboveCentre } from "./engineShape";
 import { equipmentSize } from "./equipmentSize";
 import { selectedHardware } from "./hardware";
 import {
@@ -154,6 +155,10 @@ export interface Part {
   tilts?: true;
   /** Whether the propeller turns behind the engine. */
   pusher?: boolean;
+  /** The petrol engine it is, once one is chosen. */
+  engineId?: string;
+  /** Height of an engine shaft over the middle of the box, in mm. */
+  shaftMm?: number;
   outerBoom?: boolean;
   /** Which end of a tail boom a cruise motor sits on. */
   boomEnd?: "front" | "rear";
@@ -744,15 +749,17 @@ export function equipment(
   const sweptM = (driveShown?.propDiameterMm ?? 0) / 2000;
   if (petrol) {
     const pusher = pushes(draft);
-    const reach = (equipmentSize(draft, "engine")?.[0] ?? engineShown?.sizeMm[0] ?? 0) / 2000;
+    const size = equipmentSize(draft, "engine") ?? engineShown?.sizeMm;
+    const reach = (size?.[0] ?? 0) / 2000;
+    const shaftMm = engine && size ? shaftAboveCentre(engine.id, size[2]) : 0;
     add(
       "engine",
       "Engine + propeller",
       "motor",
       "Propulsion",
-      [pusher ? nose + bay + reach : nose - reach, 0, 0],
+      [pusher ? nose + bay + reach : nose - reach, 0, -shaftMm / 1000],
       1,
-      { pusher }
+      { pusher, shaftMm, engineId: engine?.id }
     );
   }
   const { booms: tailBooms } = geometry;
