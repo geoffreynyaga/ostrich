@@ -1,79 +1,44 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
-
 import {
   aspectRatioAtom,
   clMaxAtom,
-  meanChordMAtom,
   mtowLbAtom,
   stallSpeedKcasAtom,
+  taperRatioAtom,
   wingLoadingOverrideAtom,
-  wingspanMAtom,
 } from "../../domain/atoms";
-import { ribCount } from "../../domain/layoutInputs";
 import WingStructural from "./WingStructural";
 
-const renderSheet = (store = createStore()) => {
-  render(
-    <Provider store={store}>
-      <WingStructural />
-    </Provider>
-  );
-  return store;
-};
+test("structure waits for a real wing and follows changes to the sizing method", () => {
+  const store = createStore();
+  store.set(mtowLbAtom, 3600);
+  render(<Provider store={store}><WingStructural /></Provider>);
 
-describe("WingStructural real design span and rib count", () => {
-  it("uses confirmed design span and mean chord when wing planform is confirmed", () => {
-    const store = createStore();
-    store.set(mtowLbAtom, 3600);
+  expect(screen.getByRole("status")).toHaveTextContent(/aspect ratio.*wing loading/i);
+  expect(screen.queryByText(/\d+ ribs/)).toBeNull();
+  expect(screen.queryByText("Both wings")).toBeNull();
+
+  act(() => {
     store.set(aspectRatioAtom, 10.4);
     store.set(wingLoadingOverrideAtom, 20);
-
-    const expectedSpanM = store.get(wingspanMAtom);
-    const expectedMeanChordM = store.get(meanChordMAtom);
-    const expectedRibs = ribCount(expectedSpanM, expectedMeanChordM);
-    expect(expectedRibs).toBe(11);
-
-    renderSheet(store);
-
-    const shown = (label: string) =>
-      Number(
-        screen
-          .getByText(label, { selector: "form span" })
-          .closest(".shadow-carried")!.lastElementChild!.textContent
-      );
-    expect(shown("Span")).toBeCloseTo(expectedSpanM, 2);
-    expect(shown("Mean chord")).toBeCloseTo(expectedMeanChordM, 2);
-    expect(screen.getByText(`${expectedRibs} ribs`)).toBeVisible();
+    store.set(taperRatioAtom, 0.5);
   });
+  // 180 square feet at aspect ratio 10.4 gives a 43.27 ft span.
+  const rail = screen.getByText("From other sheets").closest("details")!;
+  expect(rail).toHaveTextContent(/Span.*13\.188/);
+  expect(rail).toHaveTextContent(/Mean chord.*1\.268/);
+  expect(screen.getByText("11 ribs")).toBeVisible();
+  expect(screen.getByText("Both wings")).toBeVisible();
 
-  it("also accepts a stall-limit wing loading when clMax and stallSpeedKcas are confirmed", () => {
-    const store = createStore();
+  act(() => store.set(wingLoadingOverrideAtom, null));
+  expect(screen.queryByText("Both wings")).toBeNull();
+  expect(screen.queryByText("11 ribs")).toBeNull();
+  act(() => {
     store.set(mtowLbAtom, 2400);
     store.set(aspectRatioAtom, 6.4);
     store.set(clMaxAtom, 1.6);
     store.set(stallSpeedKcasAtom, 52);
-
-    const expectedRibs = ribCount(
-      store.get(wingspanMAtom),
-      store.get(meanChordMAtom)
-    );
-    expect(expectedRibs).toBe(7);
-
-    renderSheet(store);
-
-    expect(screen.getByText(`${expectedRibs} ribs`)).toBeVisible();
   });
-
-  it("does not substitute unconfirmed provisional planform values", () => {
-    const store = createStore();
-    // Only MTOW confirmed; aspectRatio and wing loading are still provisional.
-    store.set(mtowLbAtom, 2400);
-
-    renderSheet(store);
-
-    // Falls back to the sheet's existing default (8 ribs) rather than an
-    // unconfirmed provisional design planform.
-    expect(screen.getByText("8 ribs")).toBeVisible();
-  });
+  expect(screen.getByText("7 ribs")).toBeVisible();
 });

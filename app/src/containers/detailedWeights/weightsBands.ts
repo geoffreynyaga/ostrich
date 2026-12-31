@@ -163,6 +163,9 @@ export function bandFor(
   component: ComponentKey,
   aircraftType: string
 ): Band | null {
+  if (component === "installedEngine" && aircraftType === "SailPlane_Unpowered")
+    return null;
+
   const aircraftClass = SADRAEY_CLASS[aircraftType];
   const tabulated = SADRAEY_COMPONENT[component];
 

@@ -67,8 +67,17 @@ test("the tail and gear bands split the group figure they are tabulated in", () 
   expect(mainCentre).toBeGreaterThan(noseCentre);
 });
 
-test("a sailplane is not banded for an engine it does not have", () => {
-  expect(bandFor("installedEngine", "SailPlane_Unpowered")?.source).toBe(
-    "workbook"
-  );
+test("only the powered design gets engine weight limits in the breakdown", () => {
+  const engineRow = (aircraftType: string) =>
+    weightsBreakdown({
+      ...WORKBOOK_INPUTS,
+      carried: { ...WORKBOOK_INPUTS.carried, aircraftType },
+    }).rows.find(({ key }) => key === "installedEngine");
+
+  expect(engineRow("GA_Twin")?.lowerLimitLb).toBeGreaterThan(0);
+  expect(engineRow("SailPlane_Unpowered")).toMatchObject({
+    lowerLimitLb: null,
+    upperLimitLb: null,
+    outsideBand: false,
+  });
 });
