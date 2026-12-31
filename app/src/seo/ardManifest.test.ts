@@ -36,62 +36,62 @@ interface ArdManifest {
   entries: ArdEntry[];
 }
 
-describe("ARD manifest", () => {
-  const manifestPath = "public/.well-known/ard.json";
+test("the agent manifest is valid, linked from the page and served as JSON", () => {
+  const manifest = JSON.parse(readFileSync("public/.well-known/ard.json", "utf8")) as ArdManifest;
 
-  test("conforms to ARD schema and Lighthouse Agentic Browsing rules", () => {
-    expect(existsSync(manifestPath)).toBe(true);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as ArdManifest;
+  expect(typeof manifest.specVersion).toBe("string");
+  expect(manifest.specVersion?.length).toBeGreaterThan(0);
+  expect(typeof manifest.host?.displayName).toBe("string");
+  expect(Array.isArray(manifest.entries)).toBe(true);
+  expect(manifest.entries.length).toBeGreaterThan(0);
 
-    expect(typeof manifest.specVersion).toBe("string");
-    expect(manifest.specVersion?.length).toBeGreaterThan(0);
-    expect(typeof manifest.host?.displayName).toBe("string");
-    expect(Array.isArray(manifest.entries)).toBe(true);
-    expect(manifest.entries.length).toBeGreaterThan(0);
+  const expectedHost = new URL(DEFAULT_SITE_URL).hostname;
+  const seenIds = new Set<string>();
 
-    const expectedHost = new URL(DEFAULT_SITE_URL).hostname;
-    const seenIds = new Set<string>();
+  for (const entry of manifest.entries) {
+    const match = URN_REGEX.exec(entry.identifier);
+    expect(match).not.toBeNull();
+    expect(match?.[1]).toBe(expectedHost);
+    expect(seenIds.has(entry.identifier)).toBe(false);
+    seenIds.add(entry.identifier);
 
-    for (const entry of manifest.entries) {
-      const match = URN_REGEX.exec(entry.identifier);
-      expect(match).not.toBeNull();
-      expect(match?.[1]).toBe(expectedHost);
-      expect(seenIds.has(entry.identifier)).toBe(false);
-      seenIds.add(entry.identifier);
+    expect(typeof entry.displayName).toBe("string");
+    expect(entry.displayName.length).toBeGreaterThan(0);
+    expect(ALLOWED_MEDIA_TYPES.has(entry.type)).toBe(true);
 
-      expect(typeof entry.displayName).toBe("string");
-      expect(entry.displayName.length).toBeGreaterThan(0);
-      expect(ALLOWED_MEDIA_TYPES.has(entry.type)).toBe(true);
-
-      // ARD requires strictly one of `url` or `data`.
-      expect(Boolean(entry.url) !== ("data" in entry)).toBe(true);
-      expect(entry.url?.startsWith(DEFAULT_SITE_URL)).toBe(true);
-      const localPath = new URL(entry.url!).pathname;
-      expect(existsSync(`public${localPath}`)).toBe(true);
-
-      // Lighthouse warns when representativeQueries is missing or outside 2..5 items.
-      expect(Array.isArray(entry.representativeQueries)).toBe(true);
-      expect(entry.representativeQueries!.length).toBeGreaterThanOrEqual(2);
-      expect(entry.representativeQueries!.length).toBeLessThanOrEqual(5);
-      for (const query of entry.representativeQueries!) {
-        expect(typeof query).toBe("string");
-        expect(query.trim().length).toBeGreaterThan(0);
-      }
+    // ARD requires strictly one of `url` or `data`.
+    expect(Boolean(entry.url) !== ("data" in entry)).toBe(true);
+    if (entry.url) {
+      expect(entry.url.startsWith(DEFAULT_SITE_URL)).toBe(true);
+      expect(existsSync(`public${new URL(entry.url).pathname}`)).toBe(true);
     }
 
-    for (const url of [manifest.host?.documentationUrl, manifest.host?.logoUrl]) {
-      if (!url) continue;
-      expect(url.startsWith(DEFAULT_SITE_URL)).toBe(true);
-      expect(existsSync(`public${new URL(url).pathname}`)).toBe(true);
+    // Lighthouse warns when representativeQueries is missing or outside 2..5 items.
+    expect(Array.isArray(entry.representativeQueries)).toBe(true);
+    expect(entry.representativeQueries!.length).toBeGreaterThanOrEqual(2);
+    expect(entry.representativeQueries!.length).toBeLessThanOrEqual(5);
+    for (const query of entry.representativeQueries!) {
+      expect(typeof query).toBe("string");
+      expect(query.trim().length).toBeGreaterThan(0);
     }
-  });
+  }
 
-  test("is linked from index.html and configured in _headers", () => {
-    const html = readFileSync("index.html", "utf8");
-    expect(html).toContain('<link rel="ard" href="/.well-known/ard.json" />');
+  for (const url of [manifest.host?.documentationUrl, manifest.host?.logoUrl]) {
+    if (!url) continue;
+    expect(url.startsWith(DEFAULT_SITE_URL)).toBe(true);
+    expect(existsSync(`public${new URL(url).pathname}`)).toBe(true);
+  }
 
-    const headers = readFileSync("public/_headers", "utf8");
-    expect(headers).toContain("/.well-known/ard.json");
-    expect(headers).toContain("/.well-known/ai-catalog.json");
-  });
+  const page = new DOMParser().parseFromString(
+    readFileSync("index.html", "utf8"),
+    "text/html"
+  );
+  expect(page.querySelector('link[rel="ard"]')?.getAttribute("href")).toBe(
+    "/.well-known/ard.json"
+  );
+  const blocks = readFileSync("public/_headers", "utf8").split(/\n(?=\/)/);
+  for (const path of ["/.well-known/ard.json", "/.well-known/ai-catalog.json"])
+    expect(
+      blocks.find((block) => block.split("\n")[0].trim() === path)
+    ).toMatch(/^\s+Content-Type: application\/json/m);
 });
