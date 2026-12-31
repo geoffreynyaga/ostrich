@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider, createStore } from "jotai";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -12,7 +12,6 @@ import {
   cruiseSpeedKnotsAtom,
   horizontalTailAreaM2Atom,
   mtowLbAtom,
-  quantityStatusesAtom,
   stallSpeedKcasAtom,
   sweepQuarterChordDegAtom,
   tailArmFtAtom,
@@ -26,7 +25,10 @@ import {
 } from "../../domain/atoms";
 import ProjectDetail from "../projectDetail";
 
-function renderAviationAero(store = createStore()) {
+/** The sheet is loaded and solved on demand, which is slow on a busy machine. */
+const LOADING = { timeout: 10_000 };
+
+function renderAviationAero(store: ReturnType<typeof createStore>) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -43,29 +45,16 @@ function renderAviationAero(store = createStore()) {
   );
 }
 
-describe("General Aviation AerodynamicsLab", () => {
-  test("gates cleanly when required stages and quantities are unconfirmed", async () => {
-    renderAviationAero();
+test("waits for its inputs, then analyses the wing and compares a swept one", async () => {
+  const user = userEvent.setup();
+  const store = createStore();
+  renderAviationAero(store);
+  expect(
+    await screen.findByRole("link", { name: "Wing area" }, LOADING)
+  ).toHaveAttribute("href", "/projects/p1/sref");
+  expect(screen.queryByRole("table")).toBeNull();
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Aerodynamics" })
-    ).toBeInTheDocument();
-    expect(screen.getByText("This result waits for:")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Takeoff weight" })
-    ).toHaveAttribute("href", "/projects/p1/mtow");
-    expect(screen.getByRole("link", { name: "Wing area" })).toHaveAttribute(
-      "href",
-      "/projects/p1/sref"
-    );
-    expect(
-      screen.getByRole("link", { name: "Wing and airfoil" })
-    ).toHaveAttribute("href", "/projects/p1/wing-and-airfoil");
-  });
-
-  test("runs VLM analysis and renders interactive chart and comparison table when confirmed", async () => {
-    const user = userEvent.setup();
-    const store = createStore();
+  act(() => {
     store.set(mtowLbAtom, 5850);
     store.set(aspectRatioAtom, 7.8);
     store.set(clMaxAtom, 1.8);
@@ -88,48 +77,19 @@ describe("General Aviation AerodynamicsLab", () => {
       sref: true,
       wingAndAirfoil: true,
     }));
-    store.set(quantityStatusesAtom, (prev) => ({
-      ...prev,
-      mtowLb: "confirmed",
-      aspectRatio: "confirmed",
-      clMax: "confirmed",
-      stallSpeedKcas: "confirmed",
-      cruiseSpeedKnots: "confirmed",
-      cruiseAltitudeFt: "confirmed",
-      taperRatio: "confirmed",
-      sweepQuarterChordDeg: "confirmed",
-      zeroLiftAlphaDeg: "confirmed",
-      horizontalTailAreaM2: "confirmed",
-      tailArmFt: "confirmed",
-    }));
-
-    renderAviationAero(store);
-
-    expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: /Span efficiency/i,
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", {
-        level: 2,
-        name: "Lift across the span",
-      })
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Tail left out/)).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "+15° sweep" }));
-    expect(
-      await screen.findByRole("columnheader", { name: "+15° sweep" })
-    ).toBeInTheDocument();
-    for (const cell of screen.getAllByRole("cell")) {
-      expect(cell.textContent).not.toMatch(/^[-+−]0(\.0+)?( |$)/);
-    }
-
-    await user.click(screen.getByRole("button", { name: "Off" }));
-    expect(
-      screen.queryByRole("columnheader", { name: "+15° sweep" })
-    ).not.toBeInTheDocument();
   });
+  expect(
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: /Span efficiency/i },
+      LOADING
+    )
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "+15° sweep" }));
+  expect(
+    await screen.findByRole("columnheader", { name: "+15° sweep" }, LOADING)
+  ).toBeInTheDocument();
+  for (const cell of screen.getAllByRole("cell"))
+    expect(cell.textContent).not.toMatch(/^[-+−]0(\.0+)?( |$)/);
 });

@@ -42,13 +42,16 @@ function loadedWith(entry: string) {
   );
 }
 
-const ON_DEMAND = [
-  "src/drones/library/packFile.ts",
-  "src/drones/library/modelLibrary.ts",
-  "three/examples/jsm/loaders/GLTFLoader.js",
-];
+const PACK_READER = "src/drones/library/packFile.ts";
+const LIBRARY = "src/drones/library/modelLibrary.ts";
+const LOADER = "three/examples/jsm/loaders/GLTFLoader.js";
 
 test("the pack reader and the glTF loader wait until detailed models are on", () => {
+  // A moved file would never be found below, so the names have to be current.
+  expect(existsSync(resolve(ROOT, PACK_READER))).toBe(true);
+  expect(readFileSync(resolve(ROOT, LIBRARY), "utf8")).toMatch(
+    new RegExp(`import\\(\\s*["']${LOADER}["']`)
+  );
   for (const entry of [
     "src/index.tsx",
     "src/drones/DroneWorkspace.tsx",
@@ -57,10 +60,11 @@ test("the pack reader and the glTF loader wait until detailed models are on", ()
   ]) {
     const loaded = loadedWith(entry);
     expect(loaded.length).toBeGreaterThan(20);
-    for (const file of ON_DEMAND) expect(loaded, entry).not.toContain(file);
+    for (const file of [PACK_READER, LIBRARY, LOADER])
+      expect(loaded, entry).not.toContain(file);
   }
   // Shows that the walk would find them.
-  expect(loadedWith("src/drones/library/modelLibrary.ts")).toContain("three");
+  expect(loadedWith(LIBRARY)).toContain("three");
 });
 
 test("the app neither imports the generators nor ships a model", () => {

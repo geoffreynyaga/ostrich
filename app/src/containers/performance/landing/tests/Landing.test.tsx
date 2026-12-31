@@ -10,6 +10,7 @@ import {
   propellerDiameterFtAtom,
   selectedEngineAtom,
 } from "../../../../domain/atoms";
+import { numberIn, readingOf, visibleProvenance } from "../../../../testing/readings";
 import Landing from "../Landing";
 import { WORKBOOK_INPUTS } from "./fixture";
 
@@ -67,123 +68,49 @@ function fillRequired(container: HTMLElement) {
   if (estimates) fireEvent.click(estimates);
 }
 
-describe("Landing", () => {
-  it("withholds figures while required entries remain unresolved", () => {
-    const { container } = renderLanding();
-
-    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
-    expect(container.querySelectorAll("figure")).toHaveLength(0);
-    expect(screen.getAllByText("Estimate.")).toHaveLength(3);
-  });
-
-  it("shows the landing profile after every required choice is confirmed", () => {
-    const { container } = renderLanding();
-    fillRequired(container);
-
-    const figures = container.querySelectorAll("figure");
-    expect(figures).toHaveLength(1);
-    expect(screen.getByText("Distance by segment")).toBeInTheDocument();
-  });
-
-  it("leaves idle power empty rather than inventing one", () => {
-    const { container } = renderLanding();
-    fillRequired(container);
-
-    fireEvent.click(screen.getByText("Idle thrust, if known"));
-    const idlePower = container.querySelector(
-      "#ld-idlePowerBhp"
-    ) as HTMLInputElement;
-    expect(idlePower.value).toBe("");
-    expect(idlePower.placeholder).toBe("Not known");
-    expect(screen.queryByText("From idle shaft power")).toBeNull();
-  });
-
-  it("offers both brake runs once both idle quantities are given", () => {
-    const { container } = renderLanding();
-    fillRequired(container);
-
-    fireEvent.click(screen.getByText("Idle thrust, if known"));
-    fireEvent.change(container.querySelector("#ld-idlePowerBhp")!, {
-      target: { value: "40" },
+test("the landing result follows the runway and is withdrawn when nothing stops it", () => {
+  const { container } = renderLanding();
+  const change = (field: string, value: string) =>
+    fireEvent.change(container.querySelector(`#ld-${field}`)!, {
+      target: { value },
     });
-    expect(screen.getAllByText(/Enter both idle values/).length).toBeGreaterThan(0);
-    fireEvent.change(container.querySelector("#ld-idlePropEfficiency")!, {
-      target: { value: "0.4" },
-    });
+  const roll = () => numberIn(readingOf("Ground roll"));
 
-    expect(screen.getByText("From idle shaft power")).toBeInTheDocument();
-    expect(screen.getByText("From static thrust")).toBeInTheDocument();
-  });
+  expect(readingOf("This sheet")).toMatch(/braking friction/i);
+  expect(screen.queryByText("Distance by segment")).toBeNull();
 
-  it("lengthens the roll when the runway is slippery", () => {
-    const { container } = renderLanding();
-    fillRequired(container);
+  fillRequired(container);
+  expect(screen.getByText("Distance by segment")).toBeVisible();
+  // 1.3 × the stall speed after the mission fuel is burned.
+  const landingWeightLb =
+    WORKBOOK_INPUTS.mtowLb * (1 - WORKBOOK_INPUTS.fuelFraction);
+  const stallKt =
+    Math.sqrt(
+      (2 * landingWeightLb) /
+        (0.002378 * WORKBOOK_INPUTS.wingAreaFt2 * WORKBOOK_INPUTS.clMaxLanding)
+    ) / 1.688;
+  expect(numberIn(readingOf("Approach speed"))).toBeCloseTo(1.3 * stallKt, 1);
 
-    const before =
-      screen.getByText("Ground roll", { selector: "aside dt" })
-        .nextElementSibling?.textContent;
-    fireEvent.change(container.querySelector("#ld-brakingFriction")!, {
-      target: { value: "0.15" },
-    });
-    const after =
-      screen.getByText("Ground roll", { selector: "aside dt" })
-        .nextElementSibling?.textContent;
+  expect(visibleProvenance(document.body)).toEqual([]);
+  const dry = roll();
+  change("brakingFriction", "0.15");
+  expect(roll()).toBeGreaterThan(dry);
+  const fromStaticThrust = roll();
 
-    expect(after).not.toBe(before);
-  });
+  // Idle power alone cannot give a thrust, so it needs its efficiency too.
+  change("idlePowerBhp", "100");
+  expect(readingOf("This sheet")).toMatch(/idle/i);
+  change("idlePropEfficiency", "0.4");
+  expect(roll()).toBeGreaterThan(fromStaticThrust);
+  change("idlePowerBhp", "");
+  change("idlePropEfficiency", "");
 
-  it("withholds figures when the selected runway has no stopping solution", () => {
-    const { container } = renderLanding();
-    fillRequired(container);
+  change("brakingFriction", "0.001");
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    /do not produce a stopping solution/i
+  );
+  expect(screen.queryByText("Distance by segment")).toBeNull();
 
-    fireEvent.change(container.querySelector("#ld-brakingFriction")!, {
-      target: { value: "0.001" },
-    });
-
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /do not produce a stopping solution/i
-    );
-    expect(container.querySelectorAll("figure")).toHaveLength(0);
-  });
-
-  it("marks a blank required choice invalid", () => {
-    const { container } = renderLanding();
-    const friction = container.querySelector(
-      "#ld-brakingFriction"
-    ) as HTMLInputElement;
-
-    expect(friction).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByText("Enter a braking-friction coefficient.")).toBeInTheDocument();
-  });
-
-  it("withholds an existing result when a required choice is cleared", () => {
-    const { container } = renderLanding();
-    fillRequired(container);
-    expect(container.querySelectorAll("figure")).toHaveLength(1);
-
-    fireEvent.change(container.querySelector("#ld-obstacleHeightFt")!, {
-      target: { value: "" },
-    });
-
-    expect(screen.getByText("Enter an obstacle height.")).toBeInTheDocument();
-    expect(container.querySelectorAll("figure")).toHaveLength(0);
-  });
-
-  it("reset returns local choices to unresolved and provisional", () => {
-    const { container } = renderLanding();
-    fillRequired(container);
-    expect(container.querySelectorAll("figure")).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Reset landing entries" }));
-
-    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
-    expect(container.querySelectorAll("figure")).toHaveLength(0);
-    expect(screen.getAllByText("Estimate.")).toHaveLength(3);
-  });
-
-  it("keeps every cell reference inside a tooltip", () => {
-    const { container } = renderLanding();
-    container.querySelectorAll('[role="tooltip"]').forEach((node) => node.remove());
-    expect(container.textContent ?? "").not.toMatch(/workbook/i);
-  });
+  change("brakingFriction", "");
+  expect(readingOf("This sheet")).toMatch(/braking friction/i);
 });

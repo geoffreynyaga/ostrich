@@ -1,64 +1,95 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 
-import { committedStagesAtom } from "../domain/atoms";
-import AviationShell from "./AviationShell";
-import { GROUPS } from "./sheets";
+import LandingPage from "../screens/landingPage";
 
-function renderAt(path: string, store = createStore()) {
+vi.mock("plotly.js-basic-dist", () => ({ default: {} }));
+vi.mock("react-plotly.js/factory", () => ({
+  __esModule: true,
+  default: () => () => null,
+}));
+
+/** Each sheet, and the words its heading has whether or not it has a result. */
+const SHEETS: [group: string, sheets: [label: string, heading: RegExp][]][] = [
+  [
+    "Sizing",
+    [
+      ["Takeoff weight", /takeoff weight|methods land within/i],
+      ["Wing area", /wing area/i],
+      ["Mission", /sets the power/i],
+      ["Stall limits", /stall/i],
+      ["Component weights", /empty weight/i],
+      ["Flight envelope", /structure must carry/i],
+      ["Wing and airfoil", /wing and airfoil|the wing stalls/i],
+      ["Drag", /CD0/],
+      ["Structure", /wing structure/i],
+      ["Cost", /cost/i],
+      ["Design optimizer", /optimizer/i],
+    ],
+  ],
+  [
+    "Performance",
+    [
+      ["Aerodynamics", /aerodynamics/i],
+      ["Stability", /stability/i],
+      ["Takeoff", /takeoff/i],
+      ["Climb", /climb/i],
+      ["Cruise", /cruise/i],
+      ["Range and endurance", /range and endurance/i],
+      ["Landing", /landing/i],
+      ["Requirement costs", /requirement costs/i],
+    ],
+  ],
+  [
+    "Control",
+    [
+      ["Tail arm", /tail arm/i],
+      ["Aileron", /banks/i],
+      ["Elevator", /elevator/i],
+      ["Rudder", /rudder/i],
+    ],
+  ],
+];
+
+test("every sheet of a project opens from the list", async () => {
+  const user = userEvent.setup();
   render(
-    <Provider store={store}>
-      <MemoryRouter initialEntries={[`/projects/project1/${path}`]}>
-        <Routes>
-          <Route
-            path="/projects/:id/*"
-            element={<AviationShell>the sheet</AviationShell>}
-          />
-        </Routes>
-      </MemoryRouter>
+    <Provider store={createStore()}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/projects/kestrel/mtow"]}>
+          <LandingPage />
+        </MemoryRouter>
+      </QueryClientProvider>
     </Provider>
   );
-  return within(screen.getByRole("navigation", { name: "Sheets" }));
-}
+  const nav = within(await screen.findByRole("navigation", { name: "Sheets" }));
 
-test("every sheet can be reached from the list", () => {
-  const nav = renderAt("mtow");
-
-  for (const { label, sheets } of GROUPS) {
-    if (sheets.length === 1) {
-      expect(nav.getByRole("link", { name: label })).toHaveAttribute(
-        "href",
-        `/projects/project1/${sheets[0].path}`
+  for (const [group, sheets] of SHEETS) {
+    const button = nav.getByRole("button", { name: new RegExp(`^${group}`) });
+    if (button.getAttribute("aria-expanded") === "false") await user.click(button);
+    for (const [label, heading] of sheets) {
+      await user.click(
+        nav.getByRole("link", { name: new RegExp(`^${label}(,|$)`) })
       );
-      continue;
-    }
-    const group = nav.getByRole("button", { name: new RegExp(`^${label}`) });
-    if (group.getAttribute("aria-expanded") === "false") fireEvent.click(group);
-    for (const sheet of sheets)
       expect(
-        nav.getByRole("link", { name: new RegExp(`^${sheet.label}(,|$)`) })
-      ).toHaveAttribute("href", `/projects/project1/${sheet.path}`);
+        // The first visit to a sheet loads its code.
+        await screen.findByRole(
+          "heading",
+          { level: 1, name: heading },
+          { timeout: 10_000 }
+        )
+      ).toBeVisible();
+    }
   }
-});
-
-test("opens the group of the current sheet and marks that sheet", () => {
-  const nav = renderAt("performance/climb");
-
-  expect(nav.getByRole("link", { name: "Climb" })).toHaveAttribute(
-    "aria-current",
-    "page"
-  );
-  expect(nav.queryByRole("link", { name: "Cost" })).toBeNull();
-});
-
-test("marks a sheet that later sheets still wait on", () => {
-  const store = createStore();
-  store.set(committedStagesAtom, (now) => ({ ...now, mtow: true }));
-  const nav = renderAt("mtow", store);
-
-  expect(nav.getByRole("link", { name: "Takeoff weight" })).toBeInTheDocument();
+  await user.click(nav.getByRole("link", { name: "3D layout" }));
   expect(
-    nav.getByRole("link", { name: "Wing area, not confirmed" })
-  ).toBeInTheDocument();
-});
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: /parts/i },
+      { timeout: 10_000 }
+    )
+  ).toBeVisible();
+}, 60_000);

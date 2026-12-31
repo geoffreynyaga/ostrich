@@ -1,9 +1,7 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import * as downloads from "../../components/download";
 import { checkAssembly, evaluateFlight } from "../model/evaluate";
-import { writeChoices } from "../model/fields";
 import { readStudyFile } from "../model/revisions";
 import { startsOf } from "../model/starts";
 import { studyFile } from "../model/studyFile";
@@ -25,46 +23,6 @@ function fileOf(study: StudyRecord) {
     result.status === "ok" ? result : null
   );
 }
-
-test("the drawn aircraft is in the file, with its estimates marked", () => {
-  const study = testStudy({ layout: "conventional", span: "2" });
-  const { derived, study: stored } = fileOf(study);
-
-  expect(derived!.geometry.wing!.stations.at(-1)!.y).toBe(1);
-  expect(derived!.geometry.body!.length).toBeGreaterThan(0);
-  const estimated = derived!.estimates.map(({ id }) => id);
-  expect(estimated).toContain("rootChord");
-  expect(estimated).not.toContain("span");
-  const battery = derived!.parts.find(({ id }) => id === "battery")!;
-  expect(battery.estimated).toEqual(["at", "sizeMm"]);
-  expect(battery.sizeMm).toHaveLength(3);
-  expect(stored.draft.choices).toEqual({ layout: "conventional", span: "2" });
-});
-
-test("confirming a suggested value takes it off the estimates", () => {
-  const study = testStudy({ ...FLYING_WING, "equipment.battery.x": "120" });
-  const suggested = {
-    ...study,
-    draft: { ...study.draft, provisional: ["span"] },
-  };
-  expect(fileOf(suggested).derived!.estimates).toContainEqual(
-    expect.objectContaining({ id: "span", value: "4", unit: "m" })
-  );
-  const confirmed = {
-    ...suggested,
-    draft: writeChoices(suggested.draft, { span: "4" }),
-  };
-  expect(
-    fileOf(confirmed).derived!.estimates.map(({ id }) => id)
-  ).not.toContain("span");
-});
-
-test("importing the file reads the study and ignores the drawn values", async () => {
-  const study = testStudy(FLYING_WING);
-  const file = fileOf(study);
-  expect(file.derived).not.toBeNull();
-  expect(await readStudyFile(JSON.stringify(file))).toEqual(study);
-});
 
 const TEST_DRONE: Record<string, string> = {
   brief:
@@ -460,45 +418,30 @@ test("an unresolved draft exports null for unavailable values without failing", 
   );
 });
 
-test("a flying wing without a body exports null for absent body and tail surfaces", () => {
-  const { derived } = fileOf(testStudy(FLYING_WING));
-  expect(derived).not.toBeNull();
-  const d = derived!;
+/** The DOM test environment has no Blob.text. */
+const textOf = (file: Blob) =>
+  new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsText(file);
+  });
 
-  expect(d.body).toBeNull();
-  expect(d.tailplane).toBeNull();
-  expect(d.fin).toBeNull();
-  expect(d.wing!.mount).toBeNull();
-  expect(d.wing!.bodySideYMm).toBeNull();
-  expect(d.booms).toEqual([]);
-  expect(d.mounts.cruiseMotor).toBeNull();
-  expect(d.clearancesMm).toEqual({ liftPropeller: null });
-  expect(d.balance.tailVolume).toEqual({ horizontal: null, vertical: null });
-  expect(d.balance.neutralPointXMm).not.toBeNull();
-  expect(d.massKg!.takeoff).toBeGreaterThan(d.massKg!.landing);
-});
-
-test("a study with no layout has nothing drawn", () => {
-  expect(fileOf(testStudy()).derived).toBeNull();
-});
-
-test.each(["mission", "equipment", "revisions", "json"])(
-  "the %s step offers the file",
-  async (step) => {
-    renderDrones(`/${step}`, testStudy(FLYING_WING));
-    expect(
-      await screen.findByRole("button", { name: "Download JSON" })
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View JSON" })).toHaveAttribute(
-      "href",
-      expect.stringMatching(/\/json$/)
-    );
-  }
-);
-
-test("the download holds an edit as soon as it is made", async () => {
+test("the download and the copied text both hold an edit as soon as it is made", async () => {
   const user = userEvent.setup();
-  const save = vi.spyOn(downloads, "downloadJson").mockImplementation(() => {});
+  const saved: { name: string; file: Blob }[] = [];
+  let file = new Blob();
+  Object.assign(URL, {
+    createObjectURL: (blob: Blob) => {
+      file = blob;
+      return "blob:study";
+    },
+    revokeObjectURL: () => {},
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement
+  ) {
+    saved.push({ name: this.download, file });
+  });
   renderDrones("/design", testStudy(FLYING_WING));
   await openSection("Wing");
   const span = await screen.findByRole("textbox", { name: /^Span/ });
@@ -506,28 +449,15 @@ test("the download holds an edit as soon as it is made", async () => {
   await user.type(span, "3.2");
   await user.click(screen.getByRole("button", { name: "Download JSON" }));
 
-  const [filename, value] = save.mock.calls[0];
-  const { study, derived } = value as ReturnType<typeof studyFile>;
-  expect(filename).toBe("Test study.json");
-  expect(study.draft.choices.span).toBe("3.2");
-  expect(derived!.geometry.spanM).toBe(3.2);
-});
+  expect(saved).toHaveLength(1);
+  expect(saved[0].name).toBe("Test study.json");
+  const downloaded = JSON.parse(await textOf(saved[0].file));
+  expect(downloaded.study.draft.choices.span).toBe("3.2");
+  expect(downloaded.derived.geometry.spanM).toBe(3.2);
 
-test("the page shows the whole file and copies it", async () => {
-  const user = userEvent.setup();
-  const save = vi.spyOn(downloads, "downloadJson").mockImplementation(() => {});
-  renderDrones("/json", testStudy(FLYING_WING));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Study file" })
-  ).toBeVisible();
-  expect(screen.getByText('"derived":')).toBeVisible();
-
-  await user.click(screen.getByRole("button", { name: "Copy" }));
-  await waitFor(() => expect(screen.getByText("Copied")).toBeInTheDocument());
-  await user.click(screen.getByRole("button", { name: "Download file" }));
+  await user.click(screen.getByRole("link", { name: "View JSON" }));
+  await user.click(await screen.findByRole("button", { name: "Copy" }));
   const copied = JSON.parse(await navigator.clipboard.readText());
-  expect(copied).toEqual(save.mock.calls[0][1]);
-  expect(await readStudyFile(JSON.stringify(copied))).toEqual(
-    expect.objectContaining({ name: "Test study" })
-  );
+  expect(copied.derived).toEqual(downloaded.derived);
+  expect(copied.study.draft).toEqual(downloaded.study.draft);
 });

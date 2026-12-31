@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider, createStore } from "jotai";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -33,6 +33,7 @@ import {
   wingTwistDegAtom,
   zeroLiftAlphaDegAtom,
 } from "../../domain/atoms";
+import { numberIn, readingOf } from "../../testing/readings";
 import ProjectDetail from "../projectDetail";
 
 /** Writing a shared value confirms it, as typing it on its sheet does. */
@@ -76,7 +77,10 @@ function twin() {
   return store;
 }
 
-function renderStability(store = createStore()) {
+/** The sheet is loaded and solved on demand, which is slow on a busy machine. */
+const LOADING = { timeout: 10_000 };
+
+function renderStability(store: ReturnType<typeof createStore>) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -93,72 +97,43 @@ function renderStability(store = createStore()) {
   );
 }
 
-describe("General aviation Stability", () => {
-  test("names what is missing on a new project", async () => {
-    renderStability();
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Stability" })
-    ).toBeInTheDocument();
-    for (const [name, path] of [
-      ["Drag", "drag-analysis"],
-      ["3D layout", "aircraft-layout"],
-      ["Tail arm", "control/tail-arm"],
-    ])
-      expect(
-        screen.getAllByRole("link", { name }).map((a) => a.getAttribute("href"))
-      ).toContain(`/projects/p1/${path}`);
+test("withholds stability until the balance is known, then follows it", async () => {
+  const user = userEvent.setup();
+  const store = twin();
+  const balance = store.get(cruiseEntryAtom);
+  store.set(cruiseEntryAtom, {
+    bankAngleDeg: null,
+    forwardCgMac: null,
+    aftCgMac: null,
   });
+  renderStability(store);
+  expect(
+    await screen.findByText("Forward and aft center of gravity", undefined, LOADING)
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("table")).toBeNull();
 
-  test("does not assume a balance point", async () => {
-    const store = twin();
-    store.set(cruiseEntryAtom, {
-      bankAngleDeg: null,
-      forwardCgMac: null,
-      aftCgMac: null,
-    });
-    renderStability(store);
-    expect(
-      await screen.findByText("Forward and aft center of gravity")
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  });
+  act(() => store.set(cruiseEntryAtom, balance));
+  expect(
+    await screen.findByRole("columnheader", { name: "Handling limit" }, LOADING)
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: /Elevator angle/ })).toBeNull();
+  const aft = numberIn(readingOf("Static margin"));
+  await user.click(screen.getByRole("button", { name: "Forward" }));
+  await screen.findByRole("table", undefined, LOADING);
+  // The balance moves by 15% of the mean chord.
+  expect(numberIn(readingOf("Static margin")) - aft).toBeCloseTo(15, 0);
 
-  test("says when the class has no published radii of gyration", async () => {
-    const store = twin();
-    store.set(aircraftTypeAtom, "Jet_Transport");
-    renderStability(store);
-    expect(
-      await screen.findByText(/class with published radii of gyration/)
-    ).toBeInTheDocument();
-  });
-
-  test("shows the motions with limits, and waits for a confirmed elevator", async () => {
-    const user = userEvent.setup();
-    const store = twin();
-    renderStability(store);
-
-    expect(
-      await screen.findByRole("columnheader", { name: "Handling limit" })
-    ).toBeInTheDocument();
-    expect(screen.getByText("(Dutch roll)")).toBeInTheDocument();
-    expect(screen.getByText(/elevator chord in/)).toBeInTheDocument();
-
-    const margin = () =>
-      screen.getByText("Static margin").nextElementSibling?.textContent;
-    const aft = parseFloat(margin()!);
-    await user.click(screen.getByRole("button", { name: "Forward" }));
-    await screen.findByRole("table");
-    // The balance moves by 15% of the mean chord.
-    expect(parseFloat(margin()!) - aft).toBeCloseTo(15, 0);
-  });
-
-  test("draws the elevator angle once the elevator is confirmed", async () => {
-    const store = twin();
+  act(() => {
     store.set(elevatorChordFractionAtom, 0.35);
     store.set(elevatorSpanFractionAtom, 1);
-    renderStability(store);
-    expect(
-      await screen.findByRole("img", { name: /Elevator angle/ })
-    ).toBeInTheDocument();
   });
+  expect(
+    await screen.findByRole("img", { name: /Elevator angle/ }, LOADING)
+  ).toBeInTheDocument();
+
+  act(() => store.set(aircraftTypeAtom, "Jet_Transport"));
+  expect(
+    await screen.findByText(/class with published radii of gyration/)
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("table")).toBeNull();
 });

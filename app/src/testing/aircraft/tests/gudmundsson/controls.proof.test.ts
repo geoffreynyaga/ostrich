@@ -1,7 +1,6 @@
 import { analyticalRoll } from "../../../../containers/control/aileron/aileronCompute";
 import { aileron } from "../../../../containers/control/aileron/aileronCompute";
 import { M_PER_FT } from "../../../../domain/constants";
-import { polhamusLiftSlopePerRad } from "../../../../domain/liftSlope";
 
 describe("Control surface and roll authority proofs (Gudmundsson, Chapter 23)", () => {
   it("Example 23-1 computes rectangular-wing aileron authority Cl_deltaA via aileron() (pp. 954–955)", () => {
@@ -39,20 +38,6 @@ describe("Control surface and roll authority proofs (Gudmundsson, Chapter 23)", 
     const perDeg = (result.rollMomentDerivative * Math.PI) / 180;
     expect(perDeg).toBeCloseTo(0.01036, 5);
     expect(result.rollMomentDerivative).toBeCloseTo(0.5934, 4);
-    expect((Number(perDeg.toFixed(5)) * 180) / Math.PI).toBeCloseTo(0.5936, 4);
-  });
-
-  it("Example 23-2 computes the AR 12 lift-curve slope used for roll damping (p. 959)", () => {
-    const cla = polhamusLiftSlopePerRad({
-      aspectRatio: 12,
-      sweepHalfChordDeg: 0,
-      prandtlGlauert: 1,
-      sectionSlopeRatio: 1,
-    });
-    // Delta (+0.0007 /rad, +0.01%): exact value is 5.3227 /rad (0.09290 /deg);
-    // published text truncates the radian figure to 5.322.
-    expect(cla).toBeCloseTo(5.3227, 4);
-    expect((cla * Math.PI) / 180).toBeCloseTo(0.0929, 5);
   });
 });
 

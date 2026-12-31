@@ -1,5 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { imports, sourceFiles } from "../testing/sourceImports";
 
 /**
  * A workbook fixture is the specification a sheet was ported against, not a
@@ -29,32 +28,18 @@ const PRE_EXISTING_FIXTURES = [
   "containers/wingAndAirfoil/structureFixture.ts",
 ];
 
-const SRC = join(__dirname, "..");
-
-function walk(dir: string): string[] {
-  return readdirSync(dir).flatMap((entry) => {
-    const path = join(dir, entry);
-    if (statSync(path).isDirectory()) return walk(path);
-    return /\.tsx?$/.test(entry) ? [path] : [];
-  });
-}
-
-const files = walk(SRC).map((path) => path.slice(SRC.length + 1));
-
-test("no page reads a workbook fixture", () => {
-  const offenders = files
-    .filter((path) => !/\.test\.tsx?$/.test(path))
-    .filter((path) => /[Ff]ixture"/.test(readFileSync(join(SRC, path), "utf8")))
-    .map((path) => path.replace(/\\/g, "/"));
-
+test("production modules cannot read test data", () => {
+  const offenders = sourceFiles
+    .filter((path) => !/(^|\/)tests?\/|\.test\.[jt]sx?$|^testing\//.test(path))
+    .filter((path) => imports(path).some((target) =>
+      /(^|\/)tests\/|^testing\/|fixtures?$/i.test(target)
+    ));
   expect(offenders.sort()).toEqual(PRE_EXISTING);
 });
 
 test("every fixture lives under a tests directory", () => {
-  const stray = files
-    .filter((path) => /[Ff]ixture\.tsx?$/.test(path))
-    .map((path) => path.replace(/\\/g, "/"))
-    .filter((path) => !path.includes("/tests/"));
-
+  const stray = sourceFiles.filter((path) =>
+    /fixtures?\.[jt]sx?$/i.test(path) && !/(^|\/)tests\//.test(path)
+  );
   expect(stray.sort()).toEqual(PRE_EXISTING_FIXTURES);
 });

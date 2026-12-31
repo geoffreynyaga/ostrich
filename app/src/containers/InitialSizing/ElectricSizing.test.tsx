@@ -29,6 +29,7 @@ it("sizes a crewed electric design across the three sheets and withholds unresol
     "Usable fraction": "1",
     "Drivetrain efficiency": "1",
   });
+  expect(screen.getByText("Electric takeoff mass")).toBeVisible();
   expect(screen.getByText("800 kg")).toBeVisible();
   rerender(sheet(<SrefDesign />));
   enter({
@@ -40,6 +41,7 @@ it("sizes a crewed electric design across the three sheets and withholds unresol
   rerender(sheet(<Range />));
   expect(screen.queryByText("Cruise range")).toBeNull();
   enter({ "Cruise speed": "83", "Cruise shaft power": "10000" });
+  expect(screen.getByText("Cruise range")).toBeVisible();
   expect(screen.getByText("1.92 h")).toBeVisible();
   expect(screen.getByText("159.1 nm")).toBeVisible();
   change("Cruise shaft power", "30000");

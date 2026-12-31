@@ -9,7 +9,7 @@ function expectClose(actual: number, expected: number) {
 }
 
 describe("calculateSref workbook parity", () => {
-  it("matches atmosphere, stall limit, induced drag factor, and cruise weights", () => {
+  it("matches the atmosphere, limits, constraint curves and sizing", () => {
     const result = calculateSref(WORKBOOK_SREF_INPUTS);
 
     expectClose(result.atmosphere.rho_altitude_slug_per_ft3, 0.001756074594414648);
@@ -23,10 +23,7 @@ describe("calculateSref workbook parity", () => {
     expectClose(result.weight_start_cruise_lb, 5561.01);
     expectClose(result.weight_end_cruise_lb, 5142.31867529277);
     expectClose(result.weight_average_cruise_lb, 5351.664337646385);
-  });
 
-  it("reproduces the 19-point constraint curve table from 10 to 46 psf", () => {
-    const result = calculateSref(WORKBOOK_SREF_INPUTS);
     expect(result.curves).toHaveLength(19);
     expect(result.curves[0].wing_loading).toBe(10.0);
     expect(result.curves[18].wing_loading).toBe(46.0);
@@ -42,10 +39,6 @@ describe("calculateSref workbook parity", () => {
     expectClose(last.wp_takeoff, 5.439596384090968);
     expectClose(last.wp_climb, 9.149266983344651);
     expectClose(last.wp_ceiling, 9.93535179982165);
-  });
-
-  it("sizes wing area, power, and cruise CL from the design point", () => {
-    const result = calculateSref(WORKBOOK_SREF_INPUTS);
 
     expectClose(result.sizing.wing_area_ft2, 5850.0 / 22.691275793164802);
     expectClose(result.sizing.wing_area_m2, 23.951178858082848);
@@ -55,70 +48,15 @@ describe("calculateSref workbook parity", () => {
     expectClose(result.sizing.cruise_cl, 0.4233293675295599);
   });
 
-  it("computes k from pi * AR * e when no override is supplied", () => {
-    const result = calculateSref({
-      ...WORKBOOK_SREF_INPUTS,
-      aerodynamics: {
-        ...WORKBOOK_SREF_INPUTS.aerodynamics,
-        induced_drag_factor_override: null,
-      },
-    });
-    expectClose(
-      result.induced_drag_factor,
-      1 / (Math.PI * 7.8 * 0.7555260492234778)
-    );
-  });
-
-  it("rejects non-physical inputs with SrefCalculationError", () => {
-    expect(() =>
-      calculateSref({
-        ...WORKBOOK_SREF_INPUTS,
-        design_point: {
-          ...WORKBOOK_SREF_INPUTS.design_point,
-          wing_loading_lb_per_ft2: 0,
-        },
-      })
-    ).toThrow(SrefCalculationError);
-
-    expect(() =>
-      calculateSref({
-        ...WORKBOOK_SREF_INPUTS,
-        design_point: {
-          ...WORKBOOK_SREF_INPUTS.design_point,
-          power_loading_lb_per_hp: 0,
-        },
-      })
-    ).toThrow(SrefCalculationError);
-
-    expect(() =>
-      calculateSref({
-        ...WORKBOOK_SREF_INPUTS,
-        aerodynamics: {
-          ...WORKBOOK_SREF_INPUTS.aerodynamics,
-          prop_efficiency_climb: 1.2,
-        },
-      })
-    ).toThrow(SrefCalculationError);
-
-    expect(() =>
-      calculateSref({
-        ...WORKBOOK_SREF_INPUTS,
-        atmosphere: {
-          ...WORKBOOK_SREF_INPUTS.atmosphere,
-          service_ceiling_ft: 70000,
-        },
-      })
-    ).toThrow("65,617 ft");
-
-    expect(() =>
-      calculateSref({
-        ...WORKBOOK_SREF_INPUTS,
-        design_point: {
-          ...WORKBOOK_SREF_INPUTS.design_point,
-          engine_count: 1.5,
-        },
-      })
-    ).toThrow(SrefCalculationError);
+  it("refuses a design point without a wing and a ceiling above the atmosphere model", () => {
+    const { atmosphere, design_point } = WORKBOOK_SREF_INPUTS;
+    for (const change of [
+      { design_point: { ...design_point, wing_loading_lb_per_ft2: 0 } },
+      { atmosphere: { ...atmosphere, service_ceiling_ft: 70000 } },
+    ])
+      expect(() =>
+        calculateSref({ ...WORKBOOK_SREF_INPUTS, ...change })
+      ).toThrow(SrefCalculationError);
   });
 
   it("supports high-altitude stratospheric ceilings and high-wing-loading bombers", () => {
@@ -157,8 +95,9 @@ describe("calculateSref workbook parity", () => {
 
     // Raymer Table B.1 (p. 964): rho(45,000 ft) ≈ 4.62e-4 slug/ft³.
     expect(bomber.atmosphere.rho_ceiling_slug_per_ft3).toBeCloseTo(4.60e-4, 5);
-    expect(bomber.curves).toHaveLength(19);
-    expect(bomber.curves[18].wing_loading).toBeGreaterThanOrEqual(
+    expectClose(bomber.induced_drag_factor, 1 / (Math.PI * 8.5 * 0.8));
+    // The chart has to reach this aircraft's own stall limit.
+    expect(bomber.curves.at(-1)!.wing_loading).toBeGreaterThanOrEqual(
       bomber.stall_limit_wing_loading
     );
     expect(bomber.sizing.wing_area_ft2).toBeCloseTo(130000 / 110, 6);

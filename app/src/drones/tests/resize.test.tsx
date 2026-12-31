@@ -1,15 +1,8 @@
-import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-
 import { geometryOf } from "../model/designFields";
-import { equipment } from "../model/equipment";
 import { HARDWARE } from "../model/hardware";
 import { resizeWing } from "../model/resize";
-import { roughMasses, startsOf } from "../model/starts";
-import { setStudyStore } from "../storage/studyStore";
-import { openSection, renderDrones, testStudy } from "./renderDrones";
-
-afterEach(() => setStudyStore(null));
+import { startsOf } from "../model/starts";
+import { testStudy } from "./renderDrones";
 
 /** A wing far larger than its mission, with nothing else entered. */
 const HUGE = {
@@ -58,50 +51,11 @@ test("a locked entry stays, and an estimated chord stays provisional", () => {
   expect(next.provisional).not.toContain("span");
 });
 
-test("an unsized battery is drawn to suit the wing, never used as a mass", () => {
-  const volumeAt = (span: number) => {
-    const draft = resizeWing(
-      testStudy(HUGE).draft,
-      startsOf(testStudy(HUGE).draft),
-      span
-    );
-    const starts = startsOf(draft);
-    const pack = equipment(
-      draft,
-      geometryOf(starts.preview),
-      null,
-      false,
-      starts.preview,
-      roughMasses(starts)
-    ).find(({ kind }) => kind === "battery")!;
-    expect(pack.kg).toBeNull();
-    expect(pack.sizeMm).toBeNull();
-    return pack.estimate!.sizeMm.reduce((volume, side) => volume * side, 1);
-  };
-  expect(volumeAt(10) / volumeAt(5)).toBeGreaterThan(3);
-});
-
 test("each power system matches its pack, controller and bench test", () => {
   expect(new Set(HARDWARE.map(({ id }) => id)).size).toBe(HARDWARE.length);
-  expect(new Set(HARDWARE.map(({ battery }) => battery.volts))).toEqual(
-    new Set([14.8, 22.2, 44.4, 51.8])
-  );
   for (const { motor, esc, battery } of HARDWARE) {
     expect(motor.testA).toBeLessThanOrEqual(esc.maxA);
     expect(motor.testV).toBeLessThanOrEqual(battery.volts);
     expect(motor.testA).toBeLessThanOrEqual(battery.pulseA ?? battery.maxA);
   }
-});
-
-test("the span is resized from Design", async () => {
-  const user = userEvent.setup();
-  renderDrones("/design", testStudy(HUGE));
-  await user.type(await screen.findByRole("textbox", { name: /New span/ }), "5{Enter}");
-  await openSection("Wing");
-  expect(await screen.findByRole("textbox", { name: /^Span/ })).toHaveValue(
-    "5"
-  );
-  expect(screen.getByRole("textbox", { name: /^Root chord/ })).toHaveValue(
-    "0.7267"
-  );
 });

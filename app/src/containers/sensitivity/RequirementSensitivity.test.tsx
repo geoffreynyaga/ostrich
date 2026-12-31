@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider, createStore } from "jotai";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 
 import { WORKBOOK_SREF_INPUTS } from "../../compute/tests/srefSizingFixture";
 import {
@@ -103,106 +103,58 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("RequirementSensitivity (General Aviation)", () => {
-  it("gates cleanly with links to Takeoff weight and Wing area when unresolved", async () => {
-    const store = createStore();
-    renderSheet(store);
+it("shows only the sensitivities the confirmed sheets support", async () => {
+  const store = createStore();
+  renderSheet(store);
+  const tornado = () => screen.queryByRole("img", { name: /Tornado chart/i });
 
-    expect(await screen.findByText("This result waits for:")).toBeVisible();
-    const mtowLinks = screen.getAllByRole("link", { name: "Takeoff weight" });
-    expect(mtowLinks.length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole("link", { name: "Wing area" })
-    ).toBeVisible();
-    expect(
-      screen.queryByRole("img", { name: /Tornado chart/i })
-    ).not.toBeInTheDocument();
-  });
+  expect(await screen.findByText("This result waits for:")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Wing area" })).toBeVisible();
+  expect(tornado()).toBeNull();
 
-  it("waits for confirmed drag instead of assuming a lift-to-drag ratio", async () => {
-    const store = createStore();
+  // Drag is never assumed, even once the weight is confirmed.
+  act(() => {
     seedConfirmedMtow(store);
     store.set(quantityStatusesAtom, (now) => ({ ...now, cd0: "provisional" }));
-    renderSheet(store);
-
-    expect(await screen.findByText("This result waits for:")).toBeVisible();
-    expect(screen.getByText(/zero-lift drag/i)).toBeVisible();
-    expect(
-      screen.queryByRole("img", { name: /Tornado chart/i })
-    ).not.toBeInTheDocument();
   });
+  expect(await screen.findByText(/zero-lift drag/i)).toBeVisible();
+  expect(tornado()).toBeNull();
 
-  it("says when the confirmed weight no longer matches the inputs", async () => {
-    const store = createStore();
-    seedConfirmedMtow(store);
-    store.set(mtowLbAtom, 9000);
-    renderSheet(store);
+  act(() => seedConfirmedMtow(store));
+  expect(
+    await screen.findByRole("img", {
+      name: /Tornado chart of takeoff weight/i,
+    })
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Required power" })).toBeNull();
 
-    expect(await screen.findByText(/Your inputs no longer give 9,000 lb/)).toBeVisible();
+  act(() => store.set(mtowLbAtom, 9000));
+  expect(
+    await screen.findByText(/Your inputs no longer give 9,000 lb/)
+  ).toBeVisible();
+});
+
+it("compares weight and required power once both sheets are confirmed", async () => {
+  const user = userEvent.setup();
+  const store = createStore();
+  seedConfirmedMtow(store);
+  seedConfirmedSref(store);
+  renderSheet(store);
+
+  const summary = await screen.findByRole("region", {
+    name: "Requirement cost summary",
   });
+  // Wing weight is not modelled, so aspect ratio is never offered as free.
+  expect(summary).not.toHaveTextContent(/aspect ratio/i);
+  expect(
+    within(screen.getByRole("table")).getByText("wing weight not counted")
+  ).toBeVisible();
+  expect(
+    screen.getByRole("region", { name: "Binding limit diagnosis" })
+  ).toBeVisible();
 
-  it("runs weight and fuel sensitivity when MTOW is confirmed and links to Wing area for power", async () => {
-    const store = createStore();
-    seedConfirmedMtow(store);
-    renderSheet(store);
-
-    expect(
-      await screen.findByRole("img", {
-        name: /Tornado chart of takeoff weight/i,
-      })
-    ).toBeVisible();
-    expect(
-      screen.getByText(/to see required power and limits/)
-    ).toBeVisible();
-    expect(
-      screen.queryByRole("button", { name: "Required power" })
-    ).not.toBeInTheDocument();
-  });
-
-  it("runs full weight, fuel, and required power sensitivity when MTOW and Sref are confirmed", async () => {
-    const user = userEvent.setup();
-    const store = createStore();
-    seedConfirmedMtow(store);
-    seedConfirmedSref(store);
-    renderSheet(store);
-
-    expect(
-      await screen.findByRole("region", { name: "Requirement cost summary" })
-    ).toBeVisible();
-    expect(
-      screen.getByRole("img", { name: /Tornado chart of takeoff weight/i })
-    ).toBeVisible();
-    expect(
-      screen.getByRole("region", { name: "Binding limit diagnosis" })
-    ).toBeVisible();
-
-    const table = within(screen.getByRole("table"));
-    expect(table.getByText("wing weight not counted")).toBeVisible();
-    await user.hover(
-      table.getByRole("button", { name: "Help for Aspect ratio" })
-    );
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      /heavier wing costs nothing here/
-    );
-    const chart = screen.getByRole("img", { name: /Tornado chart/ });
-    expect(within(chart).getByText("wing weight not counted")).toBeVisible();
-    expect(
-      screen.getByRole("region", { name: "Requirement cost summary" })
-    ).not.toHaveTextContent(/aspect ratio/i);
-
-    // Switch to Required power and ±20% step
-    const powerBtn = screen.getByRole("button", { name: "Required power" });
-    expect(powerBtn).toBeEnabled();
-    await user.click(powerBtn);
-    expect(
-      await screen.findByRole("img", {
-        name: /Tornado chart of required power/i,
-      })
-    ).toBeVisible();
-
-    await user.click(screen.getByRole("button", { name: "±20%" }));
-    expect(
-      await screen.findByRole("columnheader", { name: "At +20%" })
-    ).toBeVisible();
-  });
+  await user.click(screen.getByRole("button", { name: "Required power" }));
+  expect(
+    await screen.findByRole("img", { name: /Tornado chart of required power/i })
+  ).toBeVisible();
 });

@@ -6,6 +6,7 @@ import {
 } from "../../domain/constants";
 import { DEFAULT_WING_AIRFOIL } from "../../domain/airfoil";
 import { aileronSpan } from "./aileronSpan";
+import { wingClashes } from "./wingClashes";
 import { AIRFOIL } from "./airfoil";
 import {
   altitudeUnit,
@@ -592,10 +593,13 @@ function startShape(fill: Filler, massKg: number) {
     `${tailless ? "Swept mid wing" : "Unswept mid or high wing"}, ${RAYMER} Table 4.2`
   );
   fill.put(THICKNESS, 15, `Little gain below this, ${KEANE} section 3.1`);
+  const flyingWing = readChoice(fill.draft, LAYOUT) === "flying-wing";
   fill.choose(
     AIRFOIL,
-    DEFAULT_WING_AIRFOIL,
-    "Widely used and flat underneath, Gudmundsson section 8.2.10"
+    flyingWing ? "23112" : DEFAULT_WING_AIRFOIL,
+    flyingWing
+      ? "Reflexed camber reduces the pitching moment the elevons must trim"
+      : "Widely used and flat underneath, Gudmundsson section 8.2.10"
   );
   fill.put(
     SPAN_LIMIT,
@@ -1205,6 +1209,36 @@ function startTandemBooms(fill: Filler, entered: Draft, result: Evaluation) {
   }
 }
 
+/** The section depth at the lift motors is known only after sizing. */
+function fitLiftBooms(fill: Filler, entered: Draft, result: Evaluation) {
+  if (!hasLiftRotors(fill.draft) || entered.choices[BOOM_MOUNT.id] !== undefined ||
+      readChoice(fill.draft, BOOM_MOUNT) !== "between") return;
+
+  const clearsWing = (candidate: Draft) => {
+    const geometry = geometryOf(candidate);
+    const parts = equipment(candidate, geometry, result);
+    return wingClashes(candidate, geometry, parts).length === 0;
+  };
+  if (clearsWing(fill.draft)) return;
+  const under = writeChoices(fill.draft, { [BOOM_MOUNT.id]: "under" });
+  if (clearsWing(under)) {
+    fill.draft = under;
+  } else {
+    if (entered.choices[WING_PARTS.id] !== undefined) return;
+    const whole = writeChoices(under, { [WING_PARTS.id]: "one" });
+    if (!clearsWing(whole)) return;
+    fill.draft = whole;
+    fill.starts.push({
+      field: WING_PARTS, value: "one",
+      basis: "Leaves room for the boom where a wing joint would interfere",
+    });
+  }
+  fill.starts.push({
+    field: BOOM_MOUNT, value: "under",
+    basis: "Clears the wing and its spar at the suggested motor positions",
+  });
+}
+
 function startLandingGear(fill: Filler) {
   if (!hasLiftRotors(fill.draft)) return;
   const petrol = isPetrol(fill.draft);
@@ -1392,6 +1426,7 @@ export function startsOf(draft: Draft): Starts {
       if (change < MASS_TOLERANCE) {
         solved = true;
         startTandemBooms(shape, draft, result);
+        fitLiftBooms(shape, draft, result);
         break;
       }
       missionStatus = "not-converged";

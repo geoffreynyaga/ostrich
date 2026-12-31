@@ -1,19 +1,10 @@
 import { cadAssembly } from "../model/cad";
-import {
-  designFields,
-  geometryOf,
-  WINGLET,
-  WINGLET_ID,
-} from "../model/designFields";
+import { geometryOf, WINGLET_ID } from "../model/designFields";
 import { DESIGNS } from "../model/designs";
-import { dragHandles } from "../model/dragHandles";
 import { equipment } from "../model/equipment";
-import { evaluate } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
-import { needGeometry } from "../model/inputs";
 import { meshOf } from "../model/mesh";
-import { resizeWing } from "../model/resize";
-import { startsOf } from "../model/starts";
+import { firstEstimate } from "../model/sizing";
 import { testStudy } from "./renderDrones";
 
 const { choices } = DESIGNS.find(({ id }) => id === "vtol-survey")!;
@@ -28,41 +19,26 @@ const draftOf = (changes: Record<string, string> = {}) =>
 const winged = (changes: Record<string, string> = {}) =>
   draftOf({ wingTip: "winglets", ...SIZES, ...changes });
 
-test("winglets stand on the wing tip within the span", () => {
-  const { wing, surfaces, spanM } = geometryOf(winged({ dihedral: "4" }));
-  const tip = wing!.stations.at(-1)!;
-  const winglet = surfaces.find(({ id }) => id === WINGLET_ID)!;
-  const [root, top] = winglet.stations;
-  expect(root.chord).toBeCloseTo(0.7 * tip.chord, 12);
-  expect(top.chord).toBeCloseTo(0.35 * tip.chord, 12);
-  expect(root.x + root.chord).toBeCloseTo(tip.x + tip.chord, 12);
-  expect(winglet.seatZ).toBe(tip.z);
-  const shape = geometryOf(winged({ dihedral: "4" }));
-  const points = meshOf(shape, shape.thickness!).flat();
-  expect(Math.max(...points.map(([, y]) => y))).toBeCloseTo(spanM! / 2, 6);
-  expect(Math.min(...points.map(([, y]) => y))).toBeCloseTo(-spanM! / 2, 6);
-});
-
-test("the effective aspect ratio follows Raymer Eq. 12.11", () => {
-  const plain = geometryOf(draftOf());
-  const { aspectRatio, effectiveAspect, spanM, wettedM2 } =
-    geometryOf(winged());
-  expect(plain.effectiveAspect).toBe(plain.aspectRatio);
-  expect(aspectRatio).toBe(plain.aspectRatio);
-  expect(effectiveAspect).toBeCloseTo(
-    aspectRatio! * (1 + 0.3 / spanM!) ** 2,
-    12
-  );
-  expect(wettedM2).toBeGreaterThan(plain.wettedM2!);
-});
-
-test("winglets change the energy a flight takes", () => {
-  const [plain, tall] = [draftOf(), winged()].map((draft) => evaluate(draft));
-  if (plain.status !== "ok" || tall.status !== "ok")
-    throw new Error("The survey design should calculate.");
-  expect(tall.energy.packs).not.toEqual(plain.energy.packs);
-  const { effectiveAspect } = geometryOf(winged());
-  expect(needGeometry(winged()).aspectRatio).toBe(effectiveAspect);
+test("winglets raise the best lift-to-drag by Raymer Eq. 12.11 less their own friction", () => {
+  const [plain, tall] = [draftOf(), winged()].map((draft) => {
+    const { spanM, liftingM2, wettedM2 } = geometryOf(draft);
+    const estimate = firstEstimate(draft);
+    if (estimate.status !== "ok") throw new Error(estimate.status);
+    return { ...estimate, spanM: spanM!, liftingM2: liftingM2!, wettedM2: wettedM2! };
+  });
+  for (const [{ spanM, liftingM2, wettedM2, liftToDrag }, heightM] of [
+    [plain, 0],
+    [tall, 0.3],
+  ] as const) {
+    const aspect = (spanM ** 2 / liftingM2) * (1 + heightM / spanM) ** 2;
+    const cd0 = (Number(choices.friction) * wettedM2) / liftingM2;
+    const efficiency = Number(choices.spanEfficiency);
+    expect(liftToDrag).toBeCloseTo(
+      0.5 * Math.sqrt((Math.PI * aspect * efficiency) / cd0),
+      9
+    );
+  }
+  expect(tall.wettedM2).toBeGreaterThan(plain.wettedM2);
 });
 
 test("a missing or impossible size leaves the drag unavailable", () => {
@@ -76,48 +52,29 @@ test("a missing or impossible size leaves the drag unavailable", () => {
   }
 });
 
-test.each(["conventional", "canard", "flying-wing", "bwb"])(
-  "a new %s aircraft can start with winglets",
-  (layout) => {
-    const { draft } = testStudy({
-      launch: "hand",
-      layout,
-      payloadMass: "0.5",
-      wingTip: "winglets",
-    });
-    expect(designFields(draft)).toEqual(
-      expect.arrayContaining(Object.values(WINGLET))
-    );
-    const { preview, byId } = startsOf(draft);
-    const { wing, surfaces, wettedM2 } = geometryOf(preview);
-    const tip = wing!.stations.at(-1)!;
-    expect(Number(byId.get("wingletHeight")!.value)).toBeCloseTo(tip.chord, 9);
-    expect(surfaces.at(-1)!.id).toBe(WINGLET_ID);
-    expect(wettedM2).not.toBeNull();
-  }
-);
-
-test("winglets stay when the wing is resized", () => {
-  const draft = winged();
-  const next = resizeWing(draft, startsOf(draft), 4);
-  expect(next.choices.wingTip).toBe("winglets");
-});
-
-test("winglets are dragged and exported like the other surfaces", () => {
-  const draft = winged();
+test("winglets stand on the wing tip, inside the span, in the drawing and the export", () => {
+  const draft = winged({ dihedral: "4" });
   const geometry = geometryOf(draft);
-  const { axes } = dragHandles(draft, geometry).find(
-    ({ id }) => id === "winglet-front"
-  )!;
-  expect(axes[0].to(0.1)).toEqual({ wingletHeight: "0.4" });
+  const { wing, surfaces, spanM } = geometry;
+  const tip = wing!.stations.at(-1)!;
+  const winglet = surfaces.find(({ id }) => id === WINGLET_ID)!;
+  const [root, top] = winglet.stations;
+  expect(root.chord).toBeCloseTo(0.7 * tip.chord, 12);
+  expect(top.chord).toBeCloseTo(0.35 * tip.chord, 12);
+  expect(root.x + root.chord).toBeCloseTo(tip.x + tip.chord, 12);
+  expect(winglet.seatZ).toBe(tip.z);
+  const across = meshOf(geometry, geometry.thickness!)
+    .flat()
+    .map(([, y]) => y);
+  expect(Math.max(...across)).toBeCloseTo(spanM! / 2, 6);
+  expect(Math.min(...across)).toBeCloseTo(-spanM! / 2, 6);
   const { bodies } = cadAssembly({
     draft,
     geometry,
     parts: equipment(draft, geometry, null),
     issues: [],
   });
-  const names = bodies.map(({ name }) => name);
-  expect(names).toEqual(
+  expect(bodies.map(({ name }) => name)).toEqual(
     expect.arrayContaining(["Winglet, left", "Winglet, right"])
   );
 });

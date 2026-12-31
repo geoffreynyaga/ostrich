@@ -1,28 +1,6 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { imports, moduleName, sourceFiles } from "../../testing/sourceImports";
 
-const SRC = resolve(__dirname, "../..");
-
-function walk(dir: string): string[] {
-  return readdirSync(dir).flatMap((entry) => {
-    const path = join(dir, entry);
-    if (statSync(path).isDirectory()) return walk(path);
-    return /\.tsx?$/.test(entry) ? [path] : [];
-  });
-}
-
-function imports(path: string): string[] {
-  const source = readFileSync(path, "utf8");
-  return [...source.matchAll(/(?:from|import\()\s*"(\.[^"]+)"/g)].map(
-    ([, target]) =>
-      relative(SRC, resolve(dirname(path), target)).replaceAll("\\", "/")
-  );
-}
-
-const files = walk(SRC).map((path) => ({
-  path: relative(SRC, path).replaceAll("\\", "/"),
-  imports: imports(path),
-}));
+const files = sourceFiles.map((path) => ({ path, imports: imports(path) }));
 
 test("the drone workspace never reads general aviation state or pages", () => {
   const offenders = files
@@ -57,7 +35,7 @@ test("only the shared router opens the drone workspace", () => {
     )
     .filter(({ imports, path }) =>
       imports.some(
-        (to) => to.startsWith("drones/") && !galleryImports[path]?.includes(to)
+        (to) => to.startsWith("drones/") && !galleryImports[path]?.some((allowed) => moduleName(allowed) === to)
       )
     )
     .map(({ path }) => path);

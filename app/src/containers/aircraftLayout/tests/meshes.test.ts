@@ -3,13 +3,10 @@ import { buildAircraft, disposeTree } from "../meshes";
 import {
   checks,
   personInPropExclusion,
-  PROP_EXCLUSION_TAN,
   propExclusionGuides,
   rad,
-  type SceneData,
   surfacePoint,
-  tankCorner,
-  tankSlopes,
+  type SceneData,
 } from "../../../domain/layout/model";
 const wing = {
   x: 2,
@@ -45,14 +42,6 @@ const aircraft: SceneData = {
     diameter: 0.4,
   },
 };
-test("projected span, taper and quarter chord survive rigging", () => {
-  const t = surfacePoint(wing, 0.25, 0, 1, 1);
-  expect(t[0]).toBe(2.5);
-  expect(t[2]).toBe(5);
-  expect(
-    surfacePoint(wing, 1, 0, 1, -1)[0] - surfacePoint(wing, 0, 0, 1, -1)[0]
-  ).toBe(1);
-});
 test.each(["solid", "transparent", "open"] as const)(
   "draws finite %s meshes to scale",
   (skin) => {
@@ -62,12 +51,15 @@ test.each(["solid", "transparent", "open"] as const)(
       new T.Box3().setFromObject(wingGroup).getSize(new T.Vector3()).z
     ).toBeCloseTo(10);
     if (skin === "open") {
-      const ribs = wingGroup.children.filter(
-        (o) =>
-          o instanceof T.Mesh &&
-          new T.Box3().setFromObject(o).getSize(new T.Vector3()).z === 0
-      );
-      expect(ribs).toHaveLength(14);
+      const stations = new Set<number>();
+      wingGroup.traverse((part) => {
+        if (!(part instanceof T.Mesh)) return;
+        const box = new T.Box3().setFromObject(part);
+        if (box.max.z - box.min.z < 1e-5 && box.max.x - box.min.x > 0.9)
+          stations.add(Math.round(box.min.z * 1000) || 0);
+      });
+      for (let i = -6; i <= 6; i++)
+        expect(stations.has(Math.round(i * 5000 / 6))).toBe(true);
     }
     model.traverse((o) => {
       if (o instanceof T.Mesh)
@@ -123,55 +115,33 @@ test("swept wing tanks shear along wing sweep and dihedral on both sides", () =>
     size: [0.7, 0.12, 0.6] as [number, number, number],
   };
 
-  expect(tankSlopes(0, sweptWing)).toEqual([0, 0]);
-  expect(tankSlopes(2, sweptWing)[0]).toBeCloseTo(sweepTan);
-  expect(tankSlopes(-2, sweptWing)[0]).toBeCloseTo(-sweepTan);
-
-  // Port outboard face (k = -1, z = -2.6) sweeps aft (+x) and rises (+y) relative to inboard (k = +1, z = -1.4).
-  const portIn = tankCorner(portTank, sweptWing, -1, 0, 1);
-  const portOut = tankCorner(portTank, sweptWing, -1, 0, -1);
-  expect(portOut[0] - portIn[0]).toBeCloseTo(1.2 * sweepTan);
-  expect(portOut[1] - portIn[1]).toBeCloseTo(1.2 * dihedralTan);
-
-  // Starboard outboard face (k = +1, z = +2.6) sweeps aft (+x) and rises (+y) relative to inboard (k = -1, z = +1.4).
-  const stbdIn = tankCorner(starboardTank, sweptWing, -1, 0, -1);
-  const stbdOut = tankCorner(starboardTank, sweptWing, -1, 0, 1);
-  expect(stbdOut[0] - stbdIn[0]).toBeCloseTo(1.2 * sweepTan);
-  expect(stbdOut[1] - stbdIn[1]).toBeCloseTo(1.2 * dihedralTan);
-
-  // Mesh vertices on the outboard face sweep aft (+x) and rise (+y) relative to the inboard face.
-  const sweptModel = buildAircraft(
-    { finish: "aluminium", wing: sweptWing, tanks: [starboardTank] },
+  const model = buildAircraft(
+    { finish: "aluminium", wing: sweptWing, tanks: [portTank, starboardTank] },
     "transparent",
     false,
     null
   );
-  const bodyMesh = sweptModel.getObjectByName("tanks")!.children[0] as T.Mesh;
-  bodyMesh.updateMatrixWorld(true);
-  const pos = bodyMesh.geometry.getAttribute("position");
-  const pt = new T.Vector3();
-  const inboard: T.Vector3[] = [];
-  const outboard: T.Vector3[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    pt.fromBufferAttribute(pos, i).applyMatrix4(bodyMesh.matrixWorld);
-    if (Math.abs(pt.z - 1.4) < 1e-4) inboard.push(pt.clone());
-    if (Math.abs(pt.z - 2.6) < 1e-4) outboard.push(pt.clone());
+  model.updateMatrixWorld(true);
+  const tanks = model.getObjectByName("tanks")!;
+  const face = (z: number) => {
+    const bounds = new T.Box3();
+    tanks.traverse((part) => {
+      if (!(part instanceof T.Mesh)) return;
+      const positions = part.geometry.getAttribute("position");
+      for (let i = 0; i < positions.count; i++) {
+        const point = new T.Vector3().fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld);
+        if (Math.abs(point.z - z) < 1e-4) bounds.expandByPoint(point);
+      }
+    });
+    expect(bounds.isEmpty()).toBe(false);
+    return bounds.getCenter(new T.Vector3());
+  };
+  for (const side of [-1, 1]) {
+    const shift = face(side * 2.6).sub(face(side * 1.4));
+    expect(shift.x).toBeCloseTo(1.2 * sweepTan, 5);
+    expect(shift.y).toBeCloseTo(1.2 * dihedralTan, 5);
   }
-  expect(inboard.length).toBeGreaterThan(0);
-  expect(outboard.length).toBeGreaterThan(0);
-  const mean = (pts: T.Vector3[], axis: "x" | "y") =>
-    pts.reduce((sum, p) => sum + p[axis], 0) / pts.length;
-  expect(mean(outboard, "x") - mean(inboard, "x")).toBeCloseTo(
-    1.2 * sweepTan,
-    5
-  );
-  expect(mean(outboard, "y") - mean(inboard, "y")).toBeCloseTo(
-    1.2 * dihedralTan,
-    5
-  );
-  const bodySize = new T.Box3().setFromObject(bodyMesh).getSize(new T.Vector3());
-  expect(bodySize.z).toBeCloseTo(1.2, 5);
-  disposeTree(sweptModel);
+  disposeTree(model);
 
   // Centre tank stays unsheared even with a swept wing.
   const centreModel = buildAircraft(
@@ -180,8 +150,7 @@ test("swept wing tanks shear along wing sweep and dihedral on both sides", () =>
     false,
     null
   );
-  const centreBody = centreModel.getObjectByName("tanks")!
-    .children[0] as T.Mesh;
+  const centreBody = centreModel.getObjectByName("tanks")!;
   const centreSize = new T.Box3()
     .setFromObject(centreBody)
     .getSize(new T.Vector3());
@@ -325,7 +294,7 @@ test.each(["solid", "transparent", "open"] as const)(
   }
 );
 
-test("builds ±5° exclusion guide geometry at exact angle and disables shadows in see-through modes", () => {
+test("builds ±5° exclusion guide geometry for both propellers", () => {
   const twin: SceneData = {
     ...aircraft,
     engines: [
@@ -334,21 +303,12 @@ test("builds ±5° exclusion guide geometry at exact angle and disables shadows 
     ],
   };
   const guides = propExclusionGuides(twin)!;
-  expect(guides.planLines).toHaveLength(4);
-  expect(guides.planFills).toHaveLength(2);
-  expect(guides.sideLines).toHaveLength(2);
-  expect(guides.sideFill.length).toBeGreaterThan(4);
-  for (const [start, end] of guides.planLines) {
-    expect(Math.abs(end[0] - start[0]) / Math.abs(end[2] - start[2])).toBeCloseTo(
-      PROP_EXCLUSION_TAN
-    );
+  for (const z of [-2.1, 2.1]) {
+    const slopes = guides.planLines
+      .filter(([start]) => start[2] === z)
+      .map(([a, b]) => (b[0] - a[0]) / Math.abs(b[2] - a[2]));
+    const limit = Math.tan(5 * Math.PI / 180);
+    expect(Math.min(...slopes)).toBeCloseTo(-limit, 6);
+    expect(Math.max(...slopes)).toBeCloseTo(limit, 6);
   }
-
-  const transparent = buildAircraft(twin, "transparent", true, null);
-  let casts = 0;
-  transparent.traverse((o) => {
-    if (o instanceof T.Mesh && o.castShadow) casts++;
-  });
-  expect(casts).toBe(0);
-  disposeTree(transparent);
 });

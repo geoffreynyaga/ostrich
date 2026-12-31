@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { FlightStabilityRequest } from "../../api/flightStability";
 import {
   FT2_PER_M2,
   GRAVITY_MPS2,
@@ -8,10 +7,9 @@ import {
   M_PER_FT,
   SEA_LEVEL_DENSITY_KG_M3,
 } from "../../domain/constants";
-import { analyzeAerodynamicsLab, buildTrapezoidalSurface } from "../aerodynamicsLab";
+import { analyzeAerodynamicsLab } from "../aerodynamicsLab";
 import {
   analyzeFlightStability,
-  LARGEST_SWING_DEG,
   namePitchRoots,
   nameSidewaysRoots,
   pitchMatrix,
@@ -20,6 +18,7 @@ import {
   type Complex,
   type FlightState,
 } from "../flightStability";
+import { aircraft, wingOf } from "./stabilityAircraft";
 
 const KG_M2_PER_SLUG_FT2 = 1.3558179483314;
 const KG_M3_PER_SLUG_FT3 = 515.3788184;
@@ -164,34 +163,10 @@ describe("published aircraft", () => {
   });
 });
 
-const wingOf = (aspectRatio: number, taper: number, scale = 1) => {
-  const spanM = 10 * scale;
-  const rootChordM = (2 * spanM) / (aspectRatio * (1 + taper));
-  return buildTrapezoidalSurface({
-    id: "wing",
-    label: "Wing",
-    role: "wing",
-    spanM,
-    rootChordM,
-    tipChordM: rootChordM * taper,
-    sweep: { about: "quarterChord", deg: 0 },
-    dihedralDeg: 0,
-    rootX: 0,
-    rootZ: 0,
-    incidenceDeg: 0,
-    twistDeg: 0,
-    zeroLiftAlphaDeg: 0,
-  });
-};
-
-const lattice = (
-  aspectRatio: number,
-  taper: number,
-  alphaDeg = 5
-) =>
+const lattice = (aspectRatio: number, taper: number) =>
   analyzeAerodynamicsLab({
     surfaces: [wingOf(aspectRatio, taper)],
-    alphaDeg,
+    alphaDeg: 5,
     airspeedMps: 40,
     altitudeM: 0,
     twistDeg: 0,
@@ -200,147 +175,21 @@ const lattice = (
     verticalTail: { areaM2: 1e-9, armM: 0, aspectRatio: 1 },
   }).baseline;
 
-describe("rate derivatives from the lattice", () => {
+it("damps roll and couples yaw as Raymer's chart and shares of lift give", () => {
   // Raymer, Aircraft Design, 6th ed., Fig. 16.26, p. 626, read to the nearest 0.01.
-  it.each([
-    [6, 0.5, -0.43],
-    [8, 0.5, -0.48],
-    [8, 1, -0.53],
-    [10, 0.25, -0.45],
-  ])("damps roll as Raymer's chart at aspect ratio %d, taper %d", (a, t, read) => {
-    within(lattice(a, t).stability.clP!, read, 0.1);
-  });
-
-  it("nears Raymer's rough shares of lift for a slender wing, p. 625", () => {
-    const { cl, stability } = lattice(40, 0.6);
-    within(stability.clR!, cl / 4, 0.2);
-    within(stability.cnP!, -cl / 8, 0.1);
-  });
-
-  it("damps yaw through induced drag, which follows lift squared", () => {
-    const [full, half] = [6, 3].map((a) => lattice(7, 0.6, a).stability.cnR!);
-    expect(full).toBeLessThan(0);
-    expect(full / half).toBeCloseTo(4, 6);
-  });
+  within(lattice(6, 0.5).stability.clP!, -0.43, 0.1);
+  within(lattice(10, 0.25).stability.clP!, -0.45, 0.1);
+  // The rough shares for a slender wing, p. 625.
+  const { cl, stability } = lattice(40, 0.6);
+  within(stability.clR!, cl / 4, 0.2);
+  within(stability.cnP!, -cl / 8, 0.1);
 });
 
-/** A light aircraft of its own, at any scale and with the same mass ratio. */
-const aircraft = (scale = 1): FlightStabilityRequest => {
-  const wing = wingOf(7, 0.6, scale);
-  const tail = buildTrapezoidalSurface({
-    ...wing,
-    id: "tail",
-    label: "Tail",
-    role: "tail",
-    spanM: 3.4 * scale,
-    rootChordM: 0.9 * scale,
-    tipChordM: 0.7 * scale,
-    sweep: { about: "quarterChord", deg: 0 },
-    dihedralDeg: 0,
-    rootX: 5 * scale,
-  });
-  return {
-    aerodynamics: {
-      surfaces: [{ ...wing, dihedralDeg: 5 }, tail],
-      airspeedMps: 55 * Math.sqrt(scale),
-      altitudeM: 0,
-      densityKgM3: SEA_LEVEL_DENSITY_KG_M3,
-      twistDeg: 0,
-      zeroLiftAlphaDeg: -3,
-      cgX: 0.45 * scale,
-      verticalTail: {
-        areaM2: 1.3 * scale ** 2,
-        armM: 5 * scale,
-        aspectRatio: 1.5,
-        heightM: 0.7 * scale,
-      },
-    },
-    massKg: 1200 * scale ** 3,
-    inertia: {
-      rollKgM2: 1500 * scale ** 5,
-      pitchKgM2: 2500 * scale ** 5,
-      yawKgM2: 3700 * scale ** 5,
-      rollYawKgM2: 0,
-    },
-    zeroLiftDrag: 0.028,
-    elevator: {
-      surfaceId: "tail",
-      spanFraction: 1,
-      effectiveness: 0.55,
-      sectionMoment: -0.05,
-      stallSpeedMps: 28 * Math.sqrt(scale),
-      topSpeedMps: 70 * Math.sqrt(scale),
-    },
-  };
-};
-
 describe("a whole aircraft", () => {
-  const full = analyzeFlightStability(aircraft());
-
-  it("carries its weight at the angle it finds", () => {
-    const { solution, trim } = full;
-    expect(solution.cl).toBeCloseTo(trim.cl, 8);
-    expect(solution.liftN).toBeCloseTo(1200 * GRAVITY_MPS2, 4);
-  });
-
-  it("names the five motions", () => {
-    expect(full.pitchMotions.map(({ id }) => id)).toEqual([
-      "shortPeriod",
-      "phugoid",
-    ]);
-    expect(full.sideways!.motions.map(({ id }) => id)).toEqual([
-      "dutchRoll",
-      "roll",
-      "spiral",
-    ]);
-  });
-
-  it("keeps damping and elevator angles when everything is scaled", () => {
-    // Speed as the root of size keeps the lift coefficient, so time does too.
-    const scale = 0.2;
-    const small = analyzeFlightStability(aircraft(scale));
-    const both = (result: typeof full) => [
-      ...result.pitchMotions,
-      ...result.sideways!.motions,
-    ];
-    both(full).forEach((motion, i) => {
-      const other = both(small)[i];
-      expect(other.id).toBe(motion.id);
-      if (motion.dampingRatio !== null)
-        expect(other.dampingRatio).toBeCloseTo(motion.dampingRatio, 6);
-      expect(other.halfOrDoubleS / motion.halfOrDoubleS).toBeCloseTo(
-        Math.sqrt(scale),
-        5
-      );
-    });
-    full.elevator!.forEach(({ deflectionDeg }, i) =>
-      expect(small.elevator![i].deflectionDeg).toBeCloseTo(deflectionDeg, 8)
-    );
-    expect(small.solution.stability.clP).toBeCloseTo(
-      full.solution.stability.clP!,
-      8
-    );
-  });
-
-  it("starts every drawn swing within the stated angle", () => {
-    [...full.pitchMotions, ...full.sideways!.motions].forEach(({ history }) => {
-      const peak = Math.max(
-        ...history.flatMap((at) =>
-          [at.alphaDeg, at.pitchDeg, at.bankDeg, at.sideslipDeg].map(Math.abs)
-        )
-      );
-      expect(peak).toBeCloseTo(LARGEST_SWING_DEG, 8);
-    });
-  });
-
-  it("raises the elevator's trailing edge to fly slowly", () => {
-    const angles = full.elevator!.map(({ deflectionDeg }) => deflectionDeg);
-    expect(angles[0]).toBeLessThan(angles[angles.length - 1]);
-  });
-
   it("holds the trimmed aircraft in balance on the lattice", () => {
     const request = aircraft();
-    const { deflectionDeg, speedMps } = full.elevator![10];
+    const { elevator } = analyzeFlightStability(request);
+    const { deflectionDeg, speedMps } = elevator![10];
     const [wing, tail] = request.aerodynamics.surfaces;
     const turned = (alphaDeg: number) =>
       analyzeAerodynamicsLab({

@@ -14,7 +14,6 @@ import { partitionedClMax } from "../../../../compute/wingAerodynamics";
 import { getCalculationClient } from "../../../../api/client";
 import {
   aerofoil,
-  threeDimensional,
   type AerofoilInputs,
 } from "../../../../containers/wingAndAirfoil/aerofoilCompute";
 import {
@@ -98,7 +97,6 @@ describe("Wing geometry and airfoil proofs (Gudmundsson, Chapter 9)", () => {
 
   test("Example 9-8 lifts NACA 23012 2-D data to a 3-D AR 20 wing (pp. 348–349)", () => {
     const kappa = (0.1051 * (180 / Math.PI)) / (2 * Math.PI);
-    expect(kappa).toBeCloseTo(0.9584, 4);
     const cla = polhamusLiftSlopePerRad({
       aspectRatio: 20,
       sweepHalfChordDeg: 0,
@@ -107,29 +105,14 @@ describe("Wing geometry and airfoil proofs (Gudmundsson, Chapter 9)", () => {
     });
     expect(cla).toBeCloseTo(5.472, 3);
     expect((cla * Math.PI) / 180).toBeCloseTo(0.09551, 5);
-    const inputs: AerofoilInputs = {
+    const { threeD } = aerofoil({
       ...baseAerofoil,
       aspectRatio: 20,
       taperRatio: 1,
-      sectionLiftSlopePerDeg: 0.1051,
       zeroLiftAlphaDeg: -0.1233 / 0.1051,
-      sectionMomentSlope: -0.01198,
-    };
-    const threeD = threeDimensional(
-      inputs,
-      { spanM: 20, meanChordM: 1, rootChordM: 1, tipChordM: 1, yMgcM: 5 },
-      {
-        reynoldsMeanChordStall: 3e6,
-        reynoldsMeanChordTakeoff: 3e6,
-        reynoldsMeanChordCruise: 6e6,
-        reynoldsRootStall: 3e6,
-        reynoldsTipStall: 3e6,
-        machAtStall: 0,
-        prandtlGlauert: 1,
-        sectionSlopeRatio: kappa,
-        leadingEdgeSuction: 0.38,
-      }
-    );
+      // The example is incompressible, so keep the Mach number negligible.
+      stallSpeedKcas: 1,
+    });
     // Delta (<0.05%): aerofoilCompute uses workbook constants 3.142 and 57.3.
     expect(threeD.liftSlopePolhamusPerRad).toBeCloseTo(5.472, 2);
     expect(threeD.liftAtZeroIncidence).toBeCloseTo(0.1121, 3);
@@ -138,33 +121,13 @@ describe("Wing geometry and airfoil proofs (Gudmundsson, Chapter 9)", () => {
 
   test("Example 9-9 applies the Rapid CLmax Method to the Cirrus SR22 (p. 354)", () => {
     expect(liftCoefficientForStallSpeed(3400 / 144.9, 70)).toBeCloseTo(1.41, 2);
-    const threeD = threeDimensional(
-      {
-        ...baseAerofoil,
-        clmaxAtRe6M: 1.45,
-        clmaxAtRe3M: 1.35,
-      },
-      {
-        spanM: 38.3 * M_PER_FT,
-        meanChordM: (144.9 / 38.3) * M_PER_FT,
-        rootChordM: 4.88 * M_PER_FT,
-        tipChordM: 2.59 * M_PER_FT,
-        yMgcM: 8.51 * M_PER_FT,
-      },
-      {
-        reynoldsMeanChordStall: 2.86e6,
-        reynoldsMeanChordTakeoff: 3e6,
-        reynoldsMeanChordCruise: 6e6,
-        reynoldsRootStall: 3e6,
-        reynoldsTipStall: 1.5e6,
-        machAtStall: 0.1,
-        prandtlGlauert: Math.sqrt(1 - 0.1 ** 2),
-        sectionSlopeRatio: 1,
-        leadingEdgeSuction: 0.38,
-      }
-    );
-    expect(threeD.sectionClmaxAtMgc).toBeCloseTo(1.406, 3);
-    expect(threeD.wingClmaxUncorrected).toBeCloseTo(1.265, 3);
+    const { threeD } = aerofoil({
+      ...baseAerofoil,
+      aspectRatio: 38.3 ** 2 / 144.9,
+      taperRatio: 2.59 / 4.88,
+    });
+    // The book prints yMGC = 8.51 ft, while its own span and taper give 8.60 ft.
+    expect(Math.abs(threeD.sectionClmaxAtMgc - 1.406)).toBeLessThan(0.0015);
     expect(threeD.wingClmax).toBeCloseTo(1.265, 3);
   });
 

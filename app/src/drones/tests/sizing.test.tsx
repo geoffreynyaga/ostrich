@@ -1,7 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { batteryDistanceKm } from "../model/inputs";
 import { geometryOf } from "../model/designFields";
 import { firstEstimate } from "../model/sizing";
 import { setStudyStore } from "../storage/studyStore";
@@ -21,52 +20,65 @@ const solved = (changes: Record<string, string> = {}) => {
   return result;
 };
 
+/** The drag of the same aircraft worked by hand: Raymer Eq. 12.23 and 12.47. */
+function handLiftToDrag() {
+  const { wettedM2 } = geometryOf(testStudy(FLYING_WING).draft);
+  return 0.5 * Math.sqrt((Math.PI * 8 * 0.8) / ((0.005 * wettedM2!) / 2));
+}
+
 test("the estimate matches the electric sizing equation worked by hand", () => {
   // Raymer Eqs. 20.8 and 20.11 for the same aircraft, in metric units.
-  const { wettedM2 } = geometryOf(testStudy(FLYING_WING).draft);
-  const cd0 = (0.005 * wettedM2!) / 2;
-  const liftToDrag = 0.5 * Math.sqrt((Math.PI * 8 * 0.8) / cd0);
+  const liftToDrag = handLiftToDrag();
   const battery = (120 * 9.80665) / (3.6 * 200 * 0.8 * 0.8 * liftToDrag);
   const takeoff = (5 + 1) / (1 - battery - 0.4);
   const result = solved();
   expect(result.liftToDrag).toBeCloseTo(liftToDrag, 10);
   expect(result.loadedKg).toBeCloseTo(takeoff, 8);
   expect(result.batteryKg).toBeCloseTo(battery * takeoff, 8);
+  expect(result.items.reduce((sum, { kg }) => sum + kg, 0)).toBeCloseTo(
+    takeoff,
+    8
+  );
 });
 
-test("the parts add up to the loaded mass", () => {
-  const { items, loadedKg } = solved({
-    layout: "bwb",
-    breakShare: "30",
-    breakChord: "0.5",
-    outerSweep: "0",
+test("piston and jet fuel follow the Breguet equations worked by hand", () => {
+  const piston = solved({
+    propulsionType: "reciprocating",
+    bsfcGKwh: "304.14",
+    propulsionSizing: "ratio",
+    aircraftPowerToWeight: "100",
+    powerplantSpecificPower: "1500",
   });
-  expect(items.reduce((sum, { kg }) => sum + kg, 0)).toBeCloseTo(loadedKg, 10);
+  const kgPerJoule = 0.30414 / 3.6e6;
+  expect(piston.batteryKg / piston.loadedKg).toBeCloseTo(
+    1 - Math.exp((-120e3 * 9.80665 * kgPerJoule) / (0.8 * handLiftToDrag())),
+    6
+  );
+  expect(piston.requiredPowerW).toBeCloseTo(piston.loadedKg * 100, 3);
+
+  const jet = solved({
+    propulsionType: "jet",
+    tsfcPerH: "1.2",
+    propulsionSizing: "ratio",
+    aircraftThrustToWeight: "0.35",
+    powerplantThrustToWeight: "5",
+  });
+  expect(jet.batteryKg / jet.loadedKg).toBeCloseTo(
+    1 - Math.exp(((-120 / 72) * 1.2) / handLiftToDrag()),
+    6
+  );
+  expect(jet.requiredThrustN).toBeCloseTo(0.35 * jet.loadedKg * 9.80665, 3);
 });
 
-test("a swapped battery covers the longer part only", () => {
-  const distance = (changes: Record<string, string>) =>
-    batteryDistanceKm(testStudy({ ...FLYING_WING, ...changes }).draft, 72);
-  expect(distance({})).toBe(120);
-  expect(distance({ pack: "replenished", returnKm: "80" })).toBe(80);
-  expect(
-    distance({ profile: "station-return", stationTime: "30" })
-  ).toBeCloseTo(156, 10);
-  expect(
-    distance({ timeMeasure: "endurance", requiredTime: "150" })
-  ).toBeCloseTo(180, 10);
-});
-
-test("a missing efficiency blocks the estimate and is named", () => {
-  const result = size({ motorEfficiency: "" });
-  expect(result).toMatchObject({
+test("an open efficiency or an impossible mission gives a reason and no mass", () => {
+  expect(size({ motorEfficiency: "" })).toMatchObject({
     status: "blocked",
     missing: [{ id: "motorEfficiency" }],
   });
-});
-
-test("a mission the battery cannot carry fails with a reason", () => {
-  expect(size({ outboundKm: "900", returnKm: "900" }).status).toBe("failed");
+  expect(size({ outboundKm: "900", returnKm: "900" })).toEqual({
+    status: "failed",
+    message: expect.stringContaining("No takeoff mass closes"),
+  });
 });
 
 test("an estimate stays provisional until it is confirmed", async () => {
@@ -91,32 +103,4 @@ test("an estimate stays provisional until it is confirmed", async () => {
   );
   expect(screen.queryByText("Estimate")).toBeNull();
   expect(screen.getByText("Where the mass goes")).toBeVisible();
-});
-
-test("supports piston and jet Breguet sizing, P/W propulsion sizing, sweep curve, and Raymer check", () => {
-  const piston = solved({
-    propulsionType: "reciprocating",
-    bsfcGKwh: "304.14",
-    propulsionSizing: "ratio",
-    aircraftPowerToWeight: "100",
-    powerplantSpecificPower: "1500",
-    raymerUasClass: "UAV_Small",
-  });
-  expect(piston.energyLabel).toBe("Fuel");
-  expect(piston.propulsionType).toBe("reciprocating");
-  expect(piston.requiredPowerW).toBeCloseTo(piston.loadedKg * 100, 3);
-  expect(piston.sweep.length).toBe(101);
-  expect(piston.emptyWeightCheck?.category).toBe("UAV_Small");
-
-  const jet = solved({
-    propulsionType: "jet",
-    tsfcPerH: "1.2",
-    propulsionSizing: "ratio",
-    aircraftThrustToWeight: "0.35",
-    powerplantThrustToWeight: "5",
-    raymerUasClass: "UAV_Tac_Recce_or_UCAV",
-  });
-  expect(jet.energyLabel).toBe("Fuel");
-  expect(jet.requiredThrustN).toBeGreaterThan(0);
-  expect(jet.emptyWeightCheck?.category).toBe("UAV_Tac_Recce_or_UCAV");
 });

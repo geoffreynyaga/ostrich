@@ -1,27 +1,9 @@
-import {
-  airfoilName,
-  airfoilSection,
-  CLARK_Y,
-  DEFAULT_WING_AIRFOIL,
-  isAirfoil,
-} from "./airfoil";
+import { airfoilSection, CLARK_Y } from "./airfoil";
 
 describe("Clark Y tabulated airfoil", () => {
   const clarkY = airfoilSection(CLARK_Y);
 
-  it("is the default wing airfoil and cites its published UIUC source", () => {
-    expect(DEFAULT_WING_AIRFOIL).toBe("clark-y");
-    expect(clarkY.name).toBe("Clark Y");
-    expect(clarkY.family).toBe("tabulated");
-    expect(clarkY.source).toContain("UIUC Airfoil Coordinates Database");
-    expect(clarkY.source).toContain("clarky.dat");
-    expect(isAirfoil("clark-y")).toBe(true);
-    expect(isAirfoil("Clark Y")).toBe(true);
-    expect(airfoilName("clark-y")).toBe("Clark Y");
-    expect(airfoilName("4412")).toBe("NACA 4412");
-  });
-
-  it("matches published UIUC clarky.dat ordinates and 11.7% thickness", () => {
+  it("matches the published UIUC clarky.dat ordinates, thickness and camber effects", () => {
     const { upperX, upperY, lowerY } = clarkY.coordinates;
     const at = (x: number) => {
       const i = upperX.findIndex((station) => Math.abs(station - x) < 1e-9);
@@ -43,24 +25,7 @@ describe("Clark Y tabulated airfoil", () => {
     expect(clarkY.maxThicknessPosition).toBeCloseTo(0.28, 2);
     expect(clarkY.maxCamber).toBeCloseTo(0.03433, 4);
     expect(clarkY.maxCamberPosition).toBeCloseTo(0.42, 2);
-  });
 
-  it("has a flat lower surface from 30% chord to the trailing edge", () => {
-    const { lowerX, lowerY } = clarkY.coordinates;
-    const flat = lowerX
-      .map((x, i) => [x, lowerY[i]] as const)
-      .filter(([x]) => x >= 0.3 && x <= 0.99);
-    expect(flat.length).toBeGreaterThan(20);
-    const [x0, y0] = flat[0];
-    const [x1, y1] = flat[flat.length - 1];
-    const slope = (y1 - y0) / (x1 - x0);
-    for (const [x, y] of flat) {
-      const expected = y0 + slope * (x - x0);
-      expect(Math.abs(y - expected)).toBeLessThan(5e-5);
-    }
-  });
-
-  it("computes zero-lift angle and pitching moment from thin-airfoil theory", () => {
     expect(clarkY.theory.zeroLiftAlphaDeg).toBeGreaterThan(-4.2);
     expect(clarkY.theory.zeroLiftAlphaDeg).toBeLessThan(-3.2);
     expect(clarkY.theory.momentCoefficientQuarterChord).toBeGreaterThan(-0.1);

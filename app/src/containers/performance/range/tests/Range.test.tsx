@@ -20,6 +20,7 @@ import {
   selectedEngineAtom,
   taxiFractionAtom,
 } from "../../../../domain/atoms";
+import { cellOf, numberIn, readingOf, visibleProvenance } from "../../../../testing/readings";
 import Range from "../Range";
 import { ENGINEERING_INPUTS } from "./fixture";
 
@@ -69,59 +70,38 @@ function confirmedStore() {
   return store;
 }
 
-function renderConfirmedRange() {
-  return render(
+test("range waits for confirmed inputs and is withdrawn when fuel use is reset", () => {
+  const { unmount } = render(
+    <Provider store={createStore()}>
+      <Range />
+    </Provider>
+  );
+  expect(readingOf("Takeoff weight")).toBeTruthy();
+  expect(screen.queryByText("Range against cruise speed")).toBeNull();
+  unmount();
+
+  render(
     <Provider store={confirmedStore()}>
       <Range />
     </Provider>
   );
-}
-
-describe("Range", () => {
-  it("shows both figures without opening anything", () => {
-    const { container } = renderConfirmedRange();
-
-    const figures = container.querySelectorAll("figure");
-    expect(figures).toHaveLength(2);
-    figures.forEach((figure) => expect(figure.closest("details")).toBeNull());
-  });
-
-  it("exposes the provisional propulsion-owned SFC", () => {
-    const { container } = renderConfirmedRange();
-
-    expect(container.querySelectorAll("input")).toHaveLength(1);
-    expect(screen.getByLabelText(/^Specific fuel consumption/)).toBeInTheDocument();
-    expect(screen.getByText("From other sheets")).toBeInTheDocument();
-  });
-
-  it("marks the longest of the four cruises", () => {
-    const { container } = renderConfirmedRange();
-
-    const marked = container.querySelectorAll("tr.bg-studio-fill");
-    expect(marked).toHaveLength(1);
-    expect(marked[0].textContent).toContain("best lift-to-drag");
-  });
-
-  it("keeps every cell reference inside a tooltip", () => {
-    const { container } = renderConfirmedRange();
-    container.querySelectorAll('[role="tooltip"]').forEach((n) => n.remove());
-    expect(container.textContent ?? "").not.toMatch(/workbook/i);
-  });
-
-  it("withholds figures on a fresh design", () => {
-    const { container } = render(
-      <Provider store={createStore()}>
-        <Range />
-      </Provider>
+  expect(screen.getByText("Range against cruise speed")).toBeVisible();
+  const flown = (method: string) => numberIn(cellOf(method, "Range, nm"));
+  expect(flown("Constant speed, constant altitude")).toBeCloseTo(
+    numberIn(readingOf("At cruise speed")),
+    -1
+  );
+  for (const method of [
+    "Constant speed, constant altitude",
+    "Constant altitude, constant attitude",
+    "Constant speed, constant attitude",
+  ])
+    expect(flown("Cruise climb at best lift-to-drag")).toBeGreaterThan(
+      flown(method)
     );
-    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
-    expect(container.querySelectorAll("figure")).toHaveLength(0);
-  });
 
-  it("resets the Range-owned SFC to provisional", () => {
-    renderConfirmedRange();
-    fireEvent.click(screen.getByText("Reset range entries"));
-    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
-    expect(screen.getByDisplayValue(String(ENGINEERING_INPUTS.cruiseSfc))).toBeInvalid();
-  });
+  expect(visibleProvenance(document.body)).toEqual([]);
+  fireEvent.click(screen.getByText("Reset range entries"));
+  expect(readingOf("This sheet")).toMatch(/specific fuel consumption/i);
+  expect(screen.queryByText("Range against cruise speed")).toBeNull();
 });

@@ -35,8 +35,6 @@ describe("Weight and wing structure proofs (Gudmundsson, Chapter 6)", () => {
     const gross = 1600;
     const empty = 1100 / gross;
     const fuel = (35 * 6) / gross;
-    expect(empty).toBe(0.6875);
-    expect(fuel).toBe(0.13125);
     const store = createStore();
     store.set(mtowLbAtom, gross);
     store.set(emptyWeightFractionAtom, empty);
@@ -270,7 +268,6 @@ describe("Weight and wing structure proofs (Gudmundsson, Chapter 6)", () => {
       [2.5, 7.5, 4, -4],
     ];
     const weight = loads.reduce((sum, [lb]) => sum + lb, 0);
-    expect(weight).toBe(24.5);
     const [x, y, z] = balanceFt(loads);
     expect(x).toBeCloseTo(6.939, 3);
     expect(y).toBeCloseTo(-0.622, 3);

@@ -8,73 +8,24 @@ import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
 
-it.each([
-  "cruiseSpeed",
-  "outboundAltitude",
-  "launchElevation",
-  "returnAltitude",
-  "profile",
-  "cruiseDatum",
-  "rootChord",
-])("has no cruise flow for missing or provisional %s", (field) => {
-  const { draft } = testStudy(FLYING_WING);
-  for (const invalid of [
-    { ...draft, provisional: [field] },
-    { ...draft, choices: { ...draft.choices, [field]: "" } },
-  ])
-    expect(wingReynolds(invalid, geometryOf(invalid))).toBeNull();
-});
-it("does not estimate a polar from the thickness preview and uses confirmed tip conditions", async () => {
-  const study = testStudy({ ...FLYING_WING, airfoilDesignation: "" });
-  renderDrones("/design", study);
-  await openSection("Airfoil");
-  await userEvent.click(await screen.findByText("NeuralFoil section analysis"));
-  expect(await screen.findByText(/Select or enter a section/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText("Name or NACA number"), {
-    target: { value: "2412" },
-  });
-  await userEvent.selectOptions(
-    await screen.findByLabelText("Flow conditions"),
-    "tipRe"
-  );
-  expect(screen.queryByLabelText("Mach number")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Ncrit"), { target: { value: "9" } });
-  fireEvent.change(screen.getByLabelText("Angle of attack [°]"), {
-    target: { value: "4" },
-  });
-  expect(await screen.findByText("Model confidence")).toBeVisible();
-  expect(screen.getByText(/^100 m above sea level, Re/)).toBeVisible();
-});
-
-it("uses the highest cruise leg without clamping an unsupported atmosphere", () => {
-  const from = (returnAltitude: string) => {
+it("takes cruise flow from the highest leg, and gives none for open or unsupported entries", () => {
+  const flow = (changes: Record<string, string>, provisional: string[] = []) => {
     const { draft } = testStudy({
       ...FLYING_WING,
       launchElevation: "200",
-      returnAltitude,
+      returnAltitude: "800",
       ceiling: "12000",
+      ...changes,
     });
-    return wingReynolds(draft, geometryOf(draft));
+    return wingReynolds({ ...draft, provisional }, geometryOf(draft));
   };
-  expect(from("800")?.altitudeM).toBe(1000);
-  expect(from("11000")).toBeNull();
-});
-
-it("withholds the curve and links to the source of missing cruise inputs", async () => {
-  const study = testStudy({ ...FLYING_WING, airfoilDesignation: "2412" });
-  study.draft.provisional.push("cruiseSpeed");
-  renderDrones("/design", study);
-  await openSection("Airfoil");
-  await userEvent.click(await screen.findByText("NeuralFoil section analysis"));
-  await userEvent.selectOptions(
-    await screen.findByLabelText("Flow conditions"),
-    "macRe"
-  );
-  expect(screen.getByText("cruise speed", { selector: "a" })).toHaveAttribute(
-    "href",
-    `/drones/${study.id}/sizing`
-  );
-  expect(screen.queryByText("Model confidence")).toBeNull();
+  const cruise = flow({})!;
+  expect(cruise.altitudeM).toBe(1000);
+  // ISA at 1000 m, 20 m/s and a 0.5 m chord.
+  expect(cruise.macRe / ((1.1117 * 20 * 0.5) / 1.758e-5)).toBeCloseTo(1, 2);
+  expect(flow({ returnAltitude: "11000" })).toBeNull();
+  expect(flow({ cruiseSpeed: "" })).toBeNull();
+  expect(flow({}, ["cruiseSpeed"])).toBeNull();
 });
 
 it("runs a cruise polar sweep and compares two airfoils in the drone workspace", async () => {

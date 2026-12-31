@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { LAYOUT } from "./layoutFields";
+import { cgRange } from "./balanceLimits";
 
 import { aileronSpan, boomGapM } from "./aileronSpan";
 import { AILERON_CHORD_PCT, AILERON_INNER_PCT, numOr } from "./controlFields";
@@ -15,7 +16,7 @@ import {
   type Surface,
 } from "./designFields";
 import type { Evaluation } from "./evaluate";
-import { readChoice, readText, toText } from "./fields";
+import { coordinate, readChoice, readText, toText } from "./fields";
 import type { Point } from "./mesh";
 import { bodyCutAt, sideArea, stationAt } from "./geometry";
 import { ENVELOPE, envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
@@ -192,7 +193,7 @@ export interface Part {
   provisional: boolean;
   invalid: boolean;
 }
-export const coordinate = z.number().finite();
+export { coordinate };
 export const axisKeys = ["x", "y", "z"] as const;
 type Axis = (typeof axisKeys)[number];
 /** The rear lift motor on the same boom as each front one. */
@@ -291,6 +292,7 @@ const SPREAD_TRIES = 200;
 function spread(
   parts: Part[],
   axis: 0 | 1,
+  isFree: (id: string) => boolean,
   /** What else is in the way of a part. */
   obstacles: (part: Solid) => Solid[]
 ) {
@@ -300,7 +302,7 @@ function spread(
     if (!part.provisional || part.kind === "systems") continue;
     if (part.kind === "structure") continue;
     const trial = drawn(part);
-    if (part.point[1] === 0)
+    if (part.point[1] === 0 && isFree(part.id))
       for (let i = 0; i < SPREAD_TRIES; i++) {
         trial.point = [...part.point];
         trial.point[axis] += (i % 2 ? 1 : -1) * Math.ceil(i / 2) * SPREAD_STEP;
@@ -482,6 +484,25 @@ export function drawnDrive(draft: Draft, driveKg: number | null) {
   return estimateSize("motor", driveKg === null ? null : driveKg * share);
 }
 
+/** Without a rear tail, use the midpoint of the actual trim interval. */
+function trimTarget(draft: Draft, geometry: Geometry, parts: Part[]) {
+  const { forwardMm, aftMm, crossed, invalid } = cgRange(draft, geometry, parts);
+  return crossed || invalid || forwardMm === null || aftMm === null
+    ? null
+    : (forwardMm + aftMm) / 2000;
+}
+
+function centreBattery(parts: Part[], target: number, nose: number, bay: number) {
+  const battery = parts.find((part) => part.id === "battery");
+  if (!battery?.kg) return;
+  const moment = parts.reduce((sum, part) =>
+    part === battery ? sum : sum + (part.kg ?? 0) * (part.point[0] - target), 0);
+  const half = (drawnSize(battery)?.[0] ?? 0) / 2000;
+  if (2 * half > bay) return;
+  const x = Math.max(nose + half, Math.min(nose + bay - half, target - moment / battery.kg));
+  battery.point[0] = x;
+}
+
 // Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
 // Reference grams are ratios within each budget, never additional aircraft mass.
 // Component centres are editable layout suggestions, not installation clearances.
@@ -498,6 +519,7 @@ export function equipment(
   const { wing, body } = geometry;
   const parts: Part[] = [];
   if (!wing) return parts;
+  const flyingWing = readChoice(draft, LAYOUT) === "flying-wing";
   const root = wing.stations[0].chord;
   const half = wing.stations[wing.stations.length - 1].y;
   const foreplane = geometry.surfaces.find(({ id }) => id === FOREPLANE.id);
@@ -796,8 +818,9 @@ export function equipment(
   for (let i = 0; i < motors && !tilts && !petrol; i++) {
     const centreline = motors === 1 || (motors === 3 && i === 2);
     const clear = body ? body.width / 2 + sweptM * (1 + ROTOR_GAP) : 0;
-    // The lift motors take the inner wing, so a pair starts outside them.
-    const near = i < 2 && !(hasLiftRotors(draft) && motors < 4);
+    // The lift motors take the inner wing. On a swept flying wing the outer
+    // stations also move the drives aft toward the mean chord.
+    const near = i < 2 && (motors >= 4 || (!flyingWing && !hasLiftRotors(draft)));
     const out = Math.min(half, Math.max(half * (near ? 0.32 : 0.68), clear));
     const from = boomEnd ? tailBooms!.y : out;
     const y = centreline ? 0 : (i % 2 ? 1 : -1) * from;
@@ -887,11 +910,35 @@ export function equipment(
     })
   );
   add("structure", "Airframe mass centre", "structure", "Structure", [
-    quarters.reduce((sum, { x, area }) => sum + x * area, 0) /
-      quarters.reduce((sum, { area }) => sum + area, 0),
+    flyingWing && geometry.mac
+      ? geometry.mac.x + geometry.mac.chord / 4
+      : quarters.reduce((sum, { x, area }) => sum + x * area, 0) /
+        quarters.reduce((sum, { area }) => sum + area, 0),
     0,
     0,
   ]);
+  const free = (id: string) => draft.choices[keyFor(id, "x")] === undefined;
+  const target = result && (foreplane || flyingWing) && free("battery")
+    ? trimTarget(draft, geometry, parts)
+    : null;
+  if (target !== null) {
+    // Keep the removable load at the balance point, so delivery barely moves it.
+    for (const part of parts) {
+      if (!free(part.id)) continue;
+      if ((part.group === "Payload" && part.point[1] === 0) ||
+          (foreplane && part.id === "systems") ||
+          (flyingWing && part.id === "computer"))
+        part.point[0] = target;
+    }
+    centreBattery(parts, target, nose, bay);
+    if (flyingWing) {
+      for (const part of parts) {
+        if ((part.id === "computer" || part.id === "battery") &&
+            draft.choices[keyFor(part.id, "z")] === undefined)
+          part.point[2] = camberAt(wing.airfoil, part.point[0] / root) * root;
+      }
+    }
+  }
   if (balanceX !== null)
     slideToBalance(
       parts,
@@ -900,13 +947,16 @@ export function equipment(
       [nose + BATTERY_FORE * bay, nose + BATTERY_FOREMOST * bay],
       nose + COMPUTER_AFT * bay,
       AFT_SLACK * geometry.mac!.chord,
-      (id) => draft.choices[keyFor(id, "x")] === undefined
+      free
     );
   const spar = readSpar(preview);
-  spread(parts, body ? 0 : 1, (part) =>
+  const obstacles = (part: Solid) =>
     spar.status === "ok"
       ? tubesBeside(geometry, spar.tube.outerMm, part).map(({ box }) => box)
-      : []
+      : [];
+  spread(parts, body ? 0 : 1,
+    (id) => draft.choices[keyFor(id, body ? "x" : "y")] === undefined,
+    obstacles
   );
   const mounted = readChoice(preview, BOOM_MOUNT) as BoomMount | null;
   const sparMm = spar.status === "ok" ? spar.tube.outerMm : 0;
@@ -1211,6 +1261,25 @@ export function equipment(
     const systems = parts.find(({ kind }) => kind === "systems")!;
     systems.kg = Math.max(0, systems.kg! - kg!);
     add(id, name, "gear", "Subsystems", point, 0, { kg, sizeMm, gear: pair });
+  }
+  // Move the battery and controller together after adding the lift motors
+  // and feet. Preserve their separation and any positions already entered.
+  if (target !== null && foreplane && body && free("computer")) {
+    const pair = parts.filter((p) => p.id === "battery" || p.id === "computer");
+    const mass = pair.reduce((sum, p) => sum + (p.kg ?? 0), 0);
+    const moment = parts.reduce((sum, p) => sum + (p.kg ?? 0) * (p.point[0] - target), 0);
+    const shift = mass > 0 ? -moment / mass : 0;
+    const clear = pair.every((p) => {
+      const [x, y, z] = p.point;
+      const sizeMm = drawnSize(p);
+      const halfLength = (sizeMm?.[0] ?? 0) / 2000;
+      if (x + shift - halfLength < nose || x + shift + halfLength > nose + bay) return false;
+      const moved: Solid = { point: [x + shift, y, z], sizeMm };
+      if (obstacles(moved).some((box) => overlaps(moved, box))) return false;
+      return !parts.some((other) => !pair.includes(other) &&
+        overlaps(moved, { point: other.point, sizeMm: drawnSize(other) }));
+    });
+    if (clear) for (const p of pair) p.point[0] += shift;
   }
   return parts;
 }

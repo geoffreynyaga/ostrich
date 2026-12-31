@@ -2,37 +2,20 @@ import { act, renderHook } from "@testing-library/react";
 
 import { usePersistentState } from "./usePersistentState";
 
-beforeEach(() => window.localStorage.clear());
-
-describe("usePersistentState", () => {
-  it("fills in fields added since the value was saved", () => {
-    window.localStorage.setItem("k", JSON.stringify({ a: 1 }));
-
-    const { result } = renderHook(() =>
-      usePersistentState("k", { a: 0, addedLater: 9 })
-    );
-
-    expect(result.current[0]).toEqual({ a: 1, addedLater: 9 });
+test("saved entries reopen with their values, new fields take defaults and lists stay lists", () => {
+  const entries = renderHook(() => usePersistentState("entries", { a: 0 }));
+  const open = renderHook(() => usePersistentState<string[]>("open", []));
+  act(() => {
+    entries.result.current[1]({ a: 5 });
+    open.result.current[1](["wing"]);
   });
+  entries.unmount();
+  open.unmount();
 
-  it("restores a stored array as an array", () => {
-    // Spreading an array into an object gives {0: ...}, which has lost every
-    // array method — a sheet reading it back crashed on `.includes`.
-    window.localStorage.setItem("k", JSON.stringify(["open"]));
-
-    const { result } = renderHook(() => usePersistentState<string[]>("k", []));
-
-    expect(Array.isArray(result.current[0])).toBe(true);
-    expect(result.current[0]).toEqual(["open"]);
-  });
-
-  it("round-trips a write", () => {
-    const { result } = renderHook(() => usePersistentState("k", { a: 0 }));
-
-    act(() => result.current[1]({ a: 5 }));
-
-    expect(JSON.parse(window.localStorage.getItem("k") ?? "{}")).toEqual({
-      a: 5,
-    });
-  });
+  const reopened = renderHook(() =>
+    usePersistentState("entries", { a: 0, addedLater: 9 })
+  );
+  expect(reopened.result.current[0]).toEqual({ a: 5, addedLater: 9 });
+  const list = renderHook(() => usePersistentState<string[]>("open", []));
+  expect(list.result.current[0]).toEqual(["wing"]);
 });

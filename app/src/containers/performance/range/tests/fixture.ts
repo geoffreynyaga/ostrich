@@ -29,18 +29,3 @@ export const ENGINEERING_INPUTS: RangeInputs = {
   ...WORKBOOK_INPUTS,
   cruiseFraction: 0.9247094817834837,
 };
-
-/**
- * What the sheet types into its specific-range block, and what those typed
- * figures produce. The app derives all of it from the cruise condition
- * instead; the test uses these to show the two disagree, and by how much.
- */
-export const WORKBOOK_TYPED_FLIGHT_TEST = {
-  cruiseSpeedKtas: 140,
-  fuelFlowGalPerHr: 15,
-  rangeNm: 702,
-  fuelUsedLb: 400,
-  specificRangeNmPerLb: 1.5900056785917094,
-  averageSpecificRangeNmPerLb: 1.755,
-  efficiencyPaxMilePerLb: 7.3188443205479,
-};

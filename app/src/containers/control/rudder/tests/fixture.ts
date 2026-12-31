@@ -37,8 +37,5 @@ export const WORKBOOK_INPUTS: RudderInputs = {
   maxDeflectionDeg: 30,
 };
 
-/** The mean chord the sheet's two levers were worked from, m. */
-export const STALE_MEAN_CHORD_M = 1.7684;
-
 /** The sideslip the sheet arrived at by typing values into a column, rad. */
 export const WORKBOOK_SOLVED_CRAB_RAD = 0.368;

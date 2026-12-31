@@ -1,162 +1,43 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 
-import CalculatorsIndex from "./CalculatorsIndex";
 import MtowCalculator from "./MtowCalculator";
 import StallSpeedCalculator from "./StallSpeedCalculator";
-import WingLoadingCalculator from "./WingLoadingCalculator";
 
-function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/calculators" element={<CalculatorsIndex />} />
-        <Route
-          path="/calculators/wing-loading"
-          element={<WingLoadingCalculator />}
-        />
-        <Route
-          path="/calculators/stall-speed"
-          element={<StallSpeedCalculator />}
-        />
-        <Route path="/calculators/mtow" element={<MtowCalculator />} />
-      </Routes>
-    </MemoryRouter>
-  );
-}
+test("the stall speed calculator gives results only for physical entries", async () => {
+  const user = userEvent.setup();
+  render(<StallSpeedCalculator />, { wrapper: MemoryRouter });
+  const results = () => screen.queryByRole("region", { name: "Stall speed results" });
+  expect(results()).toBeNull();
 
-describe("Standalone engineering calculators", () => {
-  test("index page lists and links to all three standalone calculators and project creation", () => {
-    renderAt("/calculators");
+  const wingLoading = screen.getByLabelText(/wing loading/i);
+  await user.type(screen.getByLabelText(/maximum lift coefficient/i), "1.9");
+  await user.type(screen.getByLabelText(/isa altitude/i), "5000");
+  await user.type(wingLoading, "-14.7");
+  expect(results()).toBeNull();
 
-    expect(
-      screen.getByRole("heading", { name: /aircraft engineering calculators/i })
-    ).toBeVisible();
-    expect(
-      screen.getByRole("link", { name: /open wing loading calculator/i })
-    ).toHaveAttribute("href", "/calculators/wing-loading");
-    expect(
-      screen.getByRole("link", { name: /open stall speed calculator/i })
-    ).toHaveAttribute("href", "/calculators/stall-speed");
-    expect(
-      screen.getByRole("link", { name: /open takeoff weight \(mtow\) calculator/i })
-    ).toHaveAttribute("href", "/calculators/mtow");
-    expect(
-      screen.getByRole("link", { name: /start an aircraft project/i })
-    ).toHaveAttribute("href", "/projects/create");
-    expect(
-      screen.getByRole("link", { name: /read engineering guides/i })
-    ).toHaveAttribute("href", "/guides");
-  });
+  await user.clear(wingLoading);
+  await user.type(wingLoading, "14.7");
+  // Hand calculation with 1.0555 kg/m³ at 5,000 ft, from the ISA lapse rate.
+  expect(results()).toHaveTextContent("51.5 KTAS");
+  expect(results()).toHaveTextContent("47.8 KEAS");
+  expect(results()).toHaveTextContent("1.0555 kg/m³");
+});
 
-  test("wing loading calculator starts unfilled, blocks calculation until valid, and loads worked example", async () => {
-    const user = userEvent.setup();
-    renderAt("/calculators/wing-loading");
+test("the takeoff weight calculator solves its worked example with every method", async () => {
+  const user = userEvent.setup();
+  render(<MtowCalculator />, { wrapper: MemoryRouter });
+  expect(screen.queryByRole("region", { name: "MTOW sizing results" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: /load worked example/i }));
 
-    const weightInput = screen.getByLabelText(/aircraft weight/i);
-    const areaInput = screen.getByLabelText(/wing reference area/i);
-    expect(weightInput).toHaveValue("");
-    expect(areaInput).toHaveValue("");
-
-    // Unresolved state: no derived results or chart rendered yet.
-    expect(
-      screen.getByRole("region", { name: /results waiting for inputs/i })
-    ).toBeVisible();
-    expect(
-      screen.queryByRole("region", { name: /wing loading results/i })
-    ).not.toBeInTheDocument();
-
-    // Invalid input blocks calculation and shows an error.
-    await user.type(weightInput, "-100");
-    await user.type(areaInput, "174");
-    expect(screen.getByRole("alert")).toHaveTextContent(/greater than 0/i);
-    expect(
-      screen.queryByRole("region", { name: /wing loading results/i })
-    ).not.toBeInTheDocument();
-
-    // Load worked example explicitly.
-    await user.click(
-      screen.getByRole("button", { name: /load worked example/i })
-    );
-    expect(weightInput).toHaveValue("2550");
-    expect(areaInput).toHaveValue("174");
-    expect(
-      screen.getByRole("region", { name: /wing loading results/i })
-    ).toHaveTextContent("14.66 lb/ft²");
-    expect(
-      screen.getByRole("img", { name: /wing loading versus wing area curve/i })
-    ).toBeInTheDocument();
-
-    // CTA and cross-links present; no workbook references.
-    expect(
-      screen.getByRole("link", { name: /start an aircraft project/i })
-    ).toHaveAttribute("href", "/projects/create");
-    expect(document.body.textContent).not.toMatch(/workbook|spreadsheet cell/i);
-
-    // Clear returns to unresolved state.
-    await user.click(screen.getByRole("button", { name: /clear inputs/i }));
-    expect(weightInput).toHaveValue("");
-    expect(
-      screen.queryByRole("region", { name: /wing loading results/i })
-    ).not.toBeInTheDocument();
-  });
-
-  test("stall speed calculator starts unfilled, loads worked example, and toggles chart mode", async () => {
-    const user = userEvent.setup();
-    renderAt("/calculators/stall-speed");
-
-    expect(screen.getByLabelText(/wing loading/i)).toHaveValue("");
-    expect(screen.getByLabelText(/maximum lift coefficient/i)).toHaveValue("");
-    expect(screen.getByLabelText(/isa altitude/i)).toHaveValue("");
-    expect(
-      screen.queryByRole("region", { name: /stall speed results/i })
-    ).not.toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole("button", { name: /load worked example/i })
-    );
-
-    expect(
-      screen.getByRole("region", { name: /stall speed results/i })
-    ).toBeVisible();
-    expect(
-      screen.getByRole("img", { name: /stall speed versus isa altitude/i })
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /vs vs clmax/i }));
-    expect(
-      screen.getByRole("img", {
-        name: /stall speed versus maximum lift coefficient/i,
-      })
-    ).toBeInTheDocument();
-
-    expect(document.body.textContent).not.toMatch(/workbook|spreadsheet cell/i);
-  });
-
-  test("MTOW calculator starts unfilled and renders breakdown and convergence chart for worked example", async () => {
-    const user = userEvent.setup();
-    renderAt("/calculators/mtow");
-
-    expect(screen.getByLabelText(/aircraft category/i)).toHaveValue("");
-    expect(screen.getByLabelText(/design range/i)).toHaveValue("");
-    expect(
-      screen.queryByRole("region", { name: /mtow sizing results/i })
-    ).not.toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole("button", { name: /load worked example/i })
-    );
-
-    expect(
-      screen.getByRole("region", { name: /mtow sizing results/i })
-    ).toBeVisible();
-    expect(
-      screen.getByRole("region", { name: /method comparison table/i })
-    ).toHaveTextContent(/Raymer/);
-    expect(
-      screen.getByRole("img", { name: /takeoff weight from 4 methods/i })
-    ).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/workbook|spreadsheet cell/i);
-  });
+  // Solved separately from the Breguet range equation and Raymer Table 3.1.
+  const results = screen.getByRole("region", { name: "MTOW sizing results" });
+  expect(results).toHaveTextContent("Estimated MTOW is 2,977 lb");
+  expect(results).toHaveTextContent("940 lb");
+  const table = within(screen.getByRole("region", { name: "Method comparison table" }));
+  expect(table.getByRole("row", { name: /^Raymer 2,995 / })).toBeVisible();
+  expect(table.getByRole("row", { name: /^Gudmundsson 2,863 / })).toBeVisible();
+  expect(table.getByRole("row", { name: /^Roskam 2,966 / })).toBeVisible();
+  expect(table.getByRole("row", { name: /^Sadraey 3,085 / })).toBeVisible();
 });

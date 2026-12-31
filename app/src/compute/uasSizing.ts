@@ -381,16 +381,18 @@ export function weightEscalationFactor(scalingFractionSum: number): number {
 /** Fig. 3.6: takeoff weight as energy fraction grows toward the asymptote. */
 export function energyFractionSweep(
   fixedWeightLb: number,
-  otherFractionSum: number
+  otherFractionSum: number,
+  designEnergyFraction: number
 ): UasSweepPoint[] {
   const asymptote = 1 - otherFractionSum;
   if (asymptote <= 0) {
     return [];
   }
-  const limit = asymptote * SWEEP_ASYMPTOTE_FRACTION;
+  // Keep the selected design in view even near the weight limit.
+  const limit = Math.max(asymptote * SWEEP_ASYMPTOTE_FRACTION, designEnergyFraction);
   const step = limit / (SWEEP_POINTS - 1);
   return Array.from({ length: SWEEP_POINTS }, (_, i) => {
-    const energy_mass_fraction = i * step;
+    const energy_mass_fraction = i === SWEEP_POINTS - 1 ? limit : i * step;
     return {
       energy_mass_fraction,
       takeoff_lb: takeoffWeight(
@@ -485,11 +487,9 @@ export function calculateUasSizing(request: UasSizingRequest): UasSizingResult {
     fail("At least one fixed weight must be greater than zero.");
   }
 
-  const fractionSum =
-    request.fractions.structure +
-    request.fractions.subsystems +
-    mfProp +
-    mfEnergy;
+  const otherFractionSum =
+    request.fractions.structure + request.fractions.subsystems + mfProp;
+  const fractionSum = otherFractionSum + mfEnergy;
   const takeoffLb = takeoffWeight(fixedWeightLb, fractionSum);
   const wef = weightEscalationFactor(fractionSum);
 
@@ -618,7 +618,7 @@ export function calculateUasSizing(request: UasSizingRequest): UasSizingResult {
     installed_thrust_to_weight: installedThrustToWeight,
     battery_mass_kg: batteryMassKg,
     usable_energy_wh: usableEnergyWh,
-    sweep: energyFractionSweep(fixedWeightLb, fractionSum - mfEnergy),
+    sweep: energyFractionSweep(fixedWeightLb, otherFractionSum, mfEnergy),
     empty_weight_check: check,
     warnings,
   };

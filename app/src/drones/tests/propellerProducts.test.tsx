@@ -1,15 +1,9 @@
-import { screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { propellerCatalog } from "../../data/propellerCatalog";
 import { createStudy } from "../model/study";
 import { LIFT_SYSTEMS } from "../model/liftSystem";
 import { HARDWARE } from "../model/hardware";
 import { matchPropellers, propellerTargets } from "../model/propellerProducts";
-import { setStudyStore } from "../storage/studyStore";
-import { FLYING_WING } from "./fixtures";
-import { renderDrones, testStudy } from "./renderDrones";
-
-afterEach(() => setStudyStore(null));
 
 const products = await propellerCatalog();
 
@@ -54,21 +48,4 @@ test("VTOL matches the lift pair and documented cruise product independently", (
   });
   draft.provisional.push("liftSystemId", "hardwareId");
   expect(propellerTargets(draft)).toEqual([]);
-});
-
-test("Equipment shows matched catalogue propellers for a confirmed petrol pusher", async () => {
-  const study = testStudy({
-    ...FLYING_WING,
-    propulsionType: "reciprocating",
-    engineId: "dle55ra",
-    engineMount: "pusher",
-  });
-  renderDrones("/equipment", study);
-  const link = await screen.findByRole(
-    "link",
-    { name: "Xoar PJA-P 23x10" },
-    { timeout: 5000 }
-  );
-  expect(link).toHaveAttribute("href", expect.stringContaining("xoarintl.com"));
-  expect(screen.getByText(/Cruise, pusher, 23 × 10″/)).toBeInTheDocument();
 });

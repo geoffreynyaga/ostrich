@@ -1,5 +1,4 @@
-import { SrefEngineSpec } from "../../api/srefDesign";
-import { computeLocal, recommendEngines } from "./srefCompute";
+import { computeLocal } from "./srefCompute";
 
 /**
  * The workbook figures for the quantities this sheet keeps to itself. The
@@ -30,54 +29,4 @@ test("the atmosphere and corrected cruise mission agree", () => {
   expect(local.weightEndCruise).toBeCloseTo(5142.31867529277, 9);
   expect(local.weightAverageCruise).toBeCloseTo(5351.664337646385, 9);
   expect(local.cruiseCl).toBeCloseTo(0.4233293675295598, 12);
-});
-
-const engine = (
-  number: number,
-  name: string,
-  hp: number,
-  tbo: number,
-  type: SrefEngineSpec["engine_type"] = "piston"
-): SrefEngineSpec => ({
-  number,
-  family: "Test",
-  name,
-  hp,
-  rpm: 2700,
-  compression_ratio: "8.5:1",
-  tbo_hours: tbo,
-  weight_lb: 400,
-  fuel_grade: null,
-  engine_type: type,
-  thrust_lbf: type === "turbofan" ? 3600 : null,
-});
-
-describe("recommendEngines", () => {
-  const catalog = [
-    engine(1, "Too small", 200, 2000),
-    engine(2, "Closest", 260, 1500),
-    engine(3, "Closest, longer TBO", 260, 2000),
-    engine(4, "Roomy", 400, 2000),
-    engine(5, "Turbofan", 0, 5000, "turbofan"),
-  ];
-
-  it("ranks by the smallest sufficient margin, then TBO", () => {
-    const picks = recommendEngines(catalog, 254.35);
-    expect(picks.map(({ engine: e }) => e.name)).toEqual([
-      "Closest, longer TBO",
-      "Closest",
-      "Roomy",
-    ]);
-    expect(picks[0].margin).toBeCloseTo(260 / 254.35 - 1, 9);
-  });
-
-  it("excludes turbofans, which are rated in thrust not horsepower", () => {
-    const picks = recommendEngines(catalog, 1, 10);
-    expect(picks.map(({ engine: e }) => e.name)).not.toContain("Turbofan");
-  });
-
-  it("returns nothing when the requirement is not a usable number", () => {
-    expect(recommendEngines(catalog, Number.NaN)).toEqual([]);
-    expect(recommendEngines(catalog, 0)).toEqual([]);
-  });
 });

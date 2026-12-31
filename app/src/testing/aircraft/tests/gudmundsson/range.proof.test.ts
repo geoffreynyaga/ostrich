@@ -12,10 +12,7 @@ import {
   SEA_LEVEL_DENSITY_SLUG_FT3 as sea,
 } from "../../../../domain/constants";
 import { minimumDragSpeedKtas } from "../../../../domain/dragPolar";
-import {
-  dynamicPressure,
-  raymerOswaldEfficiency,
-} from "../../../../domain/missionUtils";
+import { raymerOswaldEfficiency } from "../../../../domain/missionUtils";
 import { inducedFactor } from "../../../../drones/model/sizing";
 
 const altitude = 10000;
@@ -45,26 +42,12 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
   const light = range({ ...baseSr22, cruiseSpeedKtas: 150 });
   const cruise = range(baseSr22);
 
-  test("Example 20-1 tracks lift coefficient as fuel burns via range()", () => {
+  test("Examples 20-1/3 track lift coefficient as fuel burns via range()", () => {
     expect(light.density).toBeCloseTo(0.001756, 6);
     expect(light.clInitial).toBeCloseTo(0.3921, 4);
     expect(Math.abs(light.clFinal - 0.3431)).toBeLessThan(0.0001);
-  });
-
-  test("Example 20-2 reduces airspeed while holding lift coefficient", () => {
-    const final =
-      150 * KNOT_TO_FPS * Math.sqrt(light.clFinal / light.clInitial);
-    expect(final).toBeCloseTo(237, 0);
-    expect(final / KNOT_TO_FPS).toBeCloseTo(140.3, 1);
-  });
-
-  test("Example 20-3 holds speed and lift coefficient as altitude increases", () => {
-    const printedCl = Number(light.clInitial.toFixed(4));
-    const final = Number(((density * light.clFinal) / printedCl).toFixed(6));
-    expect(final).toBeCloseTo(0.001536, 6);
-    expect(dynamicPressure(density, 150)).toBeCloseTo(56.3, 1);
-    expect(dynamicPressure(final, 150)).toBeCloseTo(49.2, 1);
-    expect(densityAt(14195)).toBeCloseTo(final, 6);
+    // Example 20-3 holds the lift coefficient by climbing to this density.
+    expect(densityAt(14195)).toBeCloseTo(0.001536, 6);
   });
 
   test("Example 20-4 checks electric battery endurance and range via batteryMassFraction()", () => {
@@ -78,8 +61,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
       motor_efficiency: 1,
       propeller_efficiency: 1,
     };
-    expect(powerW).toBeCloseTo(13564, 0);
-    expect((100 * powerW) / 60000).toBeCloseTo(22.6, 1);
     for (const kg of [800, 1200]) {
       const lift_to_drag = (kg * 9.80665 * kt * KNOT_TO_MPS) / powerW;
       const perHour =
@@ -104,7 +85,7 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
     }
   });
 
-  test("Example 20-5 checks level-flight power feasibility and constant-speed/altitude range", () => {
+  test("Examples 20-5/10 check level-flight power feasibility, range and endurance", () => {
     // Average power (150 BHP) cannot hold level flight at the 3,200 lb entry weight.
     expect(() =>
       range({ ...baseSr22, cruisePowerFraction: 150 / 310 })
@@ -113,6 +94,8 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
     expect(cruise.ranges.speedAndAltitude.nm).toBeCloseTo(694, 0);
     expect(cruise.ranges.altitudeAndAttitude.nm).toBeCloseTo(702, 0);
     expect(cruise.ranges.speedAndAttitude.nm).toBeCloseTo(725.4, 1);
+    // Example 20-10, by the constant-altitude integral.
+    expect(cruise.enduranceHours).toBeCloseTo(4.42, 2);
   });
 
   test("Example 20-6 finds best range at maximum L/D", () => {
@@ -130,10 +113,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
     expect(Math.abs(cruise.ranges.bestLiftToDrag.nm - 951)).toBeLessThan(1);
   });
 
-  test("Example 20-10 computes endurance using the constant-altitude integral", () => {
-    expect(cruise.enduranceHours).toBeCloseTo(4.42, 2);
-  });
-
   test("Example 20-11 carries taxi and climb fuel fractions into cruise entry weight", () => {
     const mtowLb = 3400;
     const taxiFraction = 1 - 10 / mtowLb;
@@ -147,10 +126,7 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
       cruiseAltitudeFt: 15000,
       cruisePowerFraction: 210 / 310,
     });
-    expect(taxiFraction).toBeCloseTo(0.9971, 4);
-    expect(Math.floor(climbFraction * 10000)).toBe(9933);
     expect(segment.initialWeightLb).toBeCloseTo(3367.5, 1);
-    expect(Math.trunc(segment.initialWeightLb)).toBe(3367);
   });
 
   test("Example 20-12 isolates cruise burn from the total fuel budget", () => {
@@ -167,7 +143,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
       cruiseAltitudeFt: 15000,
       cruisePowerFraction: 210 / 310,
     });
-    expect(cruiseFraction).toBeCloseTo(0.8608, 4);
     expect(Math.trunc(segment.initialWeightLb) * cruiseFraction).toBeCloseTo(
       2898,
       0

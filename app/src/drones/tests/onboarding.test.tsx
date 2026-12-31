@@ -9,7 +9,7 @@ afterEach(() => setStudyStore(null));
 
 test("a brief stays a note until the proposed choices are confirmed", async () => {
   const user = userEvent.setup();
-  const study = testStudy();
+  const study = testStudy({ cruiseSpeed: "72" });
   const { rows } = renderDrones("/mission", study);
   const note =
     "Carry 5 kg, fly 20 km each way on the same battery. Hand launch.";
@@ -17,7 +17,10 @@ test("a brief stays a note until the proposed choices are confirmed", async () =
   await user.click(screen.getByRole("button", { name: "Apply brief" }));
   expect(screen.getByText("Suggested from your brief")).toBeVisible();
   await waitFor(() =>
-    expect(rows.get(study.id)?.draft.choices).toEqual({ brief: note })
+    expect(rows.get(study.id)?.draft.choices).toEqual({
+      cruiseSpeed: "72",
+      brief: note,
+    })
   );
   await user.click(
     screen.getByRole("button", { name: "Confirm suggested entries" })
@@ -25,6 +28,7 @@ test("a brief stays a note until the proposed choices are confirmed", async () =
   expect(screen.getByRole("radio", { name: /Out and back/ })).toBeChecked();
   await waitFor(() =>
     expect(rows.get(study.id)?.draft.choices).toEqual({
+      cruiseSpeed: "72",
       brief: note,
       payloadMass: "5",
       outboundKm: "20",
@@ -34,52 +38,31 @@ test("a brief stays a note until the proposed choices are confirmed", async () =
       profile: "return",
     })
   );
-  await user.click(
-    screen.getByRole("link", { name: /Choose a layout directly/ })
-  );
-  await user.click(screen.getByRole("radio", { name: /Conventional/ }));
-  expect(
-    screen.getByRole("link", { name: /Place equipment/ })
-  ).toHaveAttribute("href", `/drones/${study.id}/equipment`);
 });
 
-test("suggestions leave entered and locked fields alone and reject repeated quantities", () => {
-  const study = testStudy({
-    brief: "Carry 4 kg or carry 8 kg. Survey 12 km each way. Fly for 2 hours.",
-    role: "custom",
-    outboundKm: "30",
-  });
-  study.draft.locked = ["returnKm"];
-  expect(
+test("suggestions leave entered and locked fields alone and never guess a distance", () => {
+  const suggested = (choices: Record<string, string>, locked: string[] = []) =>
     Object.fromEntries(
-      briefSuggestions(study.draft).map((x) => [x.id, x.value])
+      briefSuggestions({ ...testStudy(choices).draft, locked }).map(
+        ({ id, value }) => [id, value]
+      )
+    );
+  expect(
+    suggested(
+      {
+        brief:
+          "Carry 4 kg or carry 8 kg. Survey 12 km each way. Fly for 2 hours.",
+        role: "custom",
+        outboundKm: "30",
+      },
+      ["returnKm"]
     )
   ).toEqual({
     profile: "return",
     requiredTime: "120",
     timeMeasure: "endurance",
   });
-});
-
-test("the guided route skips distance for a local flight without hiding the Range tab", async () => {
-  const user = userEvent.setup();
-  renderDrones("/mission", testStudy({ profile: "overhead" }));
-  expect(await screen.findByRole("link", { name: /^Range(, \d+ to (settle|fix))?$/ })).toBeVisible();
-  await user.click(screen.getByRole("link", { name: "Altitude →" }));
-  expect(screen.getByRole("link", { name: "← Mission" })).toBeVisible();
-});
-
-test("a site distance is only the outbound leg, even on the same battery", () => {
-  const study = testStudy({
-    brief: "Fly 200 km away and come back with the same battery.",
-  });
   expect(
-    Object.fromEntries(
-      briefSuggestions(study.draft).map(({ id, value }) => [id, value])
-    )
-  ).toEqual({
-    profile: "return",
-    outboundKm: "200",
-    pack: "same",
-  });
+    suggested({ brief: "Fly 200 km away and come back with the same battery." })
+  ).toEqual({ profile: "return", outboundKm: "200", pack: "same" });
 });

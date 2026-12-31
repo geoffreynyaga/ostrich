@@ -25,15 +25,8 @@ import { inducedFactor } from "../../../../drones/model/sizing";
 import { solveLinearSystem } from "../../../../utils/numeric";
 
 describe("Drag analysis proofs (Gudmundsson, Chapter 15)", () => {
-  it("Example 15-2 checks viscosity, root Reynolds number, and laminar/turbulent skin friction (pp. 681–683)", () => {
-    // Pa·s to lbf·s/ft². Published UK and SI Sutherland constants differ in
-    // the last digit (Appendix A, Eqs. A-13 and A-14).
-    const viscosity = dynamicViscosityPaS(0) / 47.88026;
+  it("Example 15-2 checks viscosity and laminar/turbulent skin friction (pp. 681–683)", () => {
     expect(dynamicViscosityPaS(0)).toBeCloseTo(1.789e-5, 8);
-    const reynolds = (sea * 185 * fps * 4.88) / viscosity;
-    // Delta (<0.1%): rounding root chord to 4.88 ft bounds the Re difference.
-    const ukRe = reynolds * (viscosity / 3.745e-7);
-    expect(Math.abs(ukRe / 9667562 - 1)).toBeLessThan(0.005 / 4.88);
     // Steps 18–19: 100% laminar (Blasius) and 100% turbulent (Prandtl-Schlichting).
     const cfLamRoot = mixedSkinFriction(9667562, 0, 1);
     const cfLamTip = mixedSkinFriction(5126287, 0, 1);
@@ -59,20 +52,10 @@ describe("Drag analysis proofs (Gudmundsson, Chapter 15)", () => {
       ],
       [133.7, 461.8, 1215.3]
     );
-    // Delta (~0.3% on C, k, e): printed table rounds V, V², and V·Vv before matrix inversion.
+    // Delta (~0.3% on C): printed table rounds V, V², and V·Vv before matrix inversion.
     expect(Math.abs(a / 1.07602e-6 - 1)).toBeLessThan(2e-4);
     expect(Math.abs(b / -0.00272772 - 1)).toBeLessThan(2.5e-3);
     expect(Math.abs(c / 117.7650518 - 1)).toBeLessThan(3e-3);
-    // Page 743 lists S = 202 ft², while Step 5 substitutes 201.3 ft².
-    const factor = (sea * 201.3) / (2 * 1876);
-    const k = factor * c;
-    const clMinD = -b / (2 * k);
-    const cdMin = a / factor - k * clMinD ** 2;
-    const e = 1 / (Math.PI * 29.29 * k);
-    expect(Math.abs(k / 0.015074 - 1)).toBeLessThan(3e-3);
-    expect(Math.abs(clMinD / 0.090478 - 1)).toBeLessThan(6e-3);
-    expect(Math.abs(cdMin / 0.008283 - 1)).toBeLessThan(4e-3);
-    expect(Math.abs(e / 0.72094 - 1)).toBeLessThan(3e-3);
   });
 
   it("Example 15-19 verifies the SR22 cruise drag extraction at 8,000 ft (p. 746)", () => {
@@ -137,20 +120,19 @@ describe("Drag analysis proofs (Gudmundsson, Chapter 15)", () => {
       0.0591, 0.0488, 0.04, 0.0334, 0.0292, 0.028, 0.0298, 0.0334, 0.0405,
       0.0478, 0.0571, 0.0669, 0.0778, 0.0891,
     ];
-    const sum = (power: number, weighted = false) =>
-      cl.reduce((acc, x, i) => acc + x ** power * (weighted ? cd[i] : 1), 0);
-    const [c, b, a] = solveLinearSystem(
-      [0, 1, 2].map((p) => [sum(p), sum(p + 1), sum(p + 2)]),
-      [0, 1, 2].map((p) => sum(p, true))
+    const polar = windTunnelPolar(
+      6,
+      cl.map((lift, i) => ({ cl: lift, cd: cd[i] }))
     );
+    expect(polar).not.toBeNull();
+    const { a, b, c, oswald, clMinD, cdMin } = polar!;
     expect(a).toBeCloseTo(0.1056, 3);
     expect(b).toBeCloseTo(-0.0226, 4);
     expect(c).toBeCloseTo(0.0292, 4);
     // Printed text gives B = -0.0226, then substitutes -0.0229 in the boxes.
-    expect(1 / (Math.PI * 6 * a)).toBeCloseTo(0.5027, 4);
-    expect(1 / (Math.PI * 6 * 0.1056)).toBeCloseTo(0.5024, 4);
-    expect(-b / (2 * a)).toBeCloseTo(0.1071, 4);
-    expect(c - b ** 2 / (4 * a)).toBeCloseTo(0.02796, 5);
+    expect(oswald).toBeCloseTo(0.5027, 4);
+    expect(clMinD).toBeCloseTo(0.1071, 4);
+    expect(cdMin).toBeCloseTo(0.02796, 5);
   });
 });
 

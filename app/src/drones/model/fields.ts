@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import type { Draft } from "./study";
 
+export const coordinate = z.number().finite();
+
 interface FieldBase {
   id: string;
   label: string;

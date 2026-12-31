@@ -29,16 +29,6 @@ export const CAMBERED_KULFAN: KulfanParameters = {
   teThickness: 0.002,
 };
 
-/** Upstream tests/inference/test_invariants.py symmetric airfoil */
-export const SYMMETRIC_WEIGHTS = [0.15, 0.2, 0.15, 0.2, 0.15, 0.2, 0.15, 0.15];
-
-export const SYMMETRIC_KULFAN: KulfanParameters = {
-  upperWeights: SYMMETRIC_WEIGHTS,
-  lowerWeights: SYMMETRIC_WEIGHTS.map((w) => -w),
-  leadingEdgeWeight: 0.0,
-  teThickness: 0.002,
-};
-
 export const SCALAR_OUTPUT_KEYS = [
   "cl",
   "cd",
@@ -153,16 +143,6 @@ export function kulfanToCoordinates(
     upperY: evalSide(params.upperWeights, 1),
     lowerX: x.slice(),
     lowerY: evalSide(params.lowerWeights, -1),
-  };
-}
-
-/** Mirror Kulfan parameters about the chordline (upstream test_invariants.py::mirror_kulfan). */
-export function mirrorKulfan(params: KulfanParameters): KulfanParameters {
-  return {
-    upperWeights: params.lowerWeights.map((w) => -w),
-    lowerWeights: params.upperWeights.map((w) => -w),
-    leadingEdgeWeight: -params.leadingEdgeWeight,
-    teThickness: params.teThickness,
   };
 }
 

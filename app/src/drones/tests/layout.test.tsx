@@ -1,26 +1,12 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { componentsOf, configurationConflicts } from "../model/components";
+import { configurationConflicts } from "../model/components";
 import { startsOf } from "../model/starts";
 import { setStudyStore } from "../storage/studyStore";
 import { renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
-
-const ids = (choices: Record<string, string>) =>
-  componentsOf(testStudy(choices).draft).map(({ id }) => id);
-
-test("a flying wing has no tail or body", () => {
-  expect(ids({ layout: "flying-wing" })).toEqual(["wing", "elevons"]);
-});
-
-test("part IDs do not change when the launch method does", () => {
-  const hand = ids({ layout: "canard", launch: "hand" });
-  const vtol = ids({ layout: "canard", launch: "vtol" });
-  expect(vtol.slice(0, hand.length)).toEqual(hand);
-  expect(vtol).toContain("lift-system");
-});
 
 test("contradictory landings are reported", () => {
   const conflicts = (choices: Record<string, string>) =>
@@ -52,42 +38,6 @@ test("going back to change the launch keeps the layout", async () => {
   );
 });
 
-test("Layout links to Launch when it was skipped", async () => {
-  const user = userEvent.setup();
-  const study = testStudy();
-  const { rows } = renderDrones("/mission", study);
-  await user.click(
-    await screen.findByRole("link", { name: "Choose a layout directly →" })
-  );
-  expect(screen.queryByText("Vertical lift arrangement")).toBeNull();
-
-  await user.click(screen.getByRole("link", { name: "Choose one" }));
-  await user.click(await screen.findByRole("radio", { name: /^VTOL/ }));
-  await user.click(screen.getByRole("link", { name: "Layout →" }));
-  await user.click(screen.getByRole("radio", { name: /Conventional/ }));
-  await user.click(screen.getByRole("radio", { name: /Separate lift rotors/ }));
-  expect(screen.getByRole("link", { name: "Edit dimensions →" })).toBeVisible();
-  await waitFor(() =>
-    expect(rows.get(study.id)?.draft.choices).toEqual({
-      launch: "vtol",
-      layout: "conventional",
-      lift: "separate",
-    })
-  );
-});
-
-test("dimensions come from the mission unless a real aircraft was picked", async () => {
-  const user = userEvent.setup();
-  const study = testStudy();
-  const { rows } = renderDrones("/layout", study);
-  await user.click(await screen.findByRole("radio", { name: /Conventional/ }));
-  await waitFor(() =>
-    expect(rows.get(study.id)?.draft.choices).toEqual({
-      layout: "conventional",
-    })
-  );
-});
-
 test("a study can let go of the aircraft it started from", async () => {
   const user = userEvent.setup();
   const copied = testStudy({
@@ -114,4 +64,14 @@ test("a study can let go of the aircraft it started from", async () => {
       rootChord: "0.5",
     })
   );
+
+  const spanFor = (from: Record<string, string>, payloadMass: string) => {
+    const { choices } = startsOf(testStudy({ ...from, payloadMass }).draft)
+      .preview;
+    return Number(choices.span);
+  };
+  const { choices } = rows.get(study.id)!.draft;
+  expect(spanFor(choices, "5")).toBeGreaterThan(spanFor(choices, "1"));
+  const kept = copied.draft.choices;
+  expect(spanFor(kept, "5")).toBe(spanFor(kept, "1"));
 });

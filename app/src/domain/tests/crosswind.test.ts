@@ -26,18 +26,13 @@ function example(
   return [rudderRad * DEGREES, crabRad * DEGREES];
 }
 
-test("a 30 knot crosswind needs the rudder printed in Example 12.2", () => {
-  const [rudder, crab] = example(30);
-  expect(rudder).toBeCloseTo(36.6, 1);
-  expect(crab).toBeCloseTo(18.12, 1);
-});
-
-test("a 25 knot crosswind needs the rudder printed in Example 12.2", () => {
-  const [rudder, crab] = example(25);
-  expect(rudder).toBeCloseTo(29.64, 1);
-  expect(crab).toBeCloseTo(14.7, 1);
-});
-
-test("the yaw equation as printed does not give the printed answer", () => {
+test("crosswinds need the rudder and crab angles printed in Example 12.2", () => {
+  const [rudder30, crab30] = example(30);
+  expect(rudder30).toBeCloseTo(36.6, 1);
+  expect(crab30).toBeCloseTo(18.12, 1);
+  const [rudder25, crab25] = example(25);
+  expect(rudder25).toBeCloseTo(29.64, 1);
+  expect(crab25).toBeCloseTo(14.7, 1);
+  // The yaw equation as printed does not give the printed answer.
   expect(example(30, "relative")[0]).toBeLessThan(5);
 });

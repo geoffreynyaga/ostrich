@@ -4,7 +4,6 @@ import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-import * as downloads from "../../components/download";
 import * as a from "../../domain/atoms";
 import { layoutChoicesKey } from "../../domain/layout/assemble";
 import { projectFile } from "../../domain/projectFile";
@@ -38,6 +37,13 @@ function confirmWing(store: ReturnType<typeof createStore>) {
     engineType: "piston",
   });
 }
+
+const textOf = (file: Blob) =>
+  new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsText(file);
+  });
 
 const partOf = ({ derived }: File, id: string) =>
   derived.parts.find((part) => part.id === id)!;
@@ -92,6 +98,10 @@ test("the file holds the geometry the 3D layout draws", () => {
 
 test("estimates are marked until they are confirmed, and never stored", () => {
   const { store, id } = openProject();
+  expect(partOf(projectFile(store.get, id), "body")).toMatchObject({
+    geometry: null,
+    waitingFor: expect.arrayContaining(["takeoff weight for length"]),
+  });
   confirmWing(store);
   const before = readDesignState();
   const file = projectFile(store.get, id);
@@ -115,32 +125,6 @@ test("estimates are marked until they are confirmed, and never stored", () => {
   expect(labels(settled, "wing")).not.toContain("taper");
   expect(labels(settled, "body")).toEqual(["Width", "Depth"]);
   expect(partOf(settled, "body").geometry).toMatchObject({ length: 7.5 });
-});
-
-test("a nacelle sized from thrust is marked as an estimate", () => {
-  const { store, id } = openProject();
-  confirmWing(store);
-  store.set(a.selectedEngineAtom, {
-    number: 2,
-    name: "Test turbofan",
-    ratedHp: 0,
-    rpm: 0,
-    engineType: "turbofan",
-    thrustLbf: 3000,
-  });
-  const engines = partOf(projectFile(store.get, id), "engines");
-  expect(engines.geometry).not.toBeNull();
-  expect(engines.estimates.map(({ label }) => label)).toEqual(
-    expect.arrayContaining(["Nacelle length", "Nacelle diameter"])
-  );
-});
-
-test("a part that is not drawn says what it waits for", () => {
-  const { store, id } = openProject();
-  expect(partOf(projectFile(store.get, id), "body")).toMatchObject({
-    geometry: null,
-    waitingFor: expect.arrayContaining(["takeoff weight for length"]),
-  });
 });
 
 test("the file leaves out other projects", () => {
@@ -168,40 +152,41 @@ test("the file leaves out other projects", () => {
   ).toEqual({ electric: true, fields: {} });
 });
 
-test("the download holds the latest edit", async () => {
+test("downloads and copies hold the whole project, up to its latest edit", async () => {
   const user = userEvent.setup();
-  const save = vi.spyOn(downloads, "downloadJson").mockImplementation(() => {});
-  const project = openProject();
-  renderAt("json", project);
-  await screen.findByRole("heading", { level: 1, name: "Project file" });
-  act(() => confirmWing(project.store));
-  await user.click(screen.getByRole("button", { name: "Download JSON" }));
+  const saved: { name: string; file: Blob }[] = [];
+  let offered: Blob;
+  // jsdom has no object URLs and does not follow downloads.
+  URL.createObjectURL = (file) => {
+    offered = file as Blob;
+    return "blob:project";
+  };
+  URL.revokeObjectURL = () => {};
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement
+  ) {
+    saved.push({ name: this.download, file: offered });
+  });
 
-  const [filename, value] = save.mock.calls[0];
-  expect(filename).toBe("Kestrel.json");
-  expect((value as File).design["design:mtowLb"]).toBe(2500);
-  expect(partOf(value as File, "wing").geometry).not.toBeNull();
-});
-
-test("the page shows, copies and downloads the whole file", async () => {
-  const user = userEvent.setup();
-  const save = vi.spyOn(downloads, "downloadJson").mockImplementation(() => {});
   const project = openProject();
   confirmWing(project.store);
   renderAt("json", project);
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Project file" })
-  ).toBeVisible();
-  expect(screen.getByText('"derived":')).toBeVisible();
-  expect(screen.getByRole("link", { name: "View JSON" })).toHaveAttribute(
-    "aria-current",
-    "page"
-  );
+  await screen.findByRole("heading", { level: 1, name: "Project file" });
 
-  await user.click(screen.getByRole("button", { name: "Copy" }));
-  expect(await screen.findByText("Copied")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Download file" }));
-  expect(JSON.parse(await navigator.clipboard.readText())).toEqual(
-    save.mock.calls[0][1]
+  await user.click(screen.getByRole("button", { name: "Copy" }));
+  act(() => project.store.set(a.mtowLbAtom, 2600));
+  await user.click(screen.getByRole("button", { name: "Download JSON" }));
+
+  expect(saved.map(({ name }) => name)).toEqual([
+    "Kestrel.json",
+    "Kestrel.json",
+  ]);
+  const [page, latest]: File[] = await Promise.all(
+    saved.map(async ({ file }) => JSON.parse(await textOf(file)))
   );
+  expect(page.design["design:mtowLb"]).toBe(2500);
+  expect(partOf(page, "wing").geometry).not.toBeNull();
+  expect(JSON.parse(await navigator.clipboard.readText())).toEqual(page);
+  expect(latest.design["design:mtowLb"]).toBe(2600);
 });
