@@ -2,10 +2,19 @@ import { cgRange, type CgRange } from "./balanceLimits";
 import { boomsOnAileron, controlSurfaces } from "./controlSurfaces";
 import { BODY, type Geometry, type Body } from "./designFields";
 import { balance, drawnSize, overlaps, setupId, type Part } from "./equipment";
-import { isLocked, readChoice } from "./fields";
+import { FUEL_KG_PER_LITRE } from "./engine";
+import { isLocked, readChoice, toText } from "./fields";
 import { MOUNT } from "./payloadFields";
 import { holdsBetween, stretchesHolding } from "./geometry";
 import { airframeHits, shaftPoint, turns } from "./propellerClearance";
+import {
+  COMPASS_GAP_M,
+  floorStretches,
+  nearestTo,
+  rackInside,
+  racksOf,
+  settle,
+} from "./resting";
 import { sectionHeights } from "./section";
 import type { Draft } from "./study";
 import { readSpar } from "./spar";
@@ -25,6 +34,11 @@ export interface Clash {
 export function bodyRails(body: Body, part: Part): [number, number][] {
   if (!part.sizeMm) return [];
   const [length, width, height] = part.sizeMm;
+  if (part.seat === "floor")
+    return floorStretches(body, part).map(([start, end]): [number, number] => [
+      start * 1000,
+      end * 1000,
+    ]);
   if (body.sections || body.firewall) {
     return stretchesHolding(
       body,
@@ -68,6 +82,7 @@ const INTERNAL_KINDS = [
 
 /** Whether a part has to sit inside the body. */
 const isInternal = (draft: Draft, part: Part) =>
+  part.seat === "floor" ||
   INTERNAL_KINDS.includes(part.kind) ||
   (part.group === "Payload" && readChoice(draft, MOUNT) === "internal");
 
@@ -107,8 +122,15 @@ export function bodyToFit(
       !part.provisional &&
       isInternal(draft, part)
   );
-  const holds = (width: number, height: number) =>
-    inside.every((part) => insideBody({ ...body, width, height }, part));
+  const holds = (width: number, height: number) => {
+    const grown = { ...body, width, height };
+    const standing = inside.map((part) => ({ ...part }));
+    settle(grown, standing);
+    return (
+      standing.every((part) => insideBody(grown, part)) &&
+      racksOf(grown, standing).every((rack) => rackInside(grown, rack))
+    );
+  };
   if (holds(body.width, body.height)) return null;
   const widest = isLocked(draft, BODY.width.id) ? 0 : BODY_STEPS;
   const tallest = isLocked(draft, BODY.height.id) ? 0 : BODY_STEPS;
@@ -233,7 +255,7 @@ export function clashes(
         if (overlaps(a, box))
           issues.push({
             ids: [a.id],
-            message: `${a.name} is in the way of the ${name}. Move it above, below or away from the tube.`,
+            message: `${a.name} is in the way of the ${name}. Move it ${a.seat === "floor" ? "forward or aft" : "above, below or away from the tube"}.`,
           });
     const internal = isInternal(draft, a);
     const bodyFits = Boolean(geometry.body && insideBody(geometry.body, a));
@@ -246,7 +268,7 @@ export function clashes(
     }
     if (
       (a.kind === "servo" ||
-        a.kind === "esc" ||
+        (a.kind === "esc" && !internal) ||
         (!geometry.body && internal)) &&
       !bodyFits &&
       insideWing(geometry, a) === false
@@ -265,6 +287,30 @@ export function clashes(
       issues.push(...discClash(a, b));
     }
   }
+  for (const rack of racksOf(geometry.body, known)) {
+    const names = rack.ids.map((id) => known.find((p) => p.id === id)!.name);
+    if (!rackInside(geometry.body!, rack))
+      issues.push({
+        ids: rack.ids,
+        message: `The rack for ${names.join(", ")} does not fit the body. Move one of them.`,
+      });
+    for (const other of known)
+      if (!rack.ids.includes(other.id) && overlaps(rack.outside, other))
+        issues.push({
+          ids: [other.id],
+          message: `${other.name} is in the way of the rack for ${names.join(", ")}. Move it.`,
+        });
+  }
+  const gps = known.find(({ kind }) => kind === "gps");
+  if (gps)
+    for (const power of known) {
+      const near = nearestTo(gps, [power]);
+      if (near && near.apart < COMPASS_GAP_M - 1e-6)
+        issues.push({
+          ids: [gps.id, power.id],
+          message: `${gps.name} is ${toText(near.apart * 100, 1)} cm from ${power.name}. Keep at least ${COMPASS_GAP_M * 100} cm between them.`,
+        });
+    }
   issues.push(
     ...airframeHits(geometry, known),
     ...wingClashes(draft, geometry, known)
@@ -276,6 +322,21 @@ export function clashes(
   );
   if (crossing) issues.push(crossing);
   return issues;
+}
+
+/**
+ * The fuel tank every petrol aircraft must have, at launch. `holdsL` is its
+ * outside volume, or null until a person settles its size.
+ */
+export function tankOf(parts: Part[]) {
+  const tank = parts.find(({ kind }) => kind === "fuel");
+  if (!tank) return null;
+  const { sizeMm, kg } = tank;
+  return {
+    tank,
+    holdsL: sizeMm && sizeMm.reduce((all, mm) => all * mm, 1) / 1e6,
+    needsL: kg === null ? null : kg / FUEL_KG_PER_LITRE,
+  };
 }
 
 type Interval = [number, number];

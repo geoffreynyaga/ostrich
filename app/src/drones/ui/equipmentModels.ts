@@ -160,6 +160,41 @@ export function partModel(kind: Kind, size: Point) {
     row(8, (at) =>
       block(GOLD, [0.47, at * 0.8, 0.05], [0.06, 0.05, 0.5])
     );
+  } else if (kind === "gps") {
+    // Holybro M8N: a round case with two light tabs and an arrow to the front.
+    const r = Math.min(l, w) / 2;
+    const disc = (
+      color: T.ColorRepresentation,
+      [low, high]: [number, number],
+      [under, over]: [number, number]
+    ) => {
+      const mesh = place(
+        new T.CylinderGeometry(over * r, under * r, (high - low) * h, 48),
+        color,
+        [0, 0, ((low + high) / 2) * h]
+      );
+      mesh.rotation.x = Math.PI / 2;
+      return mesh;
+    };
+    disc(DARK, [-0.5, -0.28], [0.6, 0.94]);
+    outline(disc(main, [-0.28, 0.08], [1, 1]));
+    disc(DARK, [0.08, 0.34], [1, 0.86]);
+    disc(DARK, [0.34, 0.48], [0.86, 0.6]);
+    for (const side of [-1, 1]) {
+      const tab = block(
+        SILVER,
+        [-0.21, side * 0.375, 0.16],
+        [0.05, 0.12, 0.3]
+      );
+      tab.rotation.z = (-side * Math.PI) / 6;
+    }
+    const arrow = new T.Shape([
+      new T.Vector2(-0.24 * l, 0),
+      new T.Vector2(-0.02 * l, 0.07 * w),
+      new T.Vector2(-0.06 * l, 0),
+      new T.Vector2(-0.02 * l, -0.07 * w),
+    ]);
+    place(new T.ShapeGeometry(arrow), 0xffffff, [0, 0, 0.5 * h]);
   } else if (kind === "servo") {
     outline(block(main, [0, 0.09, 0], [0.8, 0.82, 1]));
     block(main, [0, -0.2, 0], [1, 0.07, 0.96]);

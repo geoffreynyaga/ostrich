@@ -348,6 +348,19 @@ export function cutHolds(
   return past <= 0 || over <= 0 || Math.hypot(past, over) <= radius;
 }
 
+/** Lowest and highest inside point of a cut `out` metres off its middle. */
+export function cutReach(
+  { width, height, radius, centre }: BodyCut,
+  out: number
+): [number, number] | null {
+  if (out > width / 2) return null;
+  const past = radius === null ? 0 : out - width / 2 + radius;
+  let up = height / 2;
+  if (radius === null) up *= Math.sqrt(1 - ((2 * out) / width) ** 2 || 0);
+  else if (past > 0) up += Math.sqrt(radius ** 2 - past ** 2) - radius;
+  return [centre - up, centre + up];
+}
+
 const FIT_CUTS = 200;
 const HALVINGS = 30;
 
@@ -375,6 +388,35 @@ export const holdsBetween = (
   [from, ...fitCuts(body).filter((at) => at > from && at < to), to].every(
     (along) => cutHolds(bodyCutAt(body, along), off, size)
   );
+
+/**
+ * The floor and ceiling for a box of this width between two distances from the
+ * front of a body, or null where the body is too narrow or too short for it.
+ */
+export function roomBetween(
+  body: BodyLine,
+  [from, to]: [number, number],
+  y: number,
+  across: number
+): [number, number] | null {
+  if (from < 0 || to > body.length) return null;
+  const out = Math.abs(y) + across / 2;
+  let [floor, ceiling] = [-Infinity, Infinity];
+  const step = body.length / FIT_CUTS;
+  const cuts = [from, to];
+  for (let at = step * Math.ceil(from / step); at < to; at += step)
+    cuts.push(at);
+  for (const { at } of body.sections ?? [])
+    if (at * body.length > from && at * body.length < to)
+      cuts.push(at * body.length);
+  for (const along of cuts) {
+    const reach = cutReach(bodyCutAt(body, along), out);
+    if (!reach) return null;
+    floor = Math.max(floor, reach[0]);
+    ceiling = Math.min(ceiling, reach[1]);
+  }
+  return [floor, ceiling];
+}
 
 /**
  * Every stretch along a body that takes a box of this width and height so far

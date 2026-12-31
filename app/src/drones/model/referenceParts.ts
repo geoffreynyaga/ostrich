@@ -36,6 +36,12 @@ export const AVIONICS_PARTS = {
     source:
       "https://www.lindinger.at/en/RC-Electronics/RC-Systems/Receivers/FrSky-Receiver-X8R-LBT-PCB-Antenna/9791911",
   },
+  gps: {
+    name: "Holybro M8N GPS",
+    sizeMm: [50, 50, 14.4],
+    kg: 0.032,
+    source: "https://docs.px4.io/main/en/gps_compass/gps_holybro_m8n_m9n",
+  },
   // 29 × 13 × 30 mm upright. Laid on its side to suit a wing section.
   servo: {
     name: "Hitec HS-85MG, on its side",

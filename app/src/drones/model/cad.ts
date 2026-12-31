@@ -15,6 +15,7 @@ import { selectedEngine } from "./engine";
 import { selectedHardware } from "./hardware";
 import { plateFaces, studsOf } from "./landingGear";
 import { pointMass } from "./packaging";
+import { racksOf } from "./resting";
 import { powerConflict } from "./powerSystem";
 import { LAYOUT } from "./layoutFields";
 import { hasBooms, hasLiftRotors } from "./liftSystem";
@@ -409,6 +410,20 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       kg,
       omitted: reason,
     };
+  });
+  racksOf(geometry.body, placed).forEach(({ shelves, posts }, i) => {
+    const rack = `Electronics rack ${i + 1}`;
+    for (const [piece, boxes] of [
+      ["shelf", shelves],
+      ["post", posts],
+    ] as const)
+      boxes.forEach(({ point, sizeMm }, j) =>
+        bodies.push({
+          name: `${rack}, ${piece} ${j + 1}`,
+          origin: mm(point),
+          faces: box(sizeMm!),
+        })
+      );
   });
   const spar = readSpar(draft);
   const tube = spar.status === "ok" ? spar.tube : null;

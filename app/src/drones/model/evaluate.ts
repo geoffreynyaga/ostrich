@@ -8,7 +8,7 @@ import {
   cgReading,
   type CgRange,
 } from "./balanceLimits";
-import { clashes } from "./packaging";
+import { clashes, tankOf } from "./packaging";
 import {
   belowRecommended,
   cannotHold,
@@ -562,6 +562,30 @@ const CG_FINDING = {
   open: "not-checked",
 } as const;
 
+function tankChecks(parts: Part[]): EvidenceItem[] {
+  const found = tankOf(parts);
+  if (!found || found.needsL === null) return [];
+  const { holdsL, needsL } = found;
+  const item = { id: "fuel-tank", label: "Fuel tank" };
+  const needs = `The flight needs ${needsL.toFixed(2)} L`;
+  if (holdsL === null)
+    return [
+      {
+        ...item,
+        finding: "not-checked",
+        detail: `${needs}. Confirm the size of the tank on Equipment.`,
+        blocksComparison: true,
+      },
+    ];
+  return [
+    {
+      ...item,
+      finding: holdsL >= needsL ? "met" : "not-met",
+      detail: `${needs}, and the tank measures ${holdsL.toFixed(2)} L outside.`,
+    },
+  ];
+}
+
 function cgDetail(
   { forwardMm, aftMm, calculated }: CgRange,
   cgMm: number[]
@@ -627,6 +651,7 @@ export function checkAssembly(
         ? hits.map((h) => h.message).join(" ")
         : "Checks cover confirmed boxes, outer wing and body envelopes, projected propeller spacing and propellers against the airframe. Skin thickness, spars, wiring and mounts need review.",
     });
+    evidence.push(...tankChecks(parts));
     const loads = [parts, equipment(draft, geometry, result, true)];
     const x = loads.map(balance);
     if (

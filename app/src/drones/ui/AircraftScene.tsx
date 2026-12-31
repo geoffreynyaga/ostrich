@@ -33,6 +33,7 @@ import { shaftPoint } from "../model/propellerClearance";
 import { toText } from "../model/fields";
 import { bodyFrames, jointFittings } from "../model/wingBuild";
 import type { DragHandle } from "../model/dragHandles";
+import { racksOf } from "../model/resting";
 import {
   addDetail,
   removeDetail,
@@ -768,6 +769,17 @@ function createScene(host: HTMLDivElement, props: Props) {
       solid.receiveShadow = true;
       plates.add(solid);
     }
+    for (const { shelves, posts } of racksOf(geometry.body, parts))
+      for (const { point, sizeMm } of [...shelves, ...posts]) {
+        const solid = new T.Mesh(
+          new T.BoxGeometry(...(sizeMm!.map((mm) => mm / 1000) as Point)),
+          solidSkin("nylon")
+        );
+        solid.position.set(...point);
+        solid.castShadow = true;
+        solid.receiveShadow = true;
+        plates.add(solid);
+      }
   }
   function layHinges() {
     // The ink is shared, so only the shapes are let go.

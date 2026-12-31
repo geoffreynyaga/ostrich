@@ -76,7 +76,9 @@ test("the suggested system is installed without touching other choices, and only
   ).toBeNull();
 
   // Transition is not checked, so a VTOL option can fit but is never the best.
-  const vtol = compareHardware(testStudy(survey).draft);
+  const vtol = compareHardware(
+    testStudy({ ...survey, bodyHeight: "0.12" }).draft
+  );
   expect(vtol.best).toBeNull();
   const tall = vtol.fitting.find(
     ({ kit }) => kit.id === "at5220-6s-380-18-30000-1s2p"

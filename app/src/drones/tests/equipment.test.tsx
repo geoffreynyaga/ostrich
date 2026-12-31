@@ -92,7 +92,9 @@ test("a load goes where it is carried, even after a layout was confirmed", () =>
       ),
     };
   };
-  expect(loads("internal").parts[0].point).toEqual([0, 0, 0]);
+  const [held] = loads("internal").parts;
+  expect(held.point.slice(0, 2)).toEqual([0, 0]);
+  expect(held.seat).toBe("floor");
 
   const { geometry, parts } = loads("belly");
   expect(parts).toHaveLength(1);

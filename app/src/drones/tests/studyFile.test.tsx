@@ -121,18 +121,13 @@ const TEST_DRONE: Record<string, string> = {
   "equipment.computer.x": "330",
   "equipment.receiver.x": "430",
   "equipment.battery.y": "0",
-  "equipment.battery.z": "-48",
   "equipment.payload.y": "0",
-  "equipment.payload.z": "0",
   "equipment.computer.y": "0",
-  "equipment.computer.z": "0",
   "equipment.receiver.y": "0",
-  "equipment.receiver.z": "0",
   "equipment.motor0.x": "-761.75",
   "equipment.motor0.y": "0",
   "equipment.motor0.z": "0",
   "equipment.esc0.y": "0",
-  "equipment.esc0.z": "0",
   "equipment.lift0.x": "-251.46",
   "equipment.lift0.z": "39.9",
   "equipment.lift1.x": "579.06",
@@ -156,6 +151,11 @@ const TEST_DRONE: Record<string, string> = {
   "equipment.structure.y": "0",
   "equipment.structure.z": "0",
   equipmentSetup: "1-cargo-at5220-6s-380-18-16000-mn5008-340-18-6s",
+  "equipment.gps.x": "85",
+  "equipment.gps.y": "0",
+  "equipment.gps.length": "50",
+  "equipment.gps.width": "50",
+  "equipment.gps.height": "14.4",
   "equipment.computer.length": "84.8",
   "equipment.computer.width": "44",
   "equipment.computer.height": "12.4",
@@ -362,21 +362,21 @@ test("exports body, positions, propellers, motors, booms, balance, masses, produ
   expect(d.massKg!.groups.structure).toBeCloseTo(2.031, 3);
   expect(d.massKg!.structureKnownKg).toBeCloseTo(1.366, 3);
   expect(d.massKg!.structureLeftKg).toBeCloseTo(0.665, 3);
-  expect(d.balance.cgMm.launch![0]).toBeCloseTo(68.96, 1);
-  expect(d.balance.cgMm.launch![2]).toBeCloseTo(-7.41, 1);
-  expect(d.balance.cgMm.landing![0]).toBeCloseTo(68.96, 1);
+  expect(d.balance.cgMm.launch![0]).toBeCloseTo(68.06, 1);
+  expect(d.balance.cgMm.launch![2]).toBeCloseTo(-31.73, 1);
+  expect(d.balance.cgMm.landing![0]).toBeCloseTo(68.06, 1);
   expect(d.balance.cgLimitsMm).toEqual([
     expect.closeTo(55.72, 1),
     expect.closeTo(125.57, 1),
   ]);
   expect(d.balance.neutralPointXMm).toBeCloseTo(158.3, 1);
-  expect(d.balance.staticMarginPct.launch).toBeCloseTo(27.3, 1);
+  expect(d.balance.staticMarginPct.launch).toBeCloseTo(27.56, 1);
   expect(d.balance.tailVolume.horizontal).toBeCloseTo(0.5, 2);
   expect(d.balance.tailVolume.vertical).toBeCloseTo(0.04, 3);
-  expect(d.inertiaKgM2!.roll).toBeCloseTo(1.1174, 3);
-  expect(d.inertiaKgM2!.pitch).toBeCloseTo(1.4565, 3);
-  expect(d.inertiaKgM2!.yaw).toBeCloseTo(2.5232, 3);
-  expect(d.inertiaKgM2!.rollYaw).toBeCloseTo(0.0393, 3);
+  expect(d.inertiaKgM2!.roll).toBeCloseTo(1.1260, 3);
+  expect(d.inertiaKgM2!.pitch).toBeCloseTo(1.4635, 3);
+  expect(d.inertiaKgM2!.yaw).toBeCloseTo(2.5217, 3);
+  expect(d.inertiaKgM2!.rollYaw).toBeCloseTo(0.0326, 3);
 
   // Unmodelled list and export-import round-trip
   expect(d.notModelled).toContain("body skin thickness");
