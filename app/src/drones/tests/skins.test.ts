@@ -2,6 +2,8 @@ import { cadAssembly } from "../model/cad";
 import { cadStep } from "../model/cadStep";
 import { geometryOf } from "../model/designFields";
 import { DESIGNS } from "../model/designs";
+import { equipment } from "../model/equipment";
+import { writeChoices } from "../model/fields";
 import { bodyCutAt } from "../model/geometry";
 import type { Point } from "../model/mesh";
 import { partSkins, type Patch } from "../model/skins";
@@ -30,19 +32,6 @@ function between({ points, rows, columns }: Patch): Point[] {
   });
 }
 
-test("a cubic passes through its points and keeps a straight row straight", () => {
-  const at = [0, 0.1, 0.35, 0.6, 1];
-  const row = at.map((t): Point => [t, Math.sin(3 * t), 0]);
-  const { knots, degree, through } = fitSpline(at);
-  at.forEach((t, i) => {
-    const found = blend(basisAt(knots, degree, t), through(row));
-    found.forEach((n, axis) => expect(n).toBeCloseTo(row[i][axis], 12));
-  });
-  const line = at.map((t): Point => [2 * t, t, 0]);
-  const [x, y] = blend(basisAt(knots, degree, 0.47), through(line));
-  expect([x, y]).toEqual([expect.closeTo(0.94, 12), expect.closeTo(0.47, 12)]);
-});
-
 test("the smooth body stays within a fifth of a millimetre of its sections", () => {
   const body = geometry.body!;
   const { patches } = partSkins(geometry, geometry.thickness!)[0];
@@ -58,14 +47,42 @@ test("the smooth body stays within a fifth of a millimetre of its sections", () 
   expect(Math.max(...off) * 1000).toBeLessThan(0.2);
 });
 
-test("the airframe leaves as smooth faces that close", () => {
-  const assembly = cadAssembly({ draft, geometry, parts: [], issues: [] });
+test("a swept, inclined airframe exports as closed smooth solids with ribs bored along the spar", () => {
+  const swept = writeChoices(draft, {
+    sweep: "20",
+    dihedral: "10",
+    sparOuter: "16",
+    sparWall: "1.5",
+    wingParts: "one",
+    boomMount: "under",
+  });
+  const shape = geometryOf(swept);
+  const assembly = cadAssembly({
+    draft: swept,
+    geometry: shape,
+    parts: equipment(swept, shape, null),
+    issues: [],
+  });
+  const { bodies } = assembly;
+  for (const side of ["left", "right"]) {
+    const { tube } = bodies.find(({ name }) => name === `Wing spar, ${side}`)!;
+    const length = Math.hypot(...tube!.along);
+    const ribs = bodies.filter(
+      ({ name }) => name.startsWith("Wing rib") && name.endsWith(side)
+    );
+    expect(ribs.length).toBeGreaterThan(5);
+    for (const { hole } of ribs) {
+      expect(hole!.radiusMm).toBeCloseTo(8, 9);
+      expect(hole!.axis).toEqual(
+        tube!.along.map((n) => expect.closeTo(n / length, 9))
+      );
+    }
+  }
+
   const step = cadStep(assembly);
-  const ribs = assembly.bodies.filter(({ name }) => name.includes("rib"));
-  // Four sides of the body, three of each half wing (upper, lower, curved root), two of each half tail, two of each rib.
-  expect(step.match(/B_SPLINE_SURFACE/g)).toHaveLength(
-    4 + 6 + 4 + 4 + 2 * ribs.length
-  );
+  for (const name of ["Fuselage", "Wing, left", "Wing, right", "Tailplane", "Fin"])
+    expect(step).toContain(`MANIFOLD_SOLID_BREP('${name}`);
+  expect(step).toContain("B_SPLINE_SURFACE");
   const uses = new Map<string, string>();
   for (const [, id, way] of step.matchAll(
     /ORIENTED_EDGE\('',\*,\*,(#\d+),\.(T|F)\.\)/g

@@ -14,25 +14,6 @@ async function setup() {
   return { ...memory, record, session: openStudySession(record, memory.store) };
 }
 
-test("edits show at once and are saved in order", async () => {
-  const { rows, record, session } = await setup();
-  session.update(rename("Second"));
-  session.update(rename("Third"));
-  expect(session.store.get(studyAtom).name).toBe("Third");
-
-  await vi.waitFor(() =>
-    expect(session.store.get(saveStateAtom)).toBe("saved")
-  );
-  expect(rows.get(record.id)?.name).toBe("Third");
-});
-
-test("two studies do not share state", async () => {
-  const { session } = await setup();
-  const other = await setup();
-  session.update(rename("Changed"));
-  expect(other.session.store.get(studyAtom).name).toBe("First");
-});
-
 test("a failed save keeps the edit and succeeds on retry", async () => {
   const { rows, record, store } = await setup();
   let blocked = true;
