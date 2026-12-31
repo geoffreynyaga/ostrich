@@ -99,8 +99,10 @@ export function personInPropExclusion(person: Person, engines: Engine[]) {
       [z - 0.26 * h, z + 0.26 * h],
     ],
   ];
-  return engines.some((engine) =>
-    boxes.some(([xs, ys, zs]) => boxInPropZone(engine.at, xs, ys, zs))
+  return engines.some(
+    ({ kind, at }) =>
+      kind !== "turbofan" &&
+      boxes.some(([xs, ys, zs]) => boxInPropZone(at, xs, ys, zs))
   );
 }
 
@@ -207,6 +209,7 @@ export function propExclusionGuides(
         ];
   const sideAnchor: Point = [hx, yTop + 0.1, 0];
   return {
+    occupied: !!people?.some((person) => personInPropExclusion(person, engines)),
     planLines,
     planFills,
     sideLines,
@@ -352,8 +355,7 @@ export function checks(scene: SceneData) {
         )
     )
       warnings.push(name + " overlaps another seating envelope.");
-    const propEngines = engines?.filter((e) => e.kind !== "turbofan") ?? [];
-    if (propEngines.length && personInPropExclusion(person, propEngines))
+    if (engines && personInPropExclusion(person, engines))
       warnings.push(
         person.pilot
           ? name +

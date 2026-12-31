@@ -6,7 +6,6 @@ import {
 import { waitingFields } from "../model/requirements";
 import { confirmStarts, openStarts, type Start } from "../model/starts";
 import { useStudy } from "../state/StudyProvider";
-import { Button } from "./controls";
 
 /** The estimate standing in for `field`, and how to accept or restore it. */
 export function useEstimate(field: FieldSpec): {
@@ -50,17 +49,18 @@ export function EstimateNote({
   onConfirm: () => void;
 }) {
   return (
-    <div className="clear-both flex w-full items-center justify-between gap-2.5 pt-1.5">
-      <span id={id} className="min-w-0 text-small text-ink-muted">
+    <div className="clear-both flex w-full items-center justify-end gap-2.5 pt-1 text-small">
+      <span id={id} className="min-w-0 text-ink-muted">
         Estimate
       </span>
-      <Button
-        className="flex-none !px-3"
+      <button
+        type="button"
+        className="min-h-[24px] flex-none font-medium text-ink underline underline-offset-4 hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         aria-label={`Confirm ${label.toLowerCase()}`}
         onClick={onConfirm}
       >
         Confirm
-      </Button>
+      </button>
     </div>
   );
 }

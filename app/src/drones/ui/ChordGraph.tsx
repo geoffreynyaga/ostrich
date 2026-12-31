@@ -1,6 +1,8 @@
+import tokens from "../../design-tokens";
 import type { Surface } from "../model/designFields";
 import { toText } from "../model/fields";
 
+const { chart } = tokens.colors;
 const WIDTH = 268;
 const HEIGHT = 96;
 
@@ -29,14 +31,18 @@ export function ChordGraph({ wing, areaM2 }: { wing: Surface; areaM2: number }) 
       >
         <path d={`M0 ${HEIGHT}H${WIDTH}`} stroke="#14171a" strokeOpacity=".2" />
         <path
+          d={`M0 ${HEIGHT}L${stations.map(({ y, chord }) => at(y, chord)).join("L")}V${HEIGHT}Z`}
+          fill={chart["blue-wash"]}
+        />
+        <path
           d={`M${ellipse.join("L")}`}
-          stroke="#8a8f96"
+          stroke={chart.amber}
           strokeWidth="1.6"
           strokeDasharray="4 4"
         />
         <path
           d={`M${stations.map(({ y, chord }) => at(y, chord)).join("L")}`}
-          stroke="#14171a"
+          stroke={chart.blue}
           strokeWidth="2"
         />
         <g fill="#5a6068">

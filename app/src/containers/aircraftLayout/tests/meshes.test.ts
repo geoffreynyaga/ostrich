@@ -5,6 +5,7 @@ import {
   personInPropExclusion,
   propExclusionGuides,
   rad,
+  surfacePoint,
   type SceneData,
 } from "../../../domain/layout/model";
 const wing = {
@@ -257,7 +258,41 @@ test("enforces the FAR 23.771 ±5° propeller plane exclusion zone for pilots an
   expect(personInPropExclusion(clear.people![0], twinEngines)).toBe(false);
   expect(personInPropExclusion(clear.people![1], twinEngines)).toBe(false);
   expect(checks(clear)).toEqual([]);
+
+  expect(propExclusionGuides(twin)!.occupied).toBe(true);
+  expect(propExclusionGuides(clear)!.occupied).toBe(false);
+  expect(propExclusionGuides({ ...twin, people: undefined })!.occupied).toBe(
+    false
+  );
 });
+
+test.each(["solid", "transparent", "open"] as const)(
+  "joins engines ahead of the wing to it in the %s view",
+  (skin) => {
+    const model = buildAircraft(
+      {
+        finish: "aluminium",
+        wing,
+        engines: [-2, 2].map((z) => ({
+          at: [0.7, 0.1, z],
+          size: [0.8, 0.6, 0.9],
+        })),
+      },
+      skin,
+      false,
+      null
+    );
+    const engines = model.children.filter((o) => o.name === "engines");
+    expect(engines).toHaveLength(2);
+    engines.forEach((engine, i) => {
+      const leading = surfacePoint(wing, 0, 0, 0.4, i ? 1 : -1);
+      expect(new T.Box3().setFromObject(engine).max.x).toBeGreaterThan(
+        leading[0]
+      );
+    });
+    disposeTree(model);
+  }
+);
 
 test("builds ±5° exclusion guide geometry for both propellers", () => {
   const twin: SceneData = {

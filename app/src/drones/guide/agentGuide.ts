@@ -12,6 +12,7 @@ import { CG_TARGET } from "../model/balanceLimits";
 import { AIRFOIL, AIRFOIL_FORMAT } from "../model/airfoil";
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
+import { BOOM_WALL } from "../model/boomFields";
 import { LIFT_TILT, LIFT_TILT_ANGLE } from "../model/liftTilt";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { CONSTRAINT_FIELDS } from "../model/constraints";
@@ -73,7 +74,7 @@ import {
 } from "../model/energyFields";
 import { OPTIONAL_PARTS } from "../model/equipment";
 import { LAUNCH_SPEED, MAX_LIFT } from "../model/evidenceFields";
-import type { FieldSpec, NumberField } from "../model/fields";
+import { middleOf, type FieldSpec, type NumberField } from "../model/fields";
 import { BATTERIES, HARDWARE } from "../model/hardware";
 import {
   GEAR,
@@ -98,7 +99,7 @@ import {
 } from "../model/layoutFields";
 import { LIMITS, MASS_LIMIT } from "../model/limitFields";
 import { MATERIALS } from "../model/materials";
-import { LIFT_ID, LIFT_SYSTEMS } from "../model/liftSystem";
+import { LIFT_ID, LIFT_ROTORS_WHEN, LIFT_SYSTEMS } from "../model/liftSystem";
 import { BRIEF_ID, PROFILE, ROLE } from "../model/missionFields";
 import { OBJECTIVES, WEIGHT_MAX, weightId } from "../model/objectives";
 import {
@@ -188,7 +189,6 @@ const BROKEN = [
 ];
 const NO_KIT = "hardwareId and engineId are left out";
 const PETROL = `${PROPULSION_TYPE.id} is reciprocating`;
-const LIFTS = "lift is separate or tilt";
 const ON_BODY = "tail is left out or body";
 const ON_BOOMS = "tail is u, inverted-u, inverted-v or leaning";
 
@@ -198,8 +198,8 @@ export const WHEN: Record<string, string> = {
   [LIFT.id]: "launch is vtol",
   [TAIL.id]: "layout is conventional, and lift is not tail-sitter",
   [LIFT_BOOMS.id]: "launch is vtol and lift is separate",
-  [LIFT_LAYOUT.id]: `${LIFTS}, with one boom per side and no tail on booms`,
-  [LIFT_SIDE.id]: LIFTS,
+  [LIFT_LAYOUT.id]: `${LIFT_ROTORS_WHEN}, with one boom per side and no tail on booms`,
+  [LIFT_SIDE.id]: LIFT_ROTORS_WHEN,
   [OUTBOUND_KM.id]: TO_SITE,
   [RETURN_KM.id]: BACK,
   [PACK.id]: BACK,
@@ -277,16 +277,16 @@ export const WHEN: Record<string, string> = {
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
     [WING_PARTS, BOOM_MOUNT, ...BOOM_FIELDS].map(({ id }) => id),
-    `${LIFTS}, or ${ON_BOOMS}`
+    `${LIFT_ROTORS_WHEN}, or ${ON_BOOMS}`
   ),
-  ...each([GEAR.id, GEAR_CLEARANCE.id], LIFTS),
-  ...each([LIFT_TILT.id, LIFT_TILT_ANGLE.id], LIFTS),
+  ...each([GEAR.id, GEAR_CLEARANCE.id], LIFT_ROTORS_WHEN),
+  ...each([LIFT_TILT.id, LIFT_TILT_ANGLE.id], LIFT_ROTORS_WHEN),
   [PROPELLER_STOP.id]: `lift is separate, and ${PROPULSION_TYPE.id} is battery`,
   ...each(
     [TOUCHDOWN, LEG_ANGLE, LEG_WIDTH, LEG_THICKNESS, LEG_MATERIAL].map(
       ({ id }) => id
     ),
-    `lift is separate or tilt, and ${GEAR.id} is legs`
+    `${LIFT_ROTORS_WHEN}, and ${GEAR.id} is legs`
   ),
   ...each(
     [SPAR_SECTION, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(({ id }) => id),
@@ -297,7 +297,7 @@ export const WHEN: Record<string, string> = {
     "ribMaterial is not none"
   ),
   ...each([HOVER_TIME_S.id, HOVER_FM.id], "launch is vtol"),
-  [COST_LIFT.id]: "lift is separate or tilt",
+  [COST_LIFT.id]: LIFT_ROTORS_WHEN,
   ...each(
     RUDDER_FIELDS.map(({ id }) => id),
     "layout is conventional, canard or tandem, and lift is not tail-sitter"
@@ -337,6 +337,9 @@ const OPTIONAL = new Set([
   ...ENVELOPE_FIELDS.map(({ id }) => id),
   ...ALL_COST_FIELDS.map(({ id }) => id),
 ]);
+
+/** Wall thicknesses, which begin at the reference aircraft's published size. */
+const WALLS: FieldSpec[] = [SPAR_WALL, BOOM_WALL];
 
 /** The hard limits a number has to meet, read off the check the app runs. */
 function limitsOf(field: NumberField): string {
@@ -402,12 +405,17 @@ function entryOf(field: FieldSpec): Entry {
     };
   const unit = field.unit ? `, ${field.unit}` : "";
   const limits = limitsOf(field);
+  const usual =
+    typeof field.range === "object" && !WALLS.includes(field)
+      ? middleOf(field.range)
+      : undefined;
+  const suggested = field.start ?? usual;
   return {
     id: field.id,
     about: [
       `${field.label}${unit}${limits ? ` (${limits})` : ""}.${needOf(field.id)} ${field.hint}`,
       ...(field.typical ? [`  Usual: ${field.typical}.`] : []),
-      ...(field.start ? [`  The app suggests ${field.start}.`] : []),
+      ...(suggested ? [`  The app suggests ${suggested}.`] : []),
       ...(field.cite ? [`  Source: ${field.cite}.`] : []),
     ],
     blank: field.unit || "number",
@@ -588,7 +596,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         LIFT_ID,
         [
           "Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.",
-          "  Needed when lift is separate (four or eight rotors) or tilt (the rear two). Its voltage has to match the battery.",
+          `  Needed when ${LIFT_ROTORS_WHEN}. Separate lift uses four or eight rotors. Tilt uses this set for the rear two. Its voltage has to match the battery.`,
         ],
         "id"
       ),

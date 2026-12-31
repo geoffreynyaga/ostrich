@@ -34,6 +34,7 @@ export const LIFT_TILT_ANGLE: NumberField = {
     .max(45, "Enter 45 degrees or less."),
   hint: "Angle of each lift motor shaft from upright, built into the mount or set with shims.",
   typical: "2 to 3 degrees",
+  range: [2, 3],
   cite: CITE,
 };
 

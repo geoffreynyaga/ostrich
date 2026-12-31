@@ -1,3 +1,4 @@
+import tokens from "../../design-tokens";
 import { durationLabel } from "../model/timeFields";
 import { DragPart, Grip, useHeldScale } from "../../components/chart/DragPart";
 import { niceStep } from "../../components/chart/niceStep";
@@ -64,7 +65,7 @@ export function ClockFigure({
         cx={CENTRE.x}
         cy={CENTRE.y}
         r={RADIUS}
-        stroke="#14171a"
+        stroke={tokens.colors.chart.blue}
         strokeWidth="10"
         pathLength="1"
         strokeDasharray={`${share} 1`}

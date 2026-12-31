@@ -46,8 +46,10 @@ export interface ChartLine {
   name: string;
   x: number[];
   y: number[];
-  /** The design's own line, drawn heavier and in ink. */
+  /** The design's own line, drawn heavier. */
   main?: boolean;
+  /** Left out, each line takes the next hue. Lines of one kind can share one. */
+  color?: string;
   /** A value the design may not pass. */
   limit?: boolean;
   dash?: "dash" | "dot" | "dashdot";
@@ -71,9 +73,25 @@ export interface ChartPoint {
   after?: boolean;
 }
 
-const lineColor = ({ main, limit }: ChartLine) => {
-  if (limit) return colors.accent.DEFAULT;
-  return main ? colors.ink.DEFAULT : colors.ink.muted;
+const HUES = [
+  colors.chart.blue,
+  colors.chart.amber,
+  colors.chart.purple,
+  colors.chart.green,
+];
+
+const lineColor = ({ limit, color }: ChartLine) =>
+  limit ? colors.accent.DEFAULT : (color ?? colors.ink.muted);
+
+/** Gives each curve without a colour the next hue, in the order listed. */
+const coloured = (lines: ChartLine[]): ChartLine[] => {
+  let next = 0;
+  return lines.map((line) => {
+    if (line.color || line.limit || line.marker) return line;
+    const color = HUES[next];
+    next += 1;
+    return { ...line, color };
+  });
 };
 
 const pointColor = ({ over }: ChartPoint) =>
@@ -111,6 +129,7 @@ export function SheetChart({
   lines,
   points = [],
   area,
+  areaColor = colors.studio.panel,
   onPick,
   height = 320,
 }: {
@@ -124,11 +143,12 @@ export function SheetChart({
   points?: ChartPoint[];
   /** The outline of everything the lines allow. */
   area?: { x: number; y: number }[];
+  areaColor?: string;
   /** Called with the values under the pointer. */
   onPick?: (x: number, y: number) => void;
   height?: number;
 }) {
-  const drawn = lines.filter(({ x: at }) => at.length > 1);
+  const drawn = coloured(lines).filter(({ x: at }) => at.length > 1);
   const left = extent([
     ...drawn.filter((l) => !l.right).flatMap((l) => l.y),
     ...points.map((point) => point.y),
@@ -226,7 +246,7 @@ export function SheetChart({
                   y: area.map((corner) => corner.y),
                   mode: "lines",
                   fill: "toself",
-                  fillcolor: colors.studio.panel,
+                  fillcolor: areaColor,
                   line: { width: 0 },
                   hoverinfo: "skip",
                 } satisfies Data,

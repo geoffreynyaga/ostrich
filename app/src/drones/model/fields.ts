@@ -26,6 +26,9 @@ export interface ChoiceField extends FieldBase {
   fallback?: string;
 }
 
+/** The least and most a source recommends, in the unit of the field. */
+export type Range = readonly [least: number, most: number];
+
 export interface NumberField extends FieldBase {
   kind: "number";
   unit: string;
@@ -34,7 +37,12 @@ export interface NumberField extends FieldBase {
   /** Advice on usual values, from the source in `cite`. Never a limit. */
   typical?: string;
   cite?: string;
-  /** A published value from `cite` to begin with, as typed text. */
+  /**
+   * The range in `cite`, when it gives a least and a most value. The entry is
+   * then a slider between them that begins in the middle.
+   */
+  range?: Range | ((draft: Draft) => Range);
+  /** A published value from `cite` to begin with, ahead of the middle of `range`. */
   start?: string;
   /** Blank is an answer, meaning no limit. */
   optional?: boolean;
@@ -88,6 +96,38 @@ export function readNumber(draft: Draft, field: NumberField): Reading {
 /** Plain decimal text, so a converted value stays editable. */
 export const toText = (value: number, decimals = 4): string =>
   String(Number(value.toFixed(decimals)));
+
+export const rangeOf = (field: NumberField, draft: Draft): Range | undefined =>
+  typeof field.range === "function" ? field.range(draft) : field.range;
+
+/** Halfway between the ends of a range, without rounding noise. */
+export const middleOf = ([least, most]: Range): number =>
+  Number(((least + most) / 2).toPrecision(6));
+
+/** What an entry begins at until somebody makes it, and why. */
+export function usualOf(
+  field: NumberField,
+  draft: Draft
+): { value: number; basis: string } | null {
+  const cite = field.cite ?? "";
+  if (field.start !== undefined)
+    return { value: Number(field.start), basis: cite };
+  const range = rangeOf(field, draft);
+  if (!range) return null;
+  return {
+    value: middleOf(range),
+    basis: `Middle of ${range[0]} to ${range[1]}, ${cite}`,
+  };
+}
+
+/** The entry when it can be relied on, otherwise what the field begins at. */
+export function numberOrUsual(draft: Draft, field: NumberField): number {
+  const reading = readNumber(draft, field);
+  if (reading.status === "ok") return reading.value;
+  const usual = usualOf(field, draft);
+  if (!usual) throw new Error(`${field.id} has no value to begin with.`);
+  return usual.value;
+}
 
 /** The confirmed option for `field`, or null when there is none to rely on. */
 export function readChoice(draft: Draft, field: ChoiceField): string | null {

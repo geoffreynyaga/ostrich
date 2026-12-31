@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { StudyList } from "../screens/StudyList";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => {
   setStudyStore(null);
@@ -31,6 +31,7 @@ test("a study is created, edited and deleted apart from general aviation data", 
 
   const study = testStudy(FLYING_WING);
   const { rows, unmount } = renderDrones("/design", study);
+  await openSection("Wing");
   const span = await screen.findByRole("textbox", { name: /^Span/ });
   await user.clear(span);
   await user.type(span, "3.2");

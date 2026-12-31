@@ -14,7 +14,7 @@ import {
   type UasSizingResult,
 } from "../../api/uasSizing";
 import { GRAVITY_MPS2, KG_PER_LB } from "../../domain/constants";
-import { readNumber } from "./fields";
+import { numberOrUsual, readNumber } from "./fields";
 import {
   batteryDistanceKm,
   blockedBy,
@@ -204,7 +204,7 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
   const propulsionMode = propulsionSizingOf(draft);
   const engineKg = installedEngine(draft)?.kg ?? 0;
   const liftBatteryKg = selectedLiftBattery(draft)?.kg ?? 0;
-  const installFactor = optionalNumber(draft, INSTALL_FACTOR) ?? 1.0;
+  const installFactor = numberOrUsual(draft, INSTALL_FACTOR);
 
   let propulsion: UasPropulsion;
   if (hasEngine) {
@@ -222,7 +222,6 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
       powerplant_thrust_to_weight: need(draft, POWERPLANT_THRUST_TO_WEIGHT),
     };
   } else if (propulsionType === "reciprocating") {
-    const propSpec = optionalNumber(draft, PROPELLER_SPECIFIC_POWER);
     propulsion = {
       type: "reciprocating",
       install_factor: installFactor,
@@ -231,11 +230,9 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
       powerplant_power_to_weight:
         need(draft, POWERPLANT_SPECIFIC_POWER) * W_PER_KG_TO_HP_PER_LB,
       propeller_power_to_weight:
-        propSpec !== null ? propSpec * W_PER_KG_TO_HP_PER_LB : null,
+        numberOrUsual(draft, PROPELLER_SPECIFIC_POWER) * W_PER_KG_TO_HP_PER_LB,
     };
   } else {
-    const escSpec = optionalNumber(draft, CONTROLLER_SPECIFIC_POWER);
-    const propSpec = optionalNumber(draft, PROPELLER_SPECIFIC_POWER);
     propulsion = {
       type: "battery",
       install_factor: installFactor,
@@ -244,9 +241,9 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
       motor_power_to_weight:
         need(draft, POWERPLANT_SPECIFIC_POWER) * W_PER_KG_TO_HP_PER_LB,
       controller_power_to_weight:
-        escSpec !== null ? escSpec * W_PER_KG_TO_HP_PER_LB : null,
+        numberOrUsual(draft, CONTROLLER_SPECIFIC_POWER) * W_PER_KG_TO_HP_PER_LB,
       propeller_power_to_weight:
-        propSpec !== null ? propSpec * W_PER_KG_TO_HP_PER_LB : null,
+        numberOrUsual(draft, PROPELLER_SPECIFIC_POWER) * W_PER_KG_TO_HP_PER_LB,
     };
   }
 

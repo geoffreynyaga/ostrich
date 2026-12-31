@@ -37,7 +37,7 @@ function Count({ of, active }: { of?: Attention; active: boolean }) {
 }
 
 /** Marks a closed group with something to settle inside. */
-function Dot({ problem }: { problem: boolean }) {
+export function Dot({ problem }: { problem: boolean }) {
   return (
     <>
       <span

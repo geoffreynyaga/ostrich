@@ -9,6 +9,7 @@ import { openStarts } from "../model/starts";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "../ui/AirframeView";
 import { useBalanceAlerts } from "../ui/BalanceAlerts";
+import { useClearanceAlert } from "../ui/ClearanceAlert";
 import { BodyProfile } from "../ui/BodyProfile";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, isSolid, type View } from "../ui/DesignViews";
@@ -39,9 +40,11 @@ export function FuselageStep() {
   const [view, setView] = useState<{ name: View }>({ name: "3D" });
   const [show, setShow] = useState<"sections" | "aircraft">("sections");
   const [picked, setPicked] = useState<number>();
+  const [section, setSection] = useState<"body" | "sections">("body");
   const balanceAlerts = useBalanceAlerts({ motors: true });
   const fitBody = useFitBody();
-  const alerts = fitBody ? [...(balanceAlerts ?? []), fitBody] : balanceAlerts;
+  const clearance = useClearanceAlert(drawn);
+  const alerts = [clearance, ...(balanceAlerts ?? []), fitBody].filter(Boolean);
   const groups = designGroups(starts.preview).filter(
     ({ title }) => title === "Body"
   );
@@ -78,11 +81,29 @@ export function FuselageStep() {
       </StepFrame>
     );
 
+  const sectioned = hasSections(starts.preview);
+
   return (
     <StepFrame
       step="fuselage"
       title="Fuselage"
-      alerts={alerts}
+      alerts={alerts.length ? alerts : null}
+      sections={
+        sectioned
+          ? {
+              options: [
+                { id: "body", label: "Body", fields: groups[0].fields.filter(({ id }) => id !== BODY_SECTIONS.id) },
+                {
+                  id: "sections",
+                  label: "Cross-sections",
+                  fields: [BODY_SECTIONS],
+                },
+              ],
+              value: section,
+              onChange: setSection,
+            }
+          : undefined
+      }
       bleed={!drafting && drawn.thickness !== null && isSolid(view.name)}
       summary={[
         {
@@ -101,20 +122,22 @@ export function FuselageStep() {
         },
       ]}
       rail={
-        <>
-          <FieldGroups groups={groups} />
-          {body?.firewall && (
-            <p className="text-small text-ink-muted">
-              The petrol pusher gives the fuselage a flat rear face. The drawing
-              blends the aft sections into the engine mount. Confirm engine
-              dimensions on Equipment to size the face within the body width and
-              height.
-            </p>
-          )}
-        </>
+        sectioned && section === "sections" ? null : (
+          <>
+            <FieldGroups groups={groups} />
+            {body?.firewall && (
+              <p className="text-small text-ink-muted">
+                The petrol pusher gives the fuselage a flat rear face. The drawing
+                blends the aft sections into the engine mount. Confirm engine
+                dimensions on Equipment to size the face within the body width and
+                height.
+              </p>
+            )}
+          </>
+        )
       }
       after={
-        hasSections(starts.preview) ? (
+        sectioned && section === "sections" ? (
           <PanelSection
             title={BODY_SECTIONS.label}
             hint={{
@@ -138,7 +161,10 @@ export function FuselageStep() {
             body={shaped}
             rootChord={drawn.wing?.stations[0].chord ?? 0}
             index={index}
-            onIndex={setPicked}
+            onIndex={(at) => {
+              setPicked(at);
+              setSection("sections");
+            }}
             onChange={change}
           />
           <FigureNote

@@ -203,6 +203,7 @@ export const AIRCRAFT_POWER_TO_WEIGHT = field(
   "Installed shaft power per kilogram of takeoff mass. Multiplied by solved takeoff mass to find required power.",
   {
     typical: "80 to 250 W/kg for fixed-wing propeller drones",
+    range: [80, 250],
     cite: `${GUNDLACH}, Eqs. 3.6 and 3.7`,
   }
 );
@@ -214,6 +215,7 @@ export const AIRCRAFT_THRUST_TO_WEIGHT = field(
   "Installed static thrust divided by takeoff weight.",
   {
     typical: "0.25 to 0.50 for small jet drones",
+    range: [0.25, 0.5],
     cite: `${GUNDLACH}, Eq. 3.9`,
   }
 );
@@ -222,8 +224,8 @@ export const INSTALL_FACTOR = field(
   "Install factor",
   "",
   atLeastOne,
-  "Multiplier for mounts, exhaust, cowling and wiring around the bare engine or motor. Leave blank for 1.0.",
-  { optional: true, typical: "1.0 to 1.3", cite: `${GUNDLACH}, Eqs. 3.6–3.9` }
+  "Multiplier for mounts, exhaust, cowling and wiring around the bare engine or motor.",
+  { optional: true, typical: "1.0 to 1.3", range: [1, 1.3], cite: `${GUNDLACH}, Eqs. 3.6–3.9` }
 );
 export const POWERPLANT_SPECIFIC_POWER = field(
   "powerplantSpecificPower",
@@ -233,6 +235,7 @@ export const POWERPLANT_SPECIFIC_POWER = field(
   "Rated power per kilogram of bare engine or electric motor.",
   {
     typical: "1,000 to 2,000 W/kg piston; 2,500 to 5,000 W/kg brushless motor",
+    range: (draft) => propulsionTypeOf(draft) === "reciprocating" ? [1000, 2000] : [2500, 5000],
     cite: `${GUNDLACH}, Eqs. 3.6 and 3.7`,
   }
 );
@@ -241,10 +244,11 @@ export const CONTROLLER_SPECIFIC_POWER = field(
   "Controller P/W",
   "W/kg",
   positive,
-  "Rated power per kilogram of speed controller. Optional.",
+  "Rated power per kilogram of speed controller.",
   {
     optional: true,
     typical: "10,000 to 20,000 W/kg for brushless ESCs",
+    range: [10_000, 20_000],
     cite: `${GUNDLACH}, Eq. 3.7`,
   }
 );
@@ -253,10 +257,11 @@ export const PROPELLER_SPECIFIC_POWER = field(
   "Propeller P/W",
   "W/kg",
   positive,
-  "Rated power per kilogram of propeller assembly. Optional.",
+  "Rated power per kilogram of propeller assembly.",
   {
     optional: true,
     typical: "2,000 to 10,000 W/kg",
+    range: [2000, 10_000],
     cite: `${GUNDLACH}, Eqs. 3.6 and 3.7`,
   }
 );
@@ -266,7 +271,7 @@ export const POWERPLANT_THRUST_TO_WEIGHT = field(
   "",
   positive,
   "Bare jet engine static thrust divided by bare engine weight.",
-  { typical: "4 to 8 for micro turbojets", cite: `${GUNDLACH}, Eq. 3.9` }
+  { typical: "4 to 8 for micro turbojets", range: [4, 8], cite: `${GUNDLACH}, Eq. 3.9` }
 );
 
 export const BSFC_G_KWH = field(
@@ -278,6 +283,7 @@ export const BSFC_G_KWH = field(
   {
     typical:
       "426 to 608 g/(kW·h) for petrol two-stroke model engines, about 304 for four-strokes",
+      range: [426, 608],
     cite: `${GUNDLACH}, Table 8.1 and section 8.3.4`,
   }
 );
@@ -289,6 +295,7 @@ export const TSFC_PER_H = field(
   "Thrust specific fuel consumption: weight of fuel burned per hour per unit of thrust.",
   {
     typical: "1.0 to 1.6 /h for small turbojets",
+    range: [1, 1.6],
     cite: `${GUNDLACH}, Eqs. 3.33 and 3.35`,
   }
 );
@@ -308,8 +315,8 @@ export const FRICTION = field(
   positive,
   "Drag that does not come from lift, per unit of wetted area. It covers friction and a usual amount of separation.",
   {
-    start: "0.0055",
     typical: "0.0045 to 0.0055 for light propeller aircraft",
+    range: [0.0045, 0.0055],
     cite: `${RAYMER}, Table 12.3`,
   }
 );
@@ -323,8 +330,8 @@ export const SPAN_EFFICIENCY = field(
     .max(1, "A single flat wing cannot pass 1."),
   "How close the drag due to lift comes to the least possible for this aspect ratio.",
   {
-    start: "0.8",
     typical: "0.7 to 0.85",
+    range: [0.7, 0.85],
     cite: `${RAYMER}, p. 444`,
   }
 );
@@ -336,8 +343,8 @@ export const SPECIFIC_ENERGY = field(
   positive,
   "Energy stored per kilogram of complete pack, with its casing and wiring. A bare cell stores more.",
   {
-    start: "180",
     typical: "100 to 265",
+    range: [100, 265],
     cite: `${RAYMER}, Table 20.1, p. 748`,
   }
 );

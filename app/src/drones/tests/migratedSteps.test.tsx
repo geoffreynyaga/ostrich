@@ -41,7 +41,7 @@ test("the flight envelope holds the Pratt gust loads and manoeuvre speed", () =>
   const env = solved(flightEnvelope(draft));
   const weightPerM2 = (solved(evaluate(draft)).takeoffKg * G) / 2;
   const stall = Math.sqrt((2 * weightPerM2) / (1.225 * 1.2));
-  near(env.vaKmh, 3.6 * stall * Math.sqrt(3.8), 1e-3);
+  near(env.vaKmh, 3.6 * stall * Math.sqrt(4.1), 1e-3);
 
   // Helmbold's lift slope for an aspect ratio of 8 stands in for the lattice.
   const slope = (2 * Math.PI * 8) / (2 + Math.sqrt(8 ** 2 + 4));
@@ -50,7 +50,7 @@ test("the flight envelope holds the Pratt gust loads and manoeuvre speed", () =>
   const gust = (ude: number, speed: number) =>
     1 + (alleviation * 1.225 * ude * speed * slope) / (2 * weightPerM2);
   near(env.nGustVcPos, gust(15.24, 20), 0.04);
-  near(env.nGustVdPos, gust(7.62, 25), 0.04);
+  near(env.nGustVdPos, gust(7.62, 26.5), 0.04);
   expect(env.governingLimitG).toBe(env.nGustVcPos);
   expect(env.ultimateLoadFactor).toBeCloseTo(1.5 * env.nGustVcPos, 8);
 });
@@ -88,12 +88,13 @@ test("elevons roll the wing as strip theory predicts", () => {
   const speed = 1.2 * Math.sqrt((2 * massKg * G) / (1.225 * 2 * 1.2));
   // A quarter-chord flap has 0.53 of the wing's lift slope, Sadraey Fig. 12.12.
   // On a plain rectangle the slope cancels out of moment over damping.
-  const moment = (0.53 * (0.95 ** 2 - 0.6 ** 2)) / 4;
+  // Default elevon span is 62.5% to 94% of half-span (midpoints of Sadraey §12.3).
+  const moment = (0.53 * (0.94 ** 2 - 0.625 ** 2)) / 4;
   const deflection = (20 * Math.PI) / 180;
   const rate = (moment * deflection * 6 * 2 * speed) / 4;
   near(controls.steadyRollRateDegS, (rate * 180) / Math.PI, 0.01);
-  // The roll takes 0.90 s at that rate and about 0.04 s to build up.
-  expect(controls.timeTo45DegS).toBeCloseTo(0.94, 2);
+  // The roll takes 0.99 s at that rate and about 0.04 s to build up.
+  expect(controls.timeTo45DegS).toBeCloseTo(1.03, 2);
   // The aerodynamic centre of an unswept wing is near a quarter of its chord.
   expect(Math.abs(controls.neutralPointMm - 125)).toBeLessThan(5);
 });

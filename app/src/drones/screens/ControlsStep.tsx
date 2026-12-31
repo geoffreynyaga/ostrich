@@ -1,12 +1,14 @@
 import { useAtomValue } from "jotai";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import {
   AILERON_INNER_PCT,
   AILERON_OUTER_PCT,
   controlFields,
+  ELEVATOR_CHORD_PCT,
   noRudder,
+  RUDDER_FIELDS,
 } from "../model/controlFields";
 import { controlAnalysis } from "../model/controls";
 import {
@@ -126,7 +128,32 @@ export function ControlsStep() {
       bend: bendOnAileron(found),
     };
   }, [draft, starts, assembly]);
-  const aileronName = controls[0]?.label.toLowerCase();
+  const aileron = controls.find(({ id }) => id === "aileron");
+  const aileronName = aileron?.label.toLowerCase();
+  const [section, setSection] = useState("aileron");
+  const fields = controlFields(draft);
+  const elevator = controls.find(({ id }) => id === "elevator");
+  const sections = [
+    {
+      id: "aileron",
+      label: aileron?.label ?? "Aileron",
+      fields: fields.filter(
+        (field) =>
+          field !== ELEVATOR_CHORD_PCT && !RUDDER_FIELDS.includes(field)
+      ),
+    },
+    {
+      id: "elevator",
+      label: elevator?.label ?? "Elevator",
+      fields: [ELEVATOR_CHORD_PCT],
+    },
+    {
+      id: "rudder",
+      label: "Rudder",
+      fields: fields.filter((field) => RUDDER_FIELDS.includes(field)),
+    },
+  ].filter((part) => part.fields.length > 0);
+  const shown = sections.find(({ id }) => id === section) ?? sections[0];
   const entered = [AILERON_INNER_PCT.id, AILERON_OUTER_PCT.id].filter(
     (id) => draft.choices[id] !== undefined && !isLocked(draft, id)
   );
@@ -149,6 +176,7 @@ export function ControlsStep() {
           <>
             {crossing ? (
               <Todo
+                title="Boom in the way of a surface"
                 {...(entered.length > 0 && {
                   action: `Move the ${aileronName}s clear`,
                   onAction: () =>
@@ -161,25 +189,31 @@ export function ControlsStep() {
                 {crossing.message}
               </Todo>
             ) : null}
-            {bend ? <Todo>{bend}</Todo> : null}
-            {onHinge.map(({ message }) => (
-              <Todo key={message}>{message}</Todo>
-            ))}
+            {bend ? <Todo title="Wing bend on a surface">{bend}</Todo> : null}
+            {onHinge.length > 0 ? (
+              <Todo title="Servo in the way of a hinge">
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                  {onHinge.map(({ message }) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                </ul>
+              </Todo>
+            ) : null}
             {rudder && !rudder.holds ? (
-              <Notice>
+              <Notice title="Not enough rudder">
                 A {toText(rudder.crosswindKmh, 1)} km/h crosswind needs{" "}
                 {toText(Math.abs(rudder.rudderDeg), 1)}° of rudder and it turns{" "}
                 {toText(rudder.maxDeg, 0)}°. Enlarge the rudder or the fin.
               </Notice>
             ) : null}
             {ok && !ok.rollTargetMet ? (
-              <Notice>
+              <Notice title="Slow to roll">
                 Time to bank 45° ({toText(ok.timeTo45DegS, 2)} s) exceeds the
                 1.5 s target. Widen the aileron span or chord ratio.
               </Notice>
             ) : null}
             {ok?.trimWithinLimits === false ? (
-              <Notice>
+              <Notice title="Too much elevator">
                 Cruise trim elevator deflection (
                 {toText(ok.cruiseTrimDeflectionDeg ?? 0, 1)}°) exceeds ±15°.
                 Review CG placement, static margin, or tail volume.
@@ -225,7 +259,8 @@ export function ControlsStep() {
             ]
           : []),
       ]}
-      rail={controlFields(draft).map((field) => (
+      sections={{ options: sections, value: shown.id, onChange: setSection }}
+      rail={shown.fields.map((field) => (
         <EntryRow key={field.id} field={field} />
       ))}
     >

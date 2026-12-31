@@ -5,6 +5,7 @@ import {
   SECONDS_PER_HOUR,
 } from "../../domain/constants";
 import { DEFAULT_WING_AIRFOIL } from "../../domain/airfoil";
+import { aileronSpan } from "./aileronSpan";
 import { wingClashes } from "./wingClashes";
 import { AIRFOIL } from "./airfoil";
 import {
@@ -51,6 +52,7 @@ import {
   hasSections,
   hasWinglets,
 } from "./designFields";
+import { AILERON_INNER_PCT, AILERON_OUTER_PCT } from "./controlFields";
 import { densityKgM3 } from "./energy";
 import {
   AUXILIARY_POWER,
@@ -82,6 +84,7 @@ import {
   readChoice,
   readNumber,
   toText,
+  usualOf,
   writeChoices,
   type FieldSpec,
   type NumberField,
@@ -113,7 +116,6 @@ import {
   tiltsFront,
   hasBooms,
   hasLiftRotors,
-  liftSystemsFor,
   selectedLift,
 } from "./liftSystem";
 import { SPAN_LIMIT } from "./limitFields";
@@ -131,7 +133,7 @@ import {
   PAYLOAD_MASS,
   payloadPlan,
 } from "./payloadFields";
-import { motorCount } from "./powerSystem";
+import { activeSizingGroups, motorCount } from "./powerSystem";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
 import { fieldsOf } from "./requirements";
 import {
@@ -144,11 +146,9 @@ import {
 import { METHOD, REACH } from "./searchFields";
 import {
   AVIONICS_MASS,
-  BSFC_G_KWH,
   CRUISE_SPEED,
   PACK_EFFICIENCY,
   PROPULSION_SHARE,
-  SIZING_FIELDS,
   STRUCTURE_SHARE,
   SUBSYSTEMS_SHARE,
   USABLE_SHARE,
@@ -235,6 +235,12 @@ class Filler {
     );
     const reading = readNumber(this.draft, field);
     return reading.status === "ok" ? reading.value : estimate;
+  }
+
+  /** Begins a field at its own published value, if it has one. */
+  usual(field: NumberField) {
+    const usual = usualOf(field, this.draft);
+    if (usual) this.put(field, usual.value, usual.basis);
   }
 }
 
@@ -403,25 +409,14 @@ function startFlight(fill: Filler) {
       "Climb to 15 m and land from there at ArduPilot's default speeds. Add any time you hold position"
     );
     const lift = selectedLift(fill.draft);
-    const tested = (
-      lift ? [lift] : liftSystemsFor(rotorCount(fill.draft))
-    ).map(benchFigureOfMerit);
-    fill.put(
-      HOVER_FM,
-      Math.round(
-        (100 * tested.reduce((sum, merit) => sum + merit, 0)) / tested.length
-      ),
-      lift
-        ? `From the bench test of ${lift.name}`
-        : "Average of the lift motor bench tests here"
-    );
+    if (lift)
+      fill.put(
+        HOVER_FM,
+        Math.round(100 * benchFigureOfMerit(lift)),
+        `From the bench test of ${lift.name}`
+      );
+    else fill.usual(HOVER_FM);
   }
-  if (isPetrol(fill.draft))
-    fill.put(
-      BSFC_G_KWH,
-      517,
-      `Middle of 0.7 to 1 lb/(hp·h) for petrol two-stroke model engines, ${GUNDLACH} Table 8.1`
-    );
   const engine = selectedEngine(fill.draft);
   if (engine)
     fill.put(
@@ -439,10 +434,11 @@ function startFlight(fill: Filler) {
     95,
     "Rule of thumb, not a published figure. Replace it with the pack's test data"
   );
-  SIZING_FIELDS.forEach((field) => {
-    if (field.start !== undefined)
-      fill.put(field, Number(field.start), field.cite ?? "");
-  });
+  activeSizingGroups(fill.draft)
+    .flatMap(({ fields }) => fields)
+    .forEach((field) => {
+      if (field.kind === "number" && !field.optional) fill.usual(field);
+    });
   let maxLift = 1.3;
   let maxLiftBasis = `Without flaps, ${KEANE} Table 11.2`;
   if (isTailless(fill.draft)) {
@@ -1258,12 +1254,8 @@ function startLandingGear(fill: Filler) {
     1.5,
     `A hard landing, ${RAYMER} section 11.4, and ArduPilot's default descent speed above 6 m`
   );
-  fill.put(LEG_ANGLE, 35, "Lean of bent carbon legs sold for model aircraft");
-  fill.put(
-    LEG_WIDTH,
-    40,
-    "Rule of thumb, not a published figure. Legs sold for small model engines are 20 to 25 mm wide"
-  );
+  fill.usual(LEG_ANGLE);
+  fill.usual(LEG_WIDTH);
   fill.choose(
     LEG_MATERIAL,
     "carbon",
@@ -1274,7 +1266,7 @@ function startLandingGear(fill: Filler) {
 function startLiftTilt(fill: Filler) {
   if (!hasLiftRotors(fill.draft)) return;
   fill.choose(LIFT_TILT, "inward", "The usual way for a QuadPlane, ArduPilot");
-  fill.put(LIFT_TILT_ANGLE, 2.5, "Middle of 2 to 3 degrees, ArduPilot");
+  fill.usual(LIFT_TILT_ANGLE);
 }
 
 function startRibs(fill: Filler) {
@@ -1299,7 +1291,36 @@ function startRibs(fill: Filler) {
     fill.put(RIB_GAP_BODY, gap, basis);
     fill.put(RIB_GAP_TIP, gap, basis);
   }
-  fill.put(RIB_THICKNESS, 3, `Thinnest plywood used for ribs, ${cut}`);
+  fill.usual(RIB_THICKNESS);
+}
+
+/** What the calculations use for each optional entry while it is blank. */
+function optionalStarts(draft: Draft, starts: Starts): Start[] {
+  const { preview } = starts;
+  const drawn = geometryOf(preview);
+  const [inner, outer] = aileronSpan(
+    preview,
+    drawn,
+    equipment(draft, drawn, null, false, preview, roughMasses(starts))
+  );
+  const placed: Partial<Record<string, number>> = {
+    [AILERON_INNER_PCT.id]: inner,
+    [AILERON_OUTER_PCT.id]: outer,
+  };
+  return fieldsOf(preview).flatMap((field) => {
+    if (field.kind !== "number" || !field.optional) return [];
+    const usual = usualOf(field, preview);
+    if (!usual) return [];
+    const value = placed[field.id] ?? usual.value;
+    return {
+      field,
+      value: toText(value),
+      basis:
+        value === usual.value
+          ? usual.basis
+          : "Moved clear of the lift booms",
+    };
+  });
 }
 
 /** Battery share of the mass when the flight cannot be worked out yet. */
@@ -1418,7 +1439,7 @@ export function startsOf(draft: Draft): Starts {
   const starts = [...mission.starts, ...shape.starts].filter(({ field }) =>
     used.has(field.id)
   );
-  return {
+  const found: Starts = {
     byId: new Map(starts.map((start) => [start.field.id, start])),
     preview: shape.draft,
     loadedKg: solved ? massKg : liftedMass(shape.draft),
@@ -1426,6 +1447,10 @@ export function startsOf(draft: Draft): Starts {
     missionMessage,
     missionIssues,
   };
+  optionalStarts(draft, found).forEach((start) =>
+    found.byId.set(start.field.id, start)
+  );
+  return found;
 }
 
 /** Estimates standing in for entries nobody has made, on one step or on all. */

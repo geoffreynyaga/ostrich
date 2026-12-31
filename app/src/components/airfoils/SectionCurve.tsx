@@ -4,8 +4,11 @@ import {
   LOW_CONFIDENCE_THRESHOLD,
   type SectionPoint,
 } from "../../api/neuralfoil";
+import tokens from "../../design-tokens";
 import { airfoilName } from "../../domain/airfoil";
 import { CHOICE_OPTION, CHOICE_TRACK } from "../choiceOption";
+
+const { chart } = tokens.colors;
 
 export type PolarChartMode = "lift" | "drag" | "drag-angle" | "ld" | "moment";
 
@@ -426,7 +429,7 @@ export function SectionCurve({
             <path
               d={comparePath}
               fill="none"
-              stroke="#5A6068"
+              stroke={chart.amber}
               strokeWidth={2}
               strokeDasharray="6 4"
               strokeLinejoin="round"
@@ -436,7 +439,7 @@ export function SectionCurve({
           <path
             d={primaryPath}
             fill="none"
-            stroke="#14171A"
+            stroke={chart.blue}
             strokeWidth={2.5}
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -457,7 +460,7 @@ export function SectionCurve({
           <text
             x={plotRight + 6}
             y={primaryLabelY + 4.5}
-            fill="#14171A"
+            fill={chart.blue}
             fontSize={TEXT_PX}
             fontWeight={600}
           >
@@ -467,7 +470,7 @@ export function SectionCurve({
             <text
               x={plotRight + 6}
               y={compareLabelY + 4.5}
-              fill="#5A6068"
+              fill={chart.amber}
               fontSize={TEXT_PX}
               fontWeight={500}
             >
@@ -479,7 +482,7 @@ export function SectionCurve({
               cx={toSvgX(selectedCompareXY.x)}
               cy={toSvgY(selectedCompareXY.y)}
               r={4}
-              fill="#5A6068"
+              fill={chart.amber}
               stroke="#FDFCFA"
               strokeWidth={2}
             />
@@ -488,7 +491,7 @@ export function SectionCurve({
             cx={toSvgX(selectedXY.x)}
             cy={toSvgY(selectedXY.y)}
             r={5.5}
-            fill={selectedLowConf ? "#E8452B" : "#14171A"}
+            fill={selectedLowConf ? "#E8452B" : chart.blue}
             stroke="#FDFCFA"
             strokeWidth={2.5}
           />

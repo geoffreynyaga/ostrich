@@ -51,11 +51,48 @@ export function clearancesExport(geometry: Geometry, parts: Part[]) {
   };
 }
 
+export interface RotorWarning {
+  /** What it is about. A left and a right part with one problem are one entry. */
+  parts: string;
+  problem: string;
+}
+
+const PAIR = /^(.*), (front|rear) left( outer)?$/;
+
+/** "Rear lift motors" for the left and right one, and other names as they are. */
+function namesOf(names: string[]): string {
+  const left = new Set(names);
+  const said = names.flatMap((name) => {
+    if (!left.has(name)) return [];
+    const pair = PAIR.exec(name);
+    const twin = pair && name.replace(" left", " right");
+    if (!twin || !left.has(twin)) return name;
+    left.delete(twin);
+    const [, kind, end, outer = ""] = pair;
+    return `${end[0].toUpperCase()}${end.slice(1)}${outer} ${kind.toLowerCase()}s`;
+  });
+  return new Intl.ListFormat("en-GB").format(said);
+}
+
 /** Projected disc gaps include estimates, so these are layout warnings only.
  * The three-dimensional intersection test remains separate. */
-export function rotorWarnings(geometry: Geometry, parts: Part[], draft: Draft) {
-  const warnings = drawnDiscClashes(parts).map(({ message }) => message);
-  if (!geometry.wing) return warnings;
+export function rotorWarnings(
+  geometry: Geometry,
+  parts: Part[],
+  draft: Draft
+): RotorWarning[] {
+  const found = new Map<string, string[]>();
+  const report = (name: string, problem: string) =>
+    found.set(problem, [...(found.get(problem) ?? []), name]);
+  const warnings = () =>
+    [...found].map(([problem, names]) => ({ parts: namesOf(names), problem }));
+  const nameOf = (id: string) => parts.find((part) => part.id === id)!.name;
+
+  for (const {
+    ids: [a, b],
+  } of drawnDiscClashes(parts))
+    report(nameOf(b), `Overlaps the propeller of ${nameOf(a).toLowerCase()}`);
+  if (!geometry.wing) return warnings();
   const half = geometry.wing.stations.at(-1)!.y;
   const [inner, outer] = aileronSpan(draft, geometry, parts).map(
     (pct) => (pct * half) / 100
@@ -67,8 +104,9 @@ export function rotorWarnings(geometry: Geometry, parts: Part[], draft: Draft) {
   } of boomBands(parts, geometry.booms)) {
     const gap = Math.max(inner - hi, lo - outer);
     if (gap < targetGap - 1e-9)
-      warnings.push(
-        `${side} boom fitting needs ${((targetGap - gap) * 1000).toFixed(1)} mm more space for the rib and aileron or elevon clearance. Review the motor positions and control span.`
+      report(
+        `${side} boom fitting`,
+        `Needs ${((targetGap - gap) * 1000).toFixed(1)} mm more to the aileron or elevon`
       );
   }
   const outlines: [string, [number, number][]][] = [
@@ -96,11 +134,16 @@ export function rotorWarnings(geometry: Geometry, parts: Part[], draft: Draft) {
       for (const [name, outline] of outlines) {
         const gap = circleToPolygonMm(x, Math.abs(y), radius, outline);
         if (gap < target - 1e-6)
-          warnings.push(
-            `${part.name} to ${name} in plan view: ${gap.toFixed(1)} mm gap, ${target.toFixed(1)} mm target.`
+          report(
+            part.name,
+            `${
+              gap < 0
+                ? `Over the ${name} by ${(-gap).toFixed(1)} mm`
+                : `${gap.toFixed(1)} mm from the ${name}`
+            }, needs ${target.toFixed(1)} mm clear`
           );
       }
     }
   }
-  return warnings;
+  return warnings();
 }

@@ -113,9 +113,7 @@ export function motorFix(
   geometry: Geometry,
   loads: Part[][],
   result: Evaluation | null,
-  range: CgRange = cgRange(draft, geometry, loads[0]),
-  /** The study with its estimates, which no part position changes. */
-  preview: Draft = draft
+  range: CgRange = cgRange(draft, geometry, loads[0])
 ): MotorFix | null {
   const rotors = rotorMargins(draft, loads);
   const [launch] = loads;
@@ -158,7 +156,7 @@ export function motorFix(
     return {
       draft: next,
       loads: [false, true].map((landing) =>
-        equipment(next, geometry, result, landing, preview)
+        equipment(next, geometry, result, landing)
       ),
     };
   };

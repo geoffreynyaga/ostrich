@@ -1,18 +1,29 @@
+import type { ReactNode } from "react";
+
 import { CHOICE_OPTION, CHOICE_TRACK } from "../choiceOption";
 
 const BUTTON =
-  "min-h-[36px] whitespace-nowrap rounded-md px-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-ink-muted";
+  "min-h-[36px] whitespace-nowrap rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-ink-muted";
 
 /** Options of which exactly one is in force. */
 export function ViewChoice<Id extends string>({
   label,
   options,
   value,
+  compact = false,
   onChange,
 }: {
   label: string;
-  options: { id: Id; label: string; disabled?: boolean }[];
+  options: {
+    id: Id;
+    label: string;
+    disabled?: boolean;
+    /** Shown after the label. */
+    mark?: ReactNode;
+  }[];
   value: Id;
+  /** For a long row. */
+  compact?: boolean;
   onChange: (id: Id) => void;
 }) {
   return (
@@ -28,9 +39,12 @@ export function ViewChoice<Id extends string>({
           aria-pressed={option.id === value}
           disabled={option.disabled}
           onClick={() => onChange(option.id)}
-          className={`${BUTTON} ${CHOICE_OPTION}`}
+          className={`flex items-center gap-1.5 ${BUTTON} ${
+            compact ? "px-2.5" : "px-[13px]"
+          } ${CHOICE_OPTION}`}
         >
           {option.label}
+          {option.mark}
         </button>
       ))}
     </div>
@@ -55,7 +69,7 @@ export function ViewToggles<Id extends string>({
           type="button"
           aria-pressed={on}
           onClick={() => onChange(id, !on)}
-          className={`${BUTTON} text-ink-muted hover:bg-studio-fill aria-pressed:bg-studio-fill aria-pressed:text-ink`}
+          className={`px-[13px] ${BUTTON} text-ink-muted hover:bg-studio-fill aria-pressed:bg-studio-fill aria-pressed:text-ink`}
         >
           {name}
         </button>

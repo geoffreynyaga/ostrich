@@ -21,7 +21,12 @@ import {
   type TailBooms,
 } from "./designFields";
 import { drawnSize, type Part } from "./equipment";
-import { readNumber, toText, type NumberField } from "./fields";
+import {
+  numberOrUsual,
+  readNumber,
+  toText,
+  type NumberField,
+} from "./fields";
 import { bendsOf, stationAt } from "./geometry";
 import { seatOf, sidesOf, type Point } from "./mesh";
 import { bodySide } from "./ribs";
@@ -131,7 +136,7 @@ export function controlSurfaces(
       { wing, body, booms },
       parts
     );
-    const travel = numOr(draft, AILERON_MAX_DEFLECTION, 20);
+    const travel = numberOrUsual(draft, AILERON_MAX_DEFLECTION);
     found.push({
       id: "aileron",
       label: tail ? "Aileron" : "Elevon",
@@ -139,7 +144,7 @@ export function controlSurfaces(
         wing,
         body,
         [Math.max(side, (inner / 100) * half), (outer / 100) * half],
-        numOr(draft, AILERON_CHORD_PCT, 25)
+        numberOrUsual(draft, AILERON_CHORD_PCT)
       ),
       maxDeflectionDeg: { up: travel, down: travel },
       estimated: blanks({
@@ -162,7 +167,7 @@ export function controlSurfaces(
           tail.stations[tail.stations.length - 1].y *
             elevatorReach(draft, tail, parts),
         ],
-        numOr(draft, ELEVATOR_CHORD_PCT, 35)
+        numberOrUsual(draft, ELEVATOR_CHORD_PCT)
       ),
       maxDeflectionDeg: ELEVATOR_TRAVEL,
       estimated: {
@@ -195,7 +200,7 @@ export function controlSurfaces(
         fin,
         body,
         [(lower / 100) * height, (upper / 100) * height],
-        numOr(draft, RUDDER_CHORD_PCT, 30)
+        numberOrUsual(draft, RUDDER_CHORD_PCT)
       ),
       maxDeflectionDeg: { left: travel, right: travel },
       estimated: blanks({

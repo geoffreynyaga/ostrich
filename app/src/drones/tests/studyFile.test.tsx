@@ -8,7 +8,7 @@ import { studyFile } from "../model/studyFile";
 import type { StudyRecord } from "../model/study";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => {
   setStudyStore(null);
@@ -443,6 +443,7 @@ test("the download and the copied text both hold an edit as soon as it is made",
     saved.push({ name: this.download, file });
   });
   renderDrones("/design", testStudy(FLYING_WING));
+  await openSection("Wing");
   const span = await screen.findByRole("textbox", { name: /^Span/ });
   await user.clear(span);
   await user.type(span, "3.2");

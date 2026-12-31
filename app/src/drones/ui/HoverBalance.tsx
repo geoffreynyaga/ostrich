@@ -22,7 +22,7 @@ const HINT: HintSpec = {
 
 const barColour = (margin: number) => {
   if (cannotHold({ margin })) return "bg-accent";
-  return belowRecommended({ margin }) ? "bg-attention" : "bg-ink";
+  return belowRecommended({ margin }) ? "bg-attention" : "bg-chart-blue";
 };
 
 /** What each lift rotor carries in a hover, and the boom that holds it. */

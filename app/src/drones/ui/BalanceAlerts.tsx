@@ -121,7 +121,7 @@ export function useBalanceMarks() {
 export function useBalanceAlerts({
   motors = false,
 }: { motors?: boolean } = {}): ReactNode[] | null {
-  const { study, starts, update } = useStudy();
+  const { study, update } = useStudy();
   const { draft } = study;
   const result = useAtomValue(assemblyAtom);
   const check = useAtomValue(balanceAtom);
@@ -135,11 +135,10 @@ export function useBalanceAlerts({
             check.geometry,
             check.loads,
             result.status === "ok" ? result : null,
-            check.range,
-            starts.preview
+            check.range
           )
         : null,
-    [check, draft, result, showMotors, starts]
+    [check, draft, result, showMotors]
   );
   if (!check) return null;
 
@@ -161,6 +160,12 @@ export function useBalanceAlerts({
     alerts.push(
       <Notice
         key="cg"
+        title={
+          <>
+            {label}
+            <Hint inputId="cg-alert" spec={CG_HINT} />
+          </>
+        }
         actions={
           move && move !== "blocked" && !isLocked(draft, battery) ? (
             <Button
@@ -172,15 +177,9 @@ export function useBalanceAlerts({
           ) : null
         }
       >
-        <span className="flex items-center gap-2 font-semibold">
-          {label}
-          <Hint inputId="cg-alert" spec={CG_HINT} />
-        </span>
-        <span className="mt-1 block">
-          {check.range.crossed
-            ? rangeAdvice(check.range)
-            : batteryAdvice(check, move)}
-        </span>
+        {check.range.crossed
+          ? rangeAdvice(check.range)
+          : batteryAdvice(check, move)}
       </Notice>
     );
   }
@@ -201,29 +200,30 @@ export function useBalanceAlerts({
     )
       changes = { [battery]: toText(fix.battery.toMm, 1) };
     const apply = changes && free(changes) ? changes : null;
+    const title = (
+      <>
+        {failed
+          ? `${pairName(short.filter(cannotHold))} cannot hold their share`
+          : `${pairName(short)} at ${toText(leastMargin(short), 2)} times their load`}
+        <Hint inputId="motor-alert" spec={motorHint(fix)} />
+      </>
+    );
     const text = (
       <>
-        <span className="flex items-center gap-2 font-semibold">
-          {failed
-            ? `${pairName(short.filter(cannotHold))} cannot hold their share`
-            : `${pairName(short)} at ${toText(leastMargin(short), 2)} times their load`}
-          <Hint inputId="motor-alert" spec={motorHint(fix)} />
-        </span>
-        <span className="mt-1 block">
-          {failed
-            ? `${toText(leastMargin(short), 2)} times their load. `
-            : `At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended. `}
-          {motorAdvice(fix)}
-          {fix?.cause === "placement" && fix.clash
-            ? ` That position needs a change first: ${fix.clash}`
-            : null}
-        </span>
+        {failed
+          ? `${toText(leastMargin(short), 2)} times their load. `
+          : `At least ${RECOMMENDED_HOVER_THRUST_RATIO} is recommended. `}
+        {motorAdvice(fix)}
+        {fix?.cause === "placement" && fix.clash
+          ? ` That position needs a change first: ${fix.clash}`
+          : null}
       </>
     );
     alerts.push(
       failed ? (
         <Notice
           key="motors"
+          title={title}
           actions={
             apply ? (
               <Button primary onClick={() => write(apply)}>
@@ -237,6 +237,7 @@ export function useBalanceAlerts({
       ) : (
         <Todo
           key="motors"
+          title={title}
           {...(apply && { action, onAction: () => write(apply) })}
         >
           {text}

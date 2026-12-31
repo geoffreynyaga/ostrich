@@ -3,6 +3,11 @@ import { Link } from "react-router-dom";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
 import {
+  drawnLoads,
+  layoutConfirmed,
+  reportedLoads,
+} from "../model/balanceLoads";
+import {
   controlLines,
   controlSurfaces,
   servosOnHinge,
@@ -12,9 +17,7 @@ import { geometryOf, type Geometry } from "../model/designFields";
 import {
   axisKeys,
   enteredAxes,
-  balance,
   dimensions,
-  equipment,
   fittedKey,
   isFitted,
   keyFor,
@@ -45,7 +48,6 @@ import {
   selectedLift,
   tiltsFront,
 } from "../model/liftSystem";
-import { roughMasses } from "../model/starts";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import {
@@ -95,15 +97,13 @@ import { massLabel } from "../ui/PartsList";
 import { PartsLegend } from "../ui/PartsLegend";
 import { Segmented } from "../ui/Segmented";
 import { RibSize } from "../ui/RibSize";
+import { SECTION_ROOM } from "../ui/SectionMenu";
 import { SparSize } from "../ui/SparSize";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { useDetailedModels } from "../ui/useDetailedModels";
 import { WingJoints } from "../ui/WingJoints";
 import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
-
-/** Height of the section menu over the drawing, in pixels. */
-const ROOM_TOP = 56;
 
 const AircraftScene = lazy(() => import("../ui/AircraftScene"));
 
@@ -161,7 +161,7 @@ type Section =
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "motors", label: "Motors" },
-  { id: "vtol", label: "VTOL layout" },
+  { id: "vtol", label: "VTOL" },
   { id: "battery", label: "Battery" },
   { id: "payload", label: "Payload" },
   { id: "electronics", label: "Electronics" },
@@ -289,10 +289,11 @@ export function EquipmentStep() {
     mtowNote =
       "Initial sizing estimate. Updates once detailed mission weights close.";
   }
-  const loads = [false, true].map((end) =>
-    equipment(draft, geometry, ok, end, starts.preview, roughMasses(starts))
-  );
-  const parts = loads[landing ? 1 : 0];
+  const shownLoad = landing ? 1 : 0;
+  const parts = useMemo(
+    () => drawnLoads(draft, result, starts),
+    [draft, result, starts]
+  )[shownLoad];
   const models = useDetailedModels(draft, parts);
   const partsIn = (name: Section) =>
     parts.filter((part) => sectionOf(part) === name);
@@ -309,6 +310,10 @@ export function EquipmentStep() {
     if (first && selected && sectionOf(selected) !== name) setId(first.id);
   };
   const exact = useMemo(() => geometryOf(draft), [draft]);
+  const { loads, cgs } = useMemo(
+    () => reportedLoads(draft, exact, result),
+    [draft, exact, result]
+  );
   const cruise = useCruiseLift(exact);
   const tubes = wingTubing(starts.preview, geometry, parts);
   const balanceAlerts = useBalanceAlerts({ motors: true });
@@ -320,9 +325,8 @@ export function EquipmentStep() {
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
   const pending = parts.filter((part) => part.provisional);
-  const confirmed = draft.choices.equipmentSetup === setupId(draft);
-  const cgs = loads.map((load) => (confirmed ? balance(load) : null));
-  const cg = cgs[landing ? 1 : 0];
+  const confirmed = layoutConfirmed(draft);
+  const cg = cgs[shownLoad];
   const confirmable = parts.filter(
     (part) => !part.sizeMm && !pointMass(part) && part.estimate?.confirmable
   );
@@ -382,24 +386,25 @@ export function EquipmentStep() {
     alerts.push(
       <Todo
         key="lift"
+        title="Choose the lift motors"
         {...(section !== "motors" && {
           action: "Go to Motors",
           onAction: () => open("motors"),
         })}
       >
-        Choose the lift motors. Their mass is not counted yet.
+        Their mass is not counted yet.
       </Todo>
     );
   if (parts.some((part) => part.invalid))
     alerts.push(
-      <Notice key="invalid">Enter a number for each invalid position.</Notice>
+      <Notice key="invalid" title="A position is not a number">
+        Enter a number for each position in red.
+      </Notice>
     );
   else if (!known)
     alerts.push(
-      <Todo key="airframe">
-        <p className="m-0 mb-2">
-          Confirm the airframe dimensions before placing equipment.
-        </p>
+      <Todo key="airframe" title="Confirm the airframe dimensions">
+        <p className="m-0 mb-2">Equipment is placed inside them.</p>
         <ButtonLink to={`/drones/${study.id}/design`}>Go to Design</ButtonLink>
       </Todo>
     );
@@ -407,6 +412,7 @@ export function EquipmentStep() {
     alerts.push(
       <Todo
         key="layout"
+        title="Part positions are estimates"
         action="Confirm layout and mass proportions"
         onAction={() =>
           write({
@@ -420,13 +426,14 @@ export function EquipmentStep() {
           })
         }
       >
-        Part positions and mass proportions are estimates.
+        So are the mass proportions.
       </Todo>
     );
   if (Object.keys(referenceSizes).length > 0)
     alerts.push(
       <Todo
         key="sizes"
+        title="Part sizes are estimates"
         action="Confirm reference sizes"
         onAction={() => write(referenceSizes)}
       >
@@ -445,6 +452,7 @@ export function EquipmentStep() {
     alerts.push(
       <Todo
         key="discs"
+        title="Propellers overlap"
         action="Move the lift motors clear"
         onAction={() =>
           update((current) => ({
@@ -453,13 +461,13 @@ export function EquipmentStep() {
           }))
         }
       >
-        Propellers overlap: {crossing[0].message}
+        {crossing[0].message}
       </Todo>
     );
   if (onHinge.length > 0)
     alerts.push(
-      <Todo key="hinge">
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      <Todo key="hinge" title="Servo in the way of a hinge">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {onHinge.map(({ message }) => (
             <li key={message}>{message}</li>
           ))}
@@ -468,8 +476,8 @@ export function EquipmentStep() {
     );
   if (hits.length > 0)
     alerts.push(
-      <Notice key="clearance">
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      <Notice key="clearance" title="Parts do not fit">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {hits.map(({ message }) => (
             <li key={message}>{message}</li>
           ))}
@@ -478,15 +486,18 @@ export function EquipmentStep() {
     );
   if (fitBody) alerts.push(fitBody);
   if (result.status === "failed") {
-    alerts.push(<Notice key="masses">{result.message}</Notice>);
+    alerts.push(<Notice key="masses" title="Masses cannot be worked out">
+        {result.message}
+      </Notice>);
     if (betterLift && !isLocked(draft, LIFT_ID))
       alerts.push(
         <Todo
           key="better-lift"
+          title="Larger lift motors fix this"
           action={`Use ${betterLift.system.name}`}
           onAction={() => write({ [LIFT_ID]: betterLift.system.id })}
         >
-          Change the lift motors to fix this. With {betterLift.system.name} the
+          With {betterLift.system.name} the
           takeoff mass is {toText(betterLift.takeoffKg, 2)} kg and the rotors
           give {toText(betterLift.ratio, 1)} times that on the bench. You can
           also choose another set under Lift motors.
@@ -494,11 +505,9 @@ export function EquipmentStep() {
       );
   } else if (result.status !== "ok")
     alerts.push(
-      <Todo key="masses">
+      <Todo key="masses" title="Masses wait for other entries">
         <details>
-          <summary className="cursor-pointer">
-            Masses wait for other entries
-          </summary>
+          <summary className="cursor-pointer">Show the entries</summary>
           <CalculationGate result={result} />
         </details>
       </Todo>
@@ -523,7 +532,7 @@ export function EquipmentStep() {
           body: "Measured from the wing root leading edge on the centreline.",
         }}
       >
-        <PartPosition part={selected} geometry={geometry} write={write} />
+        <PartPosition part={selected} write={write} />
         <PartSize part={selected} write={write} />
         {selected.id === "battery" ? (
           <label className="mt-2 flex items-center gap-2">
@@ -763,6 +772,15 @@ export function EquipmentStep() {
       stacked
       title="Equipment"
       bleed={drawable}
+      sections={
+        drawable
+          ? {
+              options: SECTIONS.filter(({ id: name }) => sectionShown(name)),
+              value: section,
+              onChange: open,
+            }
+          : undefined
+      }
       alerts={alerts.length ? alerts : null}
       summary={
         section === "balance"
@@ -806,7 +824,7 @@ export function EquipmentStep() {
               models={models}
               view={view}
               {...shown}
-              roomTop={ROOM_TOP}
+              roomTop={SECTION_ROOM}
               skin={skin}
               tubes={tubes}
               ribs={ribs}
@@ -841,15 +859,7 @@ export function EquipmentStep() {
               }
             />
           </Suspense>
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 top-3 z-10 flex flex-col items-end gap-2 lg:bottom-24 lg:left-[236px] lg:right-[336px] [&>*]:pointer-events-auto">
-            <div className="max-w-full self-center overflow-x-auto">
-              <ViewChoice
-                label="Equipment sections"
-                options={SECTIONS.filter(({ id: name }) => sectionShown(name))}
-                value={section}
-                onChange={open}
-              />
-            </div>
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 top-3 z-10 flex flex-col items-end gap-2 lg:bottom-24 lg:top-[68px] lg:left-[236px] lg:right-[336px] [&>*]:pointer-events-auto">
             <PartsLegend
               parts={parts}
               selected={selected.id}

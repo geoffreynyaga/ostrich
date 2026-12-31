@@ -115,6 +115,8 @@ export const RIB_THICKNESS: NumberField = {
   unit: "mm",
   schema: positive,
   hint: "Thickness of the plate each rib is cut or printed from.",
+  range: ({ choices }) =>
+    choices[RIB_MATERIAL.id] === "nylon" ? [1.5, 8] : [3, 10],
   typical:
     "3 to 10 mm for laser-cut plywood and 1.5 to 8 mm for printed parts, on aircraft up to 30 kg",
   cite: `${KEANE}, section 14.1`,

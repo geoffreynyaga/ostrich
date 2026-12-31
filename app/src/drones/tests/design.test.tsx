@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { geometryOf } from "../model/designFields";
 import { perimeterOf, TAIL_AIRFOIL } from "../model/section";
 import { setStudyStore } from "../storage/studyStore";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
 
@@ -62,10 +62,13 @@ test("moving the tail in the plan carries the fin, and undo and locks hold", asy
   });
   renderDrones("/design", study);
   await user.click(await screen.findByRole("button", { name: "Top" }));
-  const positions = () => [
-    (screen.getByLabelText("Tailplane position m") as HTMLInputElement).value,
-    (screen.getByLabelText("Fin position m") as HTMLInputElement).value,
-  ];
+  const positions = async () => {
+    await openSection("Tailplane");
+    const tail = (screen.getByLabelText("Tailplane position m") as HTMLInputElement).value;
+    await openSection("Fin");
+    const fin = (screen.getByLabelText("Fin position m") as HTMLInputElement).value;
+    return [tail, fin];
+  };
   await user.click(
     screen.getByRole("button", { name: "Tailplane position dimension" })
   );
@@ -76,17 +79,19 @@ test("moving the tail in the plan carries the fin, and undo and locks hold", asy
   expect(gap).toHaveValue("-0.1");
   await user.clear(gap);
   await user.type(gap, "0.5{Enter}");
-  expect(positions()).toEqual(["0.75", "0.8"]);
+  expect(await positions()).toEqual(["0.75", "0.8"]);
 
+  await openSection("Wing");
   const span = screen.getByLabelText("Span m");
   await user.clear(span);
   await user.type(span, "3");
   expect(screen.getByText("0.75 m²")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Undo" }));
-  expect(positions()).toEqual(["0.75", "0.8"]);
+  expect(await positions()).toEqual(["0.75", "0.8"]);
   await user.click(screen.getByRole("button", { name: "Undo" }));
-  expect(positions()).toEqual(["0.15", "0.2"]);
+  expect(await positions()).toEqual(["0.15", "0.2"]);
 
+  await openSection("Fin");
   await user.click(screen.getByRole("button", { name: "Lock fin position" }));
   expect(
     screen.getByRole("button", { name: "Tailplane position dimension" })

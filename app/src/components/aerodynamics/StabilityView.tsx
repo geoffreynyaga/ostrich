@@ -269,6 +269,7 @@ function MotionPlayer({
       label: name,
       points: history.map((sample) => [sample.timeS, sample[of]] as const),
       main: index === 0,
+      color: index === 0 ? colors.chart.blue : colors.chart.amber,
     }));
     const values = lines.flatMap(({ points }) => points.map(([, at]) => at));
     return {
@@ -438,7 +439,14 @@ function TrimGraph({
         y={niceDomain(Math.min(0, ...angles), Math.max(0, ...angles))}
         xLabel={`True airspeed, ${unit.label}`}
         yLabel="Elevator, ° (down is positive)"
-        series={[{ label: "Elevator", points, main: true }]}
+        series={[
+          {
+            label: "Elevator",
+            points,
+            main: true,
+            color: colors.chart.blue,
+          },
+        ]}
         point={
           a && b
             ? {

@@ -4,7 +4,7 @@ import { wingReynolds } from "../model/airfoil";
 import { geometryOf } from "../model/designFields";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
-import { renderDrones, testStudy } from "./renderDrones";
+import { openSection, renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
 
@@ -31,6 +31,7 @@ it("takes cruise flow from the highest leg, and gives none for open or unsupport
 it("runs a cruise polar sweep and compares two airfoils in the drone workspace", async () => {
   const study = testStudy({ ...FLYING_WING, airfoilDesignation: "2412" });
   renderDrones("/design", study);
+  await openSection("Airfoil");
   await userEvent.click(await screen.findByText("NeuralFoil section analysis"));
   await userEvent.selectOptions(
     await screen.findByLabelText("Flow conditions"),

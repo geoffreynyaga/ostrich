@@ -176,7 +176,9 @@ test("motors placed by hand stay put and are reported when they crowd the airfra
       Number(changes["equipment.lift1.y"]),
       6
     );
-    return rotorWarnings(geometry, parts, starts.preview).join(" ");
+    return rotorWarnings(geometry, parts, starts.preview)
+      .map(({ parts: affected, problem }) => `${affected}: ${problem}`)
+      .join(" ");
   };
   expect(
     warnings({ "equipment.lift1.x": "600", "equipment.lift1.y": "-300" })
