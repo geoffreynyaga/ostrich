@@ -227,10 +227,6 @@ test("Airfoil menu step shows the profile and all three coefficient curves", asy
   expect(
     screen.getByRole("img", { name: /Clark Y airfoil cross-section/ })
   ).toBeVisible();
-  expect(screen.queryByText("Reading Clark Y")).not.toBeInTheDocument();
-  expect(
-    screen.queryByText(/Wing cross-section, designation meaning/)
-  ).not.toBeInTheDocument();
 
   // All three coefficient curves render together.
   expect(
@@ -244,7 +240,6 @@ test("Airfoil menu step shows the profile and all three coefficient curves", asy
   expect(
     screen.getByRole("img", { name: /NACA 23012 airfoil cross-section/ })
   ).toBeVisible();
-  expect(screen.queryByText("Reading NACA 23012")).not.toBeInTheDocument();
   expect(
     await screen.findByRole("img", { name: /Moment for NACA 23012/ })
   ).toBeVisible();

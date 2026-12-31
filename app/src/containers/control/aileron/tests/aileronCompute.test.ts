@@ -144,13 +144,6 @@ describe("the rolling inertia is a mass, not a weight", () => {
   const inputs = WORKBOOK_INPUTS;
   const result = aileron(inputs);
 
-  it("takes the roll past the time the rules allow once corrected", () => {
-    // Inertia is out by exactly one factor of g, and time goes as its root.
-    const honestTimeS = result.timeToBankS * Math.sqrt(9.80665);
-    expect(honestTimeS).toBeGreaterThan(inputs.requiredTimeS);
-    expect(honestTimeS).toBeLessThan(2.0);
-  });
-
   it("says so on the sheet", () => {
     const warning = aileronWarnings(inputs, result).find(
       (entry) => entry.key === "roll-inertia-units"

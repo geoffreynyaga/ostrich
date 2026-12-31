@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 
 import { layoutInputsAtom } from "../../domain/layoutInputs";
@@ -38,7 +38,7 @@ describe("DragAnalysis shared layout inputs", () => {
     });
     const gearDrag = () => {
       const label = screen.getByText("Landing gear", { selector: "dt" });
-      return parseFloat(label.parentElement!.querySelector("dd:not([aria-hidden])")!.textContent!);
+      return parseFloat(within(label.parentElement!).getByRole("definition").textContent!);
     };
     const initial = gearDrag();
     fireEvent.change(widthInput, { target: { value: "14" } });

@@ -61,9 +61,10 @@ describe("DetailedWeights shared layout inputs", () => {
   });
 
   const average = (label: string) => {
-    const table = screen.getByText("Average, lb").closest("table")!;
+    const column = screen.getByRole<HTMLTableCellElement>("columnheader", { name: "Average, lb" });
+    const table = column.closest("table")!;
     const row = within(table).getByText(label).closest("tr")!;
-    return Number(row.cells[1].textContent!.replaceAll(",", ""));
+    return Number(row.cells[column.cellIndex].textContent!.replaceAll(",", ""));
   };
 
   it.each([

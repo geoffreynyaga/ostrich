@@ -33,7 +33,8 @@ test("hydraulic weight follows the selected takeoff weight", () => {
   const store = createStore();
   store.set(mtowLbAtom, 3000);
   renderSheet(store);
-  const table = screen.getByText("Average, lb").closest("table")!;
+  const column = screen.getByRole<HTMLTableCellElement>("columnheader", { name: "Average, lb" });
+  const table = column.closest("table")!;
   const row = within(table).getByText("Hydraulic system").closest("tr")!;
-  expect(row.cells[1]).toHaveTextContent(/^3\.0$/);
+  expect(row.cells[column.cellIndex]).toHaveTextContent(/^3\.0$/);
 });

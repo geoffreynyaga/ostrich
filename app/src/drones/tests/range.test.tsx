@@ -157,17 +157,19 @@ test("a city search moves the map, preserves distances and does not import eleva
     );
     expect(await screen.findByText("Copenhagen")).toBeVisible();
     expect(container.querySelector("img")?.src).not.toBe(firstTile);
-    await waitFor(() =>
-      expect(rows.get(study.id)?.draft.choices).toEqual({
+    await waitFor(() => {
+      const { mapOrigin, ...other } = rows.get(study.id)!.draft.choices;
+      expect({ ...other, mapOrigin }).toEqual({
         ...study.draft.choices,
-        mapOrigin: JSON.stringify({
-          name: city.name,
-          latitude: city.latitude,
-          longitude: city.longitude,
-          country: city.country,
-        }),
-      })
-    );
+        mapOrigin: expect.any(String),
+      });
+      expect(JSON.parse(mapOrigin)).toEqual({
+        name: city.name,
+        latitude: city.latitude,
+        longitude: city.longitude,
+        country: city.country,
+      });
+    });
     await user.click(screen.getByRole("button", { name: "Reset to Nairobi" }));
     expect(await screen.findByText("Nairobi")).toBeVisible();
   } finally {

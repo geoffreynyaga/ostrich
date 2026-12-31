@@ -66,7 +66,9 @@ test("later phases stay unknown until the event is entered", () => {
 
 test("an empty flight asks for no load size", () => {
   const { draft } = testStudy({ payloadMass: "0", payloadEvent: "retain" });
-  expect(openSteps(draft)).not.toContain("payload");
+  expect(openSteps(draft).has("payload")).toBe(false);
+  const loaded = testStudy({ payloadMass: "2", payloadEvent: "retain" });
+  expect(openSteps(loaded.draft).has("payload")).toBe(true);
 });
 
 test("switching to No payload clears payload drag, fit checks and inputs", async () => {
@@ -78,6 +80,11 @@ test("switching to No payload clears payload drag, fit checks and inputs", async
     deliveredMass: "2",
     mount: "belly",
   });
+  const before = dragBuildup(study.draft);
+  expect(before.status).toBe("ok");
+  if (before.status === "ok") {
+    expect(before.items.some(({ id }) => id === "external-payload")).toBe(true);
+  }
   const { rows } = renderDrones("/payload", study);
   await user.click(await screen.findByRole("button", { name: "No payload" }));
   expect(

@@ -8,11 +8,7 @@ import type {
   SrefSizingRequest,
   SrefSizingResult,
 } from "../../api/srefDesign";
-import SrefDesign, {
-  SREF_FIELD_QUANTITY_KEYS,
-  SREF_QUANTITY_KEYS,
-  SREF_UPSTREAM_QUANTITY_KEYS,
-} from "./SrefDesign";
+import SrefDesign from "./SrefDesign";
 import {
   cruiseFractionAtom,
   propEfficiencyTakeoffAtom,
@@ -134,7 +130,7 @@ const shown = (label: string) =>
  * quantities. Anything that should survive a remount does so through
  * localStorage, which setupTests clears between tests.
  */
-function renderPage(solve = true) {
+function renderPage(solve = true, efficiency = "0.45") {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -150,7 +146,7 @@ function renderPage(solve = true) {
   if (solve) {
     fireEvent.change(
       field("propEfficiencyTakeoff"),
-      { target: { value: "0.45" } }
+      { target: { value: efficiency } }
     );
     fireEvent.click(screen.getByRole("button", { name: "Confirm wing area" }));
   }
@@ -243,10 +239,15 @@ test("keeps every seeded value provisional until the reader changes it", () => {
   expect(screen.getAllByText("Estimate.").length).toBe(before - 1);
 });
 
-test("publishes the Sref-owned take-off efficiency on confirmation", () => {
-  const { store } = renderPage();
+test("confirms take-off efficiency and mission fractions without confirming takeoff weight", () => {
+  const { store } = renderPage(true, "0.61");
 
-  expect(store.get(propEfficiencyTakeoffAtom)).toBe(0.45);
+  expect(store.get(propEfficiencyTakeoffAtom)).toBe(0.61);
+  const statuses = store.get(quantityStatusesAtom);
+  expect(statuses.propEfficiencyTakeoff).toBe("confirmed");
+  expect(statuses.taxiFraction).toBe("confirmed");
+  expect(statuses.climbFraction).toBe("confirmed");
+  expect(statuses.mtowLb).not.toBe("confirmed");
 });
 
 test("shows the wing area and power for the known design", async () => {
@@ -526,28 +527,4 @@ test("blocks solve with an invalid input", async () => {
     screen.queryByRole("button", { name: "Confirm wing area" })
   ).toBeNull();
   expect(fetchSrefSizingMock).toHaveBeenCalledTimes(1);
-});
-
-/*
- * Two hand-written lists in one file: the quantities each field writes, and
- * the quantities confirming the sheet confirms. They drifted — the taxi and
- * climb fractions were in the first and not the second, so Sref was the only
- * writer of two quantities it never confirmed and Range blocked on them with
- * nowhere in the app to go. Adding a field to one list now fails here until it
- * is settled in the other.
- */
-describe("the quantities Sref owns", () => {
-  it("are exactly the ones confirming the sheet confirms", () => {
-    const owned = Object.values(SREF_FIELD_QUANTITY_KEYS).filter(
-      (key) => !SREF_UPSTREAM_QUANTITY_KEYS.includes(key)
-    );
-
-    expect([...SREF_QUANTITY_KEYS].sort()).toEqual(owned.sort());
-  });
-
-  it("leave the upstream ones to the stage that owns them", () => {
-    for (const key of SREF_UPSTREAM_QUANTITY_KEYS) {
-      expect(SREF_QUANTITY_KEYS).not.toContain(key);
-    }
-  });
 });

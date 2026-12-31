@@ -12,7 +12,6 @@ import { bendsOf, panelTiltsDeg } from "../model/geometry";
 import { missionConflicts } from "../model/requirements";
 import { startsOf } from "../model/starts";
 import { solveLattice } from "../model/vortexLattice";
-import { sparTubes } from "../model/wingBuild";
 import { testStudy } from "./renderDrones";
 
 const { choices } = DESIGNS.find(({ id }) => id === "vtol-survey")!;
@@ -111,10 +110,9 @@ test("a spar bent at every break is exported in named pieces", () => {
   });
   const geometry = geometryOf(draft);
   const parts = equipment(draft, geometry, null);
-  const names = sparTubes(geometry, parts, 10).map(({ name }) => name);
-  expect(new Set(names).size).toBe(names.length);
-  expect(names.length).toBeGreaterThanOrEqual(8);
-  expect(names.join()).not.toContain("undefined");
   const { bodies } = cadAssembly({ draft, geometry, parts, issues: [] });
-  expect(bodies.length).toBeGreaterThan(0);
+  const spars = bodies.map(({ name }) => name).filter((name) => /wing spar/i.test(name));
+  expect(spars.length).toBeGreaterThanOrEqual(8);
+  expect(new Set(spars).size).toBe(spars.length);
+  expect(spars.join()).not.toContain("undefined");
 });

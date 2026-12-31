@@ -139,7 +139,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
       cruisePowerFraction: 210 / 310,
     });
     expect(segment.initialWeightLb).toBeCloseTo(3367.5, 1);
-    expect(Math.trunc(segment.initialWeightLb)).toBe(3367);
   });
 
   test("Example 20-12 isolates cruise burn from the total fuel budget", () => {

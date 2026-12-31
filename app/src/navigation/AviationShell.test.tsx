@@ -22,9 +22,8 @@ function renderAt(path: string, store = createStore()) {
   return within(screen.getByRole("navigation", { name: "Sheets" }));
 }
 
-test("every sheet can be reached from the list", () => {
+test("every configured sheet can be reached from the list", () => {
   const nav = renderAt("mtow");
-
   for (const { label, sheets } of GROUPS) {
     if (sheets.length === 1) {
       expect(nav.getByRole("link", { name: label })).toHaveAttribute(
@@ -50,6 +49,15 @@ test("opens the group of the current sheet and marks that sheet", () => {
     "page"
   );
   expect(nav.queryByRole("link", { name: "Cost" })).toBeNull();
+  expect(nav.getByRole("link", { name: "Range and endurance" })).toHaveAttribute(
+    "href",
+    "/projects/project1/performance/range"
+  );
+  fireEvent.click(nav.getByRole("button", { name: /^Control/ }));
+  expect(nav.getByRole("link", { name: "Rudder" })).toHaveAttribute(
+    "href",
+    "/projects/project1/control/rudder"
+  );
 });
 
 test("marks a sheet that later sheets still wait on", () => {
@@ -60,5 +68,5 @@ test("marks a sheet that later sheets still wait on", () => {
   expect(nav.getByRole("link", { name: "Takeoff weight" })).toBeInTheDocument();
   expect(
     nav.getByRole("link", { name: "Wing area, not confirmed" })
-  ).toBeInTheDocument();
+  ).toHaveAttribute("href", "/projects/project1/sref");
 });

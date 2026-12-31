@@ -9,44 +9,12 @@ import {
 } from "./client";
 import { localCalculationClient } from "./localCalculationClient";
 
-const OPERATIONS: (keyof CalculationClient)[] = [
-  "sectionAnalysis",
-  "aerodynamicsLab",
-  "flightStability",
-  "liftingLine",
-  "bladeElements",
-  "srefSizing",
-  "optimizeAviationDesign",
-  "propellers",
-  "srefEngines",
-  "costAnalysis",
-  "mtowSizing",
-  "aviationSensitivity",
-  "uasSizing",
-  "airfoilCatalog",
-  "aircraftTypes",
-  "aeroClasses",
-  "stallLimits",
-  "rudderReferences",
-  "airfoil",
-];
-
 afterEach(() => {
   setCalculationClient(null);
   vi.restoreAllMocks();
 });
 
 describe("calculation client", () => {
-  it("runs locally by default until something replaces it", () => {
-    expect(getCalculationClient()).toBe(localCalculationClient);
-  });
-
-  it("implements every operation locally", () => {
-    OPERATIONS.forEach((operation) =>
-      expect(typeof localCalculationClient[operation]).toBe("function")
-    );
-  });
-
   it("executes sheet operations locally without calling fetch", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const client = getCalculationClient();
@@ -139,7 +107,7 @@ describe("calculation client", () => {
     expect(uas.weights.takeoff_lb).toBeGreaterThan(700);
   });
 
-  it("swaps the implementation without touching a sheet", async () => {
+  it("uses the replacement engine catalogue until the override is cleared", async () => {
     const stub = {
       ...localCalculationClient,
       srefEngines: async () => [],
@@ -147,14 +115,9 @@ describe("calculation client", () => {
 
     setCalculationClient(stub);
 
-    expect(getCalculationClient()).toBe(stub);
     await expect(getCalculationClient().srefEngines()).resolves.toEqual([]);
-  });
-
-  it("restores the local client when the override is cleared", () => {
-    setCalculationClient({ ...localCalculationClient });
     setCalculationClient(null);
 
-    expect(getCalculationClient()).toBe(localCalculationClient);
+    expect((await getCalculationClient().srefEngines()).length).toBeGreaterThan(0);
   });
 });

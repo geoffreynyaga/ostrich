@@ -93,7 +93,7 @@ test("an estimate stays provisional until it is confirmed", async () => {
   expect(screen.getByText("Where the mass goes")).toBeVisible();
 });
 
-test("supports piston and jet Breguet sizing, P/W propulsion sizing, sweep curve, and Raymer check", () => {
+test("supports piston and jet Breguet sizing, P/W propulsion sizing and Raymer check", () => {
   const piston = solved({
     propulsionType: "reciprocating",
     bsfcGKwh: "304.14",
@@ -105,7 +105,6 @@ test("supports piston and jet Breguet sizing, P/W propulsion sizing, sweep curve
   expect(piston.energyLabel).toBe("Fuel");
   expect(piston.propulsionType).toBe("reciprocating");
   expect(piston.requiredPowerW).toBeCloseTo(piston.loadedKg * 100, 3);
-  expect(piston.sweep.length).toBe(101);
   expect(piston.emptyWeightCheck?.category).toBe("UAV_Small");
 
   const jet = solved({

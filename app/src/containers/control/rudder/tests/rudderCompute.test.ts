@@ -1,7 +1,6 @@
 import { KNOT_TO_MPS } from "../../../../domain/constants";
 import { rudder, rudderWarnings } from "../rudderCompute";
 import {
-  STALE_MEAN_CHORD_M,
   WORKBOOK_INPUTS,
   WORKBOOK_SOLVED_CRAB_RAD,
 } from "./fixture";
@@ -193,14 +192,6 @@ describe("the minimum control speed", () => {
     expect(honest).toBeGreaterThan(result.achievableControlSpeedKnots);
     // The sheet's own separation is a sixth larger, so the speed is 8% low.
     expect(honest / result.achievableControlSpeedKnots).toBeGreaterThan(1.05);
-  });
-});
-
-describe("the stale mean chord", () => {
-  it("is not the one the planform gives", () => {
-    expect(
-      Math.abs(STALE_MEAN_CHORD_M - WORKBOOK_INPUTS.meanChordM)
-    ).toBeGreaterThan(0.01);
   });
 });
 

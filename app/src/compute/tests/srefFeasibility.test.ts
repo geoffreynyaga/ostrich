@@ -178,6 +178,7 @@ describe("feasibleRegion", () => {
   it("moves to the right of the stall line when the stall speed is a minimum", () => {
     const flipped: Senses = { ...DEFAULT_SENSE_STATE, stall: "atLeast" };
     const region = feasibleRegion(curves, STALL_LIMIT, flipped);
+    expect(region.bands.length).toBeGreaterThan(0);
     region.bands.forEach((band) =>
       expect(band.wingLoading).toBeGreaterThanOrEqual(STALL_LIMIT - 1e-9)
     );

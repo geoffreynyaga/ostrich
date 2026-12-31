@@ -130,11 +130,13 @@ test("overlapping propellers are moved apart from Equipment", async () => {
   await user.click(
     screen.getByRole("button", { name: "Move the lift motors clear" })
   );
-  await vi.waitFor(() =>
-    expect(rows.get(study.id)?.draft.choices).not.toHaveProperty([
-      "equipment.lift1.y",
-    ])
-  );
+  await vi.waitFor(() => {
+    const saved = rows.get(study.id)!.draft;
+    const restored = equipment(saved, geometryOf(saved), solved(saved));
+    expect(restored.some(({ id }) => id === "lift0")).toBe(true);
+    expect(restored.some(({ id }) => id === "motor0")).toBe(true);
+    expect(drawnDiscClashes(restored)).toEqual([]);
+  });
   expect(screen.queryByText(/Propellers overlap/)).toBeNull();
 });
 

@@ -106,7 +106,7 @@ describe("aviation design optimizer", () => {
     }
   });
 
-  it("returns only designs that no other beats", () => {
+  it("returns every unbeaten design and no dominated design", () => {
     const result = optimizeAviationDesign(GA_TWIN_REQUEST);
 
     const strictlyBeats = (
@@ -123,12 +123,15 @@ describe("aviation design optimizer", () => {
       return diffs.every((d) => d >= -1e-9) && diffs.some((d) => d > 1e-6);
     };
 
-    for (const frontier of result.pareto) {
-      expect(frontier.isPareto).toBe(true);
-      for (const other of result.candidates) {
-        expect(strictlyBeats(other.metrics, frontier.metrics)).toBe(false);
-      }
-    }
+    const expected = result.candidates.filter(
+      (candidate) => !result.candidates.some((other) =>
+        strictlyBeats(other.metrics, candidate.metrics)
+      )
+    );
+    expect(expected.length).toBeGreaterThan(0);
+    const ids = (items: typeof result.candidates) => items.map(({ id }) => id).sort();
+    expect(ids(result.pareto)).toEqual(ids(expected));
+    expect(ids(result.candidates.filter((c) => c.isPareto))).toEqual(ids(expected));
   });
 
   it("counts a heavier wing against a longer or thinner one", () => {

@@ -39,7 +39,6 @@ describe("Control surface and roll authority proofs (Gudmundsson, Chapter 23)", 
     const perDeg = (result.rollMomentDerivative * Math.PI) / 180;
     expect(perDeg).toBeCloseTo(0.01036, 5);
     expect(result.rollMomentDerivative).toBeCloseTo(0.5934, 4);
-    expect((Number(perDeg.toFixed(5)) * 180) / Math.PI).toBeCloseTo(0.5936, 4);
   });
 
   it("Example 23-2 computes the AR 12 lift-curve slope used for roll damping (p. 959)", () => {

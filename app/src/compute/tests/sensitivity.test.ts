@@ -85,7 +85,7 @@ describe("analyzeAviationSensitivity", () => {
     expect(weight("climbRate").marginalRateLabel).toBe("No change");
     expect(
       item(result, "requiredPowerHp", "takeoffRun").high.delta
-    ).toBeLessThanOrEqual(0);
+    ).toBeLessThan(0);
   });
 
   it("puts the largest effect first", () => {

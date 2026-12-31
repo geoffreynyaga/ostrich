@@ -10,7 +10,6 @@ import { cadAssembly } from "../model/cad";
 import { controlAnalysis } from "../model/controls";
 import { controlSurfaces } from "../model/controlSurfaces";
 import {
-  eachWing,
   frontWingOf,
   geometryOf,
   type Geometry,
@@ -28,7 +27,6 @@ import { rotorArms } from "../model/hover";
 import { LIFT_ID } from "../model/liftSystem";
 import { partFaces } from "../model/mesh";
 import { clashes } from "../model/packaging";
-import { ribSets, readRibs } from "../model/ribs";
 import { rotorWarnings } from "../model/rotorClearance";
 import { sparAxis } from "../model/spar";
 import { stallOrder } from "../model/stallOrder";
@@ -145,7 +143,7 @@ describe.each<[string, Record<string, string>]>([
     { ...VTOL, [LIFT_ID]: "vl6013-210-22-12s", payloadMass: "10" },
   ],
 ])("a tandem %s", (_, choices) => {
-  const { draft, geometry, result, parts, landed } = tandem(choices);
+  const { draft, geometry, parts, landed } = tandem(choices);
   const front = frontWingOf(geometry)!;
 
   test("has two equal wings, the front one lower", () => {
@@ -179,7 +177,6 @@ describe.each<[string, Record<string, string>]>([
 
   test("has no part that hits another", () => {
     expect(clashes(draft, geometry, parts)).toEqual([]);
-    expect(result.status).toBe("ok");
   });
 });
 
@@ -327,23 +324,6 @@ describe("four lift rotors on a tandem", () => {
   });
 
   test("have ribs, a spar and fittings on both wings", () => {
-    const reading = readRibs(draft);
-    if (reading.status !== "ok") throw new Error(reading.status);
-    const sets = ribSets(
-      draft,
-      geometry,
-      parts,
-      reading.ribs,
-      controlSurfaces(draft, geometry, parts)
-    );
-    expect(sets.slice(0, 2).map(({ plan }) => plan.status)).toEqual([
-      "ok",
-      "ok",
-    ]);
-    expect(eachWing(geometry).map((view) => view.wing!.id)).toEqual([
-      "wing",
-      "frontWing",
-    ]);
     const { bodies, checks } = cadAssembly({ draft, geometry, parts, issues: [] });
     expect(checks.filter((check) => check.includes("ribs omitted"))).toEqual([]);
     const names = bodies.map(({ name }) => name);

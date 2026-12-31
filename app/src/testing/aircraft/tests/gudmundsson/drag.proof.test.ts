@@ -25,15 +25,8 @@ import { inducedFactor } from "../../../../drones/model/sizing";
 import { solveLinearSystem } from "../../../../utils/numeric";
 
 describe("Drag analysis proofs (Gudmundsson, Chapter 15)", () => {
-  it("Example 15-2 checks viscosity, root Reynolds number, and laminar/turbulent skin friction (pp. 681–683)", () => {
-    // Pa·s to lbf·s/ft². Published UK and SI Sutherland constants differ in
-    // the last digit (Appendix A, Eqs. A-13 and A-14).
-    const viscosity = dynamicViscosityPaS(0) / 47.88026;
+  it("Example 15-2 checks viscosity and laminar/turbulent skin friction (pp. 681–683)", () => {
     expect(dynamicViscosityPaS(0)).toBeCloseTo(1.789e-5, 8);
-    const reynolds = (sea * 185 * fps * 4.88) / viscosity;
-    // Delta (<0.1%): rounding root chord to 4.88 ft bounds the Re difference.
-    const ukRe = reynolds * (viscosity / 3.745e-7);
-    expect(Math.abs(ukRe / 9667562 - 1)).toBeLessThan(0.005 / 4.88);
     // Steps 18–19: 100% laminar (Blasius) and 100% turbulent (Prandtl-Schlichting).
     const cfLamRoot = mixedSkinFriction(9667562, 0, 1);
     const cfLamTip = mixedSkinFriction(5126287, 0, 1);

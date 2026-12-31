@@ -77,7 +77,6 @@ describe("Climb proofs (Gudmundsson, Chapter 18)", () => {
     expect(dynamicPressure(sea, 250)).toBeCloseTo(211.7, 1);
     const vertical = 250 * fps * gradient;
     expect(vertical).toBeCloseTo(113.2, 1);
-    expect(Number(vertical.toFixed(1)) * 60).toBe(6792);
   });
 
   it("Example 18-2 uses the small-angle approximation", () => {
@@ -352,6 +351,7 @@ it("Example 19-11 accounts for cumulative climb burn and power at each altitude"
     clMax: 1.45,
     points,
   });
+  expect(rows.map((row) => row.altitudeFt)).toEqual([2000, 14000]);
   for (const [i, r] of rows.entries()) {
     expect(r.weightLb).toBeCloseTo(3400 - points[i].burnLb, 6);
     expect(
