@@ -97,11 +97,11 @@ Each TypeScript suite has its own workflow. Run these commands from `app/` with 
 
 | Command | What it checks |
 | --- | --- |
-| `bun run test:pbt` | Each property runs 200 generated designs through the sizing calculations. |
+| `bun run test:pbt` | Generated designs check engineering properties. The number of cases varies with the cost of each calculation. |
 | `bun run test:proofs` | Worked examples and two aircraft profiles check the calculations against published methods. |
-| `bun run test:app` | The remaining unit, integration and interface tests run together. |
+| `bun run test:app` | Design workflows, saved projects, exports and application boundaries run together. |
 
-The drone benchmark retains its own workflow. `bun run test:run` includes all four suites. Use `.pbt.test.ts` for new properties and `.proof.test.ts` for reference checks. To replay a fast-check failure, copy the reported seed and path into `FC_SEED=123 FC_PATH=0:1 bun run test:pbt -t "mass, planform"` and select the failing test by name.
+The drone benchmark retains its own workflow. `bun run test:run` includes all four suites. Use `.pbt.test.ts` for new properties and `.proof.test.ts` for reference checks. For properties that read `FC_SEED` and `FC_PATH`, copy the reported seed and path into `FC_SEED=123 FC_PATH=0:1 bun run test:pbt -t "mass, planform"` and select the failing test by name.
 
 ### Comparing design methods
 

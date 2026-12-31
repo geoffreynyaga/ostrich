@@ -34,6 +34,3 @@ export const WORKBOOK_INPUTS: AileronInputs = {
   requiredBankDeg: 30,
   requiredTimeS: 1.8,
 };
-
-/** The vertical tail area the rudder sheet sizes the fin at, m². */
-export const RUDDER_SHEET_FIN_AREA_M2 = 3.9496;

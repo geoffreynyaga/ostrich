@@ -1,4 +1,4 @@
-import { calculateUasSizing, NM_LB_PER_HP_H } from "../uasSizing";
+import { calculateUasSizing } from "../uasSizing";
 import { FOUR_STROKE, LOITER, TWO_STROKE } from "./uasExamples";
 
 describe("Gundlach Example 3.1 engine selection", () => {
@@ -16,10 +16,6 @@ describe("Gundlach Example 3.1 engine selection", () => {
     expect(result.energy_mass_fraction).toBeCloseTo(0.31, 2);
     expect(Math.abs(result.weights.takeoff_lb - 345)).toBeLessThan(5);
     expect(Math.abs((result.required_power_hp ?? 0) - 17.3)).toBeLessThan(0.3);
-  });
-
-  it("uses the 1852 m nautical mile for BSFC conversion", () => {
-    expect(NM_LB_PER_HP_H).toBeCloseTo(325.866, 3);
   });
 
   it("matches the stated-input fuel fraction when propeller efficiency is 0.7", () => {

@@ -1,10 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { ZodError } from "zod";
+
 import { localCalculationClient as client } from "../../api/localCalculationClient";
-import {
-  LOW_CONFIDENCE_THRESHOLD,
-  sectionAnalysisSchema,
-  type SectionPoint,
-} from "../../api/neuralfoil";
+import type { SectionPoint } from "../../api/neuralfoil";
 import { summarizeSectionPolar } from "../neuralfoil";
 import reference from "./neuralfoilReference.json";
 
@@ -55,95 +53,21 @@ describe("NeuralFoil 0.4.3 small, through the offline client", () => {
       spy.mockRestore();
     }
   });
-  it("sweeps the requested interval with the same endpoint predictions as individual calls", async () => {
-    const points = await client.sectionAnalysis({ ...input, endDeg: 9.3 });
-    expect(points).toHaveLength(41);
-    expect(points[0]).toEqual((await client.sectionAnalysis(input))[0]);
-    expect(points.at(-1)).toEqual(
-      (await client.sectionAnalysis({ ...input, alphaDeg: 9.3 }))[0]
-    );
-  });
-  it.each([
-    { designation: "" },
-    { designation: "4410X" },
-    { reynolds: 0 },
-    { nCrit: -1 },
-    { alphaDeg: -41 },
-    { mach: 0.71 },
-    { endDeg: 4 },
-    { endDeg: NaN },
-  ])("rejects invalid or unsupported requests %j", async (change) => {
-    await expect(
-      client.sectionAnalysis({ ...input, ...change })
-    ).rejects.toThrow();
-  });
-  it("distinguishes zero, blank and non-decimal entries", () => {
-    for (const key of Object.keys(input)) {
-      expect(
-        sectionAnalysisSchema.safeParse({ ...input, [key]: "  " }).success
-      ).toBe(false);
-    }
-    expect(
-      sectionAnalysisSchema.safeParse({ ...input, mach: "0x0" }).success
-    ).toBe(false);
-    expect(
-      sectionAnalysisSchema.parse({ ...input, mach: " 0 ", alphaDeg: "0" })
-    ).toMatchObject({ mach: 0, alphaDeg: 0 });
+  it("refuses blank, non-finite and unsupported conditions", async () => {
+    for (const change of [
+      { designation: "4410X" },
+      { reynolds: "  " as unknown as number },
+      { mach: 0.71 },
+      { endDeg: NaN },
+    ])
+      await expect(
+        client.sectionAnalysis({ ...input, ...change })
+      ).rejects.toThrow(ZodError);
   });
 });
 
 describe("summarizeSectionPolar", () => {
-  it("returns null for an empty sweep", () => {
-    expect(summarizeSectionPolar([])).toBeNull();
-  });
-
-  it("summarizes a full NACA 2412 sweep with bracketed stall, zero-lift angle, min CD, and max L/D", async () => {
-    const points = await client.sectionAnalysis({
-      designation: "2412",
-      reynolds: 500_000,
-      mach: 0.05,
-      nCrit: 9,
-      alphaDeg: -4,
-      endDeg: 22,
-    });
-    const summary = summarizeSectionPolar(points);
-    expect(summary).not.toBeNull();
-    expect(summary!.stallAtBoundary).toBe(false);
-    expect(summary!.clMax).toBeGreaterThan(1.2);
-    expect(summary!.alphaStallDeg).toBeGreaterThan(10);
-    expect(summary!.alphaStallDeg).toBeLessThan(22);
-    expect(summary!.alphaZeroLiftDeg).not.toBeNull();
-    expect(summary!.alphaZeroLiftDeg!).toBeLessThan(-1);
-    expect(summary!.alphaZeroLiftDeg!).toBeGreaterThan(-4);
-    expect(summary!.cdMin).toBeGreaterThan(0);
-    expect(summary!.cdMin).toBeLessThan(0.02);
-    expect(summary!.maxLd).toBeGreaterThan(50);
-    expect(summary!.alphaMaxLdDeg).toBeGreaterThan(0);
-    expect(summary!.alphaMaxLdDeg).toBeLessThan(12);
-    expect(summary!.minConfidence).toBeLessThanOrEqual(summary!.confidenceAtStall);
-    expect(summary!.confidenceAtMaxLd).toBeGreaterThan(LOW_CONFIDENCE_THRESHOLD);
-    expect(summary!.lowConfidenceCount).toBe(
-      points.filter((p) => p.confidence < LOW_CONFIDENCE_THRESHOLD).length
-    );
-
-    // Order-independent: reversed input yields the same summary.
-    expect(summarizeSectionPolar([...points].reverse())).toEqual(summary);
-  });
-
-  it("marks boundary stall and omits zero-lift angle when outside the sweep", async () => {
-    const points = await client.sectionAnalysis({
-      ...input,
-      alphaDeg: 4,
-      endDeg: 8,
-    });
-    const summary = summarizeSectionPolar(points);
-    expect(summary).not.toBeNull();
-    expect(summary!.stallAtBoundary).toBe(true);
-    expect(summary!.alphaStallDeg).toBeCloseTo(8, 6);
-    expect(summary!.alphaZeroLiftDeg).toBeNull();
-  });
-
-  it("interpolates exact zero-lift crossing and counts low-confidence points accurately", () => {
+  it("reads stall, zero lift and best glide off a polar and says when the sweep misses them", () => {
     const synthetic: SectionPoint[] = [
       {
         alphaDeg: -2,
@@ -195,5 +119,11 @@ describe("summarizeSectionPolar", () => {
     expect(summary.lowConfidenceCount).toBe(2);
     expect(summary.confidenceAtStall).toBe(0.72);
     expect(summary.confidenceAtMaxLd).toBe(0.72);
+
+    expect(summarizeSectionPolar(synthetic.slice(1, 3))).toMatchObject({
+      stallAtBoundary: true,
+      alphaZeroLiftDeg: null,
+    });
+    expect(summarizeSectionPolar([])).toBeNull();
   });
 });

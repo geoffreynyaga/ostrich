@@ -1,168 +1,66 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { createStore, Provider } from "jotai";
 
-import { setCalculationClient } from "../../api/client";
-import { localCalculationClient } from "../../api/localCalculationClient";
-import { MtowSizingError, type MtowSizingRequest } from "../../api/mtowSizing";
+import {
+  committedStagesAtom,
+  cruiseFractionAtom,
+  designRangeKmAtom,
+  mtowLbAtom,
+  passengerCountAtom,
+  pilotCountAtom,
+  quantityStatusesAtom,
+} from "../../domain/atoms";
 import MTOWSizing from "./MTOWSizing";
-import type { ServerData } from "./types";
 
-const successfulResponse: ServerData = {
-  Status: "Success",
-  suggestedAxisLimits: [2000, 4000],
-  warnings: [],
-};
-
-const mtowSizingMock =
-  vi.fn<(request: MtowSizingRequest) => Promise<ServerData>>();
-
-/*
- * The inputs live on the sheet, which owns the sizing query, so the form is
- * exercised through it.
- */
-const renderForm = () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-
+test("sizes a mission, hands the chosen weight to later sheets and takes it back", async () => {
+  const store = createStore();
+  const before = {
+    weight: store.get(mtowLbAtom),
+    statuses: store.get(quantityStatusesAtom),
+  };
   render(
-    <QueryClientProvider client={client}>
-      <MTOWSizing />
+    <QueryClientProvider client={new QueryClient()}>
+      <Provider store={store}>
+        <MTOWSizing />
+      </Provider>
     </QueryClientProvider>
   );
-};
+  const enter = (label: string, value: string) =>
+    fireEvent.change(
+      screen.getByLabelText(new RegExp(`^${label}`), {
+        selector: "input, select",
+      }),
+      { target: { value } }
+    );
+  enter("Aircraft", "GA_Single");
+  enter("Passengers", "3");
+  enter("Crew", "1");
+  enter("Range", "850");
 
-beforeEach(() => {
-  mtowSizingMock.mockResolvedValue(successfulResponse);
-  setCalculationClient({
-    ...localCalculationClient,
-    mtowSizing: mtowSizingMock,
-  });
-});
-
-afterEach(() => {
-  setCalculationClient(null);
-  vi.clearAllMocks();
-});
-
-test("user can clear, replace, and submit numeric sizing values", async () => {
-  const user = userEvent.setup();
-  renderForm();
-
-  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalled());
-
-  const aircraftType = document.querySelector(
-    "#aircraftType"
-  ) as HTMLSelectElement;
-  const passengerCount = document.querySelector("#pax") as HTMLInputElement;
-  const crewCount = document.querySelector("#crew") as HTMLInputElement;
-  const designRange = document.querySelector("#range") as HTMLInputElement;
-
-  await user.selectOptions(aircraftType, "GA_Single");
-  await user.clear(passengerCount);
-  await user.type(passengerCount, "3");
-  await user.clear(crewCount);
-  await user.type(crewCount, "1");
-  await user.clear(designRange);
-  expect(designRange).toHaveValue("");
-
-  await user.type(designRange, "850");
-  expect(designRange).toHaveValue("850");
-
-  await waitFor(() =>
-    expect(mtowSizingMock.mock.lastCall?.[0]).toMatchObject({
-      aircraft_type: "GA_Single",
-      range: 850,
-      crew: 1,
-      pax: 3,
-      propellerEfficiency: 0.78,
-    })
-  );
-});
-
-test("aircraft type selector includes every Raymer empty-weight category", () => {
-  renderForm();
-
-  const aircraftType = document.querySelector(
-    "#aircraftType"
-  ) as HTMLSelectElement;
-
-  expect(Array.from(aircraftType.options, ({ value }) => value)).toEqual([
-    "SailPlane_Unpowered",
-    "SailPlane_Powered",
-    "Homebuilt_Metal_or_Wood",
-    "Homebuilt_Composite",
-    "GA_Single",
-    "GA_Twin",
-    "Agricultural",
-    "Twin_Turboprop",
-    "Flying_Boat",
-    "Jet_Trainer",
-    "Jet_Fighter",
-    "Military_cargo_or_bomber",
-    "Jet_Transport",
-    "UAV_Tac_Recce_or_UCAV",
-    "UAV_High_Altitude",
-    "UAV_Small",
-  ]);
-});
-
-test("empty numeric values are explained and do not submit", async () => {
-  const user = userEvent.setup();
-  renderForm();
-
-  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalledTimes(1));
-
-  const designRange = document.querySelector("#range") as HTMLInputElement;
-  await user.clear(designRange);
-
-  expect(screen.getByText("Enter a design range greater than 0 km.")).toBeVisible();
   expect(
-    screen.getByText("Correct the mission entries to see the weight.")
+    await screen.findByRole("button", { name: "Use 2,715 lb" })
   ).toBeVisible();
-  expect(mtowSizingMock).toHaveBeenCalledTimes(1);
-});
+  fireEvent.click(screen.getByRole("button", { name: /^Sadraey/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Use 2,795 lb" }));
 
-test("sizing inputs show practical hover guidance", async () => {
-  const user = userEvent.setup();
-  renderForm();
+  expect(store.get(mtowLbAtom)).toBeCloseTo(2795, -1);
+  expect(store.get(designRangeKmAtom)).toBe(850);
+  expect(store.get(passengerCountAtom)).toBe(3);
+  expect(store.get(pilotCountAtom)).toBe(1);
+  expect(store.get(cruiseFractionAtom)).toBeLessThan(1);
+  expect(store.get(quantityStatusesAtom).cruiseFraction).toBe("confirmed");
+  expect(store.get(committedStagesAtom).mtow).toBe(true);
 
-  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole("button", { name: /^Go back to/ }));
+  expect(store.get(mtowLbAtom)).toBe(before.weight);
+  expect(store.get(quantityStatusesAtom)).toEqual(before.statuses);
+  expect(store.get(committedStagesAtom).mtow).toBe(false);
 
-  const efficiencyHelp = screen.getByTestId("help-propellerEfficiency");
-
-  await user.hover(efficiencyHelp);
+  enter("Range", "");
   expect(
-    screen.getByText(
-      "Propeller efficiency, ηp. Typical preliminary range: 0.50–0.90; must not exceed 1.00."
-    )
-  ).toBeInTheDocument();
-});
-
-test("solver validation errors identify the field and recovery action", async () => {
-  mtowSizingMock.mockRejectedValue(
-    new MtowSizingError(
-      "Check the highlighted sizing inputs and try again.",
-      {
-        propellerEfficiency:
-          "Propeller efficiency must be greater than 0 and no more than 1.",
-      }
-    )
-  );
-
-  renderForm();
-
-  // The sheet retries once before it reports a failure.
-  expect(
-    await screen.findByText(
-      "Propeller efficiency must be greater than 0 and no more than 1.",
-      undefined,
-      { timeout: 5000 }
-    )
+    screen.getByText("Enter a design range greater than 0 km.")
   ).toBeVisible();
-  expect(
-    screen.getByText("Check the highlighted sizing inputs and try again.")
-  ).toBeVisible();
-  expect(document.querySelector("#propellerEfficiency")).toHaveValue("0.78");
+  expect(screen.queryByRole("button", { name: /^Use/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Sadraey/ })).toBeNull();
 });

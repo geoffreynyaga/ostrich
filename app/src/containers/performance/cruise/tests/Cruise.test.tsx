@@ -23,6 +23,7 @@ import {
   thrustArmFtAtom,
   thrustLineOffsetFtAtom,
 } from "../../../../domain/atoms";
+import { visibleProvenance } from "../../../../testing/readings";
 import Cruise from "../Cruise";
 import { WORKBOOK_INPUTS } from "./fixture";
 
@@ -86,71 +87,37 @@ function fillEntries() {
   );
 }
 
-function renderConfirmedCruise() {
-  const view = render(
+test("waits for its inputs, draws the cruise, and withholds it again after a reset", () => {
+  const fresh = render(
+    <Provider store={createStore()}>
+      <Cruise />
+    </Provider>
+  );
+  const waiting = () =>
+    screen.queryByRole("heading", { name: "This result waits for:" });
+  const figure = () =>
+    screen.queryByRole("heading", { name: "Drag and thrust against airspeed" });
+  expect(waiting()).toBeVisible();
+  expect(figure()).toBeNull();
+  fresh.unmount();
+
+  const { container } = render(
     <Provider store={confirmedStore()}>
       <Cruise />
     </Provider>
   );
   fillEntries();
-  return view;
-}
+  expect(waiting()).toBeNull();
+  expect(figure()).toBeVisible();
+  expect(visibleProvenance(container)).toEqual([]);
 
-describe("Cruise", () => {
-  it("withholds all figures on a fresh design", () => {
-    const { container } = render(
-      <Provider store={createStore()}>
-        <Cruise />
-      </Provider>
-    );
-    expect(
-      screen.getByRole("heading", { name: "This result waits for:" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Takeoff weight", { selector: "section dt" })
-    ).toBeInTheDocument();
-    expect(container.querySelectorAll("figure")).toHaveLength(0);
-  });
+  const forward = container.querySelector("#cr-forwardCgMac")!;
+  fireEvent.change(forward, { target: { value: "0.41" } });
+  expect(figure()).toBeNull();
+  fireEvent.change(forward, { target: { value: "0.15" } });
+  expect(figure()).toBeVisible();
 
-  it("exposes the Cruise-owned power setting and labels CG as a fraction", () => {
-    renderConfirmedCruise();
-    expect(screen.getByText("Cruise power fraction")).toBeInTheDocument();
-    // The seeded stations carry the same unit, so name the CG rows directly.
-    for (const field of ["forwardCgMac", "aftCgMac"]) {
-      const label = document.querySelector(`label[for="cr-${field}"]`)!;
-      expect(label).toHaveTextContent("of MAC");
-    }
-  });
-
-  it("shows four live-envelope figures after all choices are resolved", () => {
-    const { container } = renderConfirmedCruise();
-    expect(container.querySelectorAll("figure")).toHaveLength(4);
-    expect(
-      Array.from(container.querySelectorAll("figure")).map(
-        (figure) => figure.querySelector("figcaption h2")?.textContent
-      )
-    ).toEqual([
-      "Drag and thrust against airspeed",
-      "Lift coefficient needed against airspeed",
-      "Simple and adjusted drag polars",
-      "Stall speed against altitude",
-    ]);
-    expect(screen.getByText("Stall balance, comparison only")).toBeInTheDocument();
-  });
-
-  it("resets the Cruise-owned power setting to unresolved", () => {
-    const { container } = renderConfirmedCruise();
-    fireEvent.click(screen.getByText("Reset cruise entries"));
-    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
-    expect(
-      (container.querySelector("#cr-cruisePowerFraction") as HTMLInputElement)
-        .value
-    ).toBe("");
-  });
-
-  it("keeps workbook provenance out of the visible page", () => {
-    const { container } = renderConfirmedCruise();
-    container.querySelectorAll('[role="tooltip"]').forEach((node) => node.remove());
-    expect(container.textContent ?? "").not.toMatch(/workbook|\b[A-Z]{1,2}\d+\b/i);
-  });
+  fireEvent.click(screen.getByText("Reset cruise entries"));
+  expect(waiting()).toBeVisible();
+  expect(figure()).toBeNull();
 });

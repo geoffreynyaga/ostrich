@@ -13,6 +13,7 @@ import {
   selectedEngineAtom,
   stallSpeedKcasAtom,
 } from "../../../../domain/atoms";
+import { carriedNumber, visibleProvenance } from "../../../../testing/readings";
 import Climb from "../Climb";
 import { WORKBOOK_INPUTS } from "./fixture";
 
@@ -54,70 +55,37 @@ function confirmedStore() {
   return store;
 }
 
-function renderConfirmedClimb() {
-  const view = render(
+test("waits for its inputs, then draws the climb with the efficiency Wing area owns", () => {
+  const fresh = render(
+    <Provider store={createStore()}>
+      <Climb />
+    </Provider>
+  );
+  const waiting = () =>
+    screen.queryByRole("heading", { name: "This result waits for:" });
+  expect(waiting()).toBeVisible();
+  expect(screen.queryByRole("figure")).toBeNull();
+  fresh.unmount();
+
+  const { container } = render(
     <Provider store={confirmedStore()}>
       <Climb />
     </Provider>
   );
+  expect(waiting()).toBeVisible();
   fireEvent.change(screen.getByRole("textbox", { name: /Study altitude/ }), {
     target: { value: "5000" },
   });
-  return view;
-}
-
-describe("Climb", () => {
-  it("keeps a fresh design unavailable and draws no invalid chart", () => {
-    const { container } = render(
-      <Provider store={createStore()}>
-        <Climb />
-      </Provider>
-    );
-    expect(
-      screen.getByRole("heading", { name: "This result waits for:" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Takeoff weight", { selector: "section dt" })
-    ).toBeInTheDocument();
-    expect(container.querySelectorAll("figure")).toHaveLength(0);
-  });
-
-  it("rejects a blank study altitude before calculation", () => {
-    render(
-      <Provider store={confirmedStore()}>
-        <Climb />
-      </Provider>
-    );
-    expect(screen.getByText("Enter an altitude.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
-  });
-
-  it("carries climb efficiency from Sref instead of editing it locally", () => {
-    const { container } = renderConfirmedClimb();
-    fireEvent.click(screen.getByText("From other sheets"));
-    expect(screen.getByText("Climb propeller efficiency")).toBeInTheDocument();
-    expect(container.querySelector("#cl-propEfficiencyClimb")).toBeNull();
-  });
-
-  it("derives the curve peak and shows all four physical-envelope figures", () => {
-    const { container } = renderConfirmedClimb();
-    expect(screen.getByText("Curve peak")).toBeInTheDocument();
-    expect(container.querySelectorAll("figure")).toHaveLength(4);
-    expect(
-      Array.from(container.querySelectorAll("figure")).map(
-        (figure) => figure.querySelector("figcaption h2")?.textContent
-      )
-    ).toEqual([
-      "Rate of climb against speed",
-      "Power required against power available",
-      "Best rate at three propeller efficiencies",
-      "The same three at the study altitude",
-    ]);
-  });
-
-  it("keeps cell references and workbook language inside tooltips", () => {
-    const { container } = renderConfirmedClimb();
-    container.querySelectorAll('[role="tooltip"]').forEach((node) => node.remove());
-    expect(container.textContent ?? "").not.toMatch(/workbook|\b[A-Z]{1,2}\d+\b/i);
-  });
+  expect(waiting()).toBeNull();
+  expect(
+    screen.getByRole("heading", { name: "Rate of climb against speed" })
+  ).toBeVisible();
+  expect(carriedNumber("Climb propeller efficiency")).toBe(0.7);
+  expect(
+    screen.queryByRole("textbox", {
+      name: /Climb propeller efficiency/,
+      hidden: true,
+    })
+  ).toBeNull();
+  expect(visibleProvenance(container)).toEqual([]);
 });

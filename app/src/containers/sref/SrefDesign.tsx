@@ -93,7 +93,7 @@ export const SREF_UPSTREAM_QUANTITY_KEYS = ["mtowLb", "cruiseFraction"];
  * `SREF_FIELD_QUANTITY_KEYS` less the upstream ones — the taxi and climb
  * fractions were missing from here while sitting in that map, so Sref was the
  * only writer of two quantities it never confirmed, and Range blocked on them
- * with nowhere to go. A test holds the two lists together.
+ * with nowhere to go.
  */
 export const SREF_QUANTITY_KEYS = [
   "clMax",

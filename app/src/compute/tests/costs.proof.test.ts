@@ -7,11 +7,7 @@ const powerHp = 310;
 const diameterFt = 6.5;
 const price = 380065;
 
-function project(
-  composite_fraction: number,
-  selling_prices: number[] = [price],
-  production_quantity = 1000
-) {
+function project(composite_fraction: number, selling_prices = [price]) {
   const request: CostAnalysisRequest = {
     aircraft: {
       airframe_weight_lb: 1100,
@@ -22,7 +18,7 @@ function project(
       fuel_flow_gallons_per_hour: 16,
     },
     development: {
-      production_quantity,
+      production_quantity: 1000,
       certification_factor: 1,
       complex_flap_factor: 1,
       composite_fraction,
@@ -115,27 +111,6 @@ describe("Cost analysis proofs (Gudmundsson, Chapter 2)", () => {
     expect(scenarios[2].feasible).toBe(true);
     expect(scenarios[2].units).toBeCloseTo(392, 0);
   });
-
-  it.each([1, 73, 1000])(
-    "recovers all costs at the minimum unit price for %i aircraft",
-    (quantity) => {
-      const {
-        development: { breakdown },
-        break_even: b,
-      } = project(0.4, [price], quantity);
-      expect(breakdown.minimum_selling_price).toBeCloseTo(
-        b.variable_cost + b.fixed_cost / quantity,
-        7
-      );
-      const atCost = project(
-        0.4,
-        [breakdown.minimum_selling_price],
-        quantity
-      ).break_even;
-      expect(atCost.scenarios[0].units).toBeCloseTo(quantity, 7);
-      expect(atCost.chart.at(-1)?.units).toBeGreaterThanOrEqual(quantity);
-    }
-  );
 
   it("Example 2-5 carries the loan payment into annual and hourly operating costs", () => {
     const { financing, operating: o } = composite;

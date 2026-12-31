@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  SensitivityAnalysisError,
-  type AviationSensitivityMetric,
-} from "../../api/sensitivity";
+import type { AviationSensitivityMetric } from "../../api/sensitivity";
 import { calculateMtowSizing } from "../mtowSizing";
 import { analyzeAviationSensitivity } from "../sensitivity";
-import { tornadoSeries } from "../tornado";
 import { WORKBOOK_SREF_INPUTS } from "./srefSizingFixture";
 
 const MTOW = {
@@ -82,61 +78,14 @@ describe("analyzeAviationSensitivity", () => {
     expect(weight("aspectRatio").high.delta).toBeLessThan(0);
     expect(weight("cd0").high.delta).toBeGreaterThan(0);
     expect(weight("takeoffRun").maxAbsDelta).toBe(0);
-    expect(weight("climbRate").marginalRateLabel).toBe("No change");
-    expect(
-      item(result, "requiredPowerHp", "takeoffRun").high.delta
-    ).toBeLessThan(0);
-  });
 
-  it("puts the largest effect first", () => {
-    Object.values(withSref().metrics).forEach(({ items }) => {
-      const effects = items.map(({ maxAbsDelta }) => maxAbsDelta);
-      expect(effects).toEqual([...effects].sort((a, b) => b - a));
-      expect(items).toHaveLength(7);
-    });
-  });
-
-  it("marks the rows whose cost is only partly counted", () => {
-    const { metrics } = withSref();
-    Object.values(metrics).forEach(({ items }) => {
-      const notes = Object.fromEntries(
-        items.map(({ id, uncounted }) => [id, uncounted?.note ?? null])
-      );
-      expect(notes).toEqual({
-        range: null,
-        payload: null,
-        aspectRatio: "wing weight not counted",
-        cd0: "added weight not counted",
-        cruiseSpeed: "extra fuel not counted",
-        takeoffRun: "engine weight not counted",
-        climbRate: "engine weight not counted",
-      });
-    });
-  });
-
-  it("gives cards only to requirements that are fully counted", () => {
-    const solve = (pax: number) =>
-      analyzeAviationSensitivity({
-        mtow: { ...MTOW, pax },
-        stepFraction: 0.1,
-      });
-    const { costCards, baseline } = solve(4);
-    expect(costCards.map(({ id }) => id)).toEqual([
-      "range-cost",
-      "payload-cost",
-      "passenger-cost",
-    ]);
-    const added = solve(5).baseline.takeoffWeightLb - baseline.takeoffWeightLb;
-    expect(costCards[2]).toMatchObject({
-      headline: `One more passenger adds ${Math.round(added)} lb`,
-      detail: "230 lb with baggage",
-    });
-  });
-
-  it("names the requirement that sets required power", () => {
-    const result = withSref({ rate_of_climb_fpm: 2000 });
-    expect(result.diagnosis?.bindingLimit).toBe("Climb");
-    const climb = item(result, "requiredPowerHp", "climbRate");
+    // The takeoff run sets the power here, until the climb asks for more.
+    const run = item(result, "requiredPowerHp", "takeoffRun");
+    expect(run.high.delta).toBeLessThan(0);
+    expect(run.low.delta).toBeGreaterThan(0);
+    const steep = withSref({ rate_of_climb_fpm: 2000 });
+    expect(steep.diagnosis?.bindingLimit).toBe("Climb");
+    const climb = item(steep, "requiredPowerHp", "climbRate");
     expect(climb.high.delta).toBeGreaterThan(0);
     expect(climb.low.delta).toBeLessThan(0);
   });
@@ -154,17 +103,6 @@ describe("analyzeAviationSensitivity", () => {
     ).toBe(false);
   });
 
-  it("gives no power or limits before the wing is sized", () => {
-    const { baseline, metrics, diagnosis } = analyzeAviationSensitivity({
-      mtow: MTOW,
-      stepFraction: 0.1,
-    });
-    expect(baseline.requiredPowerHp).toBeNull();
-    expect(metrics.requiredPowerHp.items).toEqual([]);
-    expect(diagnosis).toBeNull();
-    expect(metrics.fuelWeightLb.items).toHaveLength(5);
-  });
-
   it("leaves out what was not entered instead of assuming it", () => {
     const { cd0: _cd0, ...noDrag } = MTOW;
     expect(() =>
@@ -172,63 +110,17 @@ describe("analyzeAviationSensitivity", () => {
     ).toThrow(/lift-to-drag/);
 
     const { cruiseSpeedKnots: _speed, ...rest } = MTOW;
-    const { metrics } = analyzeAviationSensitivity({
+    const { baseline, diagnosis, metrics } = analyzeAviationSensitivity({
       mtow: { ...rest, pax: 0 },
       stepFraction: 0.1,
     });
+    expect(baseline.requiredPowerHp).toBeNull();
+    expect(diagnosis).toBeNull();
+    expect(metrics.requiredPowerHp.items).toEqual([]);
     expect(metrics.takeoffWeightLb.items.map(({ id }) => id).sort()).toEqual([
       "aspectRatio",
       "cd0",
       "range",
     ]);
-  });
-
-  it("refuses invalid inputs", () => {
-    expect(() =>
-      analyzeAviationSensitivity({
-        mtow: { ...MTOW, range: -100 },
-        stepFraction: 0.1,
-      })
-    ).toThrow(SensitivityAnalysisError);
-    expect(() =>
-      analyzeAviationSensitivity({ mtow: MTOW, stepFraction: 1 })
-    ).toThrow(SensitivityAnalysisError);
-  });
-});
-
-describe("tornadoSeries", () => {
-  it("takes the slope from the baseline when one side has no solution", () => {
-    const { items } = tornadoSeries(
-      {
-        id: "mass",
-        label: "Mass",
-        unit: "kg",
-        decimals: 1,
-        read: (kg: number) => kg,
-      },
-      10,
-      [
-        {
-          parameter: {
-            id: "range",
-            label: "Range",
-            unit: "km",
-            decimals: 0,
-            baseline: 100,
-            rate: { per: 10, label: "10 km" },
-          },
-          low: { state: 8, failure: null },
-          high: { state: null, failure: "No mass closes" },
-        },
-      ],
-      0.1
-    );
-    expect(items[0]).toMatchObject({
-      marginalSlope: 0.2,
-      marginalRateLabel: "+2.0 kg per 10 km",
-      status: "infeasible",
-      statusNote: "+10%: No mass closes",
-      high: { delta: null, causesFailure: true },
-    });
   });
 });

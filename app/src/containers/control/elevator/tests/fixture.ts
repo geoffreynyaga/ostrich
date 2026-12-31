@@ -59,6 +59,3 @@ export const WORKBOOK_INPUTS: ElevatorInputs = {
   stallSpeedKcas: 61,
   maxSpeedKcas: 170,
 };
-
-/** The speeds the workbook walks its trim curves at, KTAS. */
-export const WORKBOOK_TRIM_SPEEDS = [61, 65, 70, 80, 100, 120, 140, 170];

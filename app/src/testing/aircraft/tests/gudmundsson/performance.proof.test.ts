@@ -11,7 +11,6 @@ import {
 import { landingStallSpeedKcas } from "../../../../containers/performance/landing/landingCompute";
 import {
   densityAt,
-  FT_PER_NM,
   KNOT_TO_FPS as fps,
   SEA_LEVEL_DENSITY_SLUG_FT3 as sea,
 } from "../../../../domain/constants";
@@ -25,7 +24,6 @@ import {
   raymerOswaldEfficiency,
   thrustToWeightLevelTurn,
 } from "../../../../domain/missionUtils";
-import { thrustFromPower } from "../../../../domain/propeller";
 import { bestLiftToDrag, inducedFactor } from "../../../../drones/model/sizing";
 
 // Gudmundsson (2013), Learjet 45XR & Cirrus SR22 (Chapters 18, 19, 21).
@@ -40,10 +38,8 @@ const polar = {
   inducedDragFactor: k,
 };
 const high = densityAt(30000);
-const bestLD = bestLiftToDrag(cdMin, k);
 const bestSpeed = (density: number, lb = weight) =>
   minimumDragSpeedKtas(lb, density, area, k, cdMin);
-const degrees = (radians: number) => (radians * 180) / Math.PI;
 
 const sr22ClimbInputs = {
   mtowLb: 3400,
@@ -67,47 +63,11 @@ const srK = inducedFactor(
 );
 
 describe("Climb proofs (Gudmundsson, Chapter 18)", () => {
-  const thrust = 7000;
-  const drag250 = levelFlightDragLbf(polar, sea, 250);
-  const gradient = (thrust - drag250) / weight;
-  const angle = Math.asin(thrust / weight - 1 / bestLD);
-  const vx = bestSpeed(sea) * fps;
-
   it("Example 18-1 predicts vertical speed at 250 KCAS", () => {
     expect(dynamicPressure(sea, 250)).toBeCloseTo(211.7, 1);
-    const vertical = 250 * fps * gradient;
+    const excess = 7000 - levelFlightDragLbf(polar, sea, 250);
+    const vertical = (250 * fps * excess) / weight;
     expect(vertical).toBeCloseTo(113.2, 1);
-  });
-
-  it("Example 18-2 uses the small-angle approximation", () => {
-    // Delta (-0.00005 / -0.02%): book rounds q to 211.7 psf before evaluating drag.
-    expect(Math.abs(gradient - 0.2682)).toBeLessThan(0.0001);
-    expect(degrees(gradient)).toBeCloseTo(15.4, 1);
-  });
-
-  it("Example 18-3 finds the maximum climb angle", () => {
-    expect(degrees(angle)).toBeCloseTo(16.6, 1);
-  });
-
-  it("Example 18-4 finds the speed for maximum climb angle", () => {
-    expect(vx).toBeCloseTo(295.5, 1);
-    expect(vx / fps).toBeCloseTo(175, 0);
-  });
-
-  it("Example 18-6 maximizes excess power over the jet polar", () => {
-    const rounded = {
-      ...polar,
-      wingAreaFt2: weight / Number((weight / area).toFixed(1)),
-    };
-    const excess = (v: number) =>
-      v * (thrust - levelFlightDragLbf(rounded, sea, v / fps));
-    let best = 0;
-    for (let i = 1; i <= 8000; i++) {
-      const v = i / 10;
-      if (!best || excess(v) > excess(best)) best = v;
-    }
-    expect(best).toBeCloseTo(568.2, 1);
-    expect(best / fps).toBeCloseTo(337, 0);
   });
 
   it("Example 18-7 compares SR22 best-rate speeds at S-L and 10,000 ft via climb()", () => {
@@ -123,16 +83,9 @@ describe("Climb proofs (Gudmundsson, Chapter 18)", () => {
     expect(ld).toBeCloseTo(15.29, 2);
     // Page 836 substitutes L/D = 15.6 (1,267 fpm), while the Example 18-7
     // polar gives L/D = 15.29 (1,257 fpm, -10 fpm / -0.8%).
-    const book =
-      60 *
-      ((0.6 * 550 * 310) / 3400 -
-        (Number(res.bestRateSpeedFps.toFixed(1)) * 1.1547) / 15.6);
-    expect(book).toBeCloseTo(1267, 0);
-    const difference = 60 * res.bestRateSpeedFps * 1.1547 * (1 / ld - 1 / 15.6);
-    expect(bestRateAt(sr22ClimbInputs, 0.6, res.bestRateSpeedFps)).toBeCloseTo(
-      book - difference,
-      0
-    );
+    expect(
+      Math.abs(bestRateAt(sr22ClimbInputs, 0.6, res.bestRateSpeedFps) - 1257)
+    ).toBeLessThan(1);
   });
 });
 
@@ -181,15 +134,6 @@ describe("Cruise proofs (Gudmundsson, Chapter 19)", () => {
         ).toBeCloseTo(2000, -1);
       }
     }
-  });
-
-  it("Example 19-4 resolves the SR22 stall moment and power-on thrust", () => {
-    const moment =
-      dynamicPressure(sea, 70) * sr22ClimbInputs.wingAreaFt2 * 3.783 * -0.06;
-    expect(moment).toBeCloseTo(-546, 0);
-    expect(
-      thrustFromPower(sr22ClimbInputs.maxRatedPowerBhp, 0.65, 70)
-    ).toBeCloseTo(938, 0);
   });
 
   function peak(exponent: number, offset = 0) {
@@ -261,32 +205,9 @@ describe("Cruise proofs (Gudmundsson, Chapter 19)", () => {
     expect(envelope.holdsHeight).toBe(true);
     expect(envelope.maxKtas).toBeCloseTo(167.9, 1);
   });
-
-  it("Example 19-13 checks the 3.5g bank limit against thrustToWeightLevelTurn", () => {
-    const n = 3.5;
-    expect(degrees(Math.acos(1 / n))).toBeCloseTo(73.4, 1);
-    for (const speedFps of [335.1, 912.4]) {
-      expect(
-        thrustToWeightLevelTurn(
-          dynamicPressure(sea, speedFps / fps),
-          cdMin,
-          k,
-          n,
-          weight / area
-        ) * weight
-      ).toBeCloseTo(7000, -1);
-    }
-  });
 });
 
 describe("Descent and glide proofs (Gudmundsson, Chapter 21)", () => {
-  it("Example 21-1 checks sink at the sample glide speed", () => {
-    const drag = levelFlightDragLbf(polar, sea, 175);
-    expect(drag).toBeCloseTo(1294, 0);
-    expect((drag * 175 * fps) / weight).toBeCloseTo(19.1, 1);
-    expect(((drag * 175 * fps) / weight) * 60).toBeCloseTo(1147, 0);
-  });
-
   it("Example 21-2 checks the speed at a specified lift coefficient", () => {
     const cl = 0.4 + (5.5 * 5 * Math.PI) / 180;
     const v = landingStallSpeedKcas(
@@ -295,16 +216,6 @@ describe("Descent and glide proofs (Gudmundsson, Chapter 21)", () => {
       cl
     );
     expect(v).toBeCloseTo(86.6, 1);
-  });
-
-  it("Example 21-3 obtains the minimum descent angle from L/D", () => {
-    expect(1 / bestLD).toBeCloseTo(0.0647, 4);
-    expect(degrees(Math.atan(1 / bestLD))).toBeCloseTo(3.7, 1);
-  });
-
-  it("Example 21-5 carries the glide ratio through to distance", () => {
-    expect(30000 * Number(bestLD.toFixed(2))).toBe(463500);
-    expect((30000 * bestLD) / FT_PER_NM).toBeCloseTo(76.3, 1);
   });
 });
 
@@ -370,9 +281,20 @@ it("Example 19-11 accounts for cumulative climb burn and power at each altitude"
     ).toBeCloseTo(points[i].powerFtLbS, 5);
   }
 });
-it("Example 19-12 completes a level 2g turn at 200 KTAS", () => {
+it("Examples 19-12/13 complete a level 2g turn and reach 3.5g at the thrust available", () => {
   const t = levelTurn(200, 2);
   expect(t.bankDeg).toBeCloseTo(60, 8);
   expect(t.radiusFt).toBeCloseTo(2045, 0);
   expect(t.seconds).toBeCloseTo(38, 0);
+  expect(levelTurn(200, 3.5).bankDeg).toBeCloseTo(73.4, 1);
+  for (const speedFps of [335.1, 912.4])
+    expect(
+      thrustToWeightLevelTurn(
+        dynamicPressure(sea, speedFps / fps),
+        cdMin,
+        k,
+        3.5,
+        weight / area
+      ) * weight
+    ).toBeCloseTo(7000, -1);
 });

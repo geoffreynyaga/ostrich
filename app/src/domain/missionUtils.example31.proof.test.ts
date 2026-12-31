@@ -18,8 +18,14 @@
  * The printed answer, 0.2602, is the rate-of-climb answer. See the step below.
  */
 
+import { createStore } from "jotai/vanilla";
 import { describe, expect, it } from "vitest";
 
+import {
+  aspectRatioAtom,
+  inducedDragFactorAtom,
+  oswaldEfficiencyAtom,
+} from "./atoms";
 import {
   KNOT_TO_FPS,
   SEA_LEVEL_DENSITY_SLUG_FT3,
@@ -62,19 +68,15 @@ const DESIGN = {
 const SAMPLE_WING_LOADING = 10;
 
 const oswaldEfficiency = raymerOswaldEfficiency(DESIGN.aspectRatio);
-// The book's k uses pi. The workbook's own performance sheet evaluates the
-// same expression with a literal 3.142, which is its inconsistency and not
-// something to reproduce when checking against the book.
-const k = 1 / (Math.PI * DESIGN.aspectRatio * oswaldEfficiency);
+const choices = createStore();
+choices.set(aspectRatioAtom, DESIGN.aspectRatio);
+choices.set(oswaldEfficiencyAtom, oswaldEfficiency);
+const k = choices.get(inducedDragFactorAtom);
 
 describe("Gudmundsson Example 3-1", () => {
-  it("step 1: span efficiency is 0.7831", () => {
-    expect(oswaldEfficiency).toBeCloseTo(0.7831, 4);
+  it("steps 1 and 2: span efficiency is 0.7831 and the induced drag constant 0.04516", () => {
     // The book carries more digits than it prints into step 2.
     expect(oswaldEfficiency).toBeCloseTo(0.783124, 6);
-  });
-
-  it("step 2: the lift-induced drag constant is 0.04516", () => {
     expect(k).toBeCloseTo(0.04516, 5);
   });
 

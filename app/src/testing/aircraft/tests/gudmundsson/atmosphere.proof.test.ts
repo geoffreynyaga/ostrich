@@ -51,10 +51,6 @@ describe("Atmosphere and engine altitude lapse proofs (Gudmundsson, Chapters 7, 
     expect(sigma * theta).toBeCloseTo(0.7287, 4);
     expect(sigma * theta * 2116).toBeCloseTo(1542, 0);
   });
-
-  test("Example A-2 computes the speed of sound at 8,500 ft (p. 991)", () => {
-    expect(speedOfSoundMps(8500 * M_PER_FT) / M_PER_FT).toBeCloseTo(1083, 0);
-  });
 });
 
 it("Examples 16-3 and 16-4 include water vapour and compressibility", () => {

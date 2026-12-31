@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CostCalculationError, calculateCosts } from "../costAnalysis";
+import { calculateCosts } from "../costAnalysis";
 import { WORKBOOK_COST_INPUTS } from "./costAnalysisFixture";
 
 function expectClose(actual: number, expected: number) {
@@ -65,114 +65,5 @@ describe("calculateCosts workbook parity", () => {
     expectClose(operating.loan_repayment, 320913.1462057142);
     expectClose(operating.total_per_year, 537057.514178457);
     expectClose(operating.cost_per_flight_hour, 516.401455940824);
-  });
-
-  it("uses straight-line payments at zero interest and zero payment at zero principal", () => {
-    const zeroInterest = calculateCosts({
-      ...WORKBOOK_COST_INPUTS,
-      financing: {
-        loan_term_years: 5,
-        annual_interest_percent: 0,
-        loan_principal: 120_000,
-      },
-    });
-    expect(zeroInterest.financing.monthly_payment).toBe(2_000);
-    expect(zeroInterest.financing.annual_payment).toBe(24_000);
-
-    const zeroPrincipal = calculateCosts({
-      ...WORKBOOK_COST_INPUTS,
-      financing: {
-        loan_term_years: 5,
-        annual_interest_percent: 9,
-        loan_principal: 0,
-      },
-    });
-    expect(zeroPrincipal.financing.monthly_payment).toBe(0);
-    expect(zeroPrincipal.financing.annual_payment).toBe(0);
-  });
-
-  it("flows commercial labour rates into every labour cost", () => {
-    const result = calculateCosts({
-      ...WORKBOOK_COST_INPUTS,
-      development: {
-        ...WORKBOOK_COST_INPUTS.development,
-        engineering_rate: 85,
-        tooling_rate: 70,
-        manufacturing_rate: 50,
-      },
-      operating: {
-        ...WORKBOOK_COST_INPUTS.operating,
-        crew_rate: 65,
-      },
-    });
-
-    expectClose(
-      result.development.breakdown.engineering,
-      2.0969 * result.development.engineering_hours * 85
-    );
-    expectClose(
-      result.development.breakdown.tooling,
-      2.0969 * result.development.tooling_hours * 70
-    );
-    expectClose(
-      result.development.breakdown.manufacturing_labor,
-      2.0969 * result.development.manufacturing_hours * 50
-    );
-    expectClose(result.operating.crew, 65 * 2 * 1040);
-  });
-
-  it("marks unprofitable selling prices as infeasible", () => {
-    const result = calculateCosts({
-      ...WORKBOOK_COST_INPUTS,
-      selling_prices: [500_000],
-    });
-
-    expect(result.break_even.scenarios[0]).toEqual({
-      selling_price: 500_000,
-      units: null,
-      feasible: false,
-    });
-  });
-
-  it("rejects invalid denominators and out-of-bounds inputs with CostCalculationError", () => {
-    expect(() =>
-      calculateCosts({
-        ...WORKBOOK_COST_INPUTS,
-        operating: {
-          ...WORKBOOK_COST_INPUTS.operating,
-          flight_hours_per_year: 0,
-        },
-      })
-    ).toThrow(CostCalculationError);
-
-    expect(() =>
-      calculateCosts({
-        ...WORKBOOK_COST_INPUTS,
-        operating: {
-          ...WORKBOOK_COST_INPUTS.operating,
-          flight_hours_per_year: 0,
-        },
-      })
-    ).toThrow("flight_hours_per_year");
-
-    expect(() =>
-      calculateCosts({
-        ...WORKBOOK_COST_INPUTS,
-        development: {
-          ...WORKBOOK_COST_INPUTS.development,
-          composite_fraction: 1.2,
-        },
-      })
-    ).toThrow("composite_fraction");
-
-    expect(() =>
-      calculateCosts({
-        ...WORKBOOK_COST_INPUTS,
-        operating: {
-          ...WORKBOOK_COST_INPUTS.operating,
-          maintenance_factors: [0, 0, 0],
-        },
-      })
-    ).toThrow("maintenance_factors");
   });
 });

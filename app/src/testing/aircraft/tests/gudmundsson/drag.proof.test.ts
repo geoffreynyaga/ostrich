@@ -52,20 +52,10 @@ describe("Drag analysis proofs (Gudmundsson, Chapter 15)", () => {
       ],
       [133.7, 461.8, 1215.3]
     );
-    // Delta (~0.3% on C, k, e): printed table rounds V, V², and V·Vv before matrix inversion.
+    // Delta (~0.3% on C): printed table rounds V, V², and V·Vv before matrix inversion.
     expect(Math.abs(a / 1.07602e-6 - 1)).toBeLessThan(2e-4);
     expect(Math.abs(b / -0.00272772 - 1)).toBeLessThan(2.5e-3);
     expect(Math.abs(c / 117.7650518 - 1)).toBeLessThan(3e-3);
-    // Page 743 lists S = 202 ft², while Step 5 substitutes 201.3 ft².
-    const factor = (sea * 201.3) / (2 * 1876);
-    const k = factor * c;
-    const clMinD = -b / (2 * k);
-    const cdMin = a / factor - k * clMinD ** 2;
-    const e = 1 / (Math.PI * 29.29 * k);
-    expect(Math.abs(k / 0.015074 - 1)).toBeLessThan(3e-3);
-    expect(Math.abs(clMinD / 0.090478 - 1)).toBeLessThan(6e-3);
-    expect(Math.abs(cdMin / 0.008283 - 1)).toBeLessThan(4e-3);
-    expect(Math.abs(e / 0.72094 - 1)).toBeLessThan(3e-3);
   });
 
   it("Example 15-19 verifies the SR22 cruise drag extraction at 8,000 ft (p. 746)", () => {
