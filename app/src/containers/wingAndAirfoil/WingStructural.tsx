@@ -5,6 +5,7 @@ import { FT2_PER_M2 } from "../../domain/constants";
 import { useAtomValue } from "jotai";
 import { useMemo } from "react";
 
+import type { Waiting } from "../../components/sheet/waiting";
 import { Blocked } from "../../components/sheet/Blocked";
 import { mtowLbAtom, quantityStatusesAtom, taperRatioAtom, wingLoadingOverrideAtom } from "../../domain/atoms";
 import { planform as wingGeometry } from "./aerofoilCompute";
@@ -311,7 +312,7 @@ export default function WingStructural() {
   );
 
   if (!calculation) {
-    const waiting = [];
+    const waiting: Waiting[] = [];
     if (statuses.mtowLb !== "confirmed" || !(weight > 0))
       waiting.push({ path: "mtow", need: "takeoff weight" });
     if (statuses.aspectRatio !== "confirmed")
@@ -366,17 +367,17 @@ export default function WingStructural() {
     ["Second moment of area", `${nf(result.secondMomentFt4, 6)} ft⁴`, "B13", "Second moment of area of the box. It carries the known error in the notes."],
   ];
 
+  let title = "The skin and web are thick enough at the root";
+  if (thin.length) {
+    const parts = listOf(thin.map(({ label }) => label.toLowerCase()));
+    title = `The ${parts} ${thin.length === 1 ? "is" : "are"} too thin at the root`;
+  } else if (unmade.length) {
+    title = `No stock sheet is thick enough for the ${listOf(unmade)}`;
+  }
+
   return (
     <SheetFrame
-      title={
-        thin.length
-          ? `The ${listOf(thin.map(({ label }) => label.toLowerCase()))} ${
-              thin.length === 1 ? "is" : "are"
-            } too thin at the root`
-          : unmade.length
-            ? `No stock sheet is thick enough for the ${listOf(unmade)}`
-            : "The skin and web are thick enough at the root"
-      }
+      title={title}
       note={`The structure of both wings weighs ${nf(result.wingWeightLbf, 0)} lbf.`}
       attention={
         thin.length ? (
