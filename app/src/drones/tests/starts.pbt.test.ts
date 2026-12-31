@@ -94,12 +94,12 @@ test("catapult missions start with complete entries and a solvable design", () =
   );
 }, 60_000);
 
-test("conventional and tandem designs place payload and servos clear and balance within limits", () => {
+test("suggested equipment clears the wing and balances before and after delivery", () => {
   fc.assert(
     fc.property(
       fc.record({
-        layout: fc.constantFrom("conventional", "tandem"),
-        payloadMass: payload,
+        layout: fc.constantFrom("conventional", "tandem", "canard", "flying-wing"),
+        payloadMass: fc.integer({ min: 5, max: 80 }).map((n) => String(n / 10)),
       }),
       fc.constantFrom(CATAPULT, VTOL),
       (choices, launch) => {
@@ -108,11 +108,7 @@ test("conventional and tandem designs place payload and servos clear and balance
           ...choices,
           ...launch,
         });
-        expect(
-          clashes(draft, geometry, parts).filter(({ ids }) =>
-            ["payload", "left", "right"].some((id) => ids.includes(id))
-          )
-        ).toEqual([]);
+        expect(clashes(draft, geometry, parts)).toEqual([]);
         expect(
           servosOnHinge(controlSurfaces(draft, geometry, parts), parts)
         ).toEqual([]);
@@ -122,7 +118,15 @@ test("conventional and tandem designs place payload and servos clear and balance
         );
       }
     ),
-    options
+    {
+      ...options,
+      examples: [
+        [{ layout: "canard", payloadMass: "1.5" }, VTOL],
+        [{ layout: "flying-wing", payloadMass: "2" }, CATAPULT],
+        [{ layout: "conventional", payloadMass: "2" }, VTOL],
+        [{ layout: "conventional", payloadMass: "6.1" }, VTOL],
+      ],
+    }
   );
 }, 60_000);
 

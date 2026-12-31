@@ -14,9 +14,10 @@ import {
   ELEVATOR_CHORD_PCT,
 } from "./controlFields";
 import { foreplaneOf, hasBody, type Geometry, type Surface } from "./designFields";
-import { coordinate, type Part } from "./equipment";
+import type { Part } from "./equipment";
 import { MAX_LIFT } from "./evidenceFields";
 import {
+  coordinate,
   readChoice,
   readNumber,
   readText,
