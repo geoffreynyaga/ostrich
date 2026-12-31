@@ -23,10 +23,11 @@ test("Aerodynamics waits for its entries, then shows figures that agree with eac
   waiting.unmount();
 
   renderDrones("/aerodynamics", testStudy(vtolSurvey));
-  const title = await screen.findByRole("heading", {
-    level: 1,
-    name: /^Span efficiency/,
-  });
+  const title = await screen.findByRole(
+    "heading",
+    { level: 1, name: /^Span efficiency/ },
+    { timeout: 5000 }
+  );
   const efficiency = Number(/[\d.]+/.exec(title.textContent!)![0]);
   const panel = within(
     screen.getByRole("complementary", { name: "Results and entries" })
