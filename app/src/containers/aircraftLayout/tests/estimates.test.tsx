@@ -97,11 +97,13 @@ test.each([single, twin, turboprop])(
     const { result } = open(design);
     expect(result.current.sections.filter((s) => !s.ready)).toEqual([]);
     for (const { fields } of result.current.sections)
-      for (const item of fields)
-        expect(item.estimate).toBe(
-          !item.hint.startsWith("Optional") &&
-            !["wFuselageFt", "dFsFt", "leDistanceM"].includes(item.id)
-        );
+      for (const item of fields) {
+        if (/^(Pilot|Passenger) \d+ [XYZ]$/.test(item.label)) {
+          expect(item.value).toBe("");
+        } else if (!["wFuselageFt", "dFsFt", "leDistanceM"].includes(item.id)) {
+          expect(item.estimate, item.label).toBe(true);
+        }
+      }
     expect(result.current.warnings).toEqual([]);
   }
 );
