@@ -54,6 +54,14 @@ import {
   type SizeEstimate,
 } from "./referenceParts";
 import { landingGear, type GearPair } from "./landingGear";
+import {
+  clearTop,
+  foremostStanding,
+  settle,
+  settleOnTop,
+  standClear,
+  standsInside,
+} from "./resting";
 import { drivePlaceOf, motorCount, pushes } from "./powerSystem";
 import { readSpar } from "./spar";
 import { BOOM_MOUNT, WING_PARTS, type BoomMount } from "./wingFields";
@@ -138,6 +146,7 @@ export type Kind =
   | "companion"
   | "powerboard"
   | "receiver"
+  | "gps"
   | "servo"
   | "camera"
   | "cargo"
@@ -170,6 +179,10 @@ export interface Part {
   boomEnd?: "front" | "rear";
   /** Whether its distance out follows from the fore and aft spacing. */
   square?: boolean;
+  /** Whether it stands on the floor inside the body or sits on top outside. */
+  seat?: "floor" | "top";
+  /** The part under the rack shelf it stands on. */
+  shelfOver?: string;
   /** Axes that follow from the booms that carry the tail. */
   derived?: readonly Axis[];
   /** How many packs stacked in its height make up a battery. */
@@ -216,9 +229,11 @@ export const enteredAxes = ({
   square,
   gear,
   derived,
-}: Pick<Part, "square" | "gear" | "derived">) =>
+  seat,
+}: Pick<Part, "square" | "gear" | "derived" | "seat">) =>
   axisKeys.filter((axis) => {
     if (gear) return axis === "x";
+    if (seat && axis === "z") return false;
     return !(square && axis === "y") && !derived?.includes(axis);
   });
 export const placement = (
@@ -369,16 +384,40 @@ function slideToBalance(
     const rest = fixed + momentOf(battery, batteryX);
     if (side > 0) computerX = slide(computer, rest, computerX, rearmostX);
     const moment = rest + momentOf(computer, computerX);
-    return { computerX, batteryX, moment };
+    return { computerX, batteryX, moment, fits: lowX <= aftmost };
   };
   const closest = (lowX: number) =>
     (isFree("computer") ? [1, -1] : [0])
       .map((side) => trial(side, lowX))
-      .reduce((a, b) => (Math.abs(b.moment) < Math.abs(a.moment) ? b : a));
+      .reduce((a, b) => {
+        if (a.fits !== b.fits) return a.fits ? a : b;
+        return Math.abs(b.moment) < Math.abs(a.moment) ? b : a;
+      });
   const usual = closest(usualX);
   const best = usual.moment > slackM * totalKg ? closest(foremostX) : usual;
   computer.point[0] = best.computerX;
   battery.point[0] = best.batteryX;
+  // With no room left in the nose, the receiver comes forward as well.
+  const receiver = partOf("receiver")!;
+  if (best.moment <= slackM * totalKg || !isFree("receiver")) return;
+  const ahead = balanceX - beside - room(fuel);
+  const behindBattery =
+    best.batteryX + halfOf(battery) + 0.001 + halfOf(receiver);
+  const fitsAhead = behindBattery + halfOf(receiver) <= ahead;
+  const foremost = fitsAhead
+    ? behindBattery
+    : Math.max(best.computerX + halfOf(computer), balanceX + payloadHalfM) +
+      PAYLOAD_GAP_M +
+      halfOf(receiver);
+  receiver.point[0] = Math.min(
+    receiver.point[0],
+    slide(
+      receiver,
+      best.moment - momentOf(receiver),
+      foremost,
+      fitsAhead ? ahead - halfOf(receiver) : Infinity
+    )
+  );
 }
 
 const halfWide = ([length, width, height]: Point): Point => [
@@ -441,16 +480,23 @@ function boomStation(
   return best;
 }
 
-/** A box that holds the fuel, twice as long as it is wide. */
-function fuelSize(kg: number | null): SizeEstimate | null {
+/**
+ * Room for petrol to expand on a hot day. Raymer asks for 3 to 5% more than the
+ * fuel, 6th ed., p. 326.
+ */
+const FUEL_EXPANSION = 1.05;
+
+/** A tank that holds the fuel, twice as long as it is wide. */
+function tankSize(kg: number | null, known: boolean): SizeEstimate | null {
   if (!kg) return null;
-  const side = Math.cbrt((kg / FUEL_KG_PER_LITRE / 2) * 1e6);
+  const litres = (FUEL_EXPANSION * kg) / FUEL_KG_PER_LITRE;
+  const side = Math.cbrt((litres / 2) * 1e6);
   return {
-    name: "Fuel volume alone",
+    name: `${toText(litres, 2)} L, the fuel with 5% room to expand`,
     sizeMm: [2 * side, side, side],
     source: "",
     propDiameterMm: null,
-    confirmable: false,
+    confirmable: known,
     note: "Enter the outside of the tank you choose",
   };
 }
@@ -574,7 +620,10 @@ export function equipment(
     if (group === "Payload") return startingEnvelope(preview);
     if (kind === "lift")
       return { ...liftShown, source: "", confirmable: false };
-    if (kind === "fuel") return fuelSize(result?.energy.fuel?.loadedKg ?? kg);
+    if (kind === "fuel") {
+      const loadedKg = result?.energy.fuel?.loadedKg;
+      return tankSize(loadedKg ?? kg, loadedKg !== undefined);
+    }
     if (kind === "motor" && petrol) return engineShown;
     return estimateSize(kind, kg);
   };
@@ -662,6 +711,7 @@ export function equipment(
   const payloadAt = (payloadX - nose) / bay;
   const outside = ["belly", "wing"].includes(readChoice(draft, MOUNT) ?? "");
   const inside = plan.carriesLoad && !outside;
+  const floor: Partial<Part> = body ? { seat: "floor" } : {};
   const payloadHalfM = inside
     ? ((envelopeMm(draft) ?? startingEnvelope(preview)?.sizeMm)?.[0] ?? 0) / 2000
     : 0;
@@ -670,9 +720,11 @@ export function equipment(
     petrol ? "Lift and electronics battery" : "Main battery",
     "battery",
     "Battery",
-    centre(frontWing ? 0.22 : 0.49)
+    centre(frontWing ? 0.22 : 0.49),
+    1,
+    floor
   );
-  if (petrol) add("fuel", "Fuel tank", "fuel", "Fuel", centre(0.36));
+  if (petrol) add("fuel", "Fuel tank", "fuel", "Fuel", centre(0.36), 1, floor);
   const wingAt = (y: number, fraction: number): Point => {
     const { x, chord, z } = stationAt(wing.stations, Math.abs(y));
     return [x + fraction * chord, y, z];
@@ -753,21 +805,42 @@ export function equipment(
         name,
         kind,
         "Payload",
-        mount === "belly" ? [x, 0, under - height / 2] : centre(payloadAt)
+        mount === "belly" ? [x, 0, under - height / 2] : centre(payloadAt),
+        1,
+        mount === "belly" ? {} : floor
       );
     }
   }
   const companion = isFitted(draft, "companion");
-  const companionG = companion ? 1000 * AVIONICS_PARTS.companion.kg : 0;
-  const avionicsG = 414 + 35 + companionG;
+  const companionKg = companion ? AVIONICS_PARTS.companion.kg : 0;
+  const gpsKg = AVIONICS_PARTS.gps.kg;
+  const avionicsKg = 0.414 + 0.035 + companionKg;
+  // A larger electronics allowance does not make the GPS module heavier.
+  const gpsShare =
+    gpsKg /
+    Math.max(avionicsKg, budgets.get("Avionics") ?? roughKg.Avionics ?? 0);
+  const perKg = (1 - gpsShare) / (avionicsKg - gpsKg);
   add(
     "computer",
-    "Flight controller + GPS",
+    "Flight controller",
     "computer",
     "Avionics",
     // A foreplane or front wing moves the neutral point forward, so balance needs weight in the nose.
     centre(foreplane || frontWing ? 0.13 : 0.68),
-    414 / avionicsG
+    // The table weighs its autopilot together with a GPS.
+    (0.414 - gpsKg) * perKg,
+    floor
+  );
+  const { mac } = geometry;
+  const quarterX = mac ? mac.x + mac.chord / 4 : root / 4;
+  add(
+    "gps",
+    "GPS + compass",
+    "gps",
+    "Avionics",
+    [quarterX, 0, 0],
+    gpsShare,
+    { seat: "top" }
   );
   if (companion)
     add(
@@ -776,7 +849,8 @@ export function equipment(
       "companion",
       "Avionics",
       centre(0.585),
-      companionG / avionicsG
+      companionKg * perKg,
+      floor
     );
   add(
     "receiver",
@@ -784,7 +858,8 @@ export function equipment(
     "receiver",
     "Avionics",
     centre(0.81),
-    35 / avionicsG
+    0.035 * perKg,
+    floor
   );
   const tilts = tiltsFront(draft);
   const square = squaresLift(draft);
@@ -871,7 +946,8 @@ export function equipment(
       centreline
         ? centre(0.35)
         : inWingAt(y + (boomEnd ? Math.sign(y) * besideBoom : 0), 0.4),
-      359 / 1201 / motors
+      359 / 1201 / motors,
+      centreline ? floor : {}
     );
   }
   for (const side of [-1, 1]) {
@@ -893,7 +969,8 @@ export function equipment(
       "powerboard",
       "Subsystems",
       centre(0.42),
-      powerboardG / (116 + 300 + 42)
+      powerboardG / (116 + 300 + 42),
+      floor
     );
   add(
     "systems",
@@ -944,7 +1021,13 @@ export function equipment(
       parts,
       balanceX,
       payloadHalfM,
-      [nose + BATTERY_FORE * bay, nose + BATTERY_FOREMOST * bay],
+      [BATTERY_FORE, BATTERY_FOREMOST].map((share) =>
+        foremostStanding(
+          body!,
+          parts.find(({ id }) => id === "battery")!,
+          nose + share * bay
+        )
+      ) as [number, number],
       nose + COMPUTER_AFT * bay,
       AFT_SLACK * geometry.mac!.chord,
       free
@@ -954,10 +1037,18 @@ export function equipment(
     spar.status === "ok"
       ? tubesBeside(geometry, spar.tube.outerMm, part).map(({ box }) => box)
       : [];
-  spread(parts, body ? 0 : 1,
+  if (body) standClear(body, parts, free, obstacles);
+  spread(
+    parts.filter(({ seat }) => !seat),
+    body ? 0 : 1,
     (id) => draft.choices[keyFor(id, body ? "x" : "y")] === undefined,
     obstacles
   );
+  settle(body, parts);
+  const gps = parts.find(({ id }) => id === "gps")!;
+  if (free("gps"))
+    gps.point = clearTop(geometry, gps, parts, quarterX) ?? gps.point;
+  settleOnTop(geometry, parts);
   const mounted = readChoice(preview, BOOM_MOUNT) as BoomMount | null;
   const sparMm = spar.status === "ok" ? spar.tube.outerMm : 0;
   if (hasLiftRotors(draft)) {
@@ -1274,12 +1365,16 @@ export function equipment(
       const sizeMm = drawnSize(p);
       const halfLength = (sizeMm?.[0] ?? 0) / 2000;
       if (x + shift - halfLength < nose || x + shift + halfLength > nose + bay) return false;
+      if (!standsInside(body, p, x + shift)) return false;
       const moved: Solid = { point: [x + shift, y, z], sizeMm };
       if (obstacles(moved).some((box) => overlaps(moved, box))) return false;
       return !parts.some((other) => !pair.includes(other) &&
         overlaps(moved, { point: other.point, sizeMm: drawnSize(other) }));
     });
-    if (clear) for (const p of pair) p.point[0] += shift;
+    if (clear) {
+      for (const p of pair) p.point[0] += shift;
+      settle(body, parts);
+    }
   }
   return parts;
 }

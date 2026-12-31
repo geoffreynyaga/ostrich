@@ -33,18 +33,19 @@ test("the spar bends as the published wing does", () => {
 });
 
 test("a part inside the body clears frame-held wings, and hits a through-tube spar", () => {
-  const clashOf = (hold: string, z: string) => {
+  const clashOf = (hold: string, bodyHeight: string) => {
     const moved = writeChoices(draft, {
       wingHold: hold,
-      "equipment.battery.z": z,
+      bodyHeight,
+      "equipment.gps.x": "-300",
     });
     const geometry = geometryOf(moved);
     const parts = equipment(moved, geometry, null);
     return clashes(moved, geometry, parts).map(({ message }) => message);
   };
-  expect(clashOf("frames", "0")).toEqual([]);
-  expect(clashOf("tube", "0")).toEqual([
-    "Main battery is in the way of the wing spar. Move it above, below or away from the tube.",
+  expect(clashOf("frames", "0.13")).toEqual([]);
+  expect(clashOf("tube", "0.13")).toEqual([
+    "Main battery is in the way of the wing spar. Move it forward or aft.",
   ]);
-  expect(clashOf("tube", "-48")).toEqual([]);
+  expect(clashOf("tube", "0.2")).toEqual([]);
 });

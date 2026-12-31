@@ -24,7 +24,7 @@ const fit = (draft: Draft) => {
 };
 
 test("a locked width is kept, and unplaced equipment does not size the body", () => {
-  const draft = surveyWith(TALL_PACK);
+  const draft = writeChoices(surveyWith(TALL_PACK), { bodyHeight: "0.12" });
   const { width } = geometryOf(draft).body!;
   expect(fit({ ...draft, locked: ["bodyWidth"] })?.width).toBe(width);
   expect(

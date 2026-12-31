@@ -194,3 +194,31 @@ test("a petrol pusher opens the aft end of the body and drives behind it", () =>
     9
   );
 });
+
+test("a petrol aircraft needs a tank that holds its fuel before it can be compared", async () => {
+  const user = userEvent.setup();
+  const study = testStudy(PETROL);
+  const { rows } = renderDrones("/equipment", study);
+  expect(found(solved(), "fuel-tank")).toBe("not-checked");
+  expect(solved().comparable).toBe(false);
+
+  await user.click(
+    await screen.findByRole("button", { name: "Use the suggested tank" })
+  );
+  const sized = () => {
+    const result = evaluate(rows.get(study.id)!.draft);
+    if (result.status !== "ok") throw Error(result.status);
+    return result;
+  };
+  await vi.waitFor(() => expect(found(sized(), "fuel-tank")).toBe("met"));
+  const { choices } = rows.get(study.id)!.draft;
+  const litres =
+    ["length", "width", "height"].reduce(
+      (all, side) => all * Number(choices[`equipment.fuel.${side}`]),
+      1
+    ) / 1e6;
+  expect(litres / sized().energy.fuel!.litres).toBeCloseTo(1.05, 2);
+  expect(
+    found(solved({ ...choices, "equipment.fuel.length": "20" }), "fuel-tank")
+  ).toBe("not-met");
+});

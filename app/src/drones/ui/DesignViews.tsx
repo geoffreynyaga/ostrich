@@ -83,7 +83,7 @@ export function DesignViews({
     () => dragHandles(starts.preview, geometry),
     [starts, geometry]
   );
-  const motors = useMemo(
+  const outside = useMemo(
     () =>
       equipment(
         study.draft,
@@ -92,16 +92,16 @@ export function DesignViews({
         false,
         starts.preview,
         roughMasses(starts)
-      ).filter(({ kind }) => kind === "motor" || kind === "lift"),
+      ).filter(({ kind }) => ["motor", "lift", "gps"].includes(kind)),
     [study.draft, geometry, result, starts]
   );
-  const models = useDetailedModels(study.draft, motors);
+  const models = useDetailedModels(study.draft, outside);
   const { check, mark, shortfalls } = useBalanceMarks();
   const cg = check?.cgs[0] ?? null;
   const { thickness } = geometry;
   const controls = useMemo(
-    () => controlSurfaces(starts.preview, geometry, motors),
-    [starts, geometry, motors]
+    () => controlSurfaces(starts.preview, geometry, outside),
+    [starts, geometry, outside]
   );
   const solid = isSolid(view.name);
 
@@ -143,7 +143,7 @@ export function DesignViews({
           geometry={geometry}
           hinges={controlLines(controls, thickness, geometry.body)}
           parent={photo ? undefined : parent}
-          parts={motors}
+          parts={outside}
           models={models}
           view={view}
           roomTop={SECTION_ROOM}

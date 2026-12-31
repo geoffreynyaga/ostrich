@@ -1323,7 +1323,7 @@ function optionalStarts(draft: Draft, starts: Starts): Start[] {
   });
 }
 
-/** Battery share of the mass when the flight cannot be worked out yet. */
+/** Battery or fuel share of the mass when the flight cannot be worked out yet. */
 const BATTERY_SHARE = 0.2;
 const MASS_ROUNDS = 12;
 const MASS_TOLERANCE = 1e-3;
@@ -1479,6 +1479,7 @@ export function roughMasses({ preview, loadedKg }: Starts) {
   return {
     Loaded: loadedKg,
     Battery: BATTERY_SHARE * loadedKg,
+    Fuel: BATTERY_SHARE * loadedKg,
     ...(propulsion.status === "ok" && {
       Propulsion: (propulsion.value / 100) * loadedKg,
     }),

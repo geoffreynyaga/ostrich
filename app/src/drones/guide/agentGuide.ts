@@ -626,10 +626,12 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       ),
       other("equipment.battery.x", [
         "Position of a part's centre in mm, from the leading edge of the wing root: x backwards, y to the right, z up.",
-        "  The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,",
+        "  The same three entries exist for battery, payload, computer, gps, receiver, companion, powerboard, systems,",
         "  structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3. Two booms per side add lift4 to lift7.",
         "  With a petrol engine there is engine and fuel in place of motor0 to motor3 and esc0 to esc3.",
         "  With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.",
+        "  Parts inside a body have no z. They stand on its floor, and electronics placed over another part go on a printed rack above it.",
+        "  The GPS has no z. It sits on top of the body, or of the wing without one.",
         "  A front lift motor has no y. It takes the y of the rear one on its boom: lift1 and lift5 on the left, lift3 and lift7 on the right.",
         "  With one boom per side and liftLayout x no lift motor has a y. It is half the front to rear spacing.",
         "  With a tail on booms the inner pair takes its spacing from the tail. It is half of boomSpacing.",
@@ -640,7 +642,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       other(
         "equipment.computer.length",
         [
-          "Size of a part in mm, with .width and .height, for computer, receiver, companion, powerboard, left, right, engine and fuel (the tank).",
+          "Size of a part in mm, with .width and .height, for computer, gps, receiver, companion, powerboard, left, right, engine and fuel (the tank).",
           "  Leave out to use a named reference product.",
         ],
         "mm"

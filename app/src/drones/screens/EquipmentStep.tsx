@@ -48,7 +48,12 @@ import {
   selectedLift,
   tiltsFront,
 } from "../model/liftSystem";
-import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
+import {
+  clashes,
+  drawnDiscClashes,
+  pointMass,
+  tankOf,
+} from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import {
   asksDrivePlace,
@@ -181,6 +186,26 @@ function sectionOf({ kind, group }: Part): Section {
   if (kind === "gear") return "gear";
   return group === "Payload" ? "payload" : "electronics";
 }
+
+/** How the position of a part is measured and what its height follows. */
+function positionHint({ kind, seat }: Part) {
+  const from =
+    "Measured from the wing root leading edge on the centreline.";
+  if (kind === "gps")
+    return `${from} It sits outside with a clear view of the sky. Batteries and their wiring disturb its compass, so ArduPilot asks for at least 10 cm between them. The body is a better place than the wing. Its height follows the skin under it.`;
+  if (seat === "floor")
+    return `${from} Parts inside the body stand on its floor. Electronics moved over another part go on a printed rack above it. The mass of the rack is not counted.`;
+  return from;
+}
+
+/** The entries that settle a part at its estimated size. */
+const sizeEntries = ({ id, estimate }: Part) =>
+  Object.fromEntries(
+    dimensions.map((dimension, i) => [
+      keyFor(id, dimension),
+      toText(estimate!.sizeMm[i], 2),
+    ])
+  );
 
 /** The spars, a rear tube and the pegs as they are drawn, estimates included. */
 function wingTubing(draft: Draft, geometry: Geometry, parts: Part[]) {
@@ -328,16 +353,16 @@ export function EquipmentStep() {
   const confirmed = layoutConfirmed(draft);
   const cg = cgs[shownLoad];
   const confirmable = parts.filter(
-    (part) => !part.sizeMm && !pointMass(part) && part.estimate?.confirmable
+    (part) =>
+      !part.sizeMm &&
+      !pointMass(part) &&
+      part.kind !== "fuel" &&
+      part.estimate?.confirmable
   );
+  const fuel = tankOf(loads[0]);
   const referenceSizes = Object.fromEntries(
     confirmable
-      .flatMap((part) =>
-        dimensions.map((dimension, i) => [
-          keyFor(part.id, dimension),
-          toText(part.estimate!.sizeMm[i], 2),
-        ])
-      )
+      .flatMap((part) => Object.entries(sizeEntries(part)))
       .filter(([key]) => !draft.choices[key]?.trim())
   );
 
@@ -442,6 +467,28 @@ export function EquipmentStep() {
           : `${confirmable.length} parts have estimated sizes.`}
       </Todo>
     );
+  if (fuel && !fuel.tank.sizeMm)
+    alerts.push(
+      <Todo
+        key="tank"
+        {...(fuel.needsL !== null &&
+          fuel.tank.estimate && {
+            action: "Use the suggested tank",
+            onAction: () => write(sizeEntries(fuel.tank)),
+          })}
+      >
+        A petrol engine needs a fuel tank.
+        {fuel.needsL !== null &&
+          ` The flight uses ${toText(fuel.needsL, 2)} L with its reserve.`}
+      </Todo>
+    );
+  else if (fuel?.holdsL && fuel.needsL !== null && fuel.holdsL < fuel.needsL)
+    alerts.push(
+      <Notice key="tank">
+        The fuel tank holds {toText(fuel.holdsL, 2)} L at most, and the flight
+        needs {toText(fuel.needsL, 2)} L.
+      </Notice>
+    );
   const crossing = drawnDiscClashes(parts);
   const movable = parts
     .filter(({ provisional }) => !provisional)
@@ -529,10 +576,15 @@ export function EquipmentStep() {
         title={selected.name}
         hint={{
           label: `Position of ${selected.name}`,
-          body: "Measured from the wing root leading edge on the centreline.",
+          body: positionHint(selected),
         }}
       >
-        <PartPosition part={selected} write={write} />
+        <PartPosition
+          part={selected}
+          parts={parts}
+          geometry={geometry}
+          write={write}
+        />
         <PartSize part={selected} write={write} />
         {selected.id === "battery" ? (
           <label className="mt-2 flex items-center gap-2">
