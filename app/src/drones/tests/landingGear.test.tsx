@@ -66,6 +66,14 @@ test("the gear holds the lowest point clear of the ground once every entry is in
   expect(strokeM).toBeGreaterThan(0.01);
   expect(pairsOf(legs)[0].heightM).toBeCloseTo(0.1286 + 0.03 + strokeM, 6);
 
+  // Ground clearance alone is insufficient if both legs sit behind the balance point.
+  expect(found(legs, "gear-stance")).toBe("met");
+  const unstable = aircraft({
+    "equipment.gearFront.x": "200",
+    "equipment.gearRear.x": "500",
+  });
+  expect(found(unstable, "gear-stance")).toBe("not-met");
+
   const open = aircraft({}, without("gearClearance") as typeof SURVEY);
   expect(open.reading.status).toBe("open");
   expect(pairsOf(open)).toEqual([]);
