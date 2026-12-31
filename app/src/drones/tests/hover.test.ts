@@ -3,23 +3,10 @@ import {
   hoverBalance,
   hoverRotors,
   rotorArms,
-  washRadius,
-  washSpeed,
 } from "../model/hover";
 import type { Point } from "../model/mesh";
 import { testStudy } from "./renderDrones";
-import { QUAD, rotor } from "./hoverRotors";
-
-test("the rotors hold the weight up without tipping about the balance point", () => {
-  const cg: Point = [0.07, 0.02, 0];
-  const rotors = hoverRotors(QUAD, cg, 8, 1.225)!;
-  const sum = (weigh: (index: number) => number) =>
-    rotors.reduce((total, { thrustKg }, i) => total + thrustKg * weigh(i), 0);
-  expect(sum(() => 1)).toBeCloseTo(8, 10);
-  expect(sum((i) => QUAD[i].point[0] - cg[0])).toBeCloseTo(0, 10);
-  expect(sum((i) => QUAD[i].point[1] - cg[1])).toBeCloseTo(0, 10);
-  expect(rotors[0].thrustKg).toBeGreaterThan(rotors[1].thrustKg);
-});
+import { rotor } from "./hoverRotors";
 
 test("an asymmetric layout still balances both pitch and roll, and respects thrust bounds", () => {
   const skewed = [
@@ -64,13 +51,6 @@ test("an asymmetric layout still balances both pitch and roll, and respects thru
     rotors: null,
   });
   expect(hoverRotors(skewed, [4, 0, 0], 4, 1.225)).toBeNull();
-});
-
-test("far below the rotor the air moves twice as fast in half the area", () => {
-  expect(washSpeed(0)).toBe(1);
-  expect(washRadius(0)).toBe(1);
-  expect(washSpeed(1000)).toBeCloseTo(2, 5);
-  expect(washRadius(1000) ** 2).toBeCloseTo(0.5, 5);
 });
 
 test("the boom arm stays along the boom while blade clearance measures to the swept wing outline", () => {

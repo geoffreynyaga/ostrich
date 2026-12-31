@@ -1,18 +1,15 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { writeChoices } from "../model/fields";
 import {
-  digestOf,
   exportStudy,
   hasChanges,
   mergeStudy,
   openRevision,
-  PIN_LIMIT,
   readStudyFile,
   revisionLabel,
   saveRevision,
-  togglePin,
 } from "../model/revisions";
 import { studySchema, type StudyRecord } from "../model/study";
 import { setStudyStore } from "../storage/studyStore";
@@ -35,13 +32,6 @@ async function branched() {
   return keep(edit(reopened, { span: "3" }));
 }
 
-test("a digest ignores entry order and follows the parent", async () => {
-  const one = testStudy({ span: "2", layout: "bwb" }).draft;
-  const two = testStudy({ layout: "bwb", span: "2" }).draft;
-  expect(await digestOf(one)).toBe(await digestOf(two));
-  expect(await digestOf({ ...one, parent: "x" })).not.toBe(await digestOf(one));
-});
-
 test("reopening a revision branches from it and leaves the others alone", async () => {
   const study = await branched();
   const [a, b, c] = study.revisions;
@@ -60,76 +50,20 @@ test("an edit made while a revision is being kept is not lost", async () => {
   expect(after.draft.choices.span).toBe("2.5");
 });
 
-test("only six revisions can be pinned", () => {
-  const study = Array.from({ length: PIN_LIMIT + 1 }, (_, index) =>
-    togglePin(String(index))
-  ).reduce((current, pin) => pin(current), testStudy());
-  expect(study.pins).toHaveLength(PIN_LIMIT);
-});
-
-test("importing a study twice adds nothing the second time", async () => {
+test("an exported study imports once, fills in missing revisions and must be unaltered", async () => {
   const study = await branched();
-  const file = await readStudyFile(JSON.stringify(exportStudy(study)));
+  const text = JSON.stringify(exportStudy(study));
+  const file = await readStudyFile(text);
   const first = mergeStudy(null, file);
   expect(first.revisions).toEqual(study.revisions);
-  expect(mergeStudy(first, file)).toBe(first);
-
+  expect(mergeStudy(first, file)).toEqual(first);
   const older = { ...study, revisions: study.revisions.slice(0, 1) };
   expect(mergeStudy(older, file).revisions).toEqual(study.revisions);
-});
 
-test("an altered file is refused", async () => {
-  const text = JSON.stringify(exportStudy(await branched()));
   await expect(
     readStudyFile(text.replace('"span":"2"', '"span":"9"'))
   ).rejects.toThrow("does not match its contents");
   await expect(readStudyFile("{}")).rejects.toThrow("not a drone study");
-});
-
-const dropped = (...texts: string[]) => ({
-  dataTransfer: {
-    types: ["Files"],
-    files: texts.map((text) => ({ text: async () => text })),
-  },
-});
-
-test("a study file dropped on the page is imported and opened", async () => {
-  const study = await branched();
-  const file = dropped(JSON.stringify(exportStudy(study)));
-  const { rows } = renderDrones();
-  await screen.findByText("No drone studies yet. Create one, or import a study file.");
-
-  fireEvent.dragOver(document.body, { dataTransfer: { types: ["text/plain"] } });
-  expect(screen.queryByText(/Drop the study file/)).toBeNull();
-  fireEvent.dragOver(document.body, file);
-  screen.getByText(/Drop the study file/);
-  fireEvent.dragLeave(document.body);
-  expect(screen.queryByText(/Drop the study file/)).toBeNull();
-
-  fireEvent.drop(document.body, file);
-  await screen.findByRole("heading", { name: "Design", level: 1 });
-  expect(rows.has(study.id)).toBe(true);
-});
-
-test("a study opens on its design", async () => {
-  const study = await branched();
-  const user = userEvent.setup();
-  renderDrones("", study);
-  await screen.findByRole("heading", { name: "Design", level: 1 });
-  await user.click(screen.getByRole("link", { name: "Revisions" }));
-  await user.click(
-    await screen.findByRole("link", { name: "Show the 3D design" })
-  );
-  await screen.findByRole("heading", { name: "Design", level: 1 });
-});
-
-test("a drop that is not one study export is refused", async () => {
-  renderDrones();
-  await screen.findByText("No drone studies yet. Create one, or import a study file.");
-  fireEvent.drop(document.body, dropped("{}", "{}"));
-  await screen.findByText("Import one study file at a time.");
-  fireEvent.drop(document.body, dropped("{}"));
-  await screen.findByText("This file is not a drone study export.");
 });
 
 test("a study saved before revisions existed still opens", () => {

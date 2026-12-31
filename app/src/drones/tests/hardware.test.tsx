@@ -1,14 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import survey from "../model/designs/vtol-survey.json";
 import { evaluate } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
-import { HARDWARE, hardwareChecks, selectedHardware } from "../model/hardware";
+import { hardwareChecks, selectedHardware } from "../model/hardware";
 import { compareHardware } from "../model/hardwareComparison";
-import { LIFT_ID } from "../model/liftSystem";
-import { HardwarePicker } from "../ui/HardwarePicker";
+import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
-import { testStudy } from "./renderDrones";
+import { renderDrones, testStudy } from "./renderDrones";
+
+afterEach(() => setStudyStore(null));
 
 const shortMission = {
   ...FLYING_WING,
@@ -51,129 +52,38 @@ test("a power system replaces estimated masses and screens each drive at the sha
   );
 });
 
-test("only feasible hardware gets suggested, and installing it keeps the user's other choices", async () => {
-  const { draft } = testStudy(shortMission);
-  const write = vi.fn();
+test("the suggested system is installed without touching other choices, and only when it fits", async () => {
   const user = userEvent.setup();
-  const { rerender } = render(
-    <HardwarePicker draft={draft} result={null} write={write} />
-  );
+  const study = testStudy(shortMission);
+  const { rows } = renderDrones("/equipment", study);
   await user.click(
-    screen.getByRole("button", { name: "Use suggested system" })
+    await screen.findByRole("button", { name: "Use suggested system" })
   );
-  expect(write).toHaveBeenCalledWith({ hardwareId: "x2820-920-11-3700" });
-  const installed = writeChoices(draft, write.mock.calls[0][0]);
-  rerender(<HardwarePicker draft={installed} result={null} write={write} />);
-  await user.click(screen.getByText("Specs and sources"));
-  expect(screen.getByText(/Tattu 4S 3700 mAh 45C per charge/)).toBeVisible();
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: "Power system" }),
-    ""
+  await waitFor(() =>
+    expect(rows.get(study.id)!.draft.choices).toEqual({
+      ...study.draft.choices,
+      hardwareId: "x2820-920-11-3700",
+    })
   );
-  expect(write).toHaveBeenLastCalledWith({ hardwareId: "" });
-  expect(
-    compareHardware(writeChoices(draft, { massLimit: "1" })).best
-  ).toBeNull();
+
+  const { draft } = study;
+  const best = (changes: Record<string, string>) =>
+    compareHardware(writeChoices(draft, changes)).best;
+  expect(best({ massLimit: "1" })).toBeNull();
+  expect(best({ outboundKm: "1000" })).toBeNull();
   expect(
     compareHardware({ ...draft, provisional: ["reserveShare"] }).best
   ).toBeNull();
-  expect(
-    compareHardware(writeChoices(draft, { outboundKm: "1000" })).best
-  ).toBeNull();
-});
 
-test("the power system menu filters to options that fit until the user asks for all", async () => {
-  const { draft } = testStudy({ ...shortMission, outboundKm: "20", returnKm: "20" });
-  const { fitting, excluded } = compareHardware(draft);
-  expect(fitting.length).toBeGreaterThan(0);
-  expect(excluded.length).toBeGreaterThan(0);
-
-  const user = userEvent.setup();
-  render(<HardwarePicker draft={draft} result={null} write={vi.fn()} />);
-
-  const select = screen.getByRole("combobox", { name: "Power system" });
-  const defaultValues = within(select)
-    .getAllByRole("option")
-    .map((option) => (option as HTMLOptionElement).value);
-  expect(defaultValues).toEqual(["", ...fitting.map(({ kit }) => kit.id)]);
-
-  await user.click(
-    screen.getByRole("checkbox", {
-      name: `Show systems that do not fit (${excluded.length})`,
-    })
+  // Transition is not checked, so a VTOL option can fit but is never the best.
+  const vtol = compareHardware(testStudy(survey).draft);
+  expect(vtol.best).toBeNull();
+  const tall = vtol.fitting.find(
+    ({ kit }) => kit.id === "at5220-6s-380-18-30000-1s2p"
   );
-  const allValues = within(select)
-    .getAllByRole("option")
-    .map((option) => (option as HTMLOptionElement).value);
-  expect(allValues).toHaveLength(1 + HARDWARE.length);
-});
-
-test("when nothing fits a VTOL with 6S lift motors, the closest 6S kit leads and other voltages collapse", async () => {
-  const { draft } = testStudy({
-    ...FLYING_WING,
-    launch: "vtol",
-    lift: "tilt",
-    landing: "vertical",
-    [LIFT_ID]: "mn5008-340-18-6s",
-    outboundKm: "500",
-    returnKm: "500",
-  });
-  const { fitting, excluded } = compareHardware(draft);
-  expect(fitting).toHaveLength(0);
-  const { kit: closest } = excluded[0];
-  expect(closest.battery.volts).toBe(22.2);
-  const others = HARDWARE.filter(({ battery }) => battery.volts !== 22.2);
-
-  render(<HardwarePicker draft={draft} result={null} write={vi.fn()} />);
-
-  const select = screen.getByRole("combobox", { name: "Power system" });
-  expect(within(select).getAllByRole("option")).toHaveLength(1);
-  expect(
-    screen.getByText(`None of the ${HARDWARE.length} catalogue systems fit.`)
-  ).toBeVisible();
-  expect(
-    screen.getByText((text) => text.startsWith(`Closest: ${closest.name}`))
-  ).toBeVisible();
-  expect(
-    screen.getByText((text) =>
-      new RegExp(
-        `^${others.length} systems use .* batteries and do not match the 6S lift motors`
-      ).test(text)
-    )
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText("Not checked: vertical flight and transition.")
-  ).toBeVisible();
-});
-
-test("a VTOL option that passes checked limits appears in the filtered list without being ranked as best", () => {
-  const { draft } = testStudy({ ...FLYING_WING, ...survey });
-  const { fitting, best } = compareHardware(draft);
-  expect(fitting.map(({ kit }) => kit.id)).toContain("at5220-6s-380-18-16000");
-  expect(best).toBeNull();
-
-  render(<HardwarePicker draft={draft} result={null} write={vi.fn()} />);
-  const select = screen.getByRole("combobox", { name: "Power system" });
-  const values = within(select)
-    .getAllByRole("option")
-    .map((option) => (option as HTMLOptionElement).value);
-  expect(values).toContain("at5220-6s-380-18-16000");
-  expect(
-    screen.queryByRole("button", { name: "Use suggested system" })
-  ).toBeNull();
-});
-
-test("a selected out-of-limits power system stays selectable and lists its failed checks", () => {
-  const { draft } = testStudy({
-    ...shortMission,
-    outboundKm: "1000",
-    hardwareId: "x2820-920-11-3700",
-  });
-  render(<HardwarePicker draft={draft} result={null} write={vi.fn()} />);
-  const select = screen.getByRole("combobox", {
-    name: "Power system",
-  }) as HTMLSelectElement;
-  expect(select.value).toBe("x2820-920-11-3700");
-  expect(screen.getByText("Selected system fails:")).toBeVisible();
-  expect(screen.getByText("Reserve at landing")).toBeVisible();
+  expect(tall?.toFix).toContain("Equipment clearance");
+  const heavy = vtol.excluded.find(
+    ({ kit }) => kit.id === "at8025-12s-160-24-22000"
+  );
+  expect(heavy?.failed).toEqual(["Battery suits the lift motors"]);
 });

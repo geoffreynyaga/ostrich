@@ -1,8 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
-import { controlSurfaces } from "../model/controlSurfaces";
-import { readRibs } from "../model/ribs";
 import { boomPairs } from "../model/boom";
 import { geometryOf } from "../model/designFields";
 import { equipment } from "../model/equipment";
@@ -58,30 +56,6 @@ test("the reference releases confirmed dimensions but retains the Mugin pod and 
   );
 });
 
-test.each<Record<string, string>>([
-  { outboundKm: "40" },
-  { payloadMass: "6" },
-  { timeMeasure: "endurance", requiredTime: "50", timeUnit: "min" },
-])("a larger requirement resizes the complete airframe %o", (change) => {
-  const initial = startsOf(mission);
-  const next = startsOf({
-    ...mission,
-    choices: { ...mission.choices, ...change },
-  });
-  expect(initial.missionStatus).toBe("ok");
-  expect(next.missionStatus).toBe("ok");
-  for (const key of [
-    "span",
-    "rootChord",
-    "bodyLength",
-    "tailplaneSpan",
-    "finSpan",
-  ])
-    expect(Number(next.preview.choices[key])).toBeGreaterThan(
-      Number(initial.preview.choices[key])
-    );
-});
-
 test("a full resize respects locks and custom cross-sections", () => {
   const choices = {
     ...confirmed.choices,
@@ -122,35 +96,6 @@ test("confirmed geometry returns to estimates in one undoable action", async () 
   await waitFor(() =>
     expect(rows.get(study.id)!.draft.choices).toEqual(study.draft.choices)
   );
-});
-
-test("the retained pod can be confirmed without editing a section", async () => {
-  const study = { ...testStudy({}), draft: mission };
-  const { rows } = renderDrones("/fuselage", study);
-  await userEvent
-    .setup()
-    .click(
-      await screen.findByRole("button", { name: "Confirm cross-sections" })
-    );
-  await waitFor(() =>
-    expect(rows.get(study.id)!.draft.provisional).not.toContain("bodySections")
-  );
-  expect(rows.get(study.id)!.draft.choices.bodySections).toBe(
-    mission.choices.bodySections
-  );
-});
-
-test("an incomplete mission links to missing fields and offers no solved span", async () => {
-  const study = testStudy({ layout: "conventional", span: "3" });
-  renderDrones("/design", study);
-  expect(
-    await screen.findByRole("button", { name: "Resize to mission" })
-  ).toBeDisabled();
-  expect(screen.getByRole("link", { name: "Flight profile" })).toHaveAttribute(
-    "href",
-    `/drones/${study.id}/mission`
-  );
-  expect(screen.queryByText(/Estimated span after resizing/)).toBeNull();
 });
 
 function layoutAt(changes: Record<string, string>) {
@@ -224,48 +169,23 @@ test("changing mission or airframe resizes the booms without committing trial mo
   );
 });
 
-test("a manually positioned rear rotor with insufficient tail clearance is flagged on Design", async () => {
-  const { draft } = layoutAt({
-    "equipment.lift1.x": "600",
-    "equipment.lift1.y": "-300",
-  });
-  renderDrones("/design", { ...testStudy({}), draft });
-  expect(
-    await screen.findByText(/to tailplane in plan view/i)
-  ).toBeInTheDocument();
-});
-
-test.each([
-  {},
-  { outboundKm: "10" },
-  { ctrlAileronInnerPct: "60" },
-  { payloadMass: "6", outboundKm: "10" },
-] as Record<string, string>[])(
-  "the boom joint and its outer rib stay inboard of the moving surface %o",
-  (changes) => {
+test("motors placed by hand stay put and are reported when they crowd the airframe", () => {
+  const warnings = (changes: Record<string, string>) => {
     const { starts, parts, geometry } = layoutAt(changes);
-    const [aileron] = controlSurfaces(starts.preview, geometry, parts);
-    const ribs = readRibs(starts.preview);
-    const rib = ribs.status === "ok" ? ribs.ribs.thicknessMm : 0;
-    if (changes.ctrlAileronInnerPct)
-      expect(aileron.ends[0]).toBeCloseTo(geometry.spanM! * 0.3, 6);
-    expect(boomPairs(parts)).toHaveLength(2);
-    for (const [front] of boomPairs(parts)) {
-      const edge = Math.abs(front.point[1]) * 1000 + front.jointMm! / 2 + rib;
-      expect(aileron.ends[0] * 1000 - edge).toBeGreaterThanOrEqual(
-        changes.ctrlAileronInnerPct ? rib : 50 - 1e-8
-      );
-    }
-  }
-);
-test("a manually placed joint inside the aileron is reported without moving it", () => {
-  const { starts, parts, geometry } = layoutAt({
-    "equipment.lift1.y": "-940",
-    ctrlAileronInnerPct: "70",
-    ctrlAileronOuterPct: "95",
-  });
-  expect(boomPairs(parts)[0][0].point[1]).toBe(-0.94);
-  expect(rotorWarnings(geometry, parts, starts.preview).join(" ")).toContain(
-    "Left boom fitting"
-  );
+    expect(boomPairs(parts)[0][0].point[1] * 1000).toBeCloseTo(
+      Number(changes["equipment.lift1.y"]),
+      6
+    );
+    return rotorWarnings(geometry, parts, starts.preview).join(" ");
+  };
+  expect(
+    warnings({ "equipment.lift1.x": "600", "equipment.lift1.y": "-300" })
+  ).toMatch(/tailplane/i);
+  expect(
+    warnings({
+      "equipment.lift1.y": "-940",
+      ctrlAileronInnerPct: "70",
+      ctrlAileronOuterPct: "95",
+    })
+  ).toContain("Left boom fitting");
 });

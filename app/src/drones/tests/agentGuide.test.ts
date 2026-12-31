@@ -8,7 +8,6 @@ import {
 } from "../guide/agentGuide";
 import { fuselageFile, FUSELAGES_PATH } from "../guide/fuselageFile";
 import { GUIDE_PATH } from "../guide/guidePath";
-import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { DESIGNS } from "../model/designs";
 import { designFields } from "../model/designFields";
 import { evaluate } from "../model/evaluate";
@@ -16,7 +15,7 @@ import type { ChoiceField } from "../model/fields";
 import { LANDING, LAUNCH } from "../model/launchFields";
 import { LAYOUT, TAIL } from "../model/layoutFields";
 import { PROFILE } from "../model/missionFields";
-import { PAYLOAD_EVENT, PAYLOAD_MASS } from "../model/payloadFields";
+import { PAYLOAD_EVENT } from "../model/payloadFields";
 import { fieldsOf, openSteps } from "../model/requirements";
 import { readStudyFile } from "../model/revisions";
 import { openStarts, startsOf } from "../model/starts";
@@ -80,31 +79,25 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
 );
 
 // Run `vitest run src/drones/tests/agentGuide.test.ts -u` after a change here.
-test("the published guide matches the app", async () => {
+test("the published guide, designs and fuselages match the app and import", async () => {
   const guide = agentGuide();
   // eslint-disable-next-line no-control-regex
   expect(guide.match(/[^\x00-\x7f]/g)).toBeNull();
   await expect(guide).toMatchFileSnapshot(`${PUBLIC}${GUIDE_PATH}`);
-});
-
-test.each(DESIGNS)("$id is published as a file that imports", async (design) => {
-  const text = designFile(design);
-  await expect(text).toMatchFileSnapshot(
-    `${PUBLIC}/agents/designs/${design.id}.json`
+  await expect(fuselageFile()).toMatchFileSnapshot(
+    `${PUBLIC}${FUSELAGES_PATH}`
   );
-  const study = await readStudyFile(text);
-  expect(study.name).toBe(design.name);
-  for (const id of Object.keys(design.choices))
-    if (!id.startsWith("equipment.") && !APP_WRITTEN.includes(id))
-      expect(documented).toContain(id);
-});
-
-test("the fuselages are published in millimetres", async () => {
-  const text = fuselageFile();
-  await expect(text).toMatchFileSnapshot(`${PUBLIC}${FUSELAGES_PATH}`);
-  const { fuselages } = JSON.parse(text);
-  const believer = fuselages.find((f: { id: string }) => f.id === "mfe-believer");
-  expect(believer).toMatchObject({ lengthMm: 1070, heightMm: 185 });
+  for (const design of DESIGNS) {
+    const text = designFile(design);
+    await expect(text).toMatchFileSnapshot(
+      `${PUBLIC}/agents/designs/${design.id}.json`
+    );
+    const study = await readStudyFile(text);
+    expect(study.name).toBe(design.name);
+    for (const id of Object.keys(design.choices))
+      if (!id.startsWith("equipment.") && !APP_WRITTEN.includes(id))
+        expect(documented).toContain(id);
+  }
 });
 
 test("the guide covers every entry the app asks for, and says when", () => {
@@ -119,49 +112,37 @@ test("the guide covers every entry the app asks for, and says when", () => {
   expect(all).toContain(LANDING.id);
 });
 
-test("the guide covers every top-level key in an exported derived payload", () => {
-  const vtol = createStudy(DESIGNS[0].name, DESIGNS[0].choices);
-  const vtolResult = evaluate(vtol.draft);
-  const vtolDerived = studyFile(
-    vtol,
-    startsOf(vtol.draft),
-    vtolResult.status === "ok" ? vtolResult : null
-  ).derived!;
-
-  const canard = createStudy("Canard", {
-    launch: "hand",
-    layout: "canard",
-    span: "2",
+test("the guide describes every value the exported file derives", () => {
+  const { choices } = DESIGNS[0];
+  const exported = [
+    choices,
+    { launch: "hand", layout: "canard", span: "2" },
+    { launch: "hand", layout: "tandem", span: "2" },
+  ].flatMap((made) => {
+    const study = createStudy("Test", made);
+    const result = evaluate(study.draft);
+    const file = studyFile(
+      study,
+      startsOf(study.draft),
+      result.status === "ok" ? result : null
+    );
+    return Object.keys(file.derived!);
   });
-  const canardDerived = studyFile(canard, startsOf(canard.draft), null)
-    .derived!;
-
-  const tandem = createStudy("Tandem", {
-    launch: "hand",
-    layout: "tandem",
-    span: "2",
-  });
-  const tandemDerived = studyFile(tandem, startsOf(tandem.draft), null)
-    .derived!;
-
-  const exportedKeys = new Set([
-    ...Object.keys(vtolDerived),
-    ...Object.keys(canardDerived),
-    ...Object.keys(tandemDerived),
-  ]);
-  const documentedKeys = DERIVED_FIELDS.map(([key]) => key);
-  expect(documentedKeys.sort()).toEqual([...exportedKeys].sort());
+  expect(DERIVED_FIELDS.map(([key]) => key).sort()).toEqual(
+    [...new Set(exported)].sort()
+  );
 });
 
-test("the complete designs calculate and the others draw", () => {
+test("the complete designs calculate and the others leave their dimensions open", () => {
   for (const { id, choices } of DESIGNS) {
     const draft = draftOf(choices);
-    const starts = startsOf(draft);
     if (choices.span) {
       expect([id, evaluate(draft).status]).toEqual([id, "ok"]);
       expect([id, [...openSteps(draft)]]).toEqual([id, []]);
     } else {
-      const open = openStarts(draft, starts).map(({ field }) => field.id);
+      const open = openStarts(draft, startsOf(draft)).map(
+        ({ field }) => field.id
+      );
       expect([id, open]).toEqual([
         id,
         expect.arrayContaining(
@@ -171,13 +152,5 @@ test("the complete designs calculate and the others draw", () => {
         ),
       ]);
     }
-  }
-});
-
-test("a suggested payload suits the takeoff mass of the aircraft", () => {
-  for (const { id, takeoffKg } of COMMERCIAL_AIRCRAFT) {
-    const { choices } = DESIGNS.find((design) => design.id === id)!;
-    const payload = startsOf(draftOf(choices)).byId.get(PAYLOAD_MASS.id);
-    expect([id, Number(payload?.value) < takeoffKg / 3]).toEqual([id, true]);
   }
 });

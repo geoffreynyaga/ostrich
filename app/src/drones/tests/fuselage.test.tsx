@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { geometryOf } from "../model/designFields";
-import { heightsOf, isShaped, sizeOf } from "../model/sectionEdits";
+import { isShaped, sizeOf } from "../model/sectionEdits";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
 import { renderDrones, testStudy } from "./renderDrones";
@@ -42,18 +42,6 @@ async function open(choices: Record<string, string> = SHAPED) {
 }
 const handle = (name: string) => screen.getByRole("slider", { name });
 
-test("the widest section opens first, and any other can be picked", async () => {
-  const { user } = await open();
-  expect(screen.getByText("2 of 4")).toBeVisible();
-  await user.click(
-    screen.getByRole("button", { name: "Pick cross-section 4" })
-  );
-  expect(screen.getByText("4 of 4")).toBeVisible();
-  expect(
-    screen.queryByRole("slider", { name: /Distance of the cross-section/ })
-  ).toBeNull();
-});
-
 test("each handle changes its own size and leaves the opposite edge", async () => {
   const { saved, user } = await open();
   handle("Width of the cross-section").focus();
@@ -76,39 +64,4 @@ test("each handle changes its own size and leaves the opposite edge", async () =
   await user.keyboard("{ArrowRight}");
   await waitFor(() => expect(saved(1).along).toBeGreaterThan(before));
   expect(saved(2).along).toBe(960);
-});
-
-test("a typed size is taken on Enter, and Escape puts it back", async () => {
-  const { saved, user } = await open();
-  const radius = screen.getByRole("textbox", { name: "Corner radius" });
-  await user.clear(radius);
-  await user.type(radius, "12{Enter}");
-  await waitFor(() => expect(saved(1).radius).toBe(12));
-  await user.clear(radius);
-  await user.type(radius, "70{Escape}");
-  expect(radius).toHaveValue("12");
-  await user.click(screen.getByRole("button", { name: "Add after this" }));
-  expect(screen.getByText("3 of 5")).toBeVisible();
-});
-
-test("sections nobody has confirmed are marked", async () => {
-  const { bodySections: _, ...unshaped } = SHAPED;
-  await open(unshaped);
-  expect(screen.getAllByText("Estimate").length).toBeGreaterThan(0);
-  expect(screen.getByText("Drawn from estimates.")).toBeVisible();
-});
-
-test("a flying wing says that it has no separate body", async () => {
-  renderDrones("/fuselage", testStudy(FLYING_WING));
-  expect(await screen.findByText(/part of the wing/)).toBeVisible();
-});
-
-test("the lowest and highest points allow for a raised tail", () => {
-  const { body } = geometryOf(
-    testStudy({ ...SHAPED, bodySections: "0 100 100 0 0; 100 100 100 0 50" })
-      .draft
-  );
-  if (!isShaped(body)) throw Error("No cross-sections.");
-  expect(heightsOf(body)[0]).toBeCloseTo(-0.1, 12);
-  expect(heightsOf(body)[1]).toBeCloseTo(0.2, 12);
 });

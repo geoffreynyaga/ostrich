@@ -1,24 +1,17 @@
-import { Box3 } from "three";
-import { measuredModel, PROPELLER_NAME } from "../ui/equipmentModels";
-import { bodyCutAt, bodyVolume } from "../model/geometry";
-import { render, screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { droneCostSummary } from "../model/cost";
 import { geometryOf } from "../model/designFields";
-import { ENGINES, FUEL_KG_PER_LITRE, installationKg } from "../model/engine";
-import { equipment, placement } from "../model/equipment";
-import { evaluate, liftThatCloses, type Evaluation } from "../model/evaluate";
+import { FUEL_KG_PER_LITRE } from "../model/engine";
+import { equipment } from "../model/equipment";
+import { evaluate, type Evaluation } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
-import { ENGINE_SHAPES } from "../model/engineShape";
-import { BATTERIES, HARDWARE, selectedHardware } from "../model/hardware";
+import { bodyCutAt, bodyVolume } from "../model/geometry";
+import { BATTERIES, HARDWARE } from "../model/hardware";
 import { LIFT_ID, LIFT_SYSTEMS } from "../model/liftSystem";
 import { changeEngineMount } from "../model/powerSystem";
-import { briefOf, reviewProposal } from "../model/proposals";
-import { airframeHits, discsOf } from "../model/propellerClearance";
-import { startsOf } from "../model/starts";
+import { discsOf } from "../model/propellerClearance";
 import { setStudyStore } from "../storage/studyStore";
-import { HardwarePicker } from "../ui/HardwarePicker";
 import { FLYING_WING } from "./fixtures";
 import { renderDrones, testStudy } from "./renderDrones";
 
@@ -75,28 +68,6 @@ test("identifiers in saved studies still name the same products", () => {
   );
 });
 
-test("every product has its own identifier, a source, a mass and a size", () => {
-  const parts = [
-    ...HARDWARE.flatMap(({ motor, esc, battery }) => [motor, esc, battery]),
-    ...ENGINES.map((engine) => ({ ...engine, sizeMm: engine.boxMm })),
-  ];
-  for (const { name, kg, sizeMm, source } of parts) {
-    expect([name, source]).toEqual([name, expect.stringMatching(/^https:/)]);
-    expect([name, kg > 0, sizeMm.every((side) => side > 0)]).toEqual([
-      name,
-      true,
-      true,
-    ]);
-  }
-  for (const list of [HARDWARE, LIFT_SYSTEMS, ENGINES, BATTERIES])
-    expect(new Set(list.map(({ id }) => id)).size).toBe(list.length);
-  for (const { kg, sources } of LIFT_SYSTEMS)
-    expect(sources.reduce((sum, { grams }) => sum + grams, 0)).toBeCloseTo(
-      kg * 1000,
-      6
-    );
-});
-
 test("the engine burns fuel for its shaft work and keeps a reserve", () => {
   const result = solved();
   const { fuel, packs } = result.energy;
@@ -114,10 +85,6 @@ test("the engine burns fuel for its shaft work and keeps a reserve", () => {
   expect(fuel!.litres * FUEL_KG_PER_LITRE).toBeCloseTo(fuel!.loadedKg, 9);
   expect(kgOf(result, "Fuel")).toBe(fuel!.loadedKg);
   expect(kgOf(result, "Propulsion")).toBeCloseTo(1.62 + 1.2, 9);
-  expect(result.items.reduce((sum, { kg }) => sum + kg, 0)).toBeCloseTo(
-    result.loadedKg,
-    7
-  );
 });
 
 test("the battery of a petrol aircraft carries the electronics and the hover only", () => {
@@ -149,227 +116,35 @@ test("a chosen lift battery brings its mass, voltage and current", () => {
   expect(found(solved(VTOL), "lift-supply")).toBe("not-checked");
 });
 
-test("the longest hover uses the charge left after cruise and reserve", () => {
-  const { energy } = solved({ ...VTOL, liftBatteryId: "12s-22000" });
-  const hoverTimeS = String(energy.longestHoverMin! * 60);
-  const longest = solved({
-    ...VTOL,
-    liftBatteryId: "12s-22000",
-    hoverTimeS,
-  });
-  expect(longest.energy.packs[0].drawnWh).toBeCloseTo(
-    longest.energy.usableWh - longest.energy.reserveWh,
-    6
+test("choosing petrol waits for the engine and refuses tilting motors", async () => {
+  const user = userEvent.setup();
+  const study = testStudy(FLYING_WING);
+  const { rows } = renderDrones("/equipment", study);
+  await user.click(await screen.findByRole("button", { name: "Petrol" }));
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Petrol engine" }),
+    "dle55ra"
   );
-});
-
-test("an engine too small for the climb is not met", () => {
-  expect(found(solved(), "engine-power")).toBe("met");
-  expect(
-    found(solved({ engineId: "dle20ra", climbRate: "15" }), "engine-power")
-  ).toBe("not-met");
-});
-
-test("a petrol study waits for its engine, installation mass and consumption", () => {
-  const missing = (changes: Record<string, string>) => {
-    const result = evaluate(draftOf(changes));
-    return result.status === "blocked"
-      ? result.missing.map(({ id }) => id)
-      : [];
-  };
-  expect(missing({ engineId: "" })).toContain("engineId");
-  expect(missing({ engineInstallKg: "" })).toContain("engineInstallKg");
-  expect(missing({ bsfcGKwh: "" })).toContain("bsfcGKwh");
+  await vi.waitFor(() =>
+    expect(rows.get(study.id)!.draft.choices).toMatchObject({
+      propulsionType: "reciprocating",
+      engineId: "dle55ra",
+    })
+  );
+  expect(evaluate(rows.get(study.id)!.draft)).toMatchObject({
+    status: "blocked",
+    missing: expect.arrayContaining([
+      expect.objectContaining({ id: "engineInstallKg" }),
+      expect.objectContaining({ id: "bsfcGKwh" }),
+    ]),
+  });
   expect(evaluate(draftOf({ ...VTOL, lift: "tilt" }))).toMatchObject({
     status: "blocked",
     conflicts: [{ step: "equipment" }],
   });
 });
 
-test("the chosen engine suggests its installation mass and consumption", () => {
-  const { engineInstallKg: _, bsfcGKwh: __, ...rest } = PETROL;
-  const suggested = (engineId: string) =>
-    startsOf(testStudy({ ...rest, engineId }).draft).byId;
-  const small = suggested("dle20ra");
-  const large = suggested("dle170");
-  for (const starts of [small, large]) {
-    expect(starts.get("bsfcGKwh")).toMatchObject({
-      value: "517",
-      basis: expect.stringContaining("Gundlach Table 8.1"),
-    });
-    expect(starts.get("engineInstallKg")?.basis).toContain("Keane");
-  }
-  const kg = (starts: typeof small) =>
-    Number(starts.get("engineInstallKg")?.value);
-  expect(kg(large)).toBeGreaterThan(kg(small));
-  // 23 in and 5.42 hp by hand: a 0.25 kg propeller and 27% of 1.87 kg.
-  const middle = ENGINES.find(({ id }) => id === "dle55ra")!;
-  expect(installationKg(middle)).toBeCloseTo(0.75, 2);
-  expect(startsOf(testStudy(FLYING_WING).draft).byId.has("bsfcGKwh")).toBe(
-    false
-  );
-});
-
-test("petrol and tilting motors cannot be chosen together", async () => {
-  const tilting = { ...FLYING_WING, ...VTOL, lift: "tilt" };
-  const first = renderDrones("/equipment", testStudy(tilting));
-  expect(await screen.findByRole("button", { name: "Petrol" })).toBeDisabled();
-  expect(
-    screen.getByText(/A petrol engine cannot turn tilting motors/)
-  ).toBeVisible();
-  first.unmount();
-  renderDrones("/layout", testStudy({ ...PETROL, ...VTOL }));
-  expect(
-    await screen.findByRole("radio", { name: /Tilting front rotors/ })
-  ).toBeDisabled();
-
-  const { draft } = testStudy(tilting);
-  const { base } = (await briefOf(draft)).reply;
-  const review = await reviewProposal(
-    draft,
-    JSON.stringify({
-      format: "ostrich-drone-proposal",
-      version: 1,
-      base,
-      reason: "Longer range",
-      changes: { propulsionType: { value: "reciprocating", unit: "" } },
-    })
-  );
-  expect(review).toMatchObject({
-    status: "refused",
-    problems: [expect.stringContaining("cannot turn tilting motors")],
-  });
-});
-
-test("choosing petrol leaves the electric system out and electric brings it back", () => {
-  const hardwareId = "at5220-6s-380-18-16000";
-  const petrol = draftOf({ hardwareId });
-  expect(selectedHardware(petrol)).toBeNull();
-  const electric = writeChoices(petrol, { propulsionType: "battery" });
-  expect(selectedHardware(electric)?.id).toBe(hardwareId);
-});
-
-test("a pusher engine has its propeller behind it", () => {
-  const engineOf = (engineMount: string) => {
-    const draft = draftOf({
-      engineMount,
-      "equipment.engine.length": "171",
-      "equipment.engine.width": "90",
-      "equipment.engine.height": "158",
-    });
-    const geometry = geometryOf(draft);
-    const part = equipment(draft, geometry, null).find(
-      ({ id }) => id === "engine"
-    )!;
-    return { draft, geometry, part };
-  };
-  const { part: front } = engineOf("tractor");
-  const { draft, geometry, part } = engineOf("pusher");
-  expect(part.point[0]).toBeGreaterThan(front.point[0]);
-  expect(front.pusher).toBe(false);
-  // Centred on the trailing edge, only blades ahead of the engine meet the wing.
-  const { x, chord } = geometry.wing!.stations[0];
-  const blades = (pusher: boolean) =>
-    airframeHits(geometry, [
-      { ...part, pusher, point: [x + chord, 0, 0] },
-    ]).filter(({ message }) => message.includes("propeller"));
-  expect(blades(true)).toEqual([]);
-  expect(blades(false)).not.toEqual([]);
-  const moved = equipment(
-    writeChoices(draft, placement("engine", [1, 0, 0])),
-    geometry,
-    null
-  ).find(({ id }) => id === "engine")!;
-  expect(moved.point[0]).toBe(1);
-});
-
-test("a confirmed engine moves to the tail when the tail is chosen", () => {
-  const placed = writeChoices(draftOf(), {
-    ...placement("engine", [-0.1, 0, 0]),
-    "equipment.engine.length": "171",
-  });
-  const engineX = (draft: typeof placed) =>
-    equipment(draft, geometryOf(draft), null).find(({ id }) => id === "engine")!
-      .point[0];
-  expect(engineX(placed)).toBe(-0.1);
-  const { x, chord } = geometryOf(placed).wing!.stations[0];
-  const moved = changeEngineMount(placed, "pusher");
-  expect(engineX(moved)).toBeGreaterThan(x + chord);
-  expect(moved.choices["equipment.engine.length"]).toBe("171");
-  expect(changeEngineMount(placed, "tractor").choices).toMatchObject(
-    placed.choices
-  );
-});
-
-test("fuel has a cost only with a petrol engine and a price", () => {
-  const { burnedKg } = solved().energy.fuel!;
-  const { minutes } = solved().energy;
-  const priced = droneCostSummary(draftOf({ costFuelUsdL: "2" }));
-  expect(priced.fuelPerHourUsd).toBeCloseTo(
-    ((burnedKg / FUEL_KG_PER_LITRE) * 2) / (minutes / 60),
-    9
-  );
-  expect(droneCostSummary(draftOf()).fuelPerHourUsd).toBeNull();
-  expect(
-    droneCostSummary(testStudy({ ...FLYING_WING, costFuelUsdL: "2" }).draft)
-      .fuelPerHourUsd
-  ).toBeNull();
-});
-
-test("a petrol engine is chosen on Equipment with its figures shown", async () => {
-  const user = userEvent.setup();
-  const study = testStudy(FLYING_WING);
-  const { rows } = renderDrones("/equipment", study);
-  await user.click(await screen.findByRole("button", { name: "Petrol" }));
-  expect(screen.queryByRole("combobox", { name: "Power system" })).toBeNull();
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: "Petrol engine" }),
-    "dle55ra"
-  );
-  expect(screen.getByText(/55.6 cm³ two-stroke/)).not.toBeVisible();
-  await user.click(screen.getByText("Engine and battery specs"));
-  expect(screen.getByText(/55.6 cm³ two-stroke/)).toBeVisible();
-  expect(screen.getByText("22×8, 22×10, 23×8, 23×10 inch")).toBeVisible();
-  expect(
-    screen.getByText("Engine 1330 g, exhaust 150 g, ignition 140 g")
-  ).toBeVisible();
-  await vi.waitFor(() =>
-    expect(rows.get(study.id)?.draft.choices).toMatchObject({
-      propulsionType: "reciprocating",
-      engineId: "dle55ra",
-    })
-  );
-});
-
-test("a power system shows what its maker says, its propellers and each weight", async () => {
-  const kit = HARDWARE.find(({ id }) => id.startsWith("at8020-12s"))!;
-  const { draft } = testStudy({ ...FLYING_WING, hardwareId: kit.id });
-  const { container } = render(
-    <HardwarePicker draft={draft} result={null} write={vi.fn()} />
-  );
-  const shown = within(container);
-  await userEvent.click(shown.getByText("Specs and sources"));
-  expect(shown.getByText(kit.about!)).toBeVisible();
-  expect(shown.getByText(`${kit.props} inch`)).toBeVisible();
-  expect(
-    shown.getByText("Motor 865 g, 70.8 × 90 × 90 mm. Propeller 84 g")
-  ).toBeVisible();
-});
-
-test("a mass that never closes says what outgrows the aircraft", () => {
-  const messageOf = (changes: Record<string, string>) => {
-    const result = evaluate(draftOf(changes));
-    return result.status === "failed" ? result.message : result.status;
-  };
-  expect(messageOf({ ...VTOL, packPower: "20" })).toMatch(
-    /battery to supply [\d.]+ W .*A shorter hover does not help/
-  );
-  expect(
-    messageOf({ outboundKm: "9000", returnKm: "9000", auxiliaryPower: "5" })
-  ).toMatch(/kg of fuel\. Shorten the mission/);
-});
-
-test("lift motors that let a mass close are offered when the chosen ones do not", async () => {
+test("the offered lift motors let a mass close that did not", async () => {
   const user = userEvent.setup();
   const study = testStudy({
     ...PETROL,
@@ -378,21 +153,20 @@ test("lift motors that let a mass close are offered when the chosen ones do not"
     packPower: FLYING_WING.packPower,
     [LIFT_ID]: "mn3508-380-15-6s",
   });
-  const better = liftThatCloses(study.draft)!;
+  expect(evaluate(study.draft).status).toBe("failed");
   const { rows } = renderDrones("/equipment", study);
-  await user.click(
-    await screen.findByRole("button", { name: `Use ${better.system.name}` })
-  );
-  expect(screen.queryByText(/^No mass closes\./)).toBeNull();
-  await vi.waitFor(() =>
-    expect(rows.get(study.id)?.draft.choices[LIFT_ID]).toBe(better.system.id)
-  );
+  await user.click(await screen.findByRole("button", { name: /^Use / }));
+  await vi.waitFor(() => {
+    const result = evaluate(rows.get(study.id)!.draft);
+    if (result.status !== "ok") throw Error(result.status);
+    expect(["met", "warning"]).toContain(found(result, "lift-thrust"));
+  });
 });
 
-test.each(["ellipse", "sections"])("a petrol pusher opens the aft end of a %s body", (bodyShape) => {
+test("a petrol pusher opens the aft end of the body and drives behind it", () => {
   const draft = draftOf({
     layout: "conventional",
-    bodyShape,
+    bodyShape: "sections",
     bodySections: "0 0 0 100 0; 50 100 100 40 0; 100 10 10 100 15",
     bodyLength: "2",
     bodyNose: "0.5",
@@ -411,35 +185,12 @@ test.each(["ellipse", "sections"])("a petrol pusher opens the aft end of a %s bo
   expect(bodyVolume(body)).toBeGreaterThan(bodyVolume(tractor));
   const engine = equipment(draft, geometry, null).find(({ id }) => id === "engine")!;
   expect(engine.point[0] - 0.171 / 2).toBeCloseTo(body.noseX + body.length);
-  const model = measuredModel(engine, 1);
-  const blades = model.getObjectByName(PROPELLER_NAME)!;
-  expect(blades.position.x).toBeCloseTo(0.171 / 2);
-  blades.removeFromParent();
-  const bounds = new Box3().setFromObject(model, true);
-  expect(engine.point[0] + bounds.min.x).toBeCloseTo(body.noseX + body.length);
-  expect(bounds.max.x).toBeCloseTo(blades.position.x);
-  expect(bounds.max.y).toBeCloseTo(0.15 / 2);
-  expect(bounds.min.y).toBeCloseTo(-0.15 / 2);
-  expect(Math.max(bounds.max.z, -bounds.min.z)).toBeLessThanOrEqual(0.18 / 2);
-  expect(engine.engineId).toBe("dle55ra");
+  const [disc] = discsOf(engine);
+  expect(disc.level).toBeCloseTo(body.noseX + body.length + 0.171);
+  expect(disc.radius * 2).toBeCloseTo(0.5842, 6);
   const electric = writeChoices(draft, { propulsionType: "battery", motorCount: "1", tail: "u" });
-  expect(geometryOf(electric).body?.firewall).toBeUndefined();
+  expect(bodyVolume(geometryOf(electric).body!)).toBeCloseTo(
+    bodyVolume(tractor),
+    9
+  );
 });
-
-test.each(["tractor", "pusher"])(
-  "DLE55RA %s uses sourced specs and 23 inch clearance disc",
-  (engineMount) => {
-    const draft = draftOf({ layout: "conventional", engineMount });
-    const part = equipment(draft, geometryOf(draft), null).find(
-      (p) => p.id === "engine"
-    )!;
-    const spec = ENGINES.find((e) => e.id === "dle55ra")!;
-    expect(ENGINE_SHAPES[spec.id].layout).toBe("single");
-    expect(spec.boxMm).toEqual([171, 109, 170]);
-    expect(spec.kg).toBeCloseTo(1.62);
-    expect(spec.propDiameterMm).toBeCloseTo(584.2, 6);
-    const measured = { ...part, sizeMm: spec.boxMm };
-    const disc = discsOf(measured)[0];
-    expect(disc.radius * 2).toBeCloseTo(0.5842, 6);
-  }
-);

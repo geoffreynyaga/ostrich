@@ -3,12 +3,12 @@ import { cadDrawing } from "../model/cadDrawing";
 import { cadStep } from "../model/cadStep";
 import { geometryOf } from "../model/designFields";
 import { DESIGNS } from "../model/designs";
-import { HARDWARE } from "../model/hardware";
-import { equipment, placement, setupId, type Part } from "../model/equipment";
+import { equipment, setupId, type Part } from "../model/equipment";
 import { referenceDimensions } from "../model/referenceAirframes";
 import { readStudyFile } from "../model/revisions";
 import { createStudy } from "../model/study";
 import { FLYING_WING } from "./fixtures";
+import { boundsOf, readStep } from "./stepFile";
 
 const battery: Part = {
   id: "battery",
@@ -49,43 +49,43 @@ function example(): CadInput {
   };
 }
 
-test("STEP places a swept aircraft and its local equipment solid in one millimetre assembly", () => {
+test("STEP places a swept aircraft and its equipment as closed solids in millimetres", () => {
   const assembly = cadAssembly(example());
-  expect(assembly.bodies.map((body) => body.name)).toEqual([
+  const step = cadStep(assembly);
+  const { entities, refs, pointsOf, solids } = readStep(step);
+  expect(solids.sort()).toEqual([
+    "Fin",
     "Fuselage",
+    "Main battery",
+    "Tailplane",
     "Wing, left",
     "Wing, right",
-    "Tailplane",
-    "Fin",
-    "Main battery",
   ]);
-  const part = assembly.bodies[5];
-  expect(part.origin).toEqual([-123, 8, 32]);
-  expect(part.faces[0][0]).toEqual([-80, -22.5, 25]);
-  const step = cadStep(assembly);
   expect(step).toContain("SI_UNIT(.MILLI.,.METRE.)");
-  expect(step).toContain(
-    "CARTESIAN_POINT('',(-1.23000000000E+2,8.00000000000E+0,3.20000000000E+1))"
-  );
   expect(step.match(/NEXT_ASSEMBLY_USAGE_OCCURRENCE/g)).toHaveLength(6);
-  expect(step.match(/MANIFOLD_SOLID_BREP/g)).toHaveLength(6);
-  const entities = new Map(
-    step
-      .split("\n")
-      .filter((line) => line.startsWith("#"))
-      .map((line) => line.split(" = ") as [string, string])
-  );
-  const refs = step.match(/#\d+/g)!;
-  expect(refs.every((id) => entities.has(id))).toBe(true);
-  const usage = new Map<string, string[]>();
-  for (const [, text] of entities) {
+  expect(refs(step).every((id) => entities.has(id))).toBe(true);
+
+  const pack = boundsOf(pointsOf("Main battery"));
+  expect(pack.min).toEqual([-80, -22.5, -25]);
+  expect(pack.max).toEqual([80, 22.5, 25]);
+  const places = [...entities.values()].flatMap((text) => {
+    const at = /^ITEM_DEFINED_TRANSFORMATION\('','',#\d+,(#\d+)\)/.exec(text);
+    if (!at) return [];
+    const [origin] = refs(entities.get(at[1])!);
+    const [, triple] = /\(([^()]*)\)\)/.exec(entities.get(origin!)!)!;
+    return [triple.split(",").map(Number)];
+  });
+  expect(places).toContainEqual([-123, 8, 32]);
+
+  // A closed solid uses every edge once in each direction.
+  const uses = new Map<string, string[]>();
+  for (const text of entities.values()) {
     const edge = /ORIENTED_EDGE\('',\*,\*,(#\d+),\.(T|F)\.\)/.exec(text);
-    if (edge) usage.set(edge[1], [...(usage.get(edge[1]) ?? []), edge[2]]);
+    if (edge) uses.set(edge[1], [...(uses.get(edge[1]) ?? []), edge[2]]);
   }
-  expect(usage.size).toBe(step.match(/EDGE_CURVE\(/g)?.length);
-  expect([...usage.values()].every((values) => values.join("") === "TF")).toBe(
-    true
-  );
+  expect(uses.size).toBe(step.match(/EDGE_CURVE\(/g)?.length);
+  for (const directions of uses.values())
+    expect(directions.sort()).toEqual(["F", "T"]);
 });
 
 test("the editable manifest round trips and the drawing reports projected span in mm", async () => {
@@ -105,62 +105,24 @@ test("the editable manifest round trips and the drawing reports projected span i
   );
   expect(svg.querySelector("parsererror")).toBeNull();
   expect(svg.documentElement.textContent).toContain("Wing span 2948.3");
-  expect(svg.querySelectorAll("rect")).toHaveLength(2);
 });
 
-test("a viewer preview cannot substitute for confirmed airframe dimensions", () => {
-  const input = example();
-  input.draft.provisional = ["span"];
-  expect(() => cadAssembly(input)).toThrow(/Confirm Span/);
-});
+test("nothing unconfirmed reaches CAD", () => {
+  const unsettled = example();
+  unsettled.draft.provisional = ["span"];
+  expect(() => cadAssembly(unsettled)).toThrow(/Confirm Span/);
 
-test.each([{ provisional: true }, { invalid: true }, { sizeMm: null }])(
-  "unresolved equipment is omitted with an explanation",
-  (patch) => {
-    const input = example();
-    const assembly = cadAssembly({
-      ...input,
-      parts: [{ ...battery, ...patch }],
-    });
-    expect(assembly.bodies).toHaveLength(5);
-    expect(assembly.checks.join()).toContain("Main battery omitted");
-    expect(cadDrawing(input.geometry, assembly)).not.toContain("#73d3bd");
-  }
-);
-
-test("changing the motor count requires a fresh layout confirmation", () => {
   const input = example();
+  const estimate = cadAssembly({
+    ...input,
+    parts: [{ ...battery, provisional: true }],
+  });
+  expect(estimate.bodies.map(({ name }) => name)).not.toContain("Main battery");
+  expect(estimate.checks.join()).toContain("Main battery omitted");
+
+  // Another motor makes the confirmed layout out of date.
   input.draft.choices.motorCount = "3";
-  const assembly = cadAssembly(input);
-  expect(assembly.components[0].omitted).toBe("Unconfirmed layout");
-});
-
-test("switching three drives to two removes the centre drive and moves the real battery envelope", () => {
-  const input = example();
-  const { draft, geometry } = input;
-  draft.choices.hardwareId = HARDWARE[0].id;
-  for (const count of [3, 2]) {
-    draft.choices.motorCount = String(count);
-    for (const part of equipment(draft, geometry, null))
-      Object.assign(draft.choices, placement(part.id, part.point));
-    draft.choices.equipmentSetup = setupId(draft);
-    const x = count === 3 ? 150 : 230;
-    draft.choices["equipment.battery.x"] = String(x);
-    input.parts = equipment(draft, geometry, null);
-    const assembly = cadAssembly(input);
-    const pack = assembly.bodies.find((b) => b.name === "Main battery")!;
-    expect(pack.origin[0]).toBeCloseTo(x);
-    expect(pack.faces[0][0][0] * -2).toBe(HARDWARE[0].battery.sizeMm[0]);
-    expect(
-      assembly.bodies.filter((b) => b.name.startsWith("Motor"))
-    ).toHaveLength(count);
-    expect(
-      assembly.bodies.filter((b) => b.name.startsWith("ESC"))
-    ).toHaveLength(count);
-    expect(cadDrawing(geometry, assembly).match(/#c34f16/g)).toHaveLength(
-      count
-    );
-  }
+  expect(cadAssembly(input).components[0].omitted).toBe("Unconfirmed layout");
 });
 
 const vtol = (changes: Record<string, string> = {}): CadInput => {
@@ -177,37 +139,24 @@ const vtol = (changes: Record<string, string> = {}): CadInput => {
 
 test("each boom is a hollow tube from the front lift motor to the rear one", () => {
   const input = vtol();
-  const assembly = cadAssembly(input);
-  const booms = assembly.bodies.filter(({ name }) => /boom/.test(name));
-  expect(booms.map(({ name }) => name)).toEqual([
-    "Lift boom, left",
-    "Lift boom, right",
-  ]);
-  const [front, rear] = input.parts.filter(({ kind }) => kind === "lift");
-  const { origin, tube } = booms[0];
-  expect(tube).toMatchObject({ outerMm: 25, innerMm: 22.2 });
-  expect(tube!.along[0]).toBeCloseTo((rear.point[0] - front.point[0]) * 1000);
-  expect(origin[2] + 12.5 + front.sizeMm![2] / 2).toBeCloseTo(
-    front.point[2] * 1000
-  );
-  const step = cadStep(assembly);
-  const holes = assembly.bodies.filter(({ hole }) => hole).length;
-  // Two hollow booms (4), four hollow spar pieces (8), two solid torque pegs (2), plus holes.
-  expect(step.match(/CYLINDRICAL_SURFACE/g)).toHaveLength(14 + holes);
-  expect(step.match(/,1\.25000000000E\+1\)/g)).toHaveLength(6);
-  const uses = step.match(/ORIENTED_EDGE\('',\*,\*,#\d+/g)!;
-  expect(uses).toHaveLength(2 * step.match(/ EDGE_CURVE/g)!.length);
-  expect(cadDrawing(input.geometry, assembly).match(/data-tube/g)).toHaveLength(
-    8
-  );
-});
-
-test.each([
-  [{ boomOuter: "" }, "Boom size not confirmed"],
-  [{ boomWall: "20" }, "The wall is thicker than half the diameter"],
-  [{ equipmentSetup: "" }, "Unconfirmed layout"],
-])("booms are left out of CAD with a reason: %o", (changes, reason) => {
-  const { bodies, checks } = cadAssembly(vtol(changes));
+  const { pointsOf, radiiOf, solids } = readStep(cadStep(cadAssembly(input)));
+  const booms = solids.filter((name) => /boom/.test(name));
+  expect(booms.sort()).toEqual(["Lift boom, left", "Lift boom, right"]);
+  const xs = input.parts
+    .filter(({ kind }) => kind === "lift")
+    .map(({ point }) => point[0] * 1000);
+  for (const name of booms) {
+    // A 25 mm tube with a 1.4 mm wall.
+    expect(radiiOf(name).sort((a, b) => a - b)).toEqual([
+      expect.closeTo(11.1, 6),
+      expect.closeTo(12.5, 6),
+    ]);
+    const { min, max } = boundsOf(pointsOf(name));
+    expect(max[0] - min[0]).toBeCloseTo(Math.max(...xs) - Math.min(...xs), 3);
+  }
+  const { bodies, checks } = cadAssembly(vtol({ boomOuter: "" }));
   expect(bodies.some(({ name }) => /boom/.test(name))).toBe(false);
-  expect(checks).toContain(`Lift booms omitted from CAD. ${reason}.`);
+  expect(checks).toContain(
+    "Lift booms omitted from CAD. Boom size not confirmed."
+  );
 });

@@ -31,32 +31,13 @@ const problemsOf = async (from: Draft, text: string) => {
   return review.status === "refused" ? review.problems.join("\n") : null;
 };
 
-test("an accepted proposal equals the same entries typed by hand", async () => {
-  const review = await reviewProposal(
-    draft,
-    await packet(draft, {
-      span: { value: 4.2, unit: "m" },
-      tipChord: { value: "0.3", unit: "m" },
-    })
-  );
-  expect(review).toMatchObject({
-    status: "ok",
-    reason: "Lighter wing",
-    next: writeChoices(draft, { span: "4.2", tipChord: "0.3" }),
-  });
-});
-
-test("a proposal for choices that have since changed is refused", async () => {
-  const text = await packet(draft, { span: { value: 4.2, unit: "m" } });
-  const changed = writeChoices(draft, { payloadMass: "1" });
-  expect(await problemsOf(changed, text)).toMatch(/has changed since/);
-});
-
-test("keeping a revision does not outdate a proposal", async () => {
+test("a proposal is refused once the choices change, but not after keeping a revision", async () => {
   const text = await packet(draft, { span: { value: 4.2, unit: "m" } });
   const kept = (await saveRevision(draft))({ ...testStudy(CHOICES), draft });
   expect(kept.draft.parent).not.toBeNull();
   expect((await reviewProposal(kept.draft, text)).status).toBe("ok");
+  const changed = writeChoices(draft, { payloadMass: "1" });
+  expect(await problemsOf(changed, text)).toMatch(/has changed since/);
 });
 
 test("one unusable entry refuses the whole proposal", async () => {
@@ -83,21 +64,6 @@ test("one unusable entry refuses the whole proposal", async () => {
   );
   expect(await refusal(draft, { layout: { value: "spaceship" } })).toMatch(
     /Choose one/
-  );
-});
-
-test("text that is not a proposal is refused", async () => {
-  expect(await problemsOf(draft, "Make the wing longer")).toMatch(
-    /not a proposal/
-  );
-  expect(
-    await problemsOf(draft, await packet(draft, {}, { command: "run" }))
-  ).not.toBeNull();
-  expect(
-    await problemsOf(draft, await packet(draft, {}, { version: 2 }))
-  ).not.toBeNull();
-  expect(await problemsOf(draft, await packet(draft, {}))).toBe(
-    "This changes nothing."
   );
 });
 

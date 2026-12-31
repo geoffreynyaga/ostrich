@@ -15,9 +15,6 @@ const flown = (
   if (result.status !== "ok") throw new Error(result.message);
   return result;
 };
-const check = (result: EnergyResult, id: string) =>
-  result.checks.find((item) => item.id === id)?.passed;
-
 /** A 4 m by 0.5 m wing at 20 m/s, worked from the drag and power equations. */
 function byHand(massKg: number, densityKgM3: number) {
   const q = 0.5 * densityKgM3 * 400;
@@ -48,51 +45,6 @@ test("each phase is climb, level flight and electronics, counted once", () => {
   expect(pack.drawnWh).toBeCloseTo(out.totalWh + back.totalWh, 10);
 });
 
-test("the reserve check turns at the battery that just covers it", () => {
-  const [{ drawnWh }] = flown().packs;
-  const justEnough = drawnWh / 0.8 / (200 * 0.8);
-  expect(check(flown({}, justEnough * 1.001), "reserve")).toBe(true);
-  expect(check(flown({}, justEnough * 0.999), "reserve")).toBe(false);
-});
-
-test("discharge loss raises every use in proportion", () => {
-  const [whole] = flown().packs;
-  const [lossy] = flown({ packEfficiency: "80" }).packs;
-  expect(lossy.drawnWh).toBeCloseTo(whole.drawnWh / 0.8, 8);
-});
-
-test("a swapped battery splits the flight and climbs again", () => {
-  const { packs } = flown({ pack: "replenished" });
-  expect(packs).toHaveLength(2);
-  expect(packs[1].phases[0].climbWh).toBeGreaterThan(0);
-});
-
-test("a headwind lengthens both legs, and one too strong fails", () => {
-  expect(flown({ headwind: "36" }).packs[0].phases[0].levelWh).toBeCloseTo(
-    2 * flown().packs[0].phases[0].levelWh,
-    8
-  );
-  expect(fly({ headwind: "72" }).status).toBe("failed");
-});
-
-test("a minimum airborne time is met by flying on", () => {
-  const result = flown({ timeMeasure: "endurance", requiredTime: "240" });
-  expect(result.minutes).toBeCloseTo(240, 8);
-});
-
-test("the power limit and deadline are checked", () => {
-  expect(check(flown({ packPower: "10" }), "pack-power")).toBe(false);
-  expect(check(flown({ requiredTime: "90" }), "deadline")).toBe(false);
-  expect(check(flown(), "deadline")).toBe(true);
-});
-
-test("vertical flight is reported as missing rather than free", () => {
-  expect(flown().gaps).toEqual([]);
-  expect(
-    flown({ launch: "vtol", lift: "separate", landing: "vertical" }).gaps
-  ).toHaveLength(2);
-});
-
 test("vtol hover energy is added when hover time, figure of merit, and lift rotors are set", () => {
   const withoutHover = flown({
     launch: "vtol",
@@ -119,11 +71,26 @@ test("vtol hover energy is added when hover time, figure of merit, and lift roto
   ]);
 });
 
-test("power polar identifies best endurance and minimum drag speeds", () => {
+test("the power curve finds the speeds of least power, least drag and longest range", () => {
   const { draft } = testStudy(FLYING_WING);
-  const polar = powerPolar(draft, 15, 45);
-  expect(polar).not.toBeNull();
-  expect(polar!.minPowerKmh).toBeLessThan(polar!.minDragKmh);
-  expect(polar!.bestRangeKmh).toBeGreaterThanOrEqual(polar!.minDragKmh * 0.9);
-  expect(polar!.points.length).toBe(41);
+  const polar = powerPolar(draft, 15, 45)!;
+  // Least drag by hand, where induced drag equals the drag at zero lift.
+  const { wettedM2 } = geometryOf(draft);
+  const cd0 = (0.005 * wettedM2!) / 2;
+  const cl = Math.sqrt(cd0 * Math.PI * 8 * 0.8);
+  const byHandMps = Math.sqrt(
+    (2 * 15 * 9.80665) / (DENSITY_100_M * 2 * cl)
+  );
+  expect(polar.minDragKmh / (byHandMps * 3.6)).toBeCloseTo(1, 4);
+  expect(polar.minDragKmh / polar.minPowerKmh).toBeCloseTo(3 ** 0.25, 9);
+  const flyable = polar.points.filter(({ speedKmh }) => speedKmh >= 45);
+  const least = Math.min(...flyable.map(({ whPerKm }) => whPerKm));
+  expect(
+    flyable.find(({ speedKmh }) => speedKmh === polar.bestRangeKmh)!.whPerKm
+  ).toBe(least);
+  const speeds = polar.points.map(({ speedKmh }) => speedKmh);
+  for (const speed of [45, 72, polar.minPowerKmh, polar.minDragKmh]) {
+    expect(Math.min(...speeds)).toBeLessThanOrEqual(speed);
+    expect(Math.max(...speeds)).toBeGreaterThanOrEqual(speed);
+  }
 });

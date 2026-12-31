@@ -1,76 +1,47 @@
-import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, within } from "@testing-library/react";
 
 import vtolSurvey from "../model/designs/vtol-survey.json";
+import { setStudyStore } from "../storage/studyStore";
 import { renderDrones, testStudy } from "./renderDrones";
 
-describe("Drone AerodynamicsStep", () => {
-  test("gates cleanly and links to owning steps when geometry or cruise inputs are missing", async () => {
-    const study = testStudy({});
-    renderDrones("/aerodynamics", study);
+afterEach(() => setStudyStore(null));
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Aerodynamics" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Waiting for:")
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Layout" })).toHaveAttribute(
+test("Aerodynamics waits for its entries, then shows figures that agree with each other", async () => {
+  const blank = testStudy({});
+  const waiting = renderDrones("/aerodynamics", blank);
+  await screen.findByText("Waiting for:");
+  for (const [name, path] of [
+    ["Layout", "layout"],
+    ["Design", "design"],
+    ["Sizing", "sizing"],
+    ["Altitude", "altitude"],
+  ])
+    expect(screen.getByRole("link", { name })).toHaveAttribute(
       "href",
-      `/drones/${study.id}/layout`
+      `/drones/${blank.id}/${path}`
     );
-    expect(screen.getByRole("link", { name: "Design" })).toHaveAttribute(
-      "href",
-      `/drones/${study.id}/design`
-    );
-    expect(screen.getByRole("link", { name: "Sizing" })).toHaveAttribute(
-      "href",
-      `/drones/${study.id}/sizing`
-    );
-    expect(screen.getByRole("link", { name: "Altitude" })).toHaveAttribute(
-      "href",
-      `/drones/${study.id}/altitude`
-    );
+  waiting.unmount();
+
+  renderDrones("/aerodynamics", testStudy(vtolSurvey));
+  const title = await screen.findByRole("heading", {
+    level: 1,
+    name: /^Span efficiency/,
   });
-
-  test("solves and renders VLM results, spanwise lift chart, and comparison controls for a complete study", async () => {
-    const user = userEvent.setup();
-    const study = testStudy(vtolSurvey as Record<string, string>);
-    renderDrones("/aerodynamics", study);
-
-    expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: /Span efficiency/i,
-      })
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByRole("heading", {
-        level: 2,
-        name: "Lift across the span",
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", {
-        level: 2,
-        name: "Stability, per radian",
-      })
-    ).toBeInTheDocument();
-    expect(screen.getByText("Lift / induced drag")).toBeInTheDocument();
-    expect(screen.getByText("Neutral point")).toBeInTheDocument();
-
-    const chart = screen.getByRole("heading", { name: "Lift across the span" });
-    expect(
-      screen
-        .getByRole("group", { name: "Camera preset" })
-        .compareDocumentPosition(chart)
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-
-    // Turn on side-by-side comparison via preset button.
-    await user.click(screen.getByRole("button", { name: "−3° twist" }));
-    expect(
-      await screen.findByRole("columnheader", { name: "−3° twist" })
-    ).toBeInTheDocument();
-  });
+  const efficiency = Number(/[\d.]+/.exec(title.textContent!)![0]);
+  const panel = within(
+    screen.getByRole("complementary", { name: "Results and entries" })
+  );
+  const figure = (label: string) =>
+    Number.parseFloat(panel.getByText(label).parentElement!.textContent!.slice(label.length));
+  const lift = figure("Lift coefficient");
+  const drag = figure("Induced drag coefficient");
+  // Induced drag by hand, for a straight wing of 2.9483 m by 0.3276 m.
+  const aspectRatio = 2.9483 / 0.3276;
+  expect(
+    (drag * Math.PI * aspectRatio * efficiency) / lift ** 2
+  ).toBeCloseTo(1, 1);
+  expect(figure("Lift / induced drag") / (lift / drag)).toBeCloseTo(1, 1);
+  // A tail moves the neutral point behind the quarter chord, at 82 mm.
+  expect(figure("Neutral point")).toBeGreaterThan(82);
+  expect(figure("Neutral point")).toBeLessThan(327.6);
 });

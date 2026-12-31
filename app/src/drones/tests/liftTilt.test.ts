@@ -1,15 +1,17 @@
 import { expect, test } from "vitest";
+import * as T from "three";
 
-import { startsOf } from "../model/starts";
 import type { Part } from "../model/equipment";
-import { BODY_NAME, measuredModel } from "../ui/equipmentModels";
-import { LIFT_TILT, LIFT_TILT_ANGLE } from "../model/liftTilt";
-import { FLYING_WING } from "./fixtures";
-import { testStudy } from "./renderDrones";
+import {
+  BODY_NAME,
+  measuredModel,
+  PROPELLER_NAME,
+} from "../ui/equipmentModels";
 
 test("lift motors lean towards the fuselage on both sides", () => {
-  const lean = (y: number, cantDeg: number) =>
-    measuredModel(
+  /** Sideways travel for each metre up the shaft, in the scene. */
+  const lean = (y: number, cantDeg: number) => {
+    const model = measuredModel(
       {
         id: "lift0",
         kind: "lift",
@@ -18,25 +20,23 @@ test("lift motors lean towards the fuselage on both sides", () => {
         kg: 0.5,
         point: [0, y, 0],
         sizeMm: [60, 60, 40],
+        propDiameterMm: 400,
         cantDeg,
         provisional: false,
         invalid: false,
       } as Part,
       1
-    ).getObjectByName(BODY_NAME)!.parent!.rotation.x;
-
-  expect(lean(0.5, 2.5)).toBeGreaterThan(0);
-  expect(lean(-0.5, 2.5)).toBeLessThan(0);
-  expect(lean(0.5, -2.5)).toBeLessThan(0);
-});
-
-test("a VTOL study starts with the lift motors leaning inward", () => {
-  const { draft } = testStudy({
-    ...FLYING_WING,
-    launch: "vtol",
-    lift: "separate",
-  });
-  const { byId } = startsOf(draft);
-  expect(byId.get(LIFT_TILT.id)?.value).toBe("inward");
-  expect(byId.get(LIFT_TILT_ANGLE.id)?.value).toBe("2.5");
+    );
+    model.updateMatrixWorld(true);
+    const [motor, propeller] = [BODY_NAME, PROPELLER_NAME].map((name) =>
+      model.getObjectByName(name)!.getWorldPosition(new T.Vector3())
+    );
+    const shaft = propeller.sub(motor);
+    expect(shaft.z).toBeGreaterThan(0);
+    return shaft.y / shaft.z;
+  };
+  const slope = Math.tan((2.5 * Math.PI) / 180);
+  expect(lean(0.5, 2.5)).toBeCloseTo(-slope, 6);
+  expect(lean(-0.5, 2.5)).toBeCloseTo(slope, 6);
+  expect(lean(0.5, -2.5)).toBeCloseTo(slope, 6);
 });

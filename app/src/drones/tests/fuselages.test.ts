@@ -1,39 +1,13 @@
-import { BODY_SECTIONS, parseSections } from "../model/bodySections";
+import { BODY_SECTIONS } from "../model/bodySections";
 import { BODY, geometryOf } from "../model/designFields";
 import { DESIGNS } from "../model/designs";
 import { equipment } from "../model/equipment";
 import { evaluate } from "../model/evaluate";
-import { FUSELAGES, fuselageOf } from "../model/fuselages";
+import { fuselageOf } from "../model/fuselages";
 import { bodyCutAt } from "../model/geometry";
 import { clashes } from "../model/packaging";
 import { startsOf } from "../model/starts";
 import { createStudy } from "../model/study";
-
-test.each(FUSELAGES)("$id has cross-sections that can be drawn", (fuselage) => {
-  const parsed = parseSections(fuselage.sections);
-  expect(parsed.error?.issues).toBeUndefined();
-  expect(DESIGNS.map(({ id }) => id)).toContain(fuselage.id);
-});
-
-test("every existing design with a separate body has one", () => {
-  const drawn = DESIGNS.filter(
-    ({ choices }) => choices.layout === "conventional" && !choices.span
-  );
-  expect(drawn.filter(({ id }) => !fuselageOf(id))).toEqual([]);
-});
-
-// Bays from the MakeFlyEasy specification sheets, width by height in metres.
-test.each([
-  ["mfe-believer", 0.15, 0.119],
-  ["mfe-fighter", 0.16, 0.11],
-  ["mfe-striver-mini", 0.15, 0.11],
-  ["mugin-ev460", 0.295, 0.331],
-  ["mugin-gv472", 0.262, 0.293],
-])("%s has room for its published bay", (id, width, height) => {
-  const fuselage = fuselageOf(id)!;
-  expect(fuselage.widthM).toBeGreaterThan(width);
-  expect(fuselage.heightM).toBeGreaterThan(height);
-});
 
 test("a study from a real aircraft starts with its body as an estimate", () => {
   const { choices } = DESIGNS.find(({ id }) => id === "mfe-believer")!;

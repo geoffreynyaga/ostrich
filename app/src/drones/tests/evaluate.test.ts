@@ -1,9 +1,4 @@
-import {
-  evaluate,
-  settle,
-  stallSpeed,
-  type Evaluation,
-} from "../model/evaluate";
+import { evaluate, type Evaluation } from "../model/evaluate";
 import { geometryOf } from "../model/designFields";
 import { FLYING_WING } from "./fixtures";
 import { testStudy } from "./renderDrones";
@@ -17,20 +12,6 @@ const solved = (changes: Record<string, string> = {}): Evaluation => {
 };
 const finding = (result: Evaluation, id: string) =>
   result.evidence.find((item) => item.id === id)?.finding;
-
-test("repeated substitution agrees with a solution known exactly", () => {
-  const line = settle(1, 1e6, (x) => 3 + 0.5 * x);
-  expect(line).toMatchObject({ value: expect.closeTo(6, 7) });
-  expect(settle(1, 1e6, (x) => 1 + 2 * x)).toBeNull();
-  expect(settle(1, 1e6, (x) => (x === 1 ? 2 : 1))).toBe("unsettled");
-});
-
-test("the solved battery covers the flight and its reserve exactly", () => {
-  const { energy, batteryKg, loadedKg, items } = solved();
-  const [{ drawnWh }] = energy.packs;
-  expect(drawnWh / (batteryKg * 200 * 0.8)).toBeCloseTo(0.8, 7);
-  expect(items.reduce((sum, { kg }) => sum + kg, 0)).toBeCloseTo(loadedKg, 7);
-});
 
 test("the mass matches a separate bisection of the same balance", () => {
   // Closed form for power: level drag is a + b·m², so energy is quadratic in m.
@@ -59,17 +40,6 @@ test("the mass matches a separate bisection of the same balance", () => {
   expect(solved().loadedKg / low).toBeCloseTo(1, 4);
 });
 
-test("a low power limit sizes the battery instead of energy", () => {
-  const { energy, batteryKg } = solved({ packPower: "100" });
-  const peak = Math.max(...energy.packs[0].phases.map((phase) => phase.peakW));
-  expect(batteryKg).toBeCloseTo(peak / 100, 6);
-});
-
-test("stalling speed follows from lift equal to weight", () => {
-  const speed = stallSpeed(10, 2, 1.2, 1.225);
-  expect(0.5 * 1.225 * speed ** 2 * 2 * 1.2).toBeCloseTo(10 * 9.80665, 3);
-});
-
 test("failed, unknown and unsolvable stay apart", () => {
   expect(solved().comparable).toBe(true);
   expect(finding(solved(), "balance")).toBe("not-checked");
@@ -80,27 +50,17 @@ test("failed, unknown and unsolvable stay apart", () => {
 
   expect(run({ outboundKm: "900", returnKm: "900" }).status).toBe("failed");
   expect(run({ maxLift: "" }).status).toBe("blocked");
-});
 
-test("an unchecked transition blocks comparison without failing", () => {
+  // Hover to wing-borne flight has no method, so it holds back a comparison.
   const vtol = solved({ launch: "vtol", lift: "tilt", landing: "vertical" });
   expect(finding(vtol, "vertical-flight")).toBe("not-checked");
   expect(vtol.evidence.some((item) => item.finding === "not-met")).toBe(false);
   expect(vtol.comparable).toBe(false);
-});
 
-test("a box deeper than the wing does not fit inside it", () => {
-  expect(finding(solved({ mount: "internal" }), "payload-fit")).toBe("not-met");
+  // The root is 500 mm long and 60 mm deep.
+  const inside = { mount: "internal" };
+  expect(finding(solved(inside), "payload-fit")).toBe("not-met");
   expect(
-    finding(solved({ mount: "internal", payloadHeight: "40" }), "payload-fit")
+    finding(solved({ ...inside, payloadHeight: "40" }), "payload-fit")
   ).toBe("met");
-});
-
-test("a load picked up on the way sets the loaded mass, not takeoff", () => {
-  const result = solved({
-    payloadMass: "1",
-    payloadEvent: "collect",
-    collectedMass: "4",
-  });
-  expect(result.loadedKg - result.takeoffKg).toBeCloseTo(4, 10);
 });

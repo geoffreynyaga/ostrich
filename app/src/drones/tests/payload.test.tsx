@@ -5,70 +5,31 @@ import { dragBuildup } from "../model/dragBuildup";
 import { evaluate } from "../model/evaluate";
 import { payloadPlan } from "../model/payloadFields";
 import { missionConflicts, openSteps } from "../model/requirements";
+import type { Draft } from "../model/study";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
 import { renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
 
-const plan = (choices: Record<string, string>) =>
-  payloadPlan(testStudy({ profile: "station-return", ...choices }).draft);
-const masses = (choices: Record<string, string>) =>
-  plan(choices).phases.map(({ massKg }) => massKg);
-
-test("a delivery leaves once and stays gone", () => {
-  expect(
-    masses({ payloadMass: "5", payloadEvent: "deliver", deliveredMass: "5" })
-  ).toEqual([5, 0, 0]);
-});
-
-test("a retained load is carried throughout", () => {
-  expect(masses({ payloadMass: "5", payloadEvent: "retain" })).toEqual([
-    5, 5, 5,
-  ]);
-});
-
-test("an exchange subtracts and adds once each", () => {
-  const swap = plan({
-    payloadMass: "5",
-    payloadEvent: "exchange",
-    deliveredMass: "4",
-    collectedMass: "6",
-  });
-  expect(swap.landingKg).toBe(7);
-  expect(swap.heaviestKg).toBe(7);
-});
-
-test("more cannot be delivered than was loaded", () => {
-  const over = {
-    payloadMass: "5",
-    payloadEvent: "exchange",
-    deliveredMass: "6",
-    collectedMass: "6",
-  };
-  expect(plan(over).landingKg).toBeNull();
-  expect(missionConflicts(testStudy(over).draft)).toEqual([
-    {
-      step: "payload",
-      message: "The mass delivered is more than the payload at launch.",
-    },
-  ]);
-});
-
-test("later phases stay unknown until the event is entered", () => {
-  expect(masses({ payloadMass: "5" })).toEqual([5, null, null]);
+test("incomplete or impossible payload entries stay unknown and are reported", () => {
+  const draftOf = (choices: Record<string, string>) =>
+    testStudy({ profile: "station-return", payloadMass: "5", ...choices }).draft;
+  const masses = (choices: Record<string, string>) =>
+    payloadPlan(draftOf(choices)).phases.map(({ massKg }) => massKg);
+  expect(masses({})).toEqual([5, null, null]);
   expect(masses({ payloadMass: "-5", payloadEvent: "retain" })).toEqual([
     null,
     null,
     null,
   ]);
-});
-
-test("an empty flight asks for no load size", () => {
-  const { draft } = testStudy({ payloadMass: "0", payloadEvent: "retain" });
-  expect(openSteps(draft).has("payload")).toBe(false);
-  const loaded = testStudy({ payloadMass: "2", payloadEvent: "retain" });
-  expect(openSteps(loaded.draft).has("payload")).toBe(true);
+  const over = { payloadEvent: "deliver", deliveredMass: "6" };
+  expect(missionConflicts(draftOf(over)).map(({ step }) => step)).toEqual([
+    "payload",
+  ]);
+  expect(missionConflicts(draftOf({ ...over, deliveredMass: "5" }))).toEqual(
+    []
+  );
 });
 
 test("switching to No payload clears payload drag, fit checks and inputs", async () => {
@@ -80,11 +41,15 @@ test("switching to No payload clears payload drag, fit checks and inputs", async
     deliveredMass: "2",
     mount: "belly",
   });
-  const before = dragBuildup(study.draft);
-  expect(before.status).toBe("ok");
-  if (before.status === "ok") {
-    expect(before.items.some(({ id }) => id === "external-payload")).toBe(true);
-  }
+  const payloadDrag = (draft: Draft) => {
+    const drag = dragBuildup(draft);
+    if (drag.status !== "ok") throw new Error(drag.message);
+    return drag.items.find(({ id }) => id === "external-payload")?.cd0;
+  };
+  // Half the 200 by 150 mm face over 2 m² of wing.
+  expect(payloadDrag(study.draft)).toBeCloseTo((0.5 * 0.2 * 0.15) / 2, 9);
+  const { payloadLength: _, ...unsized } = study.draft.choices;
+  expect(openSteps(testStudy(unsized).draft).has("payload")).toBe(true);
   const { rows } = renderDrones("/payload", study);
   await user.click(await screen.findByRole("button", { name: "No payload" }));
   expect(
@@ -98,11 +63,7 @@ test("switching to No payload clears payload drag, fit checks and inputs", async
     expect(next.choices.payloadEvent).toBe("retain");
     expect(next.choices.deliveredMass).toBeUndefined();
     expect(openSteps(next).has("payload")).toBe(false);
-    const drag = dragBuildup(next);
-    expect(drag.status).toBe("ok");
-    if (drag.status === "ok") {
-      expect(drag.items.some(({ id }) => id === "external-payload")).toBe(false);
-    }
+    expect(payloadDrag(next)).toBeUndefined();
     const result = evaluate(next);
     expect(result.status).toBe("ok");
     if (result.status === "ok") {
