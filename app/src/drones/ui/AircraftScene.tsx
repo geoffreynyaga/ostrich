@@ -32,8 +32,10 @@ import { liftsInHover } from "../model/hover";
 import { shaftPoint } from "../model/propellerClearance";
 import { toText } from "../model/fields";
 import { bodyFrames, jointFittings } from "../model/wingBuild";
+import type { Callout } from "../model/callouts";
 import type { DragHandle } from "../model/dragHandles";
 import { racksOf } from "../model/resting";
+import { roomIn, type CutPoint } from "../model/sectionCut";
 import {
   addDetail,
   removeDetail,
@@ -45,6 +47,13 @@ import {
   type BalanceMark,
   type MotorMark,
 } from "./sceneBalance";
+import {
+  createCallouts,
+  createSectionMarks,
+  paintOverlay,
+  type PlacedName,
+} from "./sceneCallouts";
+import { cutFace, cutsIn } from "./sceneCut";
 import { createHandles } from "./sceneHandles";
 import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
 import type { DetailedParts } from "./useDetailedModels";
@@ -58,7 +67,14 @@ import {
   studioLight,
 } from "./sceneStudio";
 
-export type SceneView = "3D" | "Photo" | "Top" | "Side" | "Front" | "Detail";
+export type SceneView =
+  | "3D"
+  | "Photo"
+  | "Top"
+  | "Side"
+  | "Front"
+  | "Section"
+  | "Detail";
 
 /** How the airframe is covered. Open removes the top of the body. */
 export type Skin = "solid" | "glass" | "open" | "none";
@@ -74,6 +90,14 @@ type Props = {
   /** What the airframe is made of, as named in the study. */
   material?: string;
   skin: Skin;
+  /** How strongly the clear shell is drawn. One is the usual strength. */
+  shellStrength?: number;
+  /** Where the section view cuts, in metres right of the centreline. */
+  cutM?: number;
+  /** Names with lines to what they name. */
+  callouts?: Callout[];
+  /** Camera positions kept while another page is open. */
+  memory?: CameraMemory;
   /** Lift rotors turning, with the air they push down. */
   hover?: boolean;
   lift?: LiftCurve[];
@@ -122,6 +146,8 @@ type Props = {
 export interface SceneCamera {
   /** The photo without the panels, or null when it cannot be drawn. */
   picture: () => Promise<Blob | null>;
+  /** The drawing as it stands between the panels, with its names and lines. */
+  drawing: () => Promise<Blob | null>;
 }
 
 /** Window width from which panels float over the drawing. */
@@ -138,6 +164,7 @@ const DIRECTIONS: Record<SceneView, [number, number, number]> = {
   Detail: [-0.8, -1, 0.8],
   Top: [0.0001, 0, 1],
   Side: [0, -1, 0],
+  Section: [0, -1, 0],
   Front: [-1, 0, 0],
 };
 
@@ -293,7 +320,7 @@ function cgMarker() {
   return marker;
 }
 
-interface Pose {
+export interface Pose {
   target: T.Vector3;
   /** From the target to the camera. */
   direction: T.Spherical;
@@ -301,6 +328,14 @@ interface Pose {
   half: number;
   degrees: number;
 }
+
+export interface CameraMemory {
+  get: (view: SceneView) => Pose | null;
+  /** Null puts the view back to fitting the aircraft. */
+  set: (view: SceneView, pose: Pose | null) => void;
+}
+
+const WING_FACE = { color: 0xfdfcfa, opacity: 0.45 };
 
 function createScene(host: HTMLDivElement, props: Props) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -323,7 +358,9 @@ function createScene(host: HTMLDivElement, props: Props) {
   controls.dampingFactor = 0.12;
   controls.zoomToCursor = true;
   const overlay = createOverlay(host);
+  const sectionMarks = createSectionMarks(overlay.layer);
   const balanceOverlay = createBalanceOverlay(overlay.layer);
+  const callouts = createCallouts(overlay.layer);
   const sun = new T.DirectionalLight(0xffffff, 1.7);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -339,8 +376,14 @@ function createScene(host: HTMLDivElement, props: Props) {
     washes = new T.Group(),
     curves = new T.Group(),
     hinges = new T.Group(),
-    ruler = new T.Group();
+    ruler = new T.Group(),
+    faces = new T.Group();
   scene.add(floor, shell, gear, tubes, plates, washes, curves, hinges, ruler);
+  scene.add(faces);
+  /** Keeps the far side of a section, which is seen from the left. */
+  const cutter = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  /** Outlines of the skin where it is cut, the body first. */
+  let skins: CutPoint[][] = [];
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
@@ -408,7 +451,12 @@ function createScene(host: HTMLDivElement, props: Props) {
       (line as LineSegments2).geometry.dispose()
     );
     ruler.clear();
-    if (!current.dimensions || view === "Detail" || view === "Photo") {
+    if (
+      !current.dimensions ||
+      view === "Detail" ||
+      view === "Photo" ||
+      view === "Section"
+    ) {
       measures = [];
       return;
     }
@@ -458,7 +506,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     if (around) return;
     const asset = current.selected && gear.getObjectByName(current.selected);
     let pinned: { at: T.Vector2; text: string } | null = null;
-    if (asset && current.tag) {
+    if (asset && current.tag && !current.callouts) {
       const { min, max } = new T.Box3().setFromObject(asset.children[0]);
       const top = new T.Vector3(
         (min.x + max.x) / 2,
@@ -498,12 +546,160 @@ function createScene(host: HTMLDivElement, props: Props) {
       current.shortfalls ?? [],
       {
         onScreen: (point) => onScreen(turn.set(...point)),
-        spanM: span,
-        side: current.view.name === "Side",
+        // A section is drawn larger, so the limits need less of the span.
+        spanM: current.view.name === "Section" ? span * 0.4 : span,
+        side: ["Side", "Section"].includes(current.view.name),
         top: current.view.name === "Top",
       }
     );
     handles.draw(current.handles ?? []);
+    drawNames(drawSection());
+  }
+  const halfSize = (part: Part) =>
+    new T.Vector3(...(drawnSize(part) ?? [0, 0, 0])).multiplyScalar(1 / 2000);
+  /** The names, led to where each part is now, even while it is dragged. */
+  function drawNames(marks: T.Box2[]) {
+    const { clientWidth: width, clientHeight: height } = host;
+    const { left, right, top, bottom } = roomAround(width, current);
+    const region = new T.Box2(
+      new T.Vector2(left, top),
+      new T.Vector2(width - right, height - bottom)
+    );
+    const names = (current.callouts ?? []).map(
+      ({ id, text, at, part: isPart }): PlacedName => {
+        const part = isPart
+          ? current.parts.find((other) => other.id === id)
+          : undefined;
+        const middle =
+          (part && gear.getObjectByName(id)?.position) ?? new T.Vector3(...at);
+        const on = onScreen(middle);
+        const box = new T.Box2(on.clone(), on.clone());
+        if (part) {
+          const half = halfSize(part);
+          for (const x of [-1, 1])
+            for (const y of [-1, 1])
+              for (const z of [-1, 1])
+                box.expandByPoint(
+                  onScreen(turn.set(x, y, z).multiply(half).add(middle))
+                );
+        }
+        const selected = Boolean(part) && id === current.selected;
+        return {
+          id,
+          text: (selected && current.tag) || text,
+          at: on,
+          box,
+          selected,
+          onSelect: part && current.onSelect && (() => current.onSelect?.(id)),
+        };
+      }
+    );
+    if (current.cg) {
+      const at = onScreen(turn.set(...current.cg));
+      marks.push(new T.Box2(at.clone(), at.clone()).expandByScalar(14));
+    }
+    const figure = (x: number, y: number) =>
+      new T.Box2(new T.Vector2(x - 60, y - 14), new T.Vector2(x + 60, y + 14));
+    for (const { at } of current.shortfalls ?? []) {
+      const { x, y } = onScreen(turn.set(...at));
+      marks.push(figure(x, y - 28));
+    }
+    for (const { from, to } of measures) {
+      const middle = onScreen(from).add(onScreen(to)).multiplyScalar(0.5);
+      marks.push(figure(middle.x, middle.y));
+    }
+    callouts.draw(names, region, marks);
+  }
+  /** The datum, and the space above and below the selected part. */
+  function drawSection(): T.Box2[] {
+    if (current.view.name !== "Section") {
+      sectionMarks.draw(null, []);
+      return [];
+    }
+    const cut = current.cutM ?? 0;
+    const heights = [...skins.flat().map(([, z]) => z), bounds.min.z, bounds.max.z];
+    const reach = span * 0.05;
+    const at = (x: number, z: number) => onScreen(turn.set(x, cut, z));
+    const part = current.parts.find(({ id }) => id === current.selected);
+    const position = part && gear.getObjectByName(part.id)?.position;
+    const gaps: Parameters<typeof sectionMarks.draw>[1] = [];
+    if (part && position && drawnSize(part)) {
+      const { x, y, z } = halfSize(part);
+      const { x: px, y: py, z: pz } = position;
+      const room =
+        Math.abs(py - cut) <= y
+          ? roomIn(skins, { from: [px - x, pz - z], to: [px + x, pz + z] })
+          : null;
+      const gap = (from: number, space: number, up: 1 | -1) =>
+        gaps.push({
+          from: at(px, from),
+          to: at(px, from + up * space),
+          text:
+            space < 0
+              ? `${toText(-space * 1000, 1)} mm outside`
+              : `${toText(space * 1000, 1)} mm`,
+          bad: space < 0,
+        });
+      if (room) {
+        gap(pz + z, room.above, 1);
+        gap(pz - z, room.below, -1);
+      }
+    }
+    sectionMarks.draw(
+      [
+        at(0, Math.max(...heights) + reach),
+        at(0, Math.min(...heights) - reach),
+      ],
+      gaps
+    );
+    // The figure stands to the right of its line.
+    return gaps.map(({ from, to }) => {
+      const middle = (from.y + to.y) / 2;
+      return new T.Box2(
+        new T.Vector2(from.x - 6, middle - 14),
+        new T.Vector2(from.x + 130, middle + 14)
+      );
+    });
+  }
+  /** Cuts the aircraft at the section and closes what was cut. */
+  function laySection() {
+    dispose(faces);
+    skins = [];
+    const on = current.view.name === "Section";
+    const cut = current.cutM ?? 0;
+    cutter.constant = -cut;
+    for (const group of [washes, curves, hinges, floor]) group.visible = !on;
+    for (const child of gear.children) {
+      const part = current.parts.find(({ id }) => id === child.name)!;
+      child.visible =
+        !on ||
+        part.id === current.selected ||
+        (drawnSize(part) !== null &&
+          part.point[1] + halfSize(part).y >= cut - 1e-6);
+    }
+    if (!on) return;
+    for (const group of [shell, tubes, plates])
+      group.traverse((item) => {
+        if (item instanceof T.Mesh || item instanceof T.Line) {
+          item.material.clippingPlanes = [cutter];
+          if (item instanceof T.Mesh) item.material.side = T.DoubleSide;
+        }
+      });
+    const skinCuts = cutsIn(shell, cut);
+    const body = skinCuts.find(({ name }) => name === "body");
+    skins = body ? body.loops : skinCuts.flatMap(({ loops }) => loops);
+    for (const { name, loops } of skinCuts)
+      faces.add(
+        ...cutFace(loops, cut, {
+          ...WING_FACE,
+          opacity: name === "body" ? 0 : WING_FACE.opacity,
+        })
+      );
+    for (const { loops, color } of [
+      ...cutsIn(plates, cut),
+      ...cutsIn(tubes, cut),
+    ])
+      faces.add(...cutFace(loops, cut, { color, opacity: 1 }));
   }
   /** Let go after the next frame, so that new skins reuse their shaders. */
   const spent: T.Material[] = [];
@@ -511,6 +707,8 @@ function createScene(host: HTMLDivElement, props: Props) {
   let last = 0;
   let angle = 0;
   let motion: { from: Pose; to: Pose; start: number } | null = null;
+  /** Whether a person has turned the camera away from where it was aimed. */
+  let turned = false;
   /** The ground and sky, in the photo view only. */
   let around: ReturnType<typeof createSky> | null = null;
   const spinning = (part: Part) =>
@@ -546,7 +744,10 @@ function createScene(host: HTMLDivElement, props: Props) {
       const eased = 1 - (1 - share) ** 3;
       stand(between(motion.from, motion.to, eased));
       if (share === 1) motion = null;
-    } else controls.update();
+    } else {
+      controls.update();
+      if (turned) current.memory?.set(current.view.name, poseNow());
+    }
     const turning = !calm && current.parts.some(spinning);
     if (turning) {
       angle += step * TURNS_PER_SECOND * 2 * Math.PI;
@@ -560,7 +761,10 @@ function createScene(host: HTMLDivElement, props: Props) {
     frame = requestAnimationFrame(tick);
   }
   controls.addEventListener("change", draw);
-  controls.addEventListener("start", () => (motion = null));
+  controls.addEventListener("start", () => {
+    motion = null;
+    turned = true;
+  });
   function resize() {
     const width = host.clientWidth,
       height = host.clientHeight;
@@ -576,7 +780,16 @@ function createScene(host: HTMLDivElement, props: Props) {
       width,
       height
     );
-    aim(current.view.name, false);
+    const kept = current.memory?.get(current.view.name);
+    if (!kept) {
+      aim(current.view.name, false);
+      return;
+    }
+    turned = true;
+    motion = null;
+    measure(current.view.name);
+    stand(kept);
+    draw();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
@@ -629,6 +842,8 @@ function createScene(host: HTMLDivElement, props: Props) {
   };
   /** Fits the aircraft, or the selected part, between the panels. */
   function aim(view: SceneView, smooth = !calm) {
+    turned = false;
+    current.memory?.set(view, null);
     measure(view);
     const chosen =
       view === "Detail" && current.selected
@@ -642,6 +857,18 @@ function createScene(host: HTMLDivElement, props: Props) {
       for (const x of [min.x, max.x])
         for (const y of [min.y, max.y])
           for (const z of [min.z, max.z]) corners.push(new T.Vector3(x, y, z));
+    } else if (view === "Section" && skins.length) {
+      const cut = current.cutM ?? 0;
+      corners.push(
+        ...skins.flat().map(([x, z]) => new T.Vector3(x, cut, z)),
+        new T.Vector3(0, cut, 0)
+      );
+      for (const part of current.parts) {
+        const half = halfSize(part);
+        if (Math.abs(part.point[1] - cut) > half.y) continue;
+        const middle = new T.Vector3(...part.point);
+        corners.push(middle.clone().add(half), middle.sub(half));
+      }
     } else {
       corners.push(...outline);
       // Include the full rotor sweep when fitting a VTOL, including estimates.
@@ -665,7 +892,9 @@ function createScene(host: HTMLDivElement, props: Props) {
     }
     const { clientWidth: width, clientHeight: height } = host;
     const { left, right, top, bottom } = roomAround(width, current);
-    const share = chosen ? 0.4 : 1;
+    let share = chosen ? 0.4 : 1;
+    // Names stand around the aircraft, so they need room inside the frame.
+    if (!chosen && current.callouts) share = view === "Section" ? 0.66 : 0.86;
     const degrees = fieldOf(view);
     const slope = slopeOf(degrees);
     const high = slope * share * (1 - (top + bottom) / height);
@@ -867,6 +1096,7 @@ function createScene(host: HTMLDivElement, props: Props) {
   function layShell(next: Props) {
     dispose(shell);
     const thickness = next.geometry.thickness!;
+    const sectioned = next.view.name === "Section";
     const solid = next.skin === "solid" || next.skin === "open";
     const vertices = new Map<string, T.Vector3>();
     for (const at of meshOf(next.geometry, thickness).flat())
@@ -879,10 +1109,16 @@ function createScene(host: HTMLDivElement, props: Props) {
     if (next.skin !== "none")
       for (const { id, faces } of partFaces(next.geometry, thickness, SMOOTH)) {
         const surface = surfaceOf(id, faces, patternMetres(next.material));
-        const material = solid ? solidSkin(next.material) : glassSkin();
-        const cut = next.skin === "open" ? openings(id, next.geometry) : {};
+        const material = solid
+          ? solidSkin(next.material)
+          : glassSkin(next.shellStrength);
+        const cut =
+          next.skin === "open" && !sectioned
+            ? openings(id, next.geometry)
+            : {};
         Object.assign(material, cut);
         const skin = new T.Mesh(surface, material);
+        skin.name = id;
         skin.castShadow = true;
         skin.receiveShadow = solid;
         skin.add(
@@ -899,7 +1135,7 @@ function createScene(host: HTMLDivElement, props: Props) {
         shell.add(skin);
       }
     const { body } = next.geometry;
-    if (next.skin === "open" && body && raisedTailX(body) === null)
+    if (!sectioned && next.skin === "open" && body && raisedTailX(body) === null)
       shell.add(
         new T.LineLoop(
           new T.BufferGeometry().setFromPoints(
@@ -1039,6 +1275,25 @@ function createScene(host: HTMLDivElement, props: Props) {
     render();
     return file;
   }
+  /** What is between the panels, as a file, with the names and lines on it. */
+  async function drawing() {
+    render();
+    const { clientWidth: width, clientHeight: height } = host;
+    const { left, right, top, bottom } = roomAround(width, current);
+    const ratio = Math.max(2, renderer.getPixelRatio());
+    const sheet = document.createElement("canvas");
+    sheet.width = (width - left - right) * ratio;
+    sheet.height = (height - top - bottom) * ratio;
+    const pen = sheet.getContext("2d");
+    if (!pen) return null;
+    pen.fillStyle = "#F1F0EC";
+    pen.fillRect(0, 0, sheet.width, sheet.height);
+    pen.scale(ratio, ratio);
+    pen.translate(-left, -top);
+    pen.drawImage(canvas, 0, 0, width, height);
+    paintOverlay(overlay.layer, pen);
+    return new Promise<Blob | null>((done) => sheet.toBlob(done));
+  }
   /** Clear of the lowest blade, and well below an aircraft in the air. */
   function layGround() {
     const lowest = Math.min(
@@ -1081,7 +1336,9 @@ function createScene(host: HTMLDivElement, props: Props) {
       current.geometry !== next.geometry ||
       current.parent !== next.parent ||
       current.material !== next.material ||
-      current.skin !== next.skin
+      current.skin !== next.skin ||
+      (current.view !== next.view &&
+        [current, next].some(({ view }) => view.name === "Section"))
     )
       layShell(next);
     current = next;
@@ -1137,6 +1394,9 @@ function createScene(host: HTMLDivElement, props: Props) {
       if (part.id === next.selected)
         halo.box.setFromObject(asset.children[0]).expandByScalar(unit * 0.12);
     }
+    for (const child of shell.children)
+      if (child instanceof T.Mesh && child.material.uniforms?.strength)
+        child.material.uniforms.strength.value = next.shellStrength ?? 1;
     layTubes();
     layPlates();
     layHinges();
@@ -1144,6 +1404,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     layCurves();
     laySky();
     layGround();
+    laySection();
     turnBlades();
     halo.visible = !!next.selected;
     cg.visible = !!next.cg;
@@ -1198,11 +1459,20 @@ function createScene(host: HTMLDivElement, props: Props) {
     },
   });
   function down(e: PointerEvent) {
-    if (e.button !== 0 || current.fixed) return;
+    if (e.button !== 0 || (current.fixed && !current.onSelect)) return;
     cast(e);
-    let hit = ray.intersectObject(gear, true)[0]?.object;
+    const whole = (item: T.Object3D): T.Object3D =>
+      item.parent && item.parent !== gear ? whole(item.parent) : item;
+    // A section hides the parts in front of it, which a ray still meets.
+    const hit = ray
+      .intersectObject(gear, true)
+      .map(({ object }) => whole(object))
+      .find(({ visible }) => visible);
     if (!hit) return;
-    while (hit.parent && hit.parent !== gear) hit = hit.parent;
+    if (current.fixed) {
+      current.onSelect?.(hit.name);
+      return;
+    }
     // The plane must face the camera, or a small drag moves the part metres.
     const facing = camera.getWorldDirection(new T.Vector3());
     const normal = new T.Vector3(0, 0, 1);
@@ -1235,6 +1505,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       else drag.position.copy(point);
       drag.updateMatrixWorld(true);
       layTubes();
+      if (current.view.name === "Section") laySection();
       halo.box.setFromObject(drag.children[0]).expandByScalar(unit * 0.12);
       draw();
     }
@@ -1254,6 +1525,7 @@ function createScene(host: HTMLDivElement, props: Props) {
   return {
     update,
     picture,
+    drawing,
     close: () => {
       around?.dispose();
       observer.disconnect();
@@ -1280,6 +1552,7 @@ export default function AircraftScene({
   const [failed, fail] = useState(false);
   useImperativeHandle(ref, () => ({
     picture: async () => instance.current?.picture() ?? null,
+    drawing: async () => instance.current?.drawing() ?? null,
   }));
   useEffect(() => {
     if (!host.current || failed) return;

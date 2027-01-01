@@ -1,3 +1,4 @@
+import { useAtom } from "jotai";
 import { useMemo, useState } from "react";
 
 import { BODY_SECTIONS } from "../model/bodySections";
@@ -6,6 +7,7 @@ import { toText } from "../model/fields";
 import { bodyVolume, bodyWettedArea } from "../model/geometry";
 import { editSection, isShaped, type SectionSize } from "../model/sectionEdits";
 import { openStarts } from "../model/starts";
+import { fuselageDrawingAtom } from "../state/layoutView";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "../ui/AirframeView";
 import { useBalanceAlerts } from "../ui/BalanceAlerts";
@@ -19,6 +21,8 @@ import { FieldGroups } from "../ui/FieldGroups";
 import { useFitBody } from "../ui/FitBody";
 import { SectionFigure } from "../ui/SectionFigure";
 import { SectionPanel } from "../ui/SectionPanel";
+import { InsideView } from "../ui/InsideView";
+import { SECTION_ROOM } from "../ui/SectionMenu";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { ViewBar, ViewChoice } from "../ui/ViewBar";
@@ -29,6 +33,7 @@ const BROADSIDE = { yaw: 66, pitch: 24 };
 const DRAWINGS = [
   { id: "sections" as const, label: "Cross-sections" },
   { id: "aircraft" as const, label: "Whole aircraft" },
+  { id: "inside" as const, label: "Equipment inside" },
 ];
 
 export function FuselageStep() {
@@ -38,7 +43,7 @@ export function FuselageStep() {
   const { body } = useMemo(() => geometryOf(draft), [draft]);
   const drawn = useMemo(() => geometryOf(starts.preview), [starts]);
   const [view, setView] = useState<{ name: View }>({ name: "3D" });
-  const [show, setShow] = useState<"sections" | "aircraft">("sections");
+  const [show, setShow] = useAtom(fuselageDrawingAtom);
   const [picked, setPicked] = useState<number>();
   const [section, setSection] = useState<"body" | "sections">("body");
   const balanceAlerts = useBalanceAlerts({ motors: true });
@@ -67,20 +72,36 @@ export function FuselageStep() {
       draft: editSection(current.draft, shaped, index, size),
     }));
 
+  const drawable = drawn.wing !== null && drawn.thickness !== null;
+  const noBody = (
+    <>
+      <p className="m-0 mb-4">
+        The body is part of the wing in this layout, or no layout is chosen.
+      </p>
+      <ButtonLink to={`/drones/${study.id}/layout`}>Choose a layout</ButtonLink>
+    </>
+  );
   if (!groups.length)
     return (
-      <StepFrame step="fuselage" title="Fuselage">
-        <Unavailable>
-          <p className="m-0 mb-4">
-            The body is part of the wing in this layout, or no layout is chosen.
-          </p>
-          <ButtonLink to={`/drones/${study.id}/layout`}>
-            Choose a layout
-          </ButtonLink>
-        </Unavailable>
+      <StepFrame
+        step="fuselage"
+        title="Fuselage"
+        stacked
+        bleed={drawable}
+        after={drawable ? <PanelSection>{noBody}</PanelSection> : null}
+      >
+        {drawable ? (
+          <InsideView geometry={drawn} roomTop={SECTION_ROOM} />
+        ) : (
+          <Unavailable>{noBody}</Unavailable>
+        )}
       </StepFrame>
     );
 
+  const inside = show === "inside" && drawable;
+  const drawings = DRAWINGS.filter(
+    ({ id }) => (shaped || id !== "sections") && (drawable || id !== "inside")
+  );
   const sectioned = hasSections(starts.preview);
 
   return (
@@ -104,7 +125,11 @@ export function FuselageStep() {
             }
           : undefined
       }
-      bleed={!drafting && drawn.thickness !== null && isSolid(view.name)}
+      stacked={inside}
+      bleed={
+        inside ||
+        (!drafting && drawn.thickness !== null && isSolid(view.name))
+      }
       summary={[
         {
           label: "Length over diameter",
@@ -182,15 +207,20 @@ export function FuselageStep() {
             />
           </div>
         </>
+      ) : inside ? (
+        <InsideView
+          geometry={drawn}
+          roomTop={SECTION_ROOM}
+        />
       ) : (
         <DesignViews geometry={drawn} view={view} onView={setView} />
       )}
-      {shaped ? (
+      {drawings.length > 1 ? (
         <ViewBar>
           <ViewChoice
             label="Drawing"
-            options={DRAWINGS}
-            value={show}
+            options={drawings}
+            value={shaped || show !== "sections" ? show : "aircraft"}
             onChange={setShow}
           />
         </ViewBar>

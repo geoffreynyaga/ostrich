@@ -217,29 +217,38 @@ export function solidSkin(material?: string) {
 }
 
 /** Clear where the surface faces the viewer and denser where it turns away. */
-export const glassSkin = () =>
+export const glassSkin = (strength = 1) =>
   new T.ShaderMaterial({
     transparent: true,
+    clipping: true,
     depthWrite: false,
     side: T.DoubleSide,
-    uniforms: { tint: { value: new T.Color(0x3d5560) } },
+    uniforms: {
+      tint: { value: new T.Color(0x3d5560) },
+      strength: { value: strength },
+    },
     vertexShader: `
       varying vec3 vNormal;
       varying vec3 vView;
+      #include <clipping_planes_pars_vertex>
       void main() {
-        vec4 at = modelViewMatrix * vec4(position, 1.0);
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         vNormal = normalMatrix * normal;
-        vView = isOrthographic ? vec3(0.0, 0.0, 1.0) : -at.xyz;
-        gl_Position = projectionMatrix * at;
+        vView = isOrthographic ? vec3(0.0, 0.0, 1.0) : -mvPosition.xyz;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
       }`,
     fragmentShader: `
       uniform vec3 tint;
+      uniform float strength;
       varying vec3 vNormal;
       varying vec3 vView;
+      #include <clipping_planes_pars_fragment>
       void main() {
+        #include <clipping_planes_fragment>
         float facing = abs(dot(normalize(vNormal), normalize(vView)));
         float alpha = 0.07 + 0.6 * pow(1.0 - facing, 2.4);
-        gl_FragColor = vec4(tint, alpha);
+        gl_FragColor = vec4(tint, min(1.0, alpha * strength));
         #include <colorspace_fragment>
       }`,
   });

@@ -1,7 +1,8 @@
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
+import { wingPlates, wingTubing } from "../model/assemblyDrawing";
 import {
   drawnLoads,
   layoutConfirmed,
@@ -11,9 +12,8 @@ import {
   controlLines,
   controlSurfaces,
   servosOnHinge,
-  type ControlSurface,
 } from "../model/controlSurfaces";
-import { geometryOf, type Geometry } from "../model/designFields";
+import { geometryOf } from "../model/designFields";
 import {
   axisKeys,
   enteredAxes,
@@ -62,25 +62,21 @@ import {
   changeDrivePlace,
   changeEngineMount,
 } from "../model/powerSystem";
-import { readRibs, ribFaces, ribSets } from "../model/ribs";
 import { firstEstimate } from "../model/sizing";
 import {
   BSFC_G_KWH,
   PROPULSION_TYPE,
   USABLE_SHARE,
 } from "../model/sizingFields";
-import { readSpar } from "../model/spar";
-import type { Draft } from "../model/study";
-import { torquePegs, wingTubes } from "../model/wingBuild";
 import { hasChanges, saveRevision } from "../model/revisions";
+import { calloutsOf } from "../model/callouts";
+import { selectedPartAtom } from "../state/layoutView";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
-import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
 import { useBalanceAlerts, useBalanceMarks } from "../ui/BalanceAlerts";
 import { BoomSize } from "../ui/BoomSize";
-import { DetailedModels } from "../ui/DetailedModels";
 import { useCruiseLift } from "../ui/CruiseLift";
 import {
   DrivePlacePicker,
@@ -91,6 +87,7 @@ import { EntryRow } from "../ui/EntryRow";
 import { useFitBody } from "../ui/FitBody";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LandingGear } from "../ui/LandingGear";
+import { LayoutViewBar, useLayoutView } from "../ui/LayoutViewBar";
 import { LiftPicker } from "../ui/LiftPicker";
 import { LiftTilt } from "../ui/LiftTilt";
 import { PropellerProducts } from "../ui/PropellerProducts";
@@ -108,20 +105,8 @@ import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { useDetailedModels } from "../ui/useDetailedModels";
 import { WingJoints } from "../ui/WingJoints";
-import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
 
 const AircraftScene = lazy(() => import("../ui/AircraftScene"));
-
-const VIEWS = (["3D", "Top", "Side", "Front", "Detail"] as const).map((id) => ({
-  id,
-  label: id,
-}));
-
-const SKINS: { id: Skin; label: string }[] = [
-  { id: "glass", label: "Clear" },
-  { id: "open", label: "Cut open" },
-  { id: "none", label: "No shell" },
-];
 
 const LOAD: ChoiceField = {
   id: "load",
@@ -207,41 +192,6 @@ const sizeEntries = ({ id, estimate }: Part) =>
     ])
   );
 
-/** The spars, a rear tube and the pegs as they are drawn, estimates included. */
-function wingTubing(draft: Draft, geometry: Geometry, parts: Part[]) {
-  if (!geometry.wing) return [];
-  const spar = readSpar(draft);
-  return [
-    ...(spar.status === "ok"
-      ? wingTubes(geometry, parts, spar.tube.outerMm).map((tube) => ({
-          ...tube,
-          material: spar.tube.material.id,
-        }))
-      : []),
-    ...torquePegs(geometry).map((peg) => ({ ...peg, material: "nylon" })),
-  ];
-}
-
-/** The ribs as they are drawn, estimates included. */
-function plates(
-  draft: Draft,
-  geometry: Geometry,
-  parts: Part[],
-  controls: ControlSurface[]
-) {
-  const { body, thickness } = geometry;
-  const reading = readRibs(draft);
-  if (reading.status !== "ok" || !thickness) return undefined;
-  const { ribs } = reading;
-  const faces = ribSets(draft, geometry, parts, ribs, controls).flatMap(
-    ({ on, plan }) =>
-      plan.status === "ok"
-        ? ribFaces(on, thickness, plan.places, ribs, body)
-        : []
-  );
-  return faces.length ? { faces, material: ribs.material.id } : undefined;
-}
-
 /** Where everything inside the aircraft goes, what it weighs and where it balances. */
 export function EquipmentStep() {
   const { study, starts, update } = useStudy();
@@ -249,15 +199,9 @@ export function EquipmentStep() {
   const result = useAtomValue(assemblyAtom);
   const flightDraft = useAtomValue(flightDraftAtom);
   const geometry = useMemo(() => geometryOf(starts.preview), [starts]);
-  const [view, setView] = useState<{ name: SceneView }>({ name: "3D" });
-  const [shown, setShown] = useState({
-    dimensions: true,
-    propellers: true,
-    hover: false,
-  });
-  const [skin, setSkin] = useState<Skin>("glass");
-  const [section, setSection] = useState<Section>("motors");
-  const [id, setId] = useState("");
+  const layout = useLayoutView();
+  const [opened, setSection] = useState<Section>();
+  const [id, setId] = useAtom(selectedPartAtom);
   const [landing, setLanding] = useState(false);
   const [rail, setRail] = useState(true);
   const [changing, setChanging] = useState(false);
@@ -320,10 +264,12 @@ export function EquipmentStep() {
     [draft, result, starts]
   )[shownLoad];
   const models = useDetailedModels(draft, parts);
+  const kept = parts.find((part) => part.id === id);
+  const section = opened ?? (kept ? sectionOf(kept) : "motors");
   const partsIn = (name: Section) =>
     parts.filter((part) => sectionOf(part) === name);
   const selected: Part | undefined =
-    parts.find((part) => part.id === id) ?? partsIn("motors")[0] ?? parts[0];
+    kept ?? partsIn("motors")[0] ?? parts[0];
   const select = (name: string) => {
     const part = parts.find((other) => other.id === name);
     setId(name);
@@ -345,7 +291,7 @@ export function EquipmentStep() {
   const fitBody = useFitBody();
   const { mark, shortfalls } = useBalanceMarks();
   const controls = controlSurfaces(starts.preview, geometry, parts);
-  const ribs = plates(starts.preview, geometry, parts, controls);
+  const ribs = wingPlates(starts.preview, geometry, parts, controls);
   const onHinge = servosOnHinge(controls, parts);
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
@@ -874,10 +820,20 @@ export function EquipmentStep() {
               geometry={geometry}
               parts={parts}
               models={models}
-              view={view}
-              {...shown}
+              {...layout.scene}
+              callouts={
+                layout.labels
+                  ? calloutsOf({
+                      parts,
+                      controls,
+                      tubes,
+                      cg,
+                      selected: selected.id,
+                      cutM: layout.cutM,
+                    })
+                  : undefined
+              }
               roomTop={SECTION_ROOM}
-              skin={skin}
               tubes={tubes}
               ribs={ribs}
               hinges={controlLines(
@@ -913,6 +869,8 @@ export function EquipmentStep() {
           </Suspense>
           <div className="pointer-events-none absolute inset-x-3 bottom-3 top-3 z-10 flex flex-col items-end gap-2 lg:bottom-24 lg:top-[68px] lg:left-[236px] lg:right-[336px] [&>*]:pointer-events-auto">
             <PartsLegend
+              key={String(layout.labels)}
+              closed={layout.labels}
               parts={parts}
               selected={selected.id}
               flagged={[
@@ -923,32 +881,7 @@ export function EquipmentStep() {
               onSelect={select}
             />
           </div>
-          <ViewBar>
-            <ViewChoice
-              label="View"
-              options={VIEWS}
-              value={view.name}
-              onChange={(name) => setView({ name })}
-            />
-            <ViewToggles
-              label="Shown on the drawing"
-              options={[
-                { id: "dimensions", label: "Dimensions", on: shown.dimensions },
-                { id: "propellers", label: "Propellers", on: shown.propellers },
-                ...(lifted
-                  ? [{ id: "hover" as const, label: "Hover", on: shown.hover }]
-                  : []),
-              ]}
-              onChange={(option, on) => setShown({ ...shown, [option]: on })}
-            />
-            <ViewChoice
-              label="Shell"
-              options={SKINS}
-              value={skin}
-              onChange={setSkin}
-            />
-            <DetailedModels />
-          </ViewBar>
+          <LayoutViewBar layout={layout} geometry={geometry} lifted={lifted} />
         </>
       )}
     </StepFrame>
