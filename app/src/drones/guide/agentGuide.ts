@@ -70,6 +70,8 @@ import {
   HOVER_FM,
   HOVER_TIME_S,
   PACK_POWER,
+  SURVEY_ENERGY_FIELDS,
+  TRANSITION_TIME_S,
   VTOL_ENERGY_FIELDS,
 } from "../model/energyFields";
 import { OPTIONAL_PARTS } from "../model/equipment";
@@ -296,7 +298,7 @@ export const WHEN: Record<string, string> = {
     [RIB_GAP_BODY, RIB_GAP_TIP, RIB_THICKNESS].map(({ id }) => id),
     "ribMaterial is not none"
   ),
-  ...each([HOVER_TIME_S.id, HOVER_FM.id], "launch is vtol"),
+  ...each([HOVER_TIME_S.id, HOVER_FM.id, TRANSITION_TIME_S.id], "launch is vtol"),
   [COST_LIFT.id]: LIFT_ROTORS_WHEN,
   ...each(
     RUDDER_FIELDS.map(({ id }) => id),
@@ -334,6 +336,7 @@ const OPTIONAL = new Set([
   ...DRAG_FIELDS.map(({ id }) => id),
   ...CONSTRAINT_FIELDS.map(({ id }) => id),
   ...VTOL_ENERGY_FIELDS.map(({ id }) => id),
+  ...SURVEY_ENERGY_FIELDS.map(({ id }) => id),
   ...ENVELOPE_FIELDS.map(({ id }) => id),
   ...ALL_COST_FIELDS.map(({ id }) => id),
 ]);
@@ -672,7 +675,11 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
   { title: "Performance constraints", entries: CONSTRAINT_FIELDS.map(entryOf) },
   {
     title: "Energy",
-    entries: [...ENERGY_FIELDS, ...VTOL_ENERGY_FIELDS].map(entryOf),
+    entries: [
+      ...ENERGY_FIELDS,
+      ...VTOL_ENERGY_FIELDS,
+      ...SURVEY_ENERGY_FIELDS,
+    ].map(entryOf),
   },
   { title: "Flight envelope", entries: ENVELOPE_FIELDS.map(entryOf) },
   { title: "Evidence", entries: [MAX_LIFT, LAUNCH_SPEED].map(entryOf) },
@@ -828,6 +835,10 @@ export const DERIVED_FIELDS: [string, string][] = [
   [
     "inertiaKgM2",
     "Moments and product of inertia about the launch CG: `roll`, `pitch`, `yaw` and `rollYaw` (or `null`).",
+  ],
+  [
+    "diagnostics",
+    "Machine-readable engineering rules report (`schemaVersion`, `missionVerdict`, `canClaimMissionPass`, `counts`, `blockingRuleIds`, `rules` with measurements, severity and provenance, and `summaries`).",
   ],
   [
     "notModelled",

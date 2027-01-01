@@ -19,8 +19,11 @@ import {
   type NumberField,
 } from "./fields";
 import {
+  bodyCutAt,
   bodyWettedArea,
+  cutReach,
   meanChord,
+  stationAt,
 } from "./geometry";
 import { frontArea } from "./landingGear";
 import { LAUNCH } from "./launchFields";
@@ -31,8 +34,9 @@ import {
   liftMotors,
   selectedLift,
 } from "./liftSystem";
+import { pointMass } from "./packaging";
 import { envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
-import { perimeterOf, surfaceThickness } from "./section";
+import { perimeterOf, sectionHeights, surfaceThickness } from "./section";
 import { CRUISE_SPEED, FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
 import { tailOf, type Tail } from "./tail";
@@ -101,9 +105,25 @@ export interface DragItem {
   note: string;
 }
 
+export interface ExposedEquipmentItem {
+  id: string;
+  name: string;
+  kind: string;
+  /** Frontal area extending outside the airframe envelope, cm². */
+  exposedFrontalCm2: number;
+  /** Greatest linear protrusion outside the airframe skin, mm. */
+  maxProtrusionMm: number;
+  cdPi: number;
+  interferenceQ: number;
+  cd0: number;
+}
+
 export interface DragBuildup {
   status: "ok";
   items: DragItem[];
+  /** Confirmed equipment items physically protruding outside the wing/body envelope. */
+  exposedParts: ExposedEquipmentItem[];
+  exposedEquipmentCd0: number;
   subtotalCd0: number;
   excrescenceCd0: number;
   totalCd0: number;
@@ -181,6 +201,100 @@ function surfaceMidSweepDeg(surface: Surface): number {
   if (tip.y <= 0) return 0;
   const dx = tip.x + 0.3 * tip.chord - (root.x + 0.3 * root.chord);
   return (Math.atan2(dx, tip.y - root.y) * 180) / Math.PI;
+}
+
+const EXPOSED_STRIPS = 9;
+const MIN_EXPOSED_AREA_M2 = 1e-5;
+const MIN_PROTRUSION_MM = 1.5;
+
+/**
+ * Compute how much of a confirmed equipment box's Y-Z frontal area extends
+ * outside the wing and body cross-sections, using existing geometry helpers.
+ */
+function measureExposure(
+  geometry: ReturnType<typeof geometryOf>,
+  part: ReturnType<typeof equipment>[number]
+): { exposedFrontalM2: number; maxProtrusionMm: number } {
+  if (!part.sizeMm || !geometry.wing || geometry.thickness === null) {
+    return { exposedFrontalM2: 0, maxProtrusionMm: 0 };
+  }
+  const [px, py, pz] = part.point;
+  const [, widthMm, heightMm] = part.sizeMm;
+  const width = widthMm / 1000;
+  const height = heightMm / 1000;
+  const zLow = pz - height / 2;
+  const zHigh = pz + height / 2;
+  const { wing, body, thickness } = geometry;
+  const tipY = wing.stations[wing.stations.length - 1].y;
+  const heightsAt = sectionHeights(wing.airfoil, thickness, wing.incidenceDeg);
+
+  let exposedArea = 0;
+  let maxProtrusionM = 0;
+  const stripWidth = width / EXPOSED_STRIPS;
+
+  for (let i = 0; i < EXPOSED_STRIPS; i++) {
+    const y = py - width / 2 + (i + 0.5) * stripWidth;
+    const absY = Math.abs(y);
+    const intervals: [number, number][] = [];
+
+    if (body && px >= body.noseX && px <= body.noseX + body.length) {
+      const cut = bodyCutAt(body, px - body.noseX);
+      const reach = cutReach(cut, absY);
+      if (reach) intervals.push(reach);
+    }
+
+    if (absY <= tipY) {
+      const { x: edge, chord, z: wingZ } = stationAt(wing.stations, absY);
+      const u = chord > 0 ? (px - edge) / chord : -1;
+      if (u >= 0 && u <= 1) {
+        const [bottom, top] = heightsAt(u);
+        intervals.push([wingZ + bottom * chord, wingZ + top * chord]);
+      }
+    }
+
+    // Clip airframe shelter intervals against [zLow, zHigh] and measure uncovered height.
+    const clipped = intervals
+      .map(([lo, hi]): [number, number] => [
+        Math.max(zLow, lo),
+        Math.min(zHigh, hi),
+      ])
+      .filter(([lo, hi]) => hi > lo)
+      .sort((a, b) => a[0] - b[0]);
+
+    let covered = 0;
+    let curLo = -Infinity;
+    let curHi = -Infinity;
+    for (const [lo, hi] of clipped) {
+      if (lo > curHi) {
+        if (curHi > curLo) covered += curHi - curLo;
+        curLo = lo;
+        curHi = hi;
+      } else {
+        curHi = Math.max(curHi, hi);
+      }
+    }
+    if (curHi > curLo) covered += curHi - curLo;
+
+    const uncovered = Math.max(0, height - covered);
+    exposedArea += uncovered * stripWidth;
+
+    if (clipped.length === 0) {
+      maxProtrusionM = Math.max(maxProtrusionM, height);
+    } else {
+      const airLo = Math.min(...intervals.map(([lo]) => lo));
+      const airHi = Math.max(...intervals.map(([, hi]) => hi));
+      maxProtrusionM = Math.max(
+        maxProtrusionM,
+        Math.max(0, airLo - zLow),
+        Math.max(0, zHigh - airHi)
+      );
+    }
+  }
+
+  return {
+    exposedFrontalM2: exposedArea,
+    maxProtrusionMm: maxProtrusionM * 1000,
+  };
 }
 
 /**
@@ -363,10 +477,130 @@ export function dragBuildup(
     }
   }
 
-  // External payload / gimbal turret drag when not carried internally.
+  // Confirmed equipment protruding outside the airframe skin (using existing spatial coordinates).
   const mount = readChoice(draft, MOUNT);
   const env = envelopeMm(draft);
-  if (payloadPlan(draft).carriesLoad && mount && mount !== "internal" && env) {
+  const allParts = equipment(draft, geometry, result);
+  const exposedParts: ExposedEquipmentItem[] = [];
+  let payloadHandledByExposed = false;
+
+  for (const part of allParts) {
+    if (
+      part.provisional ||
+      part.invalid ||
+      !part.sizeMm ||
+      pointMass(part) ||
+      part.kind === "gear" ||
+      part.kind === "boom" ||
+      (part.kind === "lift" && hasBooms(draft))
+    ) {
+      continue;
+    }
+    const { exposedFrontalM2, maxProtrusionMm } = measureExposure(
+      geometry,
+      part
+    );
+    if (
+      exposedFrontalM2 < MIN_EXPOSED_AREA_M2 ||
+      maxProtrusionMm < MIN_PROTRUSION_MM
+    ) {
+      continue;
+    }
+    const isPayload = part.group === "Payload";
+    let cdPi = 0.8; // Unfaired rectangular box (Raymer Table 12.6 / Hoerner)
+    let interferenceQ = 1.15;
+    if (isPayload && mount && mount !== "internal") {
+      cdPi = 0.5;
+      interferenceQ = 1.0;
+    } else if (part.kind === "motor") {
+      cdPi = 0.55; // Cylindrical motor housing protruding into airstream
+      interferenceQ = 1.1;
+    } else if (part.kind === "gps") {
+      cdPi = 0.45; // Low-profile surface-mounted GPS puck
+      interferenceQ = 1.1;
+    }
+    const cd0 = (interferenceQ * cdPi * exposedFrontalM2) / sRef;
+    if (isPayload) payloadHandledByExposed = true;
+    exposedParts.push({
+      id: part.id,
+      name: part.name,
+      kind: part.kind,
+      exposedFrontalCm2: exposedFrontalM2 * 1e4,
+      maxProtrusionMm,
+      cdPi,
+      interferenceQ,
+      cd0,
+    });
+  }
+
+  // Group exposed equipment into readable drag rows while preserving per-part records.
+  const exposedPayload = exposedParts.filter(
+    (p) => p.kind === "camera" || p.kind === "cargo"
+  );
+  const exposedBattery = exposedParts.filter((p) => p.kind === "battery");
+  const exposedMotors = exposedParts.filter((p) => p.kind === "motor");
+  const exposedOther = exposedParts.filter(
+    (p) =>
+      p.kind !== "camera" &&
+      p.kind !== "cargo" &&
+      p.kind !== "battery" &&
+      p.kind !== "motor"
+  );
+
+  const pushExposedGroup = (
+    id: string,
+    label: string,
+    group: ExposedEquipmentItem[]
+  ) => {
+    if (!group.length) return;
+    const frontalCm2 = group.reduce((s, p) => s + p.exposedFrontalCm2, 0);
+    const maxProt = Math.max(...group.map((p) => p.maxProtrusionMm));
+    const cd0 = group.reduce((s, p) => s + p.cd0, 0);
+    const avgCdPi = group[0].cdPi;
+    const avgQ = group[0].interferenceQ;
+    items.push({
+      id,
+      label,
+      reynolds: null,
+      cf: null,
+      formFactor: null,
+      wettedM2: null,
+      cd0,
+      note: `Exposed frontal ${frontalCm2.toFixed(1)} cm², extends ${Math.round(maxProt)} mm outside skin (CDπ = ${avgCdPi.toFixed(2)}, Q = ${avgQ.toFixed(2)})`,
+    });
+  };
+
+  pushExposedGroup(
+    mount && mount !== "internal" ? "external-payload" : "exposed-payload",
+    mount && mount !== "internal"
+      ? "External payload"
+      : "Exposed payload (protruding)",
+    exposedPayload
+  );
+  pushExposedGroup(
+    "exposed-battery",
+    "Exposed battery (protruding)",
+    exposedBattery
+  );
+  pushExposedGroup(
+    "exposed-motors",
+    exposedMotors.length > 1 ? "Exposed motors" : "Exposed motor",
+    exposedMotors
+  );
+  pushExposedGroup(
+    "exposed-avionics",
+    "Exposed avionics and sensors",
+    exposedOther
+  );
+
+  // Fallback external payload drag when mount is external but coordinates are not yet confirmed.
+  if (
+    !payloadHandledByExposed &&
+    payloadPlan(draft).carriesLoad &&
+    mount &&
+    mount !== "internal" &&
+    env
+  ) {
     const frontalM2 = (env[1] / 1000) * (env[2] / 1000);
     const cdPi = 0.5; // Semi-faired external camera/gimbal turret (Raymer Table 12.6)
     items.push({
@@ -396,6 +630,7 @@ export function dragBuildup(
     });
   }
 
+  const exposedEquipmentCd0 = exposedParts.reduce((s, p) => s + p.cd0, 0);
   const subtotalCd0 = items.reduce((sum, item) => sum + item.cd0, 0);
   const excrescenceCd0 = subtotalCd0 * excShare;
   const totalCd0 = subtotalCd0 + excrescenceCd0;
@@ -405,6 +640,8 @@ export function dragBuildup(
   return {
     status: "ok",
     items,
+    exposedParts,
+    exposedEquipmentCd0,
     subtotalCd0,
     excrescenceCd0,
     totalCd0,
