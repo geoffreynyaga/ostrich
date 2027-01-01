@@ -869,8 +869,6 @@ export function EquipmentStep() {
           </Suspense>
           <div className="pointer-events-none absolute inset-x-3 bottom-3 top-3 z-10 flex flex-col items-end gap-2 lg:bottom-24 lg:top-[68px] lg:left-[236px] lg:right-[336px] [&>*]:pointer-events-auto">
             <PartsLegend
-              key={String(layout.labels)}
-              closed={layout.labels}
               parts={parts}
               selected={selected.id}
               flagged={[
