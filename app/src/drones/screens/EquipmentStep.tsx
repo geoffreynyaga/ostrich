@@ -48,13 +48,14 @@ import {
   selectedLift,
   tiltsFront,
 } from "../model/liftSystem";
+import { checkView } from "../model/cameraView";
 import {
-  clashes,
   drawnDiscClashes,
   pointMass,
   tankOf,
 } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
+import { sideMove } from "../model/placementMoves";
 import {
   asksDrivePlace,
   asksMount,
@@ -70,6 +71,9 @@ import {
   USABLE_SHARE,
 } from "../model/sizingFields";
 import { readSpar } from "../model/spar";
+import { spatialFindings } from "../model/spatial";
+import { spatialContext } from "../model/spatialContext";
+import { LEAST_GAP, SIDE_LIMIT } from "../model/spatialFields";
 import type { Draft } from "../model/study";
 import { torquePegs, wingTubes } from "../model/wingBuild";
 import { hasChanges, saveRevision } from "../model/revisions";
@@ -95,6 +99,7 @@ import { LiftPicker } from "../ui/LiftPicker";
 import { LiftTilt } from "../ui/LiftTilt";
 import { PropellerProducts } from "../ui/PropellerProducts";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
+import { CameraCheck, PartFit, PartRemoval } from "../ui/PartFit";
 import { PartPosition } from "../ui/PartPosition";
 import { MotorCards } from "../ui/MotorCards";
 import { VtolLayoutPanel } from "../ui/VtolLayoutPanel";
@@ -104,6 +109,7 @@ import { Segmented } from "../ui/Segmented";
 import { RibSize } from "../ui/RibSize";
 import { SECTION_ROOM } from "../ui/SectionMenu";
 import { SparSize } from "../ui/SparSize";
+import { spatialAlerts } from "../ui/SpatialAlerts";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { useDetailedModels } from "../ui/useDetailedModels";
@@ -348,7 +354,24 @@ export function EquipmentStep() {
   const ribs = plates(starts.preview, geometry, parts, controls);
   const onHinge = servosOnHinge(controls, parts);
   const known = exact.wettedM2 !== null;
-  const hits = clashes(draft, exact, parts);
+  const spatial = useMemo(
+    () => spatialContext(draft, exact, parts),
+    [draft, exact, parts]
+  );
+  const views = useMemo(() => checkView(spatial), [spatial]);
+  const settledLoads = useMemo(
+    () => loads.filter((_, i) => cgs[i] !== null),
+    [loads, cgs]
+  );
+  const findings = useMemo(
+    () => spatialFindings(draft, exact, parts, settledLoads, spatial),
+    [draft, exact, parts, settledLoads, spatial]
+  );
+  const offCentre = findings.some(({ rule }) => rule === "side-balance");
+  const side = useMemo(
+    () => (offCentre ? sideMove(draft, exact, loads[0]) : null),
+    [offCentre, draft, exact, loads]
+  );
   const pending = parts.filter((part) => part.provisional);
   const confirmed = layoutConfirmed(draft);
   const cg = cgs[shownLoad];
@@ -521,16 +544,7 @@ export function EquipmentStep() {
         </ul>
       </Todo>
     );
-  if (hits.length > 0)
-    alerts.push(
-      <Notice key="clearance" title="Parts do not fit">
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {hits.map(({ message }) => (
-            <li key={message}>{message}</li>
-          ))}
-        </ul>
-      </Notice>
-    );
+  alerts.push(...spatialAlerts({ findings, side, write, onSelect: select }));
   if (fitBody) alerts.push(fitBody);
   if (result.status === "failed") {
     alerts.push(<Notice key="masses" title="Masses cannot be worked out">
@@ -572,32 +586,43 @@ export function EquipmentStep() {
   const shownParts = partsIn(section);
   const place =
     selected && shownParts.includes(selected) ? (
-      <PanelSection
-        title={selected.name}
-        hint={{
-          label: `Position of ${selected.name}`,
-          body: positionHint(selected),
-        }}
-      >
-        <PartPosition
-          part={selected}
-          parts={parts}
-          geometry={geometry}
-          write={write}
-        />
-        <PartSize part={selected} write={write} />
-        {selected.id === "battery" ? (
-          <label className="mt-2 flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="accent-ink"
-              checked={rail}
-              onChange={(event) => setRail(event.target.checked)}
-            />
-            Drag the battery fore and aft only
-          </label>
-        ) : null}
-      </PanelSection>
+      <>
+        <PanelSection
+          title={selected.name}
+          hint={{
+            label: `Position of ${selected.name}`,
+            body: positionHint(selected),
+          }}
+        >
+          <PartPosition
+            part={selected}
+            parts={parts}
+            geometry={geometry}
+            write={write}
+          />
+          <PartFit
+            part={selected}
+            parts={parts}
+            geometry={exact}
+            findings={findings}
+            write={write}
+          />
+          <PartSize part={selected} write={write} />
+          {selected.id === "battery" ? (
+            <label className="mt-2 flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="accent-ink"
+                checked={rail}
+                onChange={(event) => setRail(event.target.checked)}
+              />
+              Drag the battery fore and aft only
+            </label>
+          ) : null}
+        </PanelSection>
+        <CameraCheck part={selected} checks={views} />
+        <PartRemoval part={selected} context={spatial} />
+      </>
     ) : null;
 
   const panels: Record<Section, ReactNode> = {
@@ -790,6 +815,9 @@ export function EquipmentStep() {
             </label>
           ))}
         </PanelSection>
+        <PanelSection title="Spacing">
+          <EntryRow field={LEAST_GAP} />
+        </PanelSection>
         {place}
       </>
     ),
@@ -812,6 +840,7 @@ export function EquipmentStep() {
             confirmed={confirmed}
             write={write}
           />
+          <EntryRow field={SIDE_LIMIT} />
         </PanelSection>
         {place}
       </>
@@ -916,7 +945,10 @@ export function EquipmentStep() {
               parts={parts}
               selected={selected.id}
               flagged={[
-                ...[...hits, ...crossing].flatMap(({ ids }) => ids),
+                ...crossing.flatMap(({ ids }) => ids),
+                ...findings
+                  .filter(({ severity }) => severity === "problem")
+                  .flatMap(({ ids }) => ids),
                 ...onHinge.flatMap(({ ids }) => ids),
               ]}
               cg={cg !== null}

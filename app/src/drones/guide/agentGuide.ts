@@ -8,6 +8,11 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "../model/altitudeFields";
+import {
+  CAMERA_FIELDS,
+  LEAST_GAP,
+  SIDE_LIMIT,
+} from "../model/spatialFields";
 import { CG_TARGET } from "../model/balanceLimits";
 import { AIRFOIL, AIRFOIL_FORMAT } from "../model/airfoil";
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
@@ -649,6 +654,15 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
           "  Leave out to use a named reference product.",
         ],
         "mm"
+      ),
+      ...[LEAST_GAP, SIDE_LIMIT, ...CAMERA_FIELDS].map(entryOf),
+      other(
+        "equipment.battery.removal",
+        [
+          "Which way a part comes out of the aircraft: up, down, front or rear. Optional, for battery and each payload part.",
+          "  Whatever is in its path is reported. Add .openingLength and .openingWidth in mm for a hatch in the top or bottom, or .openingWidth and .openingHeight for one in the front or rear.",
+        ],
+        "up | down | front | rear"
       ),
       other(
         "cgForwardMm",

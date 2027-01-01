@@ -9,6 +9,8 @@ import {
   type CgRange,
 } from "./balanceLimits";
 import { clashes, tankOf } from "./packaging";
+import { addedProblems, findingText } from "./spatial";
+import { spatialContext } from "./spatialContext";
 import {
   belowRecommended,
   cannotHold,
@@ -657,6 +659,14 @@ export function checkAssembly(
         ? hits.map((h) => h.message).join(" ")
         : "Checks cover confirmed boxes, outer wing and body envelopes, projected propeller spacing and propellers against the airframe. Skin thickness, spars, wiring and mounts need review.",
     });
+    const added = addedProblems(spatialContext(draft, geometry, parts));
+    if (added.length)
+      evidence.push({
+        id: "placement",
+        label: "Access, camera view and joints",
+        finding: "not-met",
+        detail: added.map(findingText).join(" "),
+      });
     evidence.push(...tankChecks(parts));
     const loads = [parts, equipment(draft, geometry, result, true)];
     const x = loads.map(balance);

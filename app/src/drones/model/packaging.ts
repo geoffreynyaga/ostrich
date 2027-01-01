@@ -29,6 +29,21 @@ export interface Clash {
   message: string;
 }
 
+/** Which check found a clash, for whoever measures it or offers a fix. */
+export type ClashRule =
+  | "tube"
+  | "containment"
+  | "overlap"
+  | "discs"
+  | "rack"
+  | "compass"
+  | "airframe"
+  | "joint";
+
+export interface RuledClash extends Clash {
+  rule: ClashRule;
+}
+
 // The largest absolute y and z occur at a box corner. Intersect that line
 // with the body, then inset each usable stretch by half the package length.
 export function bodyRails(body: Body, part: Part): [number, number][] {
@@ -81,7 +96,7 @@ const INTERNAL_KINDS = [
 ];
 
 /** Whether a part has to sit inside the body. */
-const isInternal = (draft: Draft, part: Part) =>
+export const isInternal = (draft: Draft, part: Part) =>
   part.seat === "floor" ||
   INTERNAL_KINDS.includes(part.kind) ||
   (part.group === "Payload" && readChoice(draft, MOUNT) === "internal");
@@ -239,21 +254,61 @@ function discClash(a: Part, b: Part): Clash[] {
 
 // Screen projected swept discs conservatively. Axial staggering requires a
 // separate clearance review, even if ideal zero-thickness discs do not touch.
-export function clashes(
+export const clashes = (
   draft: Draft,
   geometry: Geometry,
   parts: Part[]
-): Clash[] {
-  const issues: Clash[] = [];
-  const known = parts.filter(
+): Clash[] =>
+  ruledClashes(draft, geometry, parts).map(({ ids, message }) => ({
+    ids,
+    message,
+  }));
+
+/** Parts with a confirmed place and size, which every check is limited to. */
+export const knownParts = (parts: Part[]) =>
+  parts.filter(
     (p) => !p.invalid && !p.provisional && p.sizeMm && !pointMass(p)
   );
+
+export function ruledClashes(
+  draft: Draft,
+  geometry: Geometry,
+  parts: Part[]
+): RuledClash[] {
+  const known = knownParts(parts);
+  const crossing = boomsOnAileron(
+    controlSurfaces(draft, geometry, known),
+    known,
+    geometry.booms
+  );
+  return [
+    ...fitClashes(draft, geometry, parts),
+    ...airframeHits(geometry, known).map((hit) => ({
+      ...hit,
+      rule: "airframe" as const,
+    })),
+    ...[
+      ...wingClashes(draft, geometry, known),
+      ...(crossing ? [crossing] : []),
+    ].map((hit) => ({ ...hit, rule: "joint" as const })),
+  ];
+}
+
+/** The checks between boxes, quick enough to try many places for a part. */
+export function fitClashes(
+  draft: Draft,
+  geometry: Geometry,
+  parts: Part[]
+): RuledClash[] {
+  const issues: RuledClash[] = [];
+  const known = knownParts(parts);
   const spar = readSpar(draft);
   for (const [i, a] of known.entries()) {
     if (spar.status === "ok")
       for (const { name, box } of tubesBeside(geometry, spar.tube.outerMm, a))
         if (overlaps(a, box))
           issues.push({
+            rule: "tube",
             ids: [a.id],
             message: `${a.name} is in the way of the ${name}. Move it ${a.seat === "floor" ? "forward or aft" : "above, below or away from the tube"}.`,
           });
@@ -261,6 +316,7 @@ export function clashes(
     const bodyFits = Boolean(geometry.body && insideBody(geometry.body, a));
     if (internal && geometry.body && !bodyFits) {
       issues.push({
+        rule: "containment",
         ids: [a.id],
         message:
           a.name + " extends outside the body. Move it or enlarge the body.",
@@ -274,6 +330,7 @@ export function clashes(
       insideWing(geometry, a) === false
     ) {
       issues.push({
+        rule: "containment",
         ids: [a.id],
         message: a.name + " extends outside the wing section.",
       });
@@ -281,22 +338,27 @@ export function clashes(
     for (const b of known.slice(i + 1)) {
       if (overlaps(a, b))
         issues.push({
+          rule: "overlap",
           ids: [a.id, b.id],
           message: a.name + " overlaps " + b.name + ". Move one of them.",
         });
-      issues.push(...discClash(a, b));
+      issues.push(
+        ...discClash(a, b).map((hit) => ({ ...hit, rule: "discs" as const }))
+      );
     }
   }
   for (const rack of racksOf(geometry.body, known)) {
     const names = rack.ids.map((id) => known.find((p) => p.id === id)!.name);
     if (!rackInside(geometry.body!, rack))
       issues.push({
+        rule: "rack",
         ids: rack.ids,
         message: `The rack for ${names.join(", ")} does not fit the body. Move one of them.`,
       });
     for (const other of known)
       if (!rack.ids.includes(other.id) && overlaps(rack.outside, other))
         issues.push({
+          rule: "rack",
           ids: [other.id],
           message: `${other.name} is in the way of the rack for ${names.join(", ")}. Move it.`,
         });
@@ -307,20 +369,11 @@ export function clashes(
       const near = nearestTo(gps, [power]);
       if (near && near.apart < COMPASS_GAP_M - 1e-6)
         issues.push({
+          rule: "compass",
           ids: [gps.id, power.id],
           message: `${gps.name} is ${toText(near.apart * 100, 1)} cm from ${power.name}. Keep at least ${COMPASS_GAP_M * 100} cm between them.`,
         });
     }
-  issues.push(
-    ...airframeHits(geometry, known),
-    ...wingClashes(draft, geometry, known)
-  );
-  const crossing = boomsOnAileron(
-    controlSurfaces(draft, geometry, known),
-    known,
-    geometry.booms
-  );
-  if (crossing) issues.push(crossing);
   return issues;
 }
 

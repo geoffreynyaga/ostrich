@@ -6,8 +6,9 @@ import { cadAssembly, cadMissing, cadOmission } from "../model/cad";
 import { cadDrawing } from "../model/cadDrawing";
 import { geometryOf } from "../model/designFields";
 import { equipment, setupId } from "../model/equipment";
-import { clashes, pointMass } from "../model/packaging";
+import { pointMass } from "../model/packaging";
 import { exportStudy } from "../model/revisions";
+import { findingText, spatialFindings } from "../model/spatial";
 import { evaluateRules, rulesManifest } from "../model/rulesRegistry";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -31,7 +32,7 @@ export function ExportStep() {
       geometry,
       parts,
       issues: [
-        ...clashes(draft, geometry, parts).map(({ message }) => message),
+        ...spatialFindings(draft, geometry, parts, [parts]).map(findingText),
         ...(draft.choices.equipmentSetup === setupId(draft)
           ? []
           : ["Equipment setup needs confirmation."]),
