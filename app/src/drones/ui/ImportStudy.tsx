@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { mergeStudy, readStudyFile } from "../model/revisions";
+import { readPortableStudyOrPackage } from "../handoff/revisionImport";
+import { mergeStudy } from "../model/revisions";
 import { studyKeys } from "../state/studyKeys";
 import { getStudyStore } from "../storage/studyStore";
 import { Button, Notice } from "./controls";
@@ -21,7 +22,7 @@ export function ImportStudy({
   const read = useMutation({
     mutationFn: async ([file, ...others]: File[]) => {
       if (others.length) throw new Error("Import one study file at a time.");
-      const incoming = await readStudyFile(await file.text());
+      const incoming = await readPortableStudyOrPackage(await file.text());
       const store = getStudyStore();
       const local = await store.get(incoming.id);
       const merged = mergeStudy(local, incoming);

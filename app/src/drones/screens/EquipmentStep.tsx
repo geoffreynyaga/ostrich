@@ -1,6 +1,6 @@
-import { useAtomValue } from "jotai";
-import { Link } from "react-router-dom";
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { useAtomValue, useSetAtom } from "jotai";
+import { Link, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
   drawnLoads,
@@ -74,7 +74,9 @@ import type { Draft } from "../model/study";
 import { torquePegs, wingTubes } from "../model/wingBuild";
 import { hasChanges, saveRevision } from "../model/revisions";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
+import { activeSelectionAtom } from "../state/handoffContext";
 import { useStudy } from "../state/StudyProvider";
+import { parseLocalLinkQuery } from "../handoff/links";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
@@ -322,8 +324,28 @@ export function EquipmentStep() {
   const models = useDetailedModels(draft, parts);
   const partsIn = (name: Section) =>
     parts.filter((part) => sectionOf(part) === name);
+  const [searchParams] = useSearchParams();
+  const [appliedLinkPart, setAppliedLinkPart] = useState<string | null>(null);
+  const setActiveSelection = useSetAtom(activeSelectionAtom);
+  const linkedPartId = parseLocalLinkQuery(searchParams.toString()).partId;
+  if (linkedPartId && linkedPartId !== appliedLinkPart) {
+    const match = parts.find((part) => part.id === linkedPartId);
+    if (match) {
+      setAppliedLinkPart(linkedPartId);
+      setId(match.id);
+      setSection(sectionOf(match));
+    }
+  }
   const selected: Part | undefined =
     parts.find((part) => part.id === id) ?? partsIn("motors")[0] ?? parts[0];
+  useEffect(() => {
+    setActiveSelection({
+      step: "equipment",
+      section,
+      partId: selected?.id,
+      partName: selected?.name,
+    });
+  }, [section, selected?.id, selected?.name, setActiveSelection]);
   const select = (name: string) => {
     const part = parts.find((other) => other.id === name);
     setId(name);

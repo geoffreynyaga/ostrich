@@ -6,8 +6,13 @@ import {
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
+import { buildLocalLinks } from "../handoff/links";
+import {
+  isVisualReviewComplete,
+  listRevisionHandoffMeta,
+} from "../handoff/reviewStore";
 import { geometryOf } from "../model/designFields";
 import { toText } from "../model/fields";
 import {
@@ -31,11 +36,34 @@ interface Row {
   pinned: boolean;
   power: string;
   energy: string;
+  reviewNote: string | null;
+  reviewPending: boolean;
 }
 
 const column = createColumnHelper<Row>();
 const COLUMNS = [
-  column.accessor("label", { header: "Revision" }),
+  column.accessor("label", {
+    header: "Revision",
+    cell: ({ row }) => (
+      <div>
+        <span className="font-medium text-ink">{row.original.label}</span>
+        {row.original.reviewNote ? (
+          <div className="mt-0.5 text-small text-ink-muted">
+            {row.original.reviewPending ? (
+              <span className="mr-1.5 rounded bg-attention-wash px-1.5 py-0.5 font-medium text-ink">
+                Visual review pending
+              </span>
+            ) : (
+              <span className="mr-1.5 rounded bg-studio-fill px-1.5 py-0.5 text-ink-muted">
+                Reviewed
+              </span>
+            )}
+            {row.original.reviewNote}
+          </div>
+        ) : null}
+      </div>
+    ),
+  }),
   column.accessor("from", { header: "From" }),
   column.accessor((row) => row.revision.createdAt, {
     id: "kept",
@@ -57,12 +85,18 @@ const LINK =
 
 export function RevisionsStep() {
   const { study, update } = useStudy();
+  const [linkStatus, setLinkStatus] = useState<string>("");
+  const metaByRev = useMemo(
+    () => listRevisionHandoffMeta(study.id),
+    [study.id]
+  );
   const rows = useMemo<Row[]>(
     () =>
       study.revisions.map((revision) => {
         const { spanM, areaM2 } = geometryOf(revision.draft);
         const { parent } = revision.draft;
         const result = evaluate(revision.draft);
+        const meta = metaByRev[revision.id] ?? null;
         return {
           revision,
           label: revisionLabel(study, revision.id),
@@ -82,9 +116,11 @@ export function RevisionsStep() {
                   : "")
               : "Not known",
           pinned: study.pins.includes(revision.id),
+          reviewNote: meta?.summary ?? null,
+          reviewPending: Boolean(meta && !isVisualReviewComplete(meta)),
         };
       }),
-    [study]
+    [study, metaByRev]
   );
   const table = useReactTable({
     data: rows,
@@ -93,10 +129,18 @@ export function RevisionsStep() {
   });
   return (
     <StepFrame step="revisions" title="Revisions">
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <ButtonLink primary to={`/drones/${study.id}/design`}>
           Show the 3D design
         </ButtonLink>
+        <ButtonLink to={`/drones/${study.id}/agent`}>
+          Agent handoff
+        </ButtonLink>
+        {linkStatus ? (
+          <span role="status" className="text-small text-ink-muted">
+            {linkStatus}
+          </span>
+        ) : null}
       </div>
       {rows.length ? (
         <div className="relative overflow-x-auto">
@@ -157,6 +201,32 @@ export function RevisionsStep() {
                         onClick={() => update(togglePin(revision.id))}
                       >
                         {isPinned ? "Unpin" : "Pin"}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${LINK} ml-5`}
+                        aria-label={`Copy link to ${label}`}
+                        onClick={async () => {
+                          const link = buildLocalLinks({
+                            studyId: study.id,
+                            step: "equipment",
+                            revisionId: revision.id,
+                          });
+                          try {
+                            await navigator.clipboard.writeText(
+                              link.sameDeviceUrl ?? link.sameDevicePath
+                            );
+                            setLinkStatus(
+                              `Copied same-device link to revision ${label}`
+                            );
+                          } catch {
+                            setLinkStatus(
+                              "Clipboard blocked. Export a study file from Agent instead."
+                            );
+                          }
+                        }}
+                      >
+                        Copy link
                       </button>
                     </td>
                   </tr>
