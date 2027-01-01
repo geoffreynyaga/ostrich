@@ -18,6 +18,8 @@ export interface Hardware {
   /** What the motor maker says it suits. Absent when the page gives none. */
   about?: string;
   motor: Component & {
+    /** Motor velocity constant in RPM per volt. */
+    kv: number;
     /** Final static test row for this specific voltage and prop size. */
     testV: number;
     testA: number;
@@ -524,6 +526,7 @@ export const HARDWARE: Hardware[] = FAMILIES.flatMap(
             about: motor.about,
             motor: {
               name: `${motor.brand} ${motor.model} ${kv} KV`,
+              kv,
               kg: motor.kg + propKg,
               sizeMm: motor.sizeMm,
               testV,

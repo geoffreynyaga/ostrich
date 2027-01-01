@@ -1,4 +1,7 @@
 import { useAtom } from "jotai";
+import { ExtrusionEditor } from "../ui/ExtrusionEditor";
+import type { Primitive } from "../model/features";
+import { PodSketch } from "../ui/PodSketch";
 import { useMemo, useState } from "react";
 
 import { BODY_SECTIONS } from "../model/bodySections";
@@ -13,6 +16,7 @@ import { AirframeView } from "../ui/AirframeView";
 import { useBalanceAlerts } from "../ui/BalanceAlerts";
 import { useClearanceAlert } from "../ui/ClearanceAlert";
 import { BodyProfile } from "../ui/BodyProfile";
+import { FeatureEditor } from "../ui/FeatureEditor";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, isSolid, type View } from "../ui/DesignViews";
 import { useEstimate } from "../ui/Estimate";
@@ -81,6 +85,71 @@ export function FuselageStep() {
       <ButtonLink to={`/drones/${study.id}/layout`}>Choose a layout</ButtonLink>
     </>
   );
+
+  const [selected, select] = useState("2");
+  const [workspace, setWorkspace] = useState<"sketch" | "aircraft">("sketch");
+  const [sketch, setSketch] = useState<{
+    existing?: Primitive;
+    hole?: boolean;
+  }>();
+  const begin = (existing?: Primitive, hole = false) =>
+    setSketch({ existing, hole });
+  if (sketch)
+    return (
+      <ExtrusionEditor
+        geometry={drawn}
+        existing={sketch.existing}
+        hole={sketch.hole}
+        selected={selected}
+        close={(id) => {
+          if (id) {
+            select(id);
+            setWorkspace("sketch");
+          }
+          setSketch(undefined);
+        }}
+      />
+    );
+  const editable = Boolean(drawn.features?.bodies.length);
+  if (!groups.length && starts.preview.choices.layout === "flying-wing")
+    return (
+      <StepFrame
+        step="fuselage"
+        title="Fuselage"
+        rail={
+          <FeatureEditor
+            geometry={drawn}
+            selected={selected}
+            select={select}
+            begin={begin}
+          />
+        }
+        bleed={
+          (!editable || workspace === "aircraft") &&
+          drawn.thickness !== null &&
+          isSolid(view.name)
+        }
+      >
+        {editable && workspace === "sketch" ? (
+          <PodSketch selected={selected} select={select} begin={begin} />
+        ) : (
+          <DesignViews geometry={drawn} view={view} onView={setView} />
+        )}
+        {editable && (
+          <ViewBar>
+            <ViewChoice
+              label="Workspace"
+              options={[
+                { id: "sketch" as const, label: "Edit parts" },
+                { id: "aircraft" as const, label: "Aircraft" },
+              ]}
+              value={workspace}
+              onChange={setWorkspace}
+            />
+          </ViewBar>
+        )}
+      </StepFrame>
+    );
   if (!groups.length)
     return (
       <StepFrame
@@ -113,7 +182,13 @@ export function FuselageStep() {
         sectioned
           ? {
               options: [
-                { id: "body", label: "Body", fields: groups[0].fields.filter(({ id }) => id !== BODY_SECTIONS.id) },
+                {
+                  id: "body",
+                  label: "Body",
+                  fields: groups[0].fields.filter(
+                    ({ id }) => id !== BODY_SECTIONS.id
+                  ),
+                },
                 {
                   id: "sections",
                   label: "Cross-sections",
@@ -150,12 +225,13 @@ export function FuselageStep() {
         sectioned && section === "sections" ? null : (
           <>
             <FieldGroups groups={groups} />
+            <FeatureEditor geometry={drawn} begin={begin} />
             {body?.firewall && (
               <p className="text-small text-ink-muted">
-                The petrol pusher gives the fuselage a flat rear face. The drawing
-                blends the aft sections into the engine mount. Confirm engine
-                dimensions on Equipment to size the face within the body width and
-                height.
+                The petrol pusher gives the fuselage a flat rear face. The
+                drawing blends the aft sections into the engine mount. Confirm
+                engine dimensions on Equipment to size the face within the body
+                width and height.
               </p>
             )}
           </>

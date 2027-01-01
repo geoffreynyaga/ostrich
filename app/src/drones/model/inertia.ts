@@ -51,7 +51,7 @@ function airframe(
       exposedArea(surface, body)
     );
   };
-  const spread = partFaces(geometry, thickness).flatMap(({ id, faces }) => {
+  const spread = partFaces({ ...geometry, features: undefined }, thickness).flatMap(({ id, faces }) => {
     const specks = faces.flatMap(specksOf);
     const scale = share(id) / total(specks);
     return specks.map((speck) => ({ ...speck, kg: speck.kg * scale }));

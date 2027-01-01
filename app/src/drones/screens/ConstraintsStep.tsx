@@ -57,10 +57,19 @@ export function ConstraintsStep() {
   const full = ok?.availableWPerKg ?? most?.need;
 
   let note;
-  if (ok?.stallSatisfied)
-    note = atLimit
-      ? "The wing is loaded right up to the stall limit, so there is no margin left on wing area."
-      : `The wing could carry ${loading(ok.stallLimitKgM2 - ok.currentWingLoadingKgM2)} more before it stalls too fast to launch.`;
+  if (ok?.stallSatisfied) {
+    if (ok.stallBasis === "vtol-banked-turn") {
+      const { bankAngleDeg, speedRatio, requiredSpeedRatio, clMaxMarginPct } =
+        ok.bankedStall;
+      note = atLimit
+        ? `At ${toText(bankAngleDeg, 0)}° bank the speed ratio is ${toText(speedRatio, 2)}× against the ${toText(requiredSpeedRatio, 2)}× limit, leaving almost no margin.`
+        : `At ${toText(bankAngleDeg, 0)}° bank the speed ratio is ${toText(speedRatio, 2)}× (minimum ${toText(requiredSpeedRatio, 2)}×), with ${loading(ok.stallLimitKgM2 - ok.currentWingLoadingKgM2)} of wing-loading margin and ${toText(clMaxMarginPct, 1)}% CLmax headroom.`;
+    } else {
+      note = atLimit
+        ? "The wing is loaded right up to the stall limit, so there is no margin left on wing area."
+        : `The wing could carry ${loading(ok.stallLimitKgM2 - ok.currentWingLoadingKgM2)} more before it stalls too fast to launch.`;
+    }
+  }
 
   return (
     <StepFrame
@@ -72,11 +81,26 @@ export function ConstraintsStep() {
       }
       note={note}
       alerts={
-        ok && !ok.stallSatisfied ? (
-          <Notice title="Past the stall limit">
-            Wing loading is {loading(ok.currentWingLoadingKgM2)} and the limit
-            is {loading(ok.stallLimitKgM2)}. Add wing area or launch faster.
-          </Notice>
+        ok && (!ok.stallSatisfied || (ok.stallBasis === "vtol-banked-turn" && !ok.bankedStall.hotHigh.satisfied)) ? (
+          <>
+            {!ok.stallSatisfied ? (
+              <Notice title="Past the stall limit">
+                {ok.stallBasis === "vtol-banked-turn"
+                  ? `Wing loading is ${loading(ok.currentWingLoadingKgM2)} and the ${toText(ok.bankedStall.bankAngleDeg, 0)}° banked-turn stall limit at ${Math.round(ok.bankedStall.cruiseAltitudeM)} m is ${loading(ok.stallLimitKgM2)} (speed ratio ${toText(ok.bankedStall.speedRatio, 2)}×, minimum ${toText(ok.bankedStall.requiredSpeedRatio, 2)}×). Add wing area, raise cruise speed, or reduce takeoff mass.`
+                  : `Wing loading is ${loading(ok.currentWingLoadingKgM2)} and the limit is ${loading(ok.stallLimitKgM2)}. Add wing area or launch faster.`}
+              </Notice>
+            ) : null}
+            {ok.stallBasis === "vtol-banked-turn" &&
+            !ok.bankedStall.hotHigh.satisfied ? (
+              <Notice title="Hot-and-high banked stall margin falls below 1.30×">
+                At 5,500 ft and {ok.bankedStall.hotHigh.temperatureC} °C (air
+                density {toText(ok.bankedStall.hotHigh.densityKgM3, 2)} kg/m³),
+                the {toText(ok.bankedStall.bankAngleDeg, 0)}° banked stall ratio
+                drops to {toText(ok.bankedStall.hotHigh.speedRatio, 2)}×
+                (minimum {toText(ok.bankedStall.requiredSpeedRatio, 2)}×).
+              </Notice>
+            ) : null}
+          </>
         ) : undefined
       }
       summary={[
@@ -85,10 +109,22 @@ export function ConstraintsStep() {
           value: ok && loading(ok.currentWingLoadingKgM2),
         },
         {
-          label: "Stall limit",
+          label:
+            ok?.stallBasis === "vtol-banked-turn"
+              ? `Banked stall limit (${toText(ok.bankedStall.bankAngleDeg, 0)}°)`
+              : "Stall limit",
           value: ok && loading(ok.stallLimitKgM2),
-          over: Boolean(atLimit),
+          over: Boolean(atLimit || (ok && !ok.stallSatisfied)),
         },
+        ...(ok?.stallBasis === "vtol-banked-turn"
+          ? [
+              {
+                label: "Cruise / banked stall",
+                value: `${toText(ok.bankedStall.speedRatio, 2)}×`,
+                over: !ok.bankedStall.satisfied,
+              },
+            ]
+          : []),
       ]}
       rail={CONSTRAINT_FIELDS.map((field) => (
         <EntryRow key={field.id} field={field} />

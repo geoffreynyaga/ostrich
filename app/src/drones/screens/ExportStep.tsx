@@ -9,9 +9,11 @@ import { cadDrawing } from "../model/cadDrawing";
 import { controlSurfaces } from "../model/controlSurfaces";
 import { geometryOf } from "../model/designFields";
 import { equipment, setupId } from "../model/equipment";
-import { clashes, pointMass } from "../model/packaging";
+import { pointMass } from "../model/packaging";
 import { exportStudy } from "../model/revisions";
 import { threeView } from "../model/threeView";
+import { findingText, spatialFindings } from "../model/spatial";
+import { evaluateRules, rulesManifest } from "../model/rulesRegistry";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { CadExport } from "../ui/CadExport";
@@ -41,7 +43,7 @@ export function ExportStep() {
       geometry,
       parts,
       issues: [
-        ...clashes(draft, geometry, parts).map(({ message }) => message),
+        ...spatialFindings(draft, geometry, parts, [parts]).map(findingText),
         ...(draft.choices.equipmentSetup === setupId(draft)
           ? []
           : ["Equipment setup needs confirmation."]),
@@ -100,6 +102,39 @@ export function ExportStep() {
         <>
           {sheet ? <SheetExport svg={sheet} /> : null}
           {drawing ? <CadExport {...input} /> : null}
+          <PanelSection
+            title="Rules and diagnostics"
+            hint={{
+              label: "Rules and diagnostics",
+              body: "Machine-readable engineering rule definitions and live check results with measurements, severity, and provenance for reports and external tools.",
+            }}
+          >
+            <div className="flex flex-col gap-2">
+              <Button
+                className="w-full"
+                onClick={() =>
+                  downloadJson(`${study.name}-diagnostics.json`, {
+                    studyId: study.id,
+                    studyName: study.name,
+                    diagnostics: evaluateRules(
+                      draft,
+                      result.status === "ok" ? result : null
+                    ),
+                  })
+                }
+              >
+                Export diagnostics JSON
+              </Button>
+              <Button
+                className="w-full"
+                onClick={() =>
+                  downloadJson("ostrich-rules.json", rulesManifest())
+                }
+              >
+                Export rules registry JSON
+              </Button>
+            </div>
+          </PanelSection>
           <PanelSection
             title="Whole study"
             hint={{
