@@ -163,7 +163,10 @@ export function ControlsStep() {
     onHinge.length > 0 ||
     rudder?.holds === false ||
     ok?.rollTargetMet === false ||
-    ok?.trimWithinLimits === false;
+    ok?.trimWithinLimits === false ||
+    (ok?.cgLateralHalfSpanPct !== null &&
+      ok?.cgLateralHalfSpanPct !== undefined &&
+      ok.cgLateralHalfSpanPct > 2);
 
   return (
     <StepFrame
@@ -213,10 +216,36 @@ export function ControlsStep() {
               </Notice>
             ) : null}
             {ok?.trimWithinLimits === false ? (
-              <Notice title="Too much elevator">
-                Cruise trim elevator deflection (
-                {toText(ok.cruiseTrimDeflectionDeg ?? 0, 1)}°) exceeds ±15°.
-                Review CG placement, static margin, or tail volume.
+              <Notice
+                title={
+                  ok.trimSurface === "elevon"
+                    ? "Too much elevon trim"
+                    : "Too much elevator"
+                }
+              >
+                Cruise pitch trim deflection (
+                {toText(ok.cruiseTrimDeflectionDeg ?? 0, 1)}°) exceeds ±
+                {toText(ok.trimLimitDeg, 0)}°
+                {ok.elevonRollAuthorityRemainingDeg !== null
+                  ? `, leaving ${toText(ok.elevonRollAuthorityRemainingDeg, 1)}° for roll`
+                  : ""}
+                . Review CG placement, static margin, or airfoil reflex.
+              </Notice>
+            ) : null}
+            {ok?.cgLateralHalfSpanPct !== null &&
+            ok?.cgLateralHalfSpanPct !== undefined &&
+            ok.cgLateralHalfSpanPct > 2 ? (
+              <Notice title="Lateral centre of gravity is off centre">
+                Lateral CG offset is{" "}
+                {toText(
+                  Math.max(
+                    Math.abs(ok.cgLateralLaunchMm ?? 0),
+                    Math.abs(ok.cgLateralLandingMm ?? 0)
+                  ),
+                  1
+                )}{" "}
+                mm ({toText(ok.cgLateralHalfSpanPct, 1)}% of half-span). Balance
+                equipment symmetrically across the centreline.
               </Notice>
             ) : null}
           </>
@@ -239,12 +268,25 @@ export function ControlsStep() {
               : null,
         },
         {
-          label: "Cruise pitch trim",
+          label:
+            ok?.trimSurface === "elevon"
+              ? "Cruise elevon trim"
+              : "Cruise pitch trim",
           value:
             ok && ok.cruiseTrimDeflectionDeg !== null
               ? `${toText(ok.cruiseTrimDeflectionDeg, 1)}°`
               : null,
+          over: ok?.trimWithinLimits === false,
         },
+        ...(ok && ok.cgLateralLaunchMm !== null
+          ? [
+              {
+                label: "Lateral CG offset",
+                value: `${toText(Math.max(Math.abs(ok.cgLateralLaunchMm), Math.abs(ok.cgLateralLandingMm ?? 0)), 1)} mm`,
+                over: (ok.cgLateralHalfSpanPct ?? 0) > 2,
+              },
+            ]
+          : []),
         ...(rudder
           ? [
               {
