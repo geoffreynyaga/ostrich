@@ -13,6 +13,9 @@ import { downloadJson } from "../ui/download";
 import { StudyHeader } from "../ui/StudyHeader";
 import { SaveProblem } from "../ui/SaveStatus";
 import { StepNav } from "../ui/StepNav";
+import { LocalLinkBanner } from "../ui/LocalLinkBanner";
+import { ImportStudy } from "../ui/ImportStudy";
+import { AgentHandoffStep } from "./AgentHandoffStep";
 import { LaunchStep } from "./LaunchStep";
 import { LayoutStep } from "./LayoutStep";
 import { MissionStep } from "./MissionStep";
@@ -98,6 +101,7 @@ function StudyScreens() {
       nav={<StepNav />}
     >
       <SaveProblem />
+      <LocalLinkBanner />
       <Routes>
         <Route path="launch" element={<LaunchStep />} />
         <Route path="layout" element={<LayoutStep />} />
@@ -114,6 +118,7 @@ function StudyScreens() {
         <Route path="controls" element={<ControlsStep />} />
         <Route path="compare" element={<CompareStep />} />
         <Route path="cost" element={<CostStep />} />
+        <Route path="agent" element={<AgentHandoffStep />} />
         <Route path="export" element={<ExportStep />} />
         <Route path="json" element={<JsonStep />} />
         <Route path="revisions" element={<RevisionsStep />} />
@@ -159,7 +164,8 @@ export function StudyWorkspace() {
   let message = "This study could not be read from this browser.";
   if (unreadable) message = unreadable.message;
   else if (query.isSuccess)
-    message = "There is no study with this link in this browser.";
+    message =
+      "There is no study with this link in this browser. Local links only open studies stored on the same device; import the portable study or agent package file to open it here.";
 
   return (
     <StudioShell header={<StudyHeader />}>
@@ -178,7 +184,9 @@ export function StudyWorkspace() {
                   >
                     Download
                   </Button>
-                ) : null}
+                ) : (
+                  <ImportStudy />
+                )}
                 <ButtonLink to="/drones">All studies</ButtonLink>
               </>
             }

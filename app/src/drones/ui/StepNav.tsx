@@ -9,6 +9,7 @@ import { useStudy } from "../state/StudyProvider";
 import { STEP_GROUPS, STEPS, TOOLS, type Step } from "../steps";
 import { RevisionBar } from "./RevisionBar";
 import { SaveStatus, UndoButton } from "./SaveStatus";
+import { AgentQuickCopy } from "./AgentQuickCopy";
 
 const ROW =
   "flex min-h-[34px] w-full items-center justify-between gap-2 rounded-md pr-3 text-left no-underline focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink";
@@ -160,6 +161,7 @@ export function StepNav() {
                 to={`/drones/${study.id}/json`}
                 onOpen={() => setMenu(false)}
               />
+              <AgentQuickCopy onNavigate={() => setMenu(false)} />
             </div>
           </div>
         </div>

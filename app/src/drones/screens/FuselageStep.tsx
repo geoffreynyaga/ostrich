@@ -1,8 +1,8 @@
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import { ExtrusionEditor } from "../ui/ExtrusionEditor";
 import type { Primitive } from "../model/features";
 import { PodSketch } from "../ui/PodSketch";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { BODY_SECTIONS } from "../model/bodySections";
 import { designGroups, geometryOf, hasSections } from "../model/designFields";
@@ -10,6 +10,7 @@ import { toText } from "../model/fields";
 import { bodyVolume, bodyWettedArea } from "../model/geometry";
 import { editSection, isShaped, type SectionSize } from "../model/sectionEdits";
 import { openStarts } from "../model/starts";
+import { activeSelectionAtom } from "../state/handoffContext";
 import { fuselageDrawingAtom } from "../state/layoutView";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "../ui/AirframeView";
@@ -50,6 +51,10 @@ export function FuselageStep() {
   const [show, setShow] = useAtom(fuselageDrawingAtom);
   const [picked, setPicked] = useState<number>();
   const [section, setSection] = useState<"body" | "sections">("body");
+  const setActiveSelection = useSetAtom(activeSelectionAtom);
+  useEffect(() => {
+    setActiveSelection({ step: "fuselage", section });
+  }, [section, setActiveSelection]);
   const balanceAlerts = useBalanceAlerts({ motors: true });
   const fitBody = useFitBody();
   const clearance = useClearanceAlert(drawn);

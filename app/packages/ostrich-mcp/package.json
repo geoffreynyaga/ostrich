@@ -1,0 +1,34 @@
+{
+  "name": "ostrich-mcp",
+  "version": "0.1.0",
+  "description": "Local stdio MCP server for Ostrich drone study handoff, validation, and revision comparison",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/geoffreynyaga/ostrich.git",
+    "directory": "app/packages/ostrich-mcp"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "ostrich-mcp": "dist/ostrich-mcp.mjs"
+  },
+  "keywords": [
+    "ostrich",
+    "drone",
+    "uav",
+    "aircraft-design",
+    "mcp"
+  ],
+  "files": [
+    "dist/ostrich-mcp.mjs",
+    "LICENSE.txt",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "bun build src/server.ts --target=node --format=esm --minify --outfile=dist/ostrich-mcp.mjs && chmod +x dist/ostrich-mcp.mjs",
+    "prepack": "npm run build"
+  }
+}

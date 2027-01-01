@@ -59,5 +59,6 @@ export const TOOLS: Step[] = [
   { path: "cost", label: "Cost" },
   { path: "revisions", label: "Revisions" },
   { path: "compare", label: "Compare" },
+  { path: "agent", label: "Agent" },
   { path: "export", label: "Export" },
 ];
