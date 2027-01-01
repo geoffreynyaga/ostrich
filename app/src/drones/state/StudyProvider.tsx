@@ -3,6 +3,8 @@ import { Provider, useAtomValue } from "jotai";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
+import { kernelReady, loadSolidKernel } from "../model/solidOperations";
+import { FEATURE_KEY } from "../model/features";
 import type { StudyRecord } from "../model/study";
 import { getStudyStore } from "../storage/studyStore";
 import {
@@ -19,6 +21,33 @@ const SessionContext = createContext<StudySession | null>(null);
 
 /** Opens `record` for editing. Mount with `key={record.id}`. */
 export function StudyProvider({
+  record,
+  children,
+}: {
+  record: StudyRecord;
+  children: ReactNode;
+}) {
+  const [ready, setReady] = useState(
+    () =>
+      kernelReady() ||
+      ![record.draft, ...record.revisions.map((r) => r.draft)].some((d) =>
+        d.choices[FEATURE_KEY]?.includes('"operation"')
+      )
+  );
+  useEffect(() => {
+    if (!ready)
+      void loadSolidKernel().then(
+        () => setReady(true),
+        () => setReady(true)
+      );
+  }, [ready]);
+  if (!ready) return <p role="status">Opening solid features…</p>;
+  return (
+    <StudySessionProvider record={record}>{children}</StudySessionProvider>
+  );
+}
+
+function StudySessionProvider({
   record,
   children,
 }: {
