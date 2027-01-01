@@ -1,7 +1,11 @@
 import { powerFields } from "../model/powerSystem";
 import { powerPolar } from "../model/energy";
 import { evaluate } from "../model/evaluate";
-import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "../model/energyFields";
+import {
+  ENERGY_FIELDS,
+  SURVEY_ENERGY_FIELDS,
+  VTOL_ENERGY_FIELDS,
+} from "../model/energyFields";
 import { readChoice, toText } from "../model/fields";
 import { landingOf, LAUNCH } from "../model/launchFields";
 import { isPetrol } from "../model/engine";
@@ -61,6 +65,10 @@ export function EnergyStep() {
           label: "Energy from one charge",
           value: drawn === null ? null : `${Math.round(drawn)} Wh`,
         },
+        {
+          label: "Mission allowance",
+          value: ok ? `${Math.round(ok.accounting.missionAllowanceWh)} Wh` : null,
+        },
         { label: "Flight time", value: ok && durationLabel(ok.minutes) },
         ...(ok && ok.hoverWh > 0
           ? [
@@ -70,10 +78,19 @@ export function EnergyStep() {
               },
             ]
           : []),
+        ...(ok && ok.transitionWh > 0
+          ? [
+              {
+                label: "Transition energy",
+                value: `${Math.round(ok.transitionWh)} Wh (${Math.round(ok.transitionW ?? 0)} W)`,
+              },
+            ]
+          : []),
       ]}
       rail={[
         ...powerFields(draft, ENERGY_FIELDS),
         ...(isVtol ? VTOL_ENERGY_FIELDS : []),
+        ...SURVEY_ENERGY_FIELDS,
       ].map((field) => (
         <EntryRow key={field.id} field={field} />
       ))}
@@ -83,9 +100,33 @@ export function EnergyStep() {
           {ok.gaps.length ? (
             <Notice title="More energy is needed than shown">
               No method here covers {ok.gaps.join(", ").toLowerCase()}, so its
-              energy is not counted. The{" "}
-              {fuel ? "battery and tank need" : "battery needs"} more than is
-              shown.
+              energy is not counted
+              {ok.unbudgetedTransitionEstimateWh !== null
+                ? ` (a reference 30 s transition adds roughly ${Math.round(ok.unbudgetedTransitionEstimateWh)} Wh)`
+                : ""}
+              . The {fuel ? "battery and tank need" : "battery needs"} more than
+              is shown.
+            </Notice>
+          ) : null}
+          {ok.accounting.possibleDoubleReserve ? (
+            <Notice title="Check physical cutoff versus policy reserve">
+              {Math.round(ok.accounting.cutoffHoldbackWh)} Wh (
+              {Math.round((1 - ok.accounting.usableShare) * 100)}%) is held back
+              for physical cutoff and another{" "}
+              {Math.round(ok.accounting.reserveWh)} Wh (
+              {Math.round(ok.accounting.reserveShare * 100)}% of deliverable)
+              for mission reserve, withholding{" "}
+              {Math.round(ok.accounting.totalHoldbackShare * 100)}% of nominal
+              pack energy. Confirm you are not counting the same reserve twice.
+            </Notice>
+          ) : null}
+          {ok.turns && !ok.turns.budgeted ? (
+            <Notice title="Survey turns are not budgeted yet">
+              Enter 180° survey turns to include banked-turn duration and
+              induced drag. A reference {ok.turns.turnCount}-turn survey at{" "}
+              {toText(ok.turns.bankAngleDeg, 0)}° bank adds{" "}
+              {toText(ok.turns.turnTimeS, 0)} s and{" "}
+              {toText(ok.turns.extraWh, 1)} Wh.
             </Notice>
           ) : null}
           <BatteryFigure result={ok} />

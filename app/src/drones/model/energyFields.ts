@@ -79,10 +79,31 @@ export const HOVER_FM: NumberField = {
     .number()
     .positive("Enter a figure of merit above 0.")
     .max(100, "Figure of merit cannot pass 100."),
-  hint: "Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors. Small propellers at full throttle on a bench come out lower than the typical range.",
+  hint: "Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors or tail-sitter motors. Small propellers at full throttle on a bench come out lower than the typical range.",
   typical: "70 to 80%",
   range: [70, 80],
   cite: "Gundlach, Designing Unmanned Aircraft Systems, Eq. 8.10",
+};
+export const TRANSITION_TIME_S: NumberField = {
+  id: "transitionTimeS",
+  kind: "number",
+  label: "Transition time",
+  unit: "s",
+  step: "energy",
+  optional: true,
+  schema: z.number().nonnegative("Enter 0 or more."),
+  hint: "Combined duration of the forward and reverse transitions between hover and wing-borne flight per battery charge. Leave blank if transitions are not yet budgeted.",
+  typical: "20 to 40 s for both transitions together",
+};
+export const SURVEY_TURN_COUNT: NumberField = {
+  id: "surveyTurns",
+  kind: "number",
+  label: "180-degree turns",
+  unit: "",
+  step: "energy",
+  optional: true,
+  schema: z.number().int("Enter a whole number.").nonnegative("Enter 0 or more."),
+  hint: "Number of 180-degree banked turns flown on station (for example, 20 survey line reversals). Adds banked turn time and induced-drag energy.",
 };
 
 export const ENERGY_FIELDS = [
@@ -93,4 +114,5 @@ export const ENERGY_FIELDS = [
   PACK_POWER,
 ];
 
-export const VTOL_ENERGY_FIELDS = [HOVER_TIME_S, HOVER_FM];
+export const VTOL_ENERGY_FIELDS = [HOVER_TIME_S, HOVER_FM, TRANSITION_TIME_S];
+export const SURVEY_ENERGY_FIELDS = [SURVEY_TURN_COUNT];

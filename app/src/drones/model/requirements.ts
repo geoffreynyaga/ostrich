@@ -26,7 +26,11 @@ import { sectionsInvalid, sectionsProblem } from "./bodySections";
 import { configurationConflicts, type Conflict } from "./components";
 import { AIRFOIL, airfoilProblem, selectedAirfoil } from "./airfoil";
 import { breakConflict, designFields, hasBody } from "./designFields";
-import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
+import {
+  ENERGY_FIELDS,
+  SURVEY_ENERGY_FIELDS,
+  VTOL_ENERGY_FIELDS,
+} from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
 import { LIFT_TILT, LIFT_TILT_ANGLE } from "./liftTilt";
@@ -185,6 +189,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...(readChoice(draft, LAUNCH) === "vtol" || landingOf(draft) === "vertical"
     ? VTOL_ENERGY_FIELDS
     : []),
+  ...SURVEY_ENERGY_FIELDS,
   ...ENVELOPE_FIELDS,
   ...evidenceFields(draft),
   ...LIMITS,

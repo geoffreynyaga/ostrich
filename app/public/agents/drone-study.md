@@ -745,11 +745,16 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "packPower": "600",
         // Hover time, s (0 or more). Optional, used when launch is vtol. Time spent in hover for each battery charge, takeoff and landing together. Enter 0 or clear it to leave hover out of the energy budget.
         "hoverTimeS": "24",
-        // Hover figure of merit, % (above 0, up to 100). Optional, used when launch is vtol. Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors. Small propellers at full throttle on a bench come out lower than the typical range.
+        // Hover figure of merit, % (above 0, up to 100). Optional, used when launch is vtol. Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors or tail-sitter motors. Small propellers at full throttle on a bench come out lower than the typical range.
         //   Usual: 70 to 80%.
         //   The app suggests 75.
         //   Source: Gundlach, Designing Unmanned Aircraft Systems, Eq. 8.10.
         "hoverFm": "60",
+        // Transition time, s (0 or more). Optional, used when launch is vtol. Combined duration of the forward and reverse transitions between hover and wing-borne flight per battery charge. Leave blank if transitions are not yet budgeted.
+        //   Usual: 20 to 40 s for both transitions together.
+        // "transitionTimeS": "s",
+        // 180-degree turns (whole number, 0 or more). Optional. Number of 180-degree banked turns flown on station (for example, 20 survey line reversals). Adds banked turn time and induced-drag energy.
+        // "surveyTurns": "number",
 
         // ----- Flight envelope -----
         // Positive manoeuvre limit, g (1 or more). Optional. Maximum positive manoeuvre load factor.
@@ -902,6 +907,7 @@ When a person exports a study from Ostrich, the JSON file includes a top-level `
 | massKg | `takeoff`, `landing`, `groups` breakdown, `structureKnownKg` and `structureLeftKg` (or `null` before the study evaluates). |
 | balance | `cgMm` (`launch` and `landing`), `cgLimitsMm`, `neutralPointXMm`, `staticMarginPct` (`launch` and `landing`) and `tailVolume` (`horizontal` and `vertical`). |
 | inertiaKgM2 | Moments and product of inertia about the launch CG: `roll`, `pitch`, `yaw` and `rollYaw` (or `null`). |
+| diagnostics | Machine-readable engineering rules report (`schemaVersion`, `missionVerdict`, `canClaimMissionPass`, `counts`, `blockingRuleIds`, `rules` with measurements, severity and provenance, and `summaries`). |
 | notModelled | List of airframe, hardware and installation details the app does not model yet. |
 
 ## Existing designs
