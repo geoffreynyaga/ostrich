@@ -580,6 +580,21 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Size of a part in mm, with .width and .height, for computer, gps, receiver, companion, powerboard, left, right, engine and fuel (the tank).
         //   Leave out to use a named reference product.
         "equipment.computer.length": "84.8",
+        // Gap around parts, mm (0 or more). The least space to keep between parts inside the aircraft, and between them and the outer surface. It has to cover the skin, padding, wiring and how far a part can shift. Leave it out to check only that parts do not touch.
+        // "equipment.gap": "mm",
+        // Sideways CG limit, mm (0 or more). How far the balance point may be from the centreline. The ailerons hold that offset for the whole flight, and the motors on the heavy side carry more in hover. Take it from a roll trim or hover check. Without one, any offset of 1 mm or more is shown for review.
+        // "equipment.cgSide": "mm",
+        // Camera looks. The lens is taken at the middle of the face that looks out.
+        //   down: Down. For mapping in level flight.
+        //   forward: Forward. Along the flight direction.
+        // "equipment.camera.look": "down | forward",
+        // View across the image width, degrees (above 0, below 180). Full angle of view from left to right, from the camera data sheet.
+        // "equipment.camera.across": "degrees",
+        // View along the image height, degrees (above 0, below 180). Full angle of view, from the camera data sheet. It is measured fore and aft for a camera that looks down, and up and down for one that looks forward.
+        // "equipment.camera.along": "degrees",
+        // Which way a part comes out of the aircraft: up, down, front or rear. Optional, for battery and each payload part.
+        //   Whatever is in its path is reported. Add .openingLength and .openingWidth in mm for a hatch in the top or bottom, or .openingWidth and .openingHeight for one in the front or rear.
+        // "equipment.battery.removal": "up | down | front | rear",
         // Foremost balance point allowed, mm behind the leading edge of the wing root. Optional.
         //   Leave out for the limit the app works out. Set it only from a stability analysis. Never estimate it.
         // "cgForwardMm": "mm",
