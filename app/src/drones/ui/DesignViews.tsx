@@ -8,6 +8,7 @@ import { equipment } from "../model/equipment";
 import { writeChoices } from "../model/fields";
 import type { Point } from "../model/mesh";
 import { roughMasses } from "../model/starts";
+import { useCameraMemory } from "../state/layoutView";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "./AirframeView";
@@ -78,6 +79,7 @@ export function DesignViews({
   const [handling, setHandling] = useState(true);
   const [place, setPlace] = useState<Place>("desert");
   const camera = useRef<SceneCamera>(null);
+  const memory = useCameraMemory();
   const photo = view.name === "Photo";
   const handles = useMemo(
     () => dragHandles(starts.preview, geometry),
@@ -131,6 +133,7 @@ export function DesignViews({
           material={study.draft.choices.material}
           place={place}
           ref={camera}
+          memory={memory}
           lift={lifting && lift && !photo ? lift : undefined}
           marks={
             lifting

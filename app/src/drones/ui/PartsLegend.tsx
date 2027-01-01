@@ -15,10 +15,14 @@ export function PartsLegend(props: {
   selected: string;
   flagged: string[];
   cg: boolean;
+  /** Starts closed, for a drawing that names the parts itself. */
+  closed?: boolean;
   onSelect: (id: string) => void;
 }) {
   const [open, setOpen] = useState(
-    () => window.matchMedia?.("(min-width: 1024px)").matches ?? true
+    () =>
+      !props.closed &&
+      (window.matchMedia?.("(min-width: 1024px)").matches ?? true)
   );
   return (
     <section
