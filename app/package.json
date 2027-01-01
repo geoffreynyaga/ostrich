@@ -14,6 +14,7 @@
     "@types/react-dom": "^19.0.0",
     "jotai": "^2.20.3",
     "katex": "^0.18.5",
+    "manifold-3d": "4.0.0",
     "plotly.js-basic-dist": "^4",
     "prop-types": "^15.8.1",
     "react": "^19.0.0",
