@@ -22,6 +22,7 @@ import { hasBooms, hasLiftRotors } from "./liftSystem";
 import { sidesOf, type Face, type Point } from "./mesh";
 import { problemWith, waitingWing } from "./requirements";
 import { exportStudy } from "./revisions";
+import { evaluateRules } from "./rulesRegistry";
 import { isWing } from "./section";
 import { partSkins, wingLength, surfaceSlice, type Patch } from "./skins";
 import {
@@ -494,5 +495,6 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     engine: selectedEngine(study.draft),
     components: assembly.components,
     openChecks: assembly.checks,
+    diagnostics: evaluateRules(study.draft),
   },
 });

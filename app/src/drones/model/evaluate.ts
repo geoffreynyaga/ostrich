@@ -35,6 +35,7 @@ import {
   tiltsFront,
 } from "./liftSystem";
 import { GRAVITY_MPS2, SECONDS_PER_HOUR } from "../../domain/constants";
+import { selectedAirfoil } from "./airfoil";
 import { altitudeProfile } from "./altitudeFields";
 import { densityKgM3, flightModel, type EnergyResult } from "./energy";
 import { ENERGY_FIELDS, PACK_POWER, RESERVE_SHARE } from "./energyFields";
@@ -242,13 +243,16 @@ function unchecked(
   });
   const vertical =
     readChoice(draft, LAUNCH) === "vtol" || landingOf(draft) === "vertical";
+  const airfoilConfirmed = selectedAirfoil(draft).isConfirmed;
   return [
     ...(vertical
       ? [
           item(
             "vertical-flight",
             "Vertical flight and transition",
-            "No method here covers hover power or the change to wing-borne flight, and both can set the battery and motor size",
+            gaps.length
+              ? `Unmodelled vertical phases (${gaps.join(", ").toLowerCase()}) and transition control authority remain unverified.`
+              : "Hover and transition energy are budgeted, but transition pitch/yaw control dynamics remain unverified.",
             true
           ),
         ]
@@ -297,7 +301,9 @@ function unchecked(
     item(
       "control",
       "Trim and control",
-      "Needs control surface sizes and an airfoil"
+      airfoilConfirmed
+        ? "Static cruise trim is evaluated on Controls; dynamic handling and VTOL transition control authority remain unverified."
+        : "Confirm an airfoil and control surface sizes on Airfoil and Controls to solve cruise pitch trim."
     ),
     builtUpStructure
       ? {
@@ -692,6 +698,22 @@ export function checkAssembly(
       blocksComparison:
         status === "open" && cgKeys.some((key) => !!draft.choices[key]),
     });
+    if (placed && geometry.spanM) {
+      const halfSpanMm = geometry.spanM * 500;
+      const latOffsetMm = Math.max(
+        Math.abs(x[0]![1] * 1000),
+        Math.abs(x[1]![1] * 1000)
+      );
+      const latPct = (latOffsetMm / halfSpanMm) * 100;
+      const latFinding: Finding =
+        latPct > 2 ? "not-met" : latPct > 1 ? "warning" : "met";
+      evidence.push({
+        id: "cg-lateral",
+        label: "Lateral centre of gravity",
+        finding: latFinding,
+        detail: `Lateral CG offset ${latOffsetMm.toFixed(1)} mm (${latPct.toFixed(1)}% of ${halfSpanMm.toFixed(0)} mm half-span; warn above 1%, fail above 2%).`,
+      });
+    }
     evidence.push(...gearChecks(loads));
   } else if (hasLiftRotors(draft))
     evidence.push(...gearChecks([equipment(draft, geometry, result)]));
