@@ -22,11 +22,14 @@ import {
   HOVER_TIME_S,
   PACK_POWER,
   RESERVE_SHARE,
+  SURVEY_TURN_COUNT,
+  TRANSITION_TIME_S,
 } from "./energyFields";
 import { readChoice, readNumber } from "./fields";
 import { need, needGeometry, needShare, type Failed } from "./inputs";
 import { landingOf, LAUNCH } from "./launchFields";
-import type { PhaseId } from "./missionFields";
+import { LIFT } from "./layoutFields";
+import { ROLE, type PhaseId } from "./missionFields";
 import { payloadPlan } from "./payloadFields";
 import { rangeSummary } from "./rangeFields";
 import { inducedFactor, zeroLiftDrag } from "./sizing";
@@ -95,6 +98,41 @@ export interface Check {
   detail: string;
 }
 
+export interface EnergyAccounting {
+  /** Nameplate energy of the pack before physical cutoff or policy reserve. */
+  nominalWh: number;
+  /** Energy held back for physical voltage cutoff / depth-of-discharge limit (1 - usableShare). */
+  cutoffHoldbackWh: number;
+  usableShare: number;
+  /** Deliverable energy above physical cutoff (nominalWh * usableShare). */
+  usableWh: number;
+  /** Mission policy reserve held back from deliverable energy (usableWh * reserveShare). */
+  reserveWh: number;
+  reserveShare: number;
+  /** Maximum energy available for mission segments (usableWh - reserveWh). */
+  missionAllowanceWh: number;
+  /** Drawn energy over the governing battery charge. */
+  drawnWh: number;
+  /** Remaining deliverable energy at landing (usableWh - drawnWh). */
+  remainingWh: number;
+  /** Total share of nameplate energy held back by cutoff + reserve together. */
+  totalHoldbackShare: number;
+  /** True when cutoff and policy reserve together withhold > 30% of nameplate energy. */
+  possibleDoubleReserve: boolean;
+}
+
+export interface TurnEnergySummary {
+  /** Whether banked turns were explicitly budgeted into mission time and energy. */
+  budgeted: boolean;
+  turnCount: number;
+  bankAngleDeg: number;
+  loadFactorG: number;
+  /** Total duration of all 180° turns in seconds. */
+  turnTimeS: number;
+  /** Additional electrical energy due to turn duration and banked induced drag, Wh. */
+  extraWh: number;
+}
+
 export interface EnergyResult {
   status: "ok";
   packs: PackUse[];
@@ -105,6 +143,16 @@ export interface EnergyResult {
   hoverWh: number;
   /** Electrical bus power in hover, electronics included, when budgeted. */
   hoverW: number | null;
+  /** Electrical transition energy budgeted per charge when transitionTimeS is set. */
+  transitionWh: number;
+  /** Electrical bus power during transition, electronics included, when budgeted. */
+  transitionW: number | null;
+  /** Diagnostic unbudgeted transition energy estimate (reference 30 s) when transition is omitted on VTOL. */
+  unbudgetedTransitionEstimateWh: number | null;
+  /** Banked survey turn budget (when surveyTurns entered) or reference 20-turn diagnostic for survey role. */
+  turns: TurnEnergySummary | null;
+  /** Explicit separation of nameplate energy, physical cutoff, and mission reserve. */
+  accounting: EnergyAccounting;
   /** Longest hover one charge gives with cruise and reserve kept, in minutes. */
   longestHoverMin: number | null;
   /** Only with a petrol engine. */
@@ -252,44 +300,69 @@ export function flightModel(draft: Draft): FlightModel | Failed {
   const toThrust = powerToThrust(draft);
 
   const reserveShare = needShare(draft, RESERVE_SHARE);
+  const usableShare = needShare(draft, USABLE_SHARE);
   const installed = installedPower(draft);
   const pack = installedPack(draft);
   const engine = selectedEngine(draft);
   const fuelKgPerWh = petrol ? need(draft, BSFC_G_KWH) / 1e6 : 0;
   const packPower = pack?.wattsPerKg ?? need(draft, PACK_POWER);
-  const usableWhPerKg =
-    (pack?.whPerKg ?? need(draft, SPECIFIC_ENERGY)) *
-    needShare(draft, USABLE_SHARE);
+  const nominalWhPerKg = pack?.whPerKg ?? need(draft, SPECIFIC_ENERGY);
+  const usableWhPerKg = nominalWhPerKg * usableShare;
   const time = timeRequirement(draft);
   const hoverTime = readNumber(draft, HOVER_TIME_S);
   const hoverFm = readNumber(draft, HOVER_FM);
+  const transitionTime = readNumber(draft, TRANSITION_TIME_S);
+  const surveyTurnsEntry = readNumber(draft, SURVEY_TURN_COUNT);
   const lift = selectedLift(draft);
   const tilts = tiltsFront(draft);
   const isVtol =
     readChoice(draft, LAUNCH) === "vtol" || landingOf(draft) === "vertical";
+  const isTailSitter = isVtol && readChoice(draft, LIFT) === "tail-sitter";
+  const discM2 = (diameterMm: number) => Math.PI * (diameterMm / 2000) ** 2;
+  let hoverAreaM2 = 0;
+  if (lift) {
+    hoverAreaM2 =
+      liftMotors(draft) * discM2(lift.propDiameterMm) +
+      (tilts && installed
+        ? motorCount(draft) * discM2(installed.kit.propDiameterMm)
+        : 0);
+  } else if (isTailSitter && installed) {
+    // Tail-sitters hover on their main cruise propellers.
+    hoverAreaM2 = motorCount(draft) * discM2(installed.kit.propDiameterMm);
+  }
+  const hasHoverRotors =
+    (lift !== null && (!tilts || installed !== null)) ||
+    (isTailSitter && installed !== null);
   const hasHoverBudget =
     isVtol &&
-    lift !== null &&
-    (!tilts || installed !== null) &&
+    hasHoverRotors &&
+    hoverAreaM2 > 0 &&
     hoverTime.status === "ok" &&
     hoverTime.value > 0 &&
     hoverFm.status === "ok";
-  const discM2 = (diameterMm: number) => Math.PI * (diameterMm / 2000) ** 2;
-  const hoverAreaM2 = lift
-    ? liftMotors(draft) * discM2(lift.propDiameterMm) +
-      (tilts && installed
-        ? motorCount(draft) * discM2(installed.kit.propDiameterMm)
-        : 0)
-    : 0;
-  const hoverDriveEfficiency = hasHoverBudget
-    ? needShare(draft, MOTOR_EFFICIENCY) *
-      needShare(draft, CONTROLLER_EFFICIENCY)
-    : 1;
+  const effectiveFm =
+    hoverFm.status === "ok" ? hoverFm.value / 100 : 0.65;
+  const hasTransitionBudget =
+    isVtol &&
+    hasHoverRotors &&
+    hoverAreaM2 > 0 &&
+    transitionTime.status === "ok" &&
+    transitionTime.value > 0;
+  const hoverDriveEfficiency =
+    hasHoverBudget || hasTransitionBudget || (isVtol && hasHoverRotors)
+      ? needShare(draft, MOTOR_EFFICIENCY) *
+        needShare(draft, CONTROLLER_EFFICIENCY)
+      : 1;
   const launchDensity = densityKgM3(flight.elevationM);
+  const role = readChoice(draft, ROLE);
 
   const gaps: string[] = [];
-  if (hasHoverBudget) {
+  if (hasHoverBudget && hasTransitionBudget) {
+    // Both hover and transitions are explicitly budgeted in the energy total.
+  } else if (hasHoverBudget) {
     gaps.push("Transition between hover and wing-borne cruise");
+  } else if (hasTransitionBudget) {
+    gaps.push("Vertical hover phases");
   } else {
     if (readChoice(draft, LAUNCH) === "vtol")
       gaps.push("Vertical takeoff and the transition to cruise");
@@ -339,52 +412,199 @@ export function flightModel(draft: Draft): FlightModel | Failed {
     };
   };
 
+  // Banked 180° turn parameters (uses entered constraintTurnG or 25° reference bank).
+  const enteredTurnG = Number(draft.choices.constraintTurnG);
+  const turnLoadFactor =
+    Number.isFinite(enteredTurnG) &&
+    enteredTurnG >= 1.01 &&
+    !draft.provisional.includes("constraintTurnG")
+      ? enteredTurnG
+      : 1 / Math.cos((25 * Math.PI) / 180);
+  const turnBankDeg =
+    (Math.acos(Math.min(1, 1 / turnLoadFactor)) * 180) / Math.PI;
+  const tanBank = Math.tan((turnBankDeg * Math.PI) / 180);
+
   return (unloadedKg, batteryKg) => {
+    const hoverPowerFor = (heaviestKg: number) => {
+      if (!hasHoverRotors || hoverAreaM2 <= 0) return null;
+      const weightN = heaviestKg * GRAVITY_MPS2;
+      const vDisc = Math.sqrt(weightN / (2 * launchDensity * hoverAreaM2));
+      const shaftW = (weightN * vDisc) / effectiveFm;
+      return shaftW / hoverDriveEfficiency + auxiliaryW;
+    };
+
     const hoverFor = (legs: Leg[]) => {
       if (!hasHoverBudget || hoverTime.status !== "ok" || hoverFm.status !== "ok")
         return { hoverW: null as number | null, hoverWh: 0 };
       const heaviestKg = Math.max(
         ...legs.map((leg) => unloadedKg + leg.payloadKg)
       );
-      const weightN = heaviestKg * GRAVITY_MPS2;
-      const vDisc = Math.sqrt(weightN / (2 * launchDensity * hoverAreaM2));
-      const shaftW = (weightN * vDisc) / (hoverFm.value / 100);
-      const busW = shaftW / hoverDriveEfficiency + auxiliaryW;
+      const busW = hoverPowerFor(heaviestKg)!;
       const wh = (busW * (hoverTime.value / SECONDS_PER_HOUR)) / packEfficiency;
       return { hoverW: busW, hoverWh: wh };
     };
 
+    // Blended transition power (forward + reverse): 0.75 * hover propulsion + cruise propulsion + aux.
+    const transitionFor = (legs: Leg[], phases: PhaseEnergy[]) => {
+      if (!isVtol || !hasHoverRotors || hoverAreaM2 <= 0) {
+        return {
+          transitionW: null as number | null,
+          transitionWh: 0,
+          unbudgetedEstimateWh: null as number | null,
+        };
+      }
+      const heaviestKg = Math.max(
+        ...legs.map((leg) => unloadedKg + leg.payloadKg)
+      );
+      const hBusW = hoverPowerFor(heaviestKg)!;
+      const hPropW = Math.max(0, hBusW - auxiliaryW);
+      const cPropW = Math.max(
+        0,
+        (phases[0]?.levelW ?? auxiliaryW) - auxiliaryW
+      );
+      const transBusW = 0.75 * hPropW + cPropW + auxiliaryW;
+      if (hasTransitionBudget && transitionTime.status === "ok") {
+        const wh =
+          (transBusW * (transitionTime.value / SECONDS_PER_HOUR)) /
+          packEfficiency;
+        return {
+          transitionW: transBusW,
+          transitionWh: wh,
+          unbudgetedEstimateWh: null,
+        };
+      }
+      // Diagnostic 30 s combined forward+reverse transition allowance (not added to drawnWh).
+      const refWh = (transBusW * (30 / SECONDS_PER_HOUR)) / packEfficiency;
+      return {
+        transitionW: null,
+        transitionWh: 0,
+        unbudgetedEstimateWh: refWh,
+      };
+    };
+
+    const turnsFor = (phases: PhaseEnergy[]): TurnEnergySummary | null => {
+      const explicitCount =
+        surveyTurnsEntry.status === "ok" && surveyTurnsEntry.value > 0
+          ? surveyTurnsEntry.value
+          : 0;
+      const isSurveyDiagnostic = explicitCount === 0 && role === "survey";
+      const turnCount = explicitCount > 0 ? explicitCount : isSurveyDiagnostic ? 20 : 0;
+      if (turnCount <= 0 || tanBank <= 1e-6) return null;
+      const stationPhase =
+        phases.find((p) => p.id === "station") ?? phases[0];
+      if (!stationPhase) return null;
+      const turnTimeS = (turnCount * Math.PI * speed) / (GRAVITY_MPS2 * tanBank);
+      const leg =
+        flight.packs.flat().find((l) => l.id === stationPhase.id) ??
+        flight.packs[0][0];
+      const rho = densityKgM3(flight.elevationM + leg.heightM);
+      const qS = 0.5 * rho * speed ** 2 * wingAreaM2;
+      const clLevel = stationPhase.liftCoefficient;
+      const cdTurn = cd0 + k * (turnLoadFactor * clLevel) ** 2;
+      const turnPropW = (qS * cdTurn * speed) / toThrust;
+      const turnBusW = (petrol ? 0 : turnPropW) + auxiliaryW;
+      const extraWh =
+        (turnBusW * (turnTimeS / SECONDS_PER_HOUR)) / packEfficiency;
+      return {
+        budgeted: explicitCount > 0,
+        turnCount,
+        bankAngleDeg: turnBankDeg,
+        loadFactorG: turnLoadFactor,
+        turnTimeS,
+        extraWh,
+      };
+    };
+
     let peakHoverW: number | null = null;
     let maxHoverWh = 0;
+    let peakTransitionW: number | null = null;
+    let maxTransitionWh = 0;
+    let unbudgetedTransitionEstimateWh: number | null = null;
+    let turnsSummary: TurnEnergySummary | null = null;
     const packs = flight.packs.map((legs): PackUse => {
       const phases = legs.map((leg) => phaseOf(leg, unloadedKg));
       const hover = hoverFor(legs);
+      const transition = transitionFor(legs, phases);
+      const packTurns = turnsFor(phases);
+      if (packTurns && (!turnsSummary || packTurns.budgeted)) {
+        turnsSummary = packTurns;
+      }
       if (hover.hoverW !== null) {
         peakHoverW =
           peakHoverW === null ? hover.hoverW : Math.max(peakHoverW, hover.hoverW);
       }
       maxHoverWh = Math.max(maxHoverWh, hover.hoverWh);
+      if (transition.transitionW !== null) {
+        peakTransitionW =
+          peakTransitionW === null
+            ? transition.transitionW
+            : Math.max(peakTransitionW, transition.transitionW);
+      }
+      maxTransitionWh = Math.max(maxTransitionWh, transition.transitionWh);
+      if (transition.unbudgetedEstimateWh !== null) {
+        unbudgetedTransitionEstimateWh = Math.max(
+          unbudgetedTransitionEstimateWh ?? 0,
+          transition.unbudgetedEstimateWh
+        );
+      }
+      const turnAddWh = packTurns?.budgeted ? packTurns.extraWh : 0;
       return {
         phases,
         drawnWh:
-          phases.reduce((sum, { totalWh }) => sum + totalWh, 0) + hover.hoverWh,
+          phases.reduce((sum, { totalWh }) => sum + totalWh, 0) +
+          hover.hoverWh +
+          transition.transitionWh +
+          turnAddWh,
       };
     });
     const phases = packs.flatMap((pack) => pack.phases);
+    const nominalWh = batteryKg * nominalWhPerKg;
     const usableWh = batteryKg * usableWhPerKg;
+    const cutoffHoldbackWh = Math.max(0, nominalWh - usableWh);
     const reserveWh = usableWh * reserveShare;
+    const missionAllowanceWh = Math.max(0, usableWh - reserveWh);
     const mostDrawn = Math.max(...packs.map(({ drawnWh }) => drawnWh));
     const hoverMinutes =
       hasHoverBudget && hoverTime.status === "ok"
         ? (hoverTime.value / 60) * packs.length
         : 0;
+    const transitionMinutes =
+      hasTransitionBudget && transitionTime.status === "ok"
+        ? (transitionTime.value / 60) * packs.length
+        : 0;
+    const budgetedTurnMinutes =
+      turnsSummary && (turnsSummary as TurnEnergySummary).budgeted
+        ? (turnsSummary as TurnEnergySummary).turnTimeS / 60
+        : 0;
     const minutes =
-      phases.reduce((sum, phase) => sum + phase.minutes, 0) + hoverMinutes;
+      phases.reduce((sum, phase) => sum + phase.minutes, 0) +
+      hoverMinutes +
+      transitionMinutes +
+      budgetedTurnMinutes;
     const cruisePeakW = Math.max(...phases.map((phase) => phase.peakW));
-    const peakW =
-      peakHoverW !== null ? Math.max(cruisePeakW, peakHoverW) : cruisePeakW;
+    const peakW = Math.max(
+      cruisePeakW,
+      peakHoverW ?? 0,
+      peakTransitionW ?? 0
+    );
     const limitW = batteryKg * packPower;
     const left = usableWh - mostDrawn;
+    const totalHoldbackShare =
+      nominalWh > 0 ? (cutoffHoldbackWh + reserveWh) / nominalWh : 0;
+    const accounting: EnergyAccounting = {
+      nominalWh,
+      cutoffHoldbackWh,
+      usableShare,
+      usableWh,
+      reserveWh,
+      reserveShare,
+      missionAllowanceWh,
+      drawnWh: mostDrawn,
+      remainingWh: left,
+      totalHoldbackShare,
+      possibleDoubleReserve:
+        usableShare < 0.999 && reserveShare > 0.001 && totalHoldbackShare > 0.3,
+    };
     const flownWh = Math.max(
       ...packs.map((pack) =>
         pack.phases.reduce((sum, { totalWh }) => sum + totalWh, 0)
@@ -393,24 +613,29 @@ export function flightModel(draft: Draft): FlightModel | Failed {
     const longestHoverMin =
       peakHoverW === null
         ? null
-        : (Math.max(0, usableWh - reserveWh - flownWh) * packEfficiency * 60) /
+        : (Math.max(0, usableWh - reserveWh - flownWh - maxTransitionWh) *
+            packEfficiency *
+            60) /
           peakHoverW;
     const round = (value: number) => WHOLE.format(Math.round(value));
 
     // A millionth covers rounding when the battery is sized to just fit.
     const slack = 1e-6;
+    const gapNote = gaps.length
+      ? ` Excludes unmodelled ${gaps.join(" and ").toLowerCase()}.`
+      : "";
     const checks: Check[] = [
       {
         id: "reserve",
         label: "Reserve at landing",
         passed: left >= reserveWh - usableWh * slack,
-        detail: `${round(Math.abs(left))} Wh ${left < 0 ? "short" : "left"}, ${round(reserveWh)} Wh required`,
+        detail: `${round(Math.abs(left))} Wh ${left < 0 ? "short" : "left"} of ${round(usableWh)} Wh deliverable (${round(nominalWh)} Wh nominal), ${round(reserveWh)} Wh policy reserve required.${gapNote}`,
       },
       {
         id: "pack-power",
         label: "Battery power",
         passed: peakW <= limitW * (1 + slack),
-        detail: `${round(peakW)} W at most, ${round(limitW)} W allowed`,
+        detail: `${round(peakW)} W at most, ${round(limitW)} W continuous allowed`,
       },
     ];
     if (installed)
@@ -464,6 +689,11 @@ export function flightModel(draft: Draft): FlightModel | Failed {
       minutes,
       hoverWh: maxHoverWh,
       hoverW: peakHoverW,
+      transitionWh: maxTransitionWh,
+      transitionW: peakTransitionW,
+      unbudgetedTransitionEstimateWh,
+      turns: turnsSummary,
+      accounting,
       longestHoverMin,
       checks,
       gaps,

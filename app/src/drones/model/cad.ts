@@ -22,6 +22,7 @@ import { hasBooms, hasLiftRotors } from "./liftSystem";
 import { sidesOf, type Face, type Point } from "./mesh";
 import { problemWith, waitingWing } from "./requirements";
 import { exportStudy } from "./revisions";
+import { evaluateRules } from "./rulesRegistry";
 import { isWing } from "./section";
 import { partSkins, wingLength, surfaceSlice, type Patch } from "./skins";
 import {
@@ -47,6 +48,7 @@ import {
 
 /** STEP child geometry is in local mm. Its origin is expressed in aircraft mm. */
 export interface CadBody {
+  id?: string;
   name: string;
   origin: Point;
   faces: Face[];
@@ -384,6 +386,11 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
     );
   const bodies = airframe(geometry, placed);
   const checks = [...issues];
+  if (geometry.features?.error) throw Error(geometry.features.error);
+  if (geometry.features?.bodies.length) {
+    bodies.push(...geometry.features.bodies);
+    checks.push("Custom parts exclude mass and drag. Check wing intersections, openings and retention before fabrication.");
+  }
   const components = parts.map((p) => {
     const { id, name, kind, sizeMm, propDiameterMm, pusher, kg } = p;
     const centreMm = p.invalid || p.provisional ? null : mm(p.point);
@@ -482,10 +489,12 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     datum: "Wing root leading edge. X aft, Y right, Z up.",
     limitations:
       "Smooth airframe surfaces with the selected wing section scaled to the wing thickness and symmetric NACA 0012 tail sections and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs, joint pieces and booms still overlap the wing skin, and booms do not cut the joint pieces, ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
+    features: assembly.bodies.filter(b => b.id).map(({ id, name, origin }) => ({ id, name, origin })),
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
     engine: selectedEngine(study.draft),
     components: assembly.components,
     openChecks: assembly.checks,
+    diagnostics: evaluateRules(study.draft),
   },
 });

@@ -56,6 +56,41 @@ export const CONSTRAINT_CEILING_ROC: NumberField = {
 
 export const CONSTRAINT_FIELDS = [CONSTRAINT_TURN_G, CONSTRAINT_CEILING_ROC];
 
+/** Required ratio of cruise airspeed over banked stall speed for VTOL wings. */
+export const VTOL_BANKED_STALL_MARGIN = 1.3;
+/** Reference survey turn bank angle when sustained turn load is not entered. */
+export const DEFAULT_BANKED_STALL_DEG = 25;
+/** Diagnostic hot-and-high survey condition: 5,500 ft (1,676.4 m) at 30 °C. */
+export const HOT_HIGH_ALT_M = 1676.4;
+export const HOT_HIGH_TEMP_C = 30;
+export const HOT_HIGH_DENSITY_KG_M3 =
+  (101325 * (1 - (0.0065 * HOT_HIGH_ALT_M) / 288.15) ** 5.2559) /
+  (287.05 * (273.15 + HOT_HIGH_TEMP_C));
+
+export interface BankedStallDiagnostic {
+  bankAngleDeg: number;
+  loadFactorG: number;
+  requiredSpeedRatio: number;
+  cruiseAltitudeM: number;
+  cruiseDensityKgM3: number;
+  bankedStallMps: number;
+  bankedStallKmh: number;
+  speedRatio: number;
+  wingLoadingLimitKgM2: number;
+  assumedClMax: number;
+  requiredClMax: number;
+  clMaxMarginPct: number;
+  satisfied: boolean;
+  hotHigh: {
+    altitudeM: number;
+    temperatureC: number;
+    densityKgM3: number;
+    bankedStallMps: number;
+    speedRatio: number;
+    satisfied: boolean;
+  };
+}
+
 export interface ConstraintPoint {
   wingLoadingKgM2: number;
   cruiseWPerKg: number;
@@ -69,6 +104,9 @@ export interface ConstraintAnalysis {
   status: "ok";
   currentWingLoadingKgM2: number;
   stallLimitKgM2: number;
+  /** Whether the stall boundary comes from launch speed or VTOL banked turn margin. */
+  stallBasis: "launch-speed" | "vtol-banked-turn";
+  bankedStall: BankedStallDiagnostic;
   /** Shaft power of an engine, or electrical power from the battery. */
   source: "shaft" | "electrical";
   availableWPerKg: number | null;
@@ -154,19 +192,76 @@ export function constraintAnalysis(
 
   const vCruise = numOr(draft, CRUISE_SPEED, 72) / 3.6;
   const climbRate = numOr(draft, CLIMB_RATE, 2);
+  const enteredTurnG = readNumber(draft, CONSTRAINT_TURN_G);
   const turnN = numberOrUsual(draft, CONSTRAINT_TURN_G);
   const ceilRoc = numOr(draft, CONSTRAINT_CEILING_ROC, 0.5);
   const clMax = numOr(draft, MAX_LIFT, 1.2);
   const isVtol = readChoice(draft, LAUNCH) === "vtol";
-  const targetStallMps = isVtol
-    ? ev.stallKmh / 3.6
-    : numOr(draft, LAUNCH_SPEED, ev.stallKmh * LAUNCH_MARGIN) /
-      3.6 /
-      LAUNCH_MARGIN;
-
-  const stallLimitKgM2 =
-    (0.5 * rhoLaunch * targetStallMps * targetStallMps * clMax) / GRAVITY_MPS2;
   const currentWS = ev.takeoffKg / geometry.liftingM2;
+
+  // Banked-turn stall limit at cruise altitude: V_s,bank = sqrt(2*W*n / (rho*S*CLmax)).
+  // Use the entered sustained turn load factor if provided, otherwise 25° reference bank.
+  const bankLoadFactor =
+    enteredTurnG.status === "ok"
+      ? enteredTurnG.value
+      : 1 / Math.cos((DEFAULT_BANKED_STALL_DEG * Math.PI) / 180);
+  const bankAngleDeg =
+    (Math.acos(Math.min(1, 1 / bankLoadFactor)) * 180) / Math.PI;
+  const bankedStallMps = Math.sqrt(
+    (2 * currentWS * GRAVITY_MPS2 * bankLoadFactor) / (rhoCruise * clMax)
+  );
+  const bankedSpeedRatio =
+    bankedStallMps > 0 ? vCruise / bankedStallMps : Infinity;
+  const bankedLimitWS =
+    (0.5 *
+      rhoCruise *
+      (vCruise / VTOL_BANKED_STALL_MARGIN) ** 2 *
+      clMax) /
+    (bankLoadFactor * GRAVITY_MPS2);
+  const requiredClMax =
+    (2 * currentWS * GRAVITY_MPS2 * bankLoadFactor) /
+    (rhoCruise * (vCruise / VTOL_BANKED_STALL_MARGIN) ** 2);
+  const clMaxMarginPct = ((clMax - requiredClMax) / clMax) * 100;
+
+  const hotHighBankedStallMps = Math.sqrt(
+    (2 * currentWS * GRAVITY_MPS2 * bankLoadFactor) /
+      (HOT_HIGH_DENSITY_KG_M3 * clMax)
+  );
+  const hotHighSpeedRatio =
+    hotHighBankedStallMps > 0 ? vCruise / hotHighBankedStallMps : Infinity;
+
+  const bankedStall: BankedStallDiagnostic = {
+    bankAngleDeg,
+    loadFactorG: bankLoadFactor,
+    requiredSpeedRatio: VTOL_BANKED_STALL_MARGIN,
+    cruiseAltitudeM: cruiseAlt,
+    cruiseDensityKgM3: rhoCruise,
+    bankedStallMps,
+    bankedStallKmh: bankedStallMps * 3.6,
+    speedRatio: bankedSpeedRatio,
+    wingLoadingLimitKgM2: bankedLimitWS,
+    assumedClMax: clMax,
+    requiredClMax,
+    clMaxMarginPct,
+    satisfied: bankedSpeedRatio >= VTOL_BANKED_STALL_MARGIN - 1e-6,
+    hotHigh: {
+      altitudeM: HOT_HIGH_ALT_M,
+      temperatureC: HOT_HIGH_TEMP_C,
+      densityKgM3: HOT_HIGH_DENSITY_KG_M3,
+      bankedStallMps: hotHighBankedStallMps,
+      speedRatio: hotHighSpeedRatio,
+      satisfied: hotHighSpeedRatio >= VTOL_BANKED_STALL_MARGIN - 1e-6,
+    },
+  };
+
+  const launchTargetStallMps =
+    numOr(draft, LAUNCH_SPEED, ev.stallKmh * LAUNCH_MARGIN) /
+    3.6 /
+    LAUNCH_MARGIN;
+  const stallLimitKgM2 = isVtol
+    ? bankedLimitWS
+    : (0.5 * rhoLaunch * launchTargetStallMps * launchTargetStallMps * clMax) /
+      GRAVITY_MPS2;
 
   const evalAt = (ws: number): ConstraintPoint => {
     const cruiseWPerKg =
@@ -240,6 +335,8 @@ export function constraintAnalysis(
     status: "ok",
     currentWingLoadingKgM2: currentWS,
     stallLimitKgM2,
+    stallBasis: isVtol ? "vtol-banked-turn" : "launch-speed",
+    bankedStall,
     source: petrol ? "shaft" : "electrical",
     availableWPerKg,
     requiredAtDesign: {

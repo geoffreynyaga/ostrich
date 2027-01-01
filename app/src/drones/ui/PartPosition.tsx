@@ -13,6 +13,8 @@ import { VALUE_INPUT } from "./controls";
 
 type Axis = (typeof axisKeys)[number];
 const AXES = ["Aft", "Right", "Up"];
+/** Move for an arrow key with Shift held. It is 1 mm without. */
+const LARGE_STEP_MM = 10;
 const GEAR_AXES = {
   x: "",
   y: "On the centreline.",
@@ -87,6 +89,13 @@ export function PartPosition({
                 inputMode="decimal"
                 aria-invalid={reading.status !== "ok"}
                 onChange={(event) => write({ [key]: event.target.value })}
+                onKeyDown={(event) => {
+                  const way = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+                  if (!way || reading.status !== "ok") return;
+                  event.preventDefault();
+                  const by = way * (event.shiftKey ? LARGE_STEP_MM : 1);
+                  write({ [key]: toText(reading.value + by, 2) });
+                }}
               />
             </label>
           </div>

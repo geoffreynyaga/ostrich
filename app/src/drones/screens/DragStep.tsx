@@ -12,7 +12,7 @@ import { toText, writeChoices } from "../model/fields";
 import { FRICTION } from "../model/sizingFields";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
-import { Button } from "../ui/controls";
+import { Button, Notice } from "../ui/controls";
 import { DataTable } from "../ui/DataTable";
 import { EntryRow } from "../ui/EntryRow";
 import { ShareMap } from "../ui/ShareMap";
@@ -53,7 +53,7 @@ const KINDS = {
   "Wing and tail": "bg-chart-blue",
   "Body, booms and gear": "bg-chart-green",
   "Stopped propellers": "bg-chart-amber",
-  "External payload": "bg-chart-purple",
+  "External and exposed equipment": "bg-chart-purple",
   Leakage: "bg-ink-muted",
 };
 
@@ -62,7 +62,11 @@ const KIND_OF: Partial<Record<string, keyof typeof KINDS>> = {
   booms: "Body, booms and gear",
   "landing-gear": "Body, booms and gear",
   "stopped-rotors": "Stopped propellers",
-  "external-payload": "External payload",
+  "external-payload": "External and exposed equipment",
+  "exposed-payload": "External and exposed equipment",
+  "exposed-battery": "External and exposed equipment",
+  "exposed-motors": "External and exposed equipment",
+  "exposed-avionics": "External and exposed equipment",
 };
 
 const LEAKAGE = "Leakage and excrescence";
@@ -100,6 +104,24 @@ export function DragStep() {
         ok && topItem
           ? `That is ${percent(topItem.cd0 / ok.totalCd0)} of the drag without lift.`
           : undefined
+      }
+      alerts={
+        ok &&
+        ok.exposedParts.length > 0 &&
+        ok.enteredCfe !== null &&
+        ok.enteredCfe < ok.equivalentCfe * 0.9 ? (
+          <Notice title="Exposed equipment drag is missing from Sizing">
+            {ok.exposedParts.length} confirmed{" "}
+            {ok.exposedParts.length === 1 ? "part extends" : "parts extend"}{" "}
+            outside the airframe skin and{" "}
+            {ok.exposedParts.length === 1 ? "adds" : "add"}{" "}
+            {toText(ok.exposedEquipmentCd0 * 1e4, 1)} drag counts (CD0{" "}
+            {toText(ok.exposedEquipmentCd0, 4)}). Sizing currently uses Cfe{" "}
+            {toText(ok.enteredCfe, 5)} instead of{" "}
+            {toText(ok.equivalentCfe, 5)}. Enclose the parts in a pod or apply
+            the updated Cfe to Sizing.
+          </Notice>
+        ) : undefined
       }
       summary={[
         { label: "Zero-lift drag", value: ok && toText(ok.totalCd0, 4) },

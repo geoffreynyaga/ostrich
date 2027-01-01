@@ -1,3 +1,4 @@
+import { airframeStl } from "../model/mesh";
 import { useState } from "react";
 import { cadAssembly, cadManifest, type CadInput } from "../model/cad";
 import { cadDrawing } from "../model/cadDrawing";
@@ -19,9 +20,14 @@ function download(filename: string, text: string, type: string) {
 export function CadExport(input: CadInput) {
   const { study } = useStudy();
   const [error, setError] = useState("");
-  const save = (format: "step" | "svg" | "json") => {
+  const save = (format: "step" | "stl" | "svg" | "json") => {
     setError("");
     try {
+      if (format === "stl") {
+        const { geometry } = input;
+        if (!geometry.wing || !geometry.thickness) throw Error("Complete the wing first.");
+        return download(study.name + "-airframe.stl", airframeStl(geometry, geometry.thickness), "model/stl");
+      }
       const assembly = cadAssembly(input);
       const filename = study.name + "-draft." + format;
       if (format === "step")
@@ -50,6 +56,7 @@ export function CadExport(input: CadInput) {
     >
       <div className="flex flex-col gap-2">
         <Button onClick={() => save("step")}>STEP assembly</Button>
+        <Button onClick={() => save("stl")}>Airframe STL (mm)</Button>
         <Button onClick={() => save("svg")}>Plan SVG</Button>
         <Button onClick={() => save("json")}>Study + parts JSON</Button>
       </div>

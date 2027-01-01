@@ -1,3 +1,4 @@
+import { worldFaces } from "./features";
 import {
   bodyCentreAt,
   bodyCutAt,
@@ -243,7 +244,7 @@ function bodyFaces(body: Body, { ring, lengthwise }: Detail): Face[] {
 
 /** The outside of each part of the aircraft as flat faces. */
 export function partFaces(
-  { wing, surfaces, body }: Geometry,
+  { wing, surfaces, body, features }: Geometry,
   thickness: number,
   detail = COARSE
 ): { id: string; faces: Face[] }[] {
@@ -254,6 +255,7 @@ export function partFaces(
         id: part.id,
         faces: surfaceFaces(part, thickness, body, detail),
       })),
+    ...(features?.bodies.map(part => ({ id: part.id, faces: worldFaces(part) })) ?? []),
     ...(body ? [{ id: "body", faces: bodyFaces(body, detail) }] : []),
   ];
 }
@@ -319,4 +321,21 @@ export function outlinesOf({ wing, surfaces, body }: Geometry): Point[][] {
         : [[...edge(1), ...edge(-1).reverse()]];
     });
   return [...split.flatMap((part) => wingHalves(part, body!)), ...through];
+}
+
+/** Millimetres, separate named solids, including the custom mounting parts. */
+export function airframeStl(geometry: Geometry, thickness: number) {
+  if (geometry.features?.error) throw Error(geometry.features.error);
+  return partFaces(geometry, thickness, SMOOTH).map(({id,faces})=>{
+    const lines = ["solid "+id];
+    for(const face of faces) for(let i=1;i<face.length-1;i++){
+      const tri=[face[0],face[i],face[i+1]];
+      const normal=normalOf(tri);
+      const length=Math.hypot(...normal);
+      if(!length) continue;
+      lines.push("facet normal "+normal.map(n=>n/length).join(" "),"outer loop",
+        ...tri.map(p=>"vertex "+p.map(n=>n*1000).join(" ")),"endloop","endfacet");
+    }
+    return [...lines,"endsolid "+id].join("\n");
+  }).join("\n");
 }

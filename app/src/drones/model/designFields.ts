@@ -32,6 +32,7 @@ import {
   TAIL_AIRFOIL,
   TAIL_THICKNESS,
 } from "./section";
+import { featureAssembly, FEATURE_KEY } from "./features";
 import type { Draft } from "./study";
 import { isVee, onBooms, tailOf } from "./tail";
 import { MM_PER_M } from "./tube";
@@ -714,6 +715,7 @@ export interface TailBooms {
 }
 
 export interface Geometry {
+  features?: ReturnType<typeof featureAssembly>;
   /** Null until the outline of the wing is fully entered. */
   wing: Surface | null;
   /** Null when not entered yet, or when the layout has no separate body. */
@@ -1080,6 +1082,7 @@ export function geometryOf(draft: Draft): Geometry {
   const spanM = read(SPAN);
   const aspectRatio = liftingM2 && spanM ? spanM ** 2 / liftingM2 : null;
   return {
+    ...(draft.choices[FEATURE_KEY] && { features: featureAssembly(draft) }),
     wing,
     body,
     surfaces,

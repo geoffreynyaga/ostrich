@@ -8,6 +8,7 @@ import type { Evaluation } from "./evaluate";
 import { readChoice } from "./fields";
 import { LAYOUT } from "./layoutFields";
 import { exportStudy } from "./revisions";
+import { evaluateRules } from "./rulesRegistry";
 import { openStarts, roughMasses, type Starts } from "./starts";
 import { studyAirfoils } from "./studyAirfoils";
 import type { StudyRecord } from "./study";
@@ -175,6 +176,7 @@ function drawnAircraft(
     ),
     balance,
     inertiaKgM2,
+    diagnostics: evaluateRules(draft, result),
     notModelled: notModelled(parts),
   };
 }
